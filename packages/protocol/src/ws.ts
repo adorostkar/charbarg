@@ -1,0 +1,184 @@
+import { z } from "zod";
+import { ErrorCode, Id, PublicUser, Timestamp } from "./common.ts";
+import { Reaction } from "./games.ts";
+import { TableInfo } from "./tables.ts";
+
+/**
+ * The live part of the site runs over two kinds of WebSocket. Both are on
+ * the same origin as the pages and use the login cookie. Every message is
+ * one JSON object with a `type`.
+ *
+ * - The lobby socket only sends. It sends the list of tables when it opens
+ *   and again after every change.
+ * - A table socket is for one table. A person who is seated plays through
+ *   it. A person who is not seated watches.
+ */
+
+/** Why the server closed a socket. These are WebSocket close codes. */
+export const CLOSE_CODES = {
+  /** Not logged in. */
+  unauthorized: 4401,
+  /** This person may not open this table. */
+  forbidden: 4403,
+  /** No such table. */
+  notFound: 4404,
+  /** The table was closed. */
+  tableClosed: 4410,
+  /** The client sent too much or too fast. */
+  rateLimited: 4429,
+} as const;
+
+// ---------------------------------------------------------------- lobby
+
+/** The tables this person may see. Sent whole each time. */
+export const LobbyServerMessage = z.object({
+  type: z.literal("tables"),
+  tables: z.array(TableInfo),
+});
+export type LobbyServerMessage = z.infer<typeof LobbyServerMessage>;
+
+// ---------------------------------------------------------------- table
+
+export const CHAT_MAX_LENGTH = 500;
+
+export const ChatMessage = z.object({
+  id: Id,
+  from: PublicUser,
+  text: z.string(),
+  at: Timestamp,
+});
+export type ChatMessage = z.infer<typeof ChatMessage>;
+
+/** The table changed: seats, watchers, status. Also sent on connect. */
+export const TableMessage = z.object({
+  type: z.literal("table"),
+  table: TableInfo,
+});
+export type TableMessage = z.infer<typeof TableMessage>;
+
+/**
+ * The game moved one step, or this is the picture of the game right after
+ * connect. The seat numbers in `view`, `events` and `turn` are game seats.
+ * Use `seatMap` to find the table seat.
+ */
+export const GameMessage = z.object({
+  type: z.literal("game"),
+  gameId: Id,
+  /** Counts the steps of this game. 0 is the start. */
+  seq: z.int().nonnegative(),
+  /** `seatMap[gameSeat]` is the table seat of that game seat. */
+  seatMap: z.array(z.int().nonnegative()),
+  /**
+   * What this connection may see: the view of its own seat, or the
+   * spectator view. Its type comes from the game in `@charbarg/engine`.
+   */
+  view: z.unknown(),
+  /** The public events of this step. Empty in the picture after connect. */
+  events: z.array(z.unknown()),
+  /** The seats that must act now. */
+  turn: z.array(
+    z.object({
+      seat: z.int().nonnegative(),
+      /** When the server acts for this seat. `null` with no timer. */
+      deadline: Timestamp.nullable(),
+    }),
+  ),
+  /** The server clock when this was sent. Compare deadlines with it. */
+  now: Timestamp,
+});
+export type GameMessage = z.infer<typeof GameMessage>;
+
+/**
+ * The game is over.
+ * - `finished`: it was played to the end. `result` is the engine result.
+ * - `player_left`: a player left for good and bots are not allowed.
+ * - `table_closed`: the table was closed.
+ */
+export const GameOverMessage = z.object({
+  type: z.literal("gameOver"),
+  gameId: Id,
+  reason: z.enum(["finished", "player_left", "table_closed"]),
+  result: z.unknown().nullable(),
+});
+export type GameOverMessage = z.infer<typeof GameOverMessage>;
+
+/** The last chat lines, oldest first. Sent once after connect. */
+export const ChatHistoryMessage = z.object({
+  type: z.literal("chatHistory"),
+  messages: z.array(ChatMessage),
+});
+export type ChatHistoryMessage = z.infer<typeof ChatHistoryMessage>;
+
+export const ChatServerMessage = z.object({
+  type: z.literal("chat"),
+  message: ChatMessage,
+});
+export type ChatServerMessage = z.infer<typeof ChatServerMessage>;
+
+export const ReactionServerMessage = z.object({
+  type: z.literal("reaction"),
+  from: PublicUser,
+  /** The table seat of the sender. */
+  seat: z.int().nonnegative(),
+  reaction: Reaction,
+  at: Timestamp,
+});
+export type ReactionServerMessage = z.infer<typeof ReactionServerMessage>;
+
+/** The server refused a message of this connection. */
+export const ErrorMessage = z.object({
+  type: z.literal("error"),
+  code: ErrorCode,
+  /** Plain English, for developers. */
+  message: z.string(),
+  /** The `id` of the action that was refused, if there was one. */
+  replyTo: z.string().nullable(),
+});
+export type ErrorMessage = z.infer<typeof ErrorMessage>;
+
+export const TableServerMessage = z.discriminatedUnion("type", [
+  TableMessage,
+  GameMessage,
+  GameOverMessage,
+  ChatHistoryMessage,
+  ChatServerMessage,
+  ReactionServerMessage,
+  ErrorMessage,
+]);
+export type TableServerMessage = z.infer<typeof TableServerMessage>;
+
+/**
+ * Play one action. On success the answer is the next `game` message. If
+ * the server refuses, the answer is an `error` with `replyTo` set to `id`.
+ */
+export const ActionClientMessage = z.object({
+  type: z.literal("action"),
+  /** Any text the client picks, to match an `error` to this action. */
+  id: z.string().min(1).max(40),
+  gameId: Id,
+  /** The `seq` of the `game` message this action answers. */
+  seq: z.int().nonnegative(),
+  /** One action of the game, as `@charbarg/engine` defines it. */
+  action: z.unknown(),
+});
+export type ActionClientMessage = z.infer<typeof ActionClientMessage>;
+
+export const ChatClientMessage = z.object({
+  type: z.literal("chat"),
+  text: z.string().trim().min(1).max(CHAT_MAX_LENGTH),
+});
+export type ChatClientMessage = z.infer<typeof ChatClientMessage>;
+
+export const ReactionClientMessage = z.object({
+  type: z.literal("reaction"),
+  reaction: Reaction,
+});
+export type ReactionClientMessage = z.infer<typeof ReactionClientMessage>;
+
+/** Only seated players may send these. Watchers only receive. */
+export const TableClientMessage = z.discriminatedUnion("type", [
+  ActionClientMessage,
+  ChatClientMessage,
+  ReactionClientMessage,
+]);
+export type TableClientMessage = z.infer<typeof TableClientMessage>;

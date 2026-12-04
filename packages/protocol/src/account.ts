@@ -1,0 +1,152 @@
+import { z } from "zod";
+import {
+  DisplayName,
+  Email,
+  Id,
+  Locale,
+  NewPassword,
+  Timestamp,
+  Token,
+} from "./common.ts";
+import { GameId } from "./games.ts";
+
+/**
+ * - `admin`: the first account. It changes the site settings.
+ * - `member`: a person who signed up from an invite.
+ * - `guest`: a person with no account, invited to one table by email.
+ */
+export const Role = z.enum(["admin", "member", "guest"]);
+export type Role = z.infer<typeof Role>;
+
+/** The person who is logged in, as they see themselves. */
+export const Me = z.object({
+  id: Id,
+  name: z.string(),
+  /** `null` for a guest. */
+  email: z.string().nullable(),
+  role: Role,
+  locale: Locale,
+  /** The one table a guest may use. `null` for admin and members. */
+  guestTableId: Id.nullable(),
+});
+export type Me = z.infer<typeof Me>;
+
+export const SessionResponse = z.object({ user: Me.nullable() });
+export type SessionResponse = z.infer<typeof SessionResponse>;
+
+export const UserResponse = z.object({ user: Me });
+export type UserResponse = z.infer<typeof UserResponse>;
+
+export const LoginRequest = z.object({
+  email: Email,
+  password: z.string().min(1).max(200),
+});
+export type LoginRequest = z.infer<typeof LoginRequest>;
+
+/** Ask what a link from an email is for, before the form is shown. */
+export const TokenRequest = z.object({ token: Token });
+export type TokenRequest = z.infer<typeof TokenRequest>;
+
+export const InviteCheckResponse = z.object({
+  /** The email the invite was sent to. The new account gets this email. */
+  email: z.string(),
+  /** The name of the member who sent the invite. */
+  invitedBy: z.string(),
+});
+export type InviteCheckResponse = z.infer<typeof InviteCheckResponse>;
+
+export const SignUpRequest = z.object({
+  token: Token,
+  name: DisplayName,
+  password: NewPassword,
+  locale: Locale,
+});
+export type SignUpRequest = z.infer<typeof SignUpRequest>;
+
+export const ForgotPasswordRequest = z.object({ email: Email });
+export type ForgotPasswordRequest = z.infer<typeof ForgotPasswordRequest>;
+
+export const ResetPasswordRequest = z.object({
+  token: Token,
+  password: NewPassword,
+});
+export type ResetPasswordRequest = z.infer<typeof ResetPasswordRequest>;
+
+export const UpdateMeRequest = z.object({
+  name: DisplayName.optional(),
+  locale: Locale.optional(),
+});
+export type UpdateMeRequest = z.infer<typeof UpdateMeRequest>;
+
+/** What a guest link leads to. */
+export const GuestCheckResponse = z.object({
+  table: z.object({ id: Id, name: z.string(), game: GameId }),
+  /** The name of the person who sent the invite. */
+  invitedBy: z.string(),
+});
+export type GuestCheckResponse = z.infer<typeof GuestCheckResponse>;
+
+export const GuestJoinRequest = z.object({
+  token: Token,
+  name: DisplayName,
+  locale: Locale,
+});
+export type GuestJoinRequest = z.infer<typeof GuestJoinRequest>;
+
+/** An invite to join the site, as its sender sees it. */
+export const SiteInvite = z.object({
+  id: Id,
+  email: z.string(),
+  status: z.enum(["pending", "accepted", "expired", "revoked"]),
+  createdAt: Timestamp,
+  expiresAt: Timestamp,
+});
+export type SiteInvite = z.infer<typeof SiteInvite>;
+
+export const InvitesResponse = z.object({
+  /** Newest first. */
+  invites: z.array(SiteInvite),
+  /** How many invites this person may have. `null` means no limit. */
+  limit: z.int().nonnegative().nullable(),
+  /** Pending and accepted invites. Expired and revoked ones are free again. */
+  used: z.int().nonnegative(),
+});
+export type InvitesResponse = z.infer<typeof InvitesResponse>;
+
+export const CreateInviteRequest = z.object({
+  email: Email,
+  /** The language of the email. The default is the language of the sender. */
+  locale: Locale.optional(),
+});
+export type CreateInviteRequest = z.infer<typeof CreateInviteRequest>;
+
+export const InviteResponse = z.object({ invite: SiteInvite });
+export type InviteResponse = z.infer<typeof InviteResponse>;
+
+/** A currency code of three capital letters, such as EUR. */
+export const CurrencyCode = z.string().regex(/^[A-Z]{3}$/);
+
+/** What every logged-in person may know about the site. */
+export const SiteInfo = z.object({
+  /**
+   * The one currency of the site. All amounts are whole numbers of the
+   * smallest unit: with 2 decimals, 2000 means 20.00.
+   */
+  currency: z.object({ code: CurrencyCode, decimals: z.int().min(0).max(4) }),
+  /** The games this server can host now. */
+  games: z.array(GameId),
+});
+export type SiteInfo = z.infer<typeof SiteInfo>;
+
+/** The settings only the admin may read and change. */
+export const AdminSettings = z.object({
+  currency: CurrencyCode,
+  /** How many invites one member may have. The admin has no limit. */
+  inviteLimit: z.int().min(0).max(1000),
+});
+export type AdminSettings = z.infer<typeof AdminSettings>;
+
+export const UpdateAdminSettingsRequest = AdminSettings.partial();
+export type UpdateAdminSettingsRequest = z.infer<
+  typeof UpdateAdminSettingsRequest
+>;

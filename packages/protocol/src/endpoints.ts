@@ -1,0 +1,241 @@
+import type { z } from "zod";
+import {
+  AdminSettings,
+  CreateInviteRequest,
+  ForgotPasswordRequest,
+  GuestCheckResponse,
+  GuestJoinRequest,
+  InviteCheckResponse,
+  InviteResponse,
+  InvitesResponse,
+  LoginRequest,
+  ResetPasswordRequest,
+  SessionResponse,
+  SignUpRequest,
+  SiteInfo,
+  TokenRequest,
+  UpdateAdminSettingsRequest,
+  UpdateMeRequest,
+  UserResponse,
+} from "./account.ts";
+import { Empty } from "./common.ts";
+import {
+  CreateTableRequest,
+  SitRequest,
+  TableInviteRequest,
+  TableResponse,
+  TablesResponse,
+} from "./tables.ts";
+
+/** One HTTP call: where it is, what it takes and what it gives back. */
+export interface Endpoint<
+  Request extends z.ZodType | null = z.ZodType | null,
+  Response extends z.ZodType = z.ZodType,
+> {
+  method: "GET" | "POST" | "PATCH" | "DELETE";
+  /** A part that starts with ":" stands for an id. See `fillPath`. */
+  path: string;
+  /** The JSON body, or `null` if the call has no body. */
+  request: Request;
+  /** The JSON body of a success. A failure has an `ApiError` body. */
+  response: Response;
+}
+
+function endpoint<Request extends z.ZodType | null, Response extends z.ZodType>(
+  value: Endpoint<Request, Response>,
+): Endpoint<Request, Response> {
+  return value;
+}
+
+/**
+ * Every HTTP call of the site. All bodies are JSON. The login is a cookie
+ * the server sets, so the browser needs no code for it.
+ */
+export const API = {
+  // ---- Session. These work without a login.
+  /** Who am I? `user` is `null` if nobody is logged in. */
+  getSession: endpoint({
+    method: "GET",
+    path: "/api/session",
+    request: null,
+    response: SessionResponse,
+  }),
+  login: endpoint({
+    method: "POST",
+    path: "/api/auth/login",
+    request: LoginRequest,
+    response: UserResponse,
+  }),
+  logout: endpoint({
+    method: "POST",
+    path: "/api/auth/logout",
+    request: null,
+    response: Empty,
+  }),
+  /** Check a sign-up link. It does not use the link up. */
+  checkInvite: endpoint({
+    method: "POST",
+    path: "/api/auth/invite/check",
+    request: TokenRequest,
+    response: InviteCheckResponse,
+  }),
+  /** Make an account from a sign-up link, and log in. */
+  signUp: endpoint({
+    method: "POST",
+    path: "/api/auth/signup",
+    request: SignUpRequest,
+    response: UserResponse,
+  }),
+  /** Ask for a reset email. The reply is the same for every email. */
+  forgotPassword: endpoint({
+    method: "POST",
+    path: "/api/auth/password/forgot",
+    request: ForgotPasswordRequest,
+    response: Empty,
+  }),
+  /** Set a new password from a reset link. It logs out all devices. */
+  resetPassword: endpoint({
+    method: "POST",
+    path: "/api/auth/password/reset",
+    request: ResetPasswordRequest,
+    response: Empty,
+  }),
+  /** Check a guest link. It does not use the link up. */
+  checkGuestInvite: endpoint({
+    method: "POST",
+    path: "/api/auth/guest/check",
+    request: TokenRequest,
+    response: GuestCheckResponse,
+  }),
+  /** Come in as a guest from a guest link. */
+  joinAsGuest: endpoint({
+    method: "POST",
+    path: "/api/auth/guest",
+    request: GuestJoinRequest,
+    response: UserResponse,
+  }),
+
+  // ---- For every logged-in person.
+  updateMe: endpoint({
+    method: "PATCH",
+    path: "/api/me",
+    request: UpdateMeRequest,
+    response: UserResponse,
+  }),
+  getSite: endpoint({
+    method: "GET",
+    path: "/api/site",
+    request: null,
+    response: SiteInfo,
+  }),
+
+  // ---- Invites to the site. Not for guests.
+  listInvites: endpoint({
+    method: "GET",
+    path: "/api/invites",
+    request: null,
+    response: InvitesResponse,
+  }),
+  createInvite: endpoint({
+    method: "POST",
+    path: "/api/invites",
+    request: CreateInviteRequest,
+    response: InviteResponse,
+  }),
+  /** Take back an invite that was not used yet. */
+  revokeInvite: endpoint({
+    method: "DELETE",
+    path: "/api/invites/:inviteId",
+    request: null,
+    response: Empty,
+  }),
+
+  // ---- Only for the admin.
+  getAdminSettings: endpoint({
+    method: "GET",
+    path: "/api/admin/settings",
+    request: null,
+    response: AdminSettings,
+  }),
+  updateAdminSettings: endpoint({
+    method: "PATCH",
+    path: "/api/admin/settings",
+    request: UpdateAdminSettingsRequest,
+    response: AdminSettings,
+  }),
+
+  // ---- Tables.
+  /** The tables I may see. A guest sees only their one table. */
+  listTables: endpoint({
+    method: "GET",
+    path: "/api/tables",
+    request: null,
+    response: TablesResponse,
+  }),
+  /** Open a table. The host gets seat 0. Not for guests. */
+  createTable: endpoint({
+    method: "POST",
+    path: "/api/tables",
+    request: CreateTableRequest,
+    response: TableResponse,
+  }),
+  getTable: endpoint({
+    method: "GET",
+    path: "/api/tables/:tableId",
+    request: null,
+    response: TableResponse,
+  }),
+  sitDown: endpoint({
+    method: "POST",
+    path: "/api/tables/:tableId/sit",
+    request: SitRequest,
+    response: TableResponse,
+  }),
+  /** Give up my seat for good. */
+  leaveTable: endpoint({
+    method: "POST",
+    path: "/api/tables/:tableId/leave",
+    request: null,
+    response: Empty,
+  }),
+  /** Start the game. See `you.canStart` of the table. */
+  startGame: endpoint({
+    method: "POST",
+    path: "/api/tables/:tableId/start",
+    request: null,
+    response: Empty,
+  }),
+  /** Send a table invite by email. See `you.canInvite` of the table. */
+  inviteToTable: endpoint({
+    method: "POST",
+    path: "/api/tables/:tableId/invites",
+    request: TableInviteRequest,
+    response: Empty,
+  }),
+} as const;
+
+/** The WebSocket addresses. See `ws.ts` for the messages. */
+export const SOCKETS = {
+  lobby: "/api/lobby/ws",
+  table: "/api/tables/:tableId/ws",
+} as const;
+
+/**
+ * The pages that links in emails point to. The server builds the links
+ * and the web app serves the pages.
+ */
+export const WEB_PATHS = {
+  signUp: "/join/:token",
+  resetPassword: "/reset-password/:token",
+  guest: "/guest/:token",
+  table: "/tables/:tableId",
+} as const;
+
+/** Put real values in a path: `fillPath("/a/:id", { id: "7" })` is "/a/7". */
+export function fillPath(path: string, params: Record<string, string>): string {
+  return path.replace(/:([A-Za-z]+)/g, (_, name: string) => {
+    const value = params[name];
+    if (value === undefined) throw new Error(`no value for :${name}`);
+    return encodeURIComponent(value);
+  });
+}
