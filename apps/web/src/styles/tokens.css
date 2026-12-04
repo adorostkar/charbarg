@@ -1,0 +1,105 @@
+/* Fonts.
+   ROYALE is only for the site name and section headings, in capitals.
+   The file here holds only capitals, digits and marks (see the README).
+   Vazirmatn is for everything else, in English and in Persian (SIL OFL 1.1). */
+@font-face {
+  font-family: "ROYALE";
+  font-weight: 600;
+  font-style: normal;
+  font-display: block;
+  src: url("../assets/fonts/ROYALE-Semibold.caps.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Vazirmatn";
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: block;
+  src: url("../assets/fonts/Vazirmatn-wght.woff2") format("woff2");
+}
+
+/* Colours, fonts and shapes of the Tilework design.
+   The names and values are those of design/tilework/DESIGN.md. */
+:root {
+  --lajvard: #172b5c;
+  --lajvard-d: #101f45;
+  --firuze: #0e6769;
+  --firuze-d: #0a5557;
+  --firuze-l: #4fb3aa;
+  --zaferan: #e0a11f;
+  --zaferan-d: #8f620a;
+  --gach: #f6efdf;
+  --card: #fcf8ee;
+  --khat: #cfc2a3;
+  --lak: #b23a2b;
+  --ink: #172b5c;
+  --ink-2: #56607c;
+  --f-latin:
+    "ROYALE", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  --f-head: var(--f-latin);
+  --f-body:
+    "Vazirmatn", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+    "Helvetica Neue", Arial, sans-serif;
+  --star: polygon(
+    100% 50%,
+    85.36% 64.64%,
+    85.36% 85.36%,
+    64.64% 85.36%,
+    50% 100%,
+    35.36% 85.36%,
+    14.64% 85.36%,
+    14.64% 64.64%,
+    0 50%,
+    14.64% 35.36%,
+    14.64% 14.64%,
+    35.36% 14.64%,
+    50% 0,
+    64.64% 14.64%,
+    85.36% 14.64%,
+    85.36% 35.36%
+  );
+  --stars: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cpath d='M24 12 20.5 15.5V20.5H15.5L12 24 8.5 20.5H3.5V15.5L0 12 3.5 8.5V3.5H8.5L12 0 15.5 3.5H20.5V8.5Z' fill='none' stroke='%23e0a11f' stroke-width='1'/%3E%3C/svg%3E");
+
+  /* One style: cut corners, flat. No soft shadows, no rounded buttons or panels.
+     --shape is the outline of a button, --shape-in its face inside the edge.
+     --tile is a quiet panel on the ivory page: a light fill and a hairline.
+     --hair is the light line between rows inside a panel. */
+
+  --shape: polygon(
+    7px 0,
+    calc(100% - 7px) 0,
+    100% 7px,
+    100% calc(100% - 7px),
+    calc(100% - 7px) 100%,
+    7px 100%,
+    0 calc(100% - 7px),
+    0 7px
+  );
+  --shape-in: polygon(
+    6.1px 0,
+    calc(100% - 6.1px) 0,
+    100% 6.1px,
+    100% calc(100% - 6.1px),
+    calc(100% - 6.1px) 100%,
+    6.1px 100%,
+    0 calc(100% - 6.1px),
+    0 6.1px
+  );
+  --tile: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cpath d='M9 .5H23L31.5 9V23L23 31.5H9L.5 23V9Z' fill='%23fcf8ee' stroke='%23cfc2a3'/%3E%3C/svg%3E");
+  --hair: rgba(207, 194, 163, 0.6);
+
+  /* Lengths that follow the window: 1% of its width and of its height.
+     All sizes use these, never vw or vh directly, so the phone preview
+     can point them at its own box. */
+  --vw: 1vw;
+  --vh: 1vh;
+  --dvh: 1vh;
+}
+@supports (height: 1dvh) {
+  :root {
+    --dvh: 1dvh;
+  }
+}
+/* ROYALE has no Persian letters. Persian headings use Vazirmatn. */
+html[lang="fa"] {
+  --f-head: "Vazirmatn", "Geeza Pro", Tahoma, sans-serif;
+}

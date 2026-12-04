@@ -1,0 +1,98 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+html {
+  -webkit-text-size-adjust: 100%;
+}
+body {
+  margin: 0;
+  background: var(--gach);
+  color: var(--ink);
+  font: 15px/1.5 var(--f-body);
+  -webkit-tap-highlight-color: transparent;
+}
+html[lang="fa"] body {
+  line-height: 1.75;
+}
+button,
+input {
+  font: inherit;
+  color: inherit;
+  border-radius: 0;
+}
+button {
+  cursor: pointer;
+  touch-action: manipulation;
+}
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+[hidden] {
+  display: none !important;
+}
+svg {
+  display: block;
+}
+:focus-visible {
+  outline: 2px solid var(--zaferan);
+  outline-offset: 2px;
+}
+
+/* Small label, such as GAME or TABLE NAME. */
+.label {
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+html[lang="fa"] .label {
+  letter-spacing: 0;
+  font-size: 12.5px;
+}
+
+/* ROYALE: only for the site name and section headings, and only its plain
+   capitals. Its small letters carry ornaments and its ligatures join
+   letters, so both are kept out. Never use it for digits. */
+.heading {
+  font-family: var(--f-head);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  font-variant-ligatures: none;
+  font-feature-settings:
+    "liga" 0,
+    "clig" 0,
+    "dlig" 0,
+    "calt" 0,
+    "salt" 0;
+}
+html[lang="fa"] .heading {
+  font-weight: 700;
+  letter-spacing: 0;
+}
+
+/* Text only for screen readers. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Nothing depends on motion to be understood. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
