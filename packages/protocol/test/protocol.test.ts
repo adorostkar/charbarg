@@ -19,6 +19,7 @@ const hokmTable = {
   voice: true,
   turnSeconds: 20,
   stake: 2000,
+  options: {},
 };
 
 describe("accounts", () => {
@@ -80,6 +81,20 @@ describe("new table", () => {
     expect(
       CreateTableRequest.safeParse({ ...twentyOne, botsAllowed: true }).success,
     ).toBe(false);
+  });
+
+  it("carries the settings of the game as plain JSON", () => {
+    const shelem = {
+      ...hokmTable,
+      game: "shelem",
+      options: { strict: false, triplePenalty: true, blinds: [1, 2] },
+    };
+    expect(CreateTableRequest.parse(shelem).options).toEqual(shelem.options);
+    for (const options of [undefined, null, [], "x", { when: new Date() }]) {
+      expect(
+        CreateTableRequest.safeParse({ ...hokmTable, options }).success,
+      ).toBe(false);
+    }
   });
 
   it("refuses a negative stake, a part of a cent and a timer of 1 second", () => {

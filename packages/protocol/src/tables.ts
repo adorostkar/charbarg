@@ -25,6 +25,15 @@ export const Amount = z.int().min(0).max(1_000_000_000);
 
 export const TableName = z.string().trim().min(1).max(40);
 
+/**
+ * The settings of one game, such as the blinds in poker. This package does
+ * not know them: they are plain JSON, and their real type is the `options`
+ * of the game in `@charbarg/engine`. The server checks them against the
+ * game when the table is opened. A game with no settings has `{}`.
+ */
+export const GameOptions = z.record(z.string(), z.json());
+export type GameOptions = z.infer<typeof GameOptions>;
+
 /** What the new-table form sends. `GAME_RULES` says what each game allows. */
 export const CreateTableRequest = z
   .object({
@@ -39,6 +48,8 @@ export const CreateTableRequest = z
     turnSeconds: TurnSeconds,
     /** The stake per match or the buy-in. It may be 0. */
     stake: Amount,
+    /** The settings of this game. Send `{}` if the game has none. */
+    options: GameOptions,
   })
   .superRefine((table, ctx) => {
     const rules = GAME_RULES[table.game];
@@ -104,6 +115,8 @@ export const TableInfo = z.object({
   voice: z.boolean(),
   turnSeconds: TurnSeconds,
   stake: Amount,
+  /** The settings of the game, as the host chose them. */
+  options: GameOptions,
   status: TableStatus,
   /** One entry per seat. The index is the seat number. */
   seats: z.array(SeatInfo),

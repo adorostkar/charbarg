@@ -42,5 +42,7 @@ const url = fillPath(API.sitDown.path, { tableId });
   `SiteInfo.currency.decimals` says how many decimals to show.
 - A game view, a game event and a game action are `unknown` here.
   Their real types come from the game in `@charbarg/engine`.
+- The settings of a game (`options` of a table) are plain JSON here.
+  The server checks them against the game. A game with no settings has `{}`.
 - A view is made for one connection. It never holds the hidden cards of
   another player. A person who watches gets the spectator view.
