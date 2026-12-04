@@ -4,7 +4,6 @@ import {
   hokm,
   IllegalActionError,
   rankOf,
-  seedRng,
   standardDeck,
   type Card,
   type HokmAction,
@@ -12,40 +11,10 @@ import {
   type HokmState,
   type Seat,
 } from "../../../src/index.ts";
+import { allCards, play, playState } from "./support.ts";
 
 function newMatch(seed = "seed") {
   return hokm.create({ seatCount: 4, options: {}, seed });
-}
-
-/** A state in the play phase. Spades are trump and seat 0 is the Hakem. */
-function playState(overrides: Partial<HokmState> = {}): HokmState {
-  return {
-    rng: seedRng("test"),
-    phase: "play",
-    handNumber: 1,
-    hakem: 0,
-    trump: "S",
-    turn: 0,
-    hands: [[], [], [], []],
-    stock: [],
-    trick: [],
-    completedTricks: [],
-    tricksWon: [0, 0],
-    score: [0, 0],
-    ...overrides,
-  };
-}
-
-/** Each card is played by the seat whose turn it is. */
-function play(start: HokmState, ...cards: Card[]) {
-  let state = start;
-  const events: HokmEvent[] = [];
-  for (const card of cards) {
-    const step = hokm.apply(state, state.turn!, { type: "playCard", card });
-    state = step.state;
-    events.push(...step.events);
-  }
-  return { state, events };
 }
 
 /**
@@ -64,15 +33,6 @@ function eventOf<T extends HokmEvent["type"]>(events: HokmEvent[], type: T) {
   const found = events.find((event) => event.type === type);
   expect(found, `event ${type}`).toBeDefined();
   return found as Extract<HokmEvent, { type: T }>;
-}
-
-function allCards(state: HokmState): Card[] {
-  return [
-    ...state.hands.flat(),
-    ...state.stock,
-    ...state.trick.map((p) => p.card),
-    ...state.completedTricks.flatMap((t) => t.plays.map((p) => p.card)),
-  ];
 }
 
 describe("Hokm: start of the match", () => {

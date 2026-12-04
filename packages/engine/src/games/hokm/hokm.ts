@@ -197,7 +197,7 @@ function result(state: HokmState): HokmResult | null {
 }
 
 /** The suit with the most cards. Ties go to the suit with the higher cards. */
-function longestSuit(hand: readonly Card[]): Suit {
+export function longestSuit(hand: readonly Card[]): Suit {
   const strength = (suit: Suit) =>
     hand
       .filter((card) => suitOf(card) === suit)
