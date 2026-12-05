@@ -125,6 +125,14 @@ describe("who may see what", () => {
       question.getByRole("button", { name: "Leave the table" }),
     );
     await heading("Thanks for playing");
+    // The table may close a moment after the guest left, and the login
+    // of the guest ends with it. The goodbye page must stay: its socket
+    // is closed, so it hears nothing of that.
+    expect(FakeSocket.to("/api/tables/t9/ws")).toBeUndefined();
+    await new Promise((done) => setTimeout(done, 50));
+    expect(
+      screen.getByRole("heading", { name: "Thanks for playing" }),
+    ).toBeTruthy();
     expect(screen.getByText("You left the table.")).toBeTruthy();
     expect(screen.getByText("You owe Omid")).toBeTruthy();
     expect(screen.getByText("Host: Omid")).toBeTruthy();
@@ -172,6 +180,34 @@ describe("who may see what", () => {
     await press("Use this page");
     await heading("Tables");
     expect(sockets()).toBe(before + 1);
+  });
+
+  test("when the table where a bot played for me is gone, the lobby reads who owes whom again", async () => {
+    // I left a match, and a bot plays in my seat. The bots finish the
+    // match without me, and the table closes.
+    const mine = table({
+      status: "playing",
+      seats: table().seats.map((seat, at) =>
+        at === 0
+          ? {
+              kind: "bot",
+              standsInFor: { id: "u-sara", name: "Sara" },
+              chips: null,
+            }
+          : seat,
+      ),
+    });
+    const server = fakeServer(signedIn(person(), [mine]));
+    open("/");
+    await heading("Tables");
+    await screen.findAllByText(
+      "A bot plays in your seat. The result still counts for you.",
+    );
+    expect(server.sent("GET /api/accounts")).toHaveLength(1);
+    act(() => server.tell("/api/lobby/ws", { type: "tables", tables: [] }));
+    await waitFor(() =>
+      expect(server.sent("GET /api/accounts")).toHaveLength(2),
+    );
   });
 
   test("with no connection the page says so and can try again", async () => {

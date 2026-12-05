@@ -5,7 +5,7 @@ import {
   type LeaderboardFilter,
   type TableInfo,
 } from "@charbarg/protocol";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { call, failureCode } from "../api/client.ts";
 import { errorKey, errorKeyOf } from "../api/errorText.ts";
@@ -32,6 +32,7 @@ import { useMe, useSession } from "../session/Session.tsx";
 import { useToast } from "../ui/Toast.tsx";
 import { useHistory, useLeaderboard } from "./statsData.ts";
 import { TABLE_SCREENS } from "./tableScreens.tsx";
+import { leaveKind } from "../screens/table/moments/Leave.tsx";
 import { standInSeat } from "../screens/table/seats.ts";
 import { useTableVoice } from "../voice/useTableVoice.ts";
 import { useTableSocket } from "./tableSocket.ts";
@@ -90,7 +91,16 @@ export function LobbyPage() {
   const tables = useLobbyTables();
   const list = tables.state.status === "ok" ? tables.state.data : [];
   const shell = useShell(list);
-  const { accounts } = useAccounts();
+  const { accounts, reload } = useAccounts();
+  // A match that bots finish for me ends without me at the table: when
+  // that table is gone from the list, its result may be in my accounts.
+  const botTableId =
+    list.find((table) => standInSeat(table, me.id) !== null)?.id ?? null;
+  const lastBotTable = useRef(botTableId);
+  useEffect(() => {
+    if (lastBotTable.current !== null && botTableId === null) void reload();
+    lastBotTable.current = botTableId;
+  }, [botTableId, reload]);
 
   if (tables.replaced) {
     // The list would go stale without a word: the page says why.
@@ -242,8 +252,11 @@ export function TablePage() {
   const navigate = useNavigate();
   const toast = useToast();
   const sendInvite = useSendInvite();
+  // A guest who left reads the goodbye page. The table may close a
+  // moment later, and the login of the guest ends with it: the page
+  // must not hear that, or it would go to the sign-in.
   const { live, act, sendChat, react, forgetGame, retry, takeBack } =
-    useTableSocket(tableId);
+    useTableSocket(tableId, bye === null);
   const voice = useTableVoice(me, live.table);
   const guest = me.role === "guest";
 
@@ -381,8 +394,16 @@ export function TablePage() {
       } catch {
         // The page says goodbye without the amounts.
       }
+      // The last person at a table where every other seat was a bot from
+      // the start: the table closed at once, with no result.
+      const kind = leaveKind(table, inMatch, me.id);
       setBye({
-        kind: !inMatch ? "left" : table.botsAllowed ? "bot" : "ended",
+        kind:
+          kind === "end"
+            ? "ended"
+            : kind === "bot" || kind === "bots"
+              ? "bot"
+              : "left",
         table,
         accounts,
       });

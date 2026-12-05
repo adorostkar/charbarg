@@ -7,14 +7,31 @@ import { Button } from "../../../ui/Button.tsx";
  * What leaving means at this table, at this moment:
  * - `free`: no game is in play. The seat becomes free.
  * - `bot`: a match is in play and the table allows bots. A bot sits in.
+ * - `bots`: the same, and I am the last person, and a bot already plays
+ *   for a person who left before me. The bots finish the match, the
+ *   result counts for both of us, and then the table closes.
+ * - `closes`: the same, but every other seat was a bot from the start.
+ *   The table closes at once and the match counts for nobody.
  * - `end`: a match is in play and the table has no bots. The match ends.
  */
-export type LeaveKind = "free" | "bot" | "end";
+export type LeaveKind = "free" | "bot" | "bots" | "closes" | "end";
 
 /** `playing`: I hold a seat in a game that is in play now. */
-export function leaveKind(table: TableInfo, playing: boolean): LeaveKind {
+export function leaveKind(
+  table: TableInfo,
+  playing: boolean,
+  meId: string,
+): LeaveKind {
   if (!playing) return "free";
-  return table.botsAllowed ? "bot" : "end";
+  if (!table.botsAllowed) return "end";
+  const others = table.seats.filter(
+    (seat) => !(seat.kind === "person" && seat.user.id === meId),
+  );
+  if (others.some((seat) => seat.kind === "person")) return "bot";
+  // I am the last person. Does the match count for someone who left?
+  return others.some((seat) => seat.kind === "bot" && seat.standsInFor)
+    ? "bots"
+    : "closes";
 }
 
 /**
@@ -59,15 +76,21 @@ export function LeaveQuestion(props: {
           )}
         </>
       )}
-      {!props.info && kind === "bot" && (
+      {!props.info && (kind === "bot" || kind === "bots") && (
         <>
-          <h3>{t("lv_botT")}</h3>
-          <p>{t("lv_bot")}</p>
+          <h3>{t(kind === "bot" ? "lv_botT" : "lv_lastT")}</h3>
+          <p>{t(kind === "bot" ? "lv_bot" : "lv_last")}</p>
           <p>
             {table.stake > 0
               ? t("lv_botStake", money(table.stake))
               : t("e_none")}
           </p>
+        </>
+      )}
+      {!props.info && kind === "closes" && (
+        <>
+          <h3>{t("lv_soloT")}</h3>
+          <p>{t("lv_solo")}</p>
         </>
       )}
       {!props.info && kind === "end" && (

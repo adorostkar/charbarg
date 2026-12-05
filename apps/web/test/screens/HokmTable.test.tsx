@@ -559,6 +559,48 @@ describe("leaving the table", () => {
     expect(sheet().getByText(/The stake is €20 a player/)).toBeTruthy();
   });
 
+  test("the last person in a match that counts for someone who left: the bots finish it", async () => {
+    // Shirin and Babak are bots from the start. Mina left, and a bot
+    // plays for her. I am the last person.
+    const base = sampleTables("en")[0]!;
+    const seats = base.seats.map((seat, at) =>
+      seat.kind === "person" && seat.user.id !== sampleMe("en").id
+        ? {
+            kind: "bot" as const,
+            standsInFor: at === 3 ? seat.user : null,
+            chips: null,
+          }
+        : seat,
+    );
+    render(table({ table: { ...base, botsAllowed: true, seats } }));
+    await userEvent.click(leaveButton());
+    expect(sheet().getByText("Bots finish the match")).toBeTruthy();
+    expect(
+      sheet().getByText(
+        "You are the last person here. Bots play the match to its end, and then the table closes. You can take your seat back until then.",
+      ),
+    ).toBeTruthy();
+    expect(sheet().getByText(/The result still counts for you/)).toBeTruthy();
+    // It does not say that leaving is free, or that the table closes now.
+    expect(sheet().queryByText(/costs nothing/)).toBeNull();
+    expect(sheet().queryByText("The table closes")).toBeNull();
+  });
+
+  test("the last person where every other seat was a bot from the start: the table closes with no result", async () => {
+    const base = sampleTables("en")[0]!;
+    const seats = base.seats.map((seat) =>
+      seat.kind === "person" && seat.user.id !== sampleMe("en").id
+        ? { kind: "bot" as const, standsInFor: null, chips: null }
+        : seat,
+    );
+    render(table({ table: { ...base, botsAllowed: true, seats } }));
+    await userEvent.click(leaveButton());
+    expect(sheet().getByText("The table closes")).toBeTruthy();
+    expect(sheet().getByText(/The match ends with no result/)).toBeTruthy();
+    expect(sheet().queryByText(/still counts/)).toBeNull();
+    expect(sheet().queryByText("A bot takes your seat")).toBeNull();
+  });
+
   test("on the phone the button is in the panel behind the handle", () => {
     render(table({}, "phone"));
     expect(leaveButton().closest(".table-panel")).toBeTruthy();

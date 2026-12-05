@@ -125,7 +125,11 @@ function reduce(live: TableLive, change: Change): TableLive {
  * `takeBack` connects again after the server closed this page because
  * the table is open in too many other tabs (`reason` is `replaced`).
  */
-export function useTableSocket(tableId: string): {
+export function useTableSocket(
+  tableId: string,
+  /** `false`: no connection, as for a guest who left the table. */
+  on = true,
+): {
   live: TableLive;
   act: (action: unknown) => boolean;
   sendChat: (text: string) => boolean;
@@ -147,6 +151,7 @@ export function useTableSocket(tableId: string): {
   });
 
   useEffect(() => {
+    if (!on) return;
     const made = new LiveSocket<TableServerMessage, TableClientMessage>({
       path: fillPath(SOCKETS.table, { tableId }),
       parse: (json) => TableServerMessage.safeParse(json).data ?? null,
@@ -163,7 +168,7 @@ export function useTableSocket(tableId: string): {
       // Another table starts with nothing.
       change({ kind: "reset" });
     };
-  }, [tableId]);
+  }, [tableId, on]);
 
   return {
     live,

@@ -589,7 +589,7 @@ export function TableShell(
         >
           <LeaveQuestion
             table={table}
-            kind={leaveKind(table, props.playing)}
+            kind={leaveKind(table, props.playing, props.me.id)}
             meId={props.me.id}
             guest={guest}
             partner={partner?.kind === "person" ? partner.name : null}

@@ -305,3 +305,57 @@ test("four tabs of one table: the oldest says it is open elsewhere, stays quiet,
 
   for (const tab of tabs.slice(1)) await tab.close();
 });
+
+test("the last person who leaves a match that counts for another: the bots finish it, and it counts for both", async () => {
+  test.setTimeout(120_000);
+  // Nobody watches, so the bots play with no waits once the people are gone.
+  await admin.goto("/");
+  // Leila leaves first: a bot plays for her, and the match still counts
+  // for her.
+  await leila.getByRole("button", { name: "Leave the table" }).click();
+  await leila
+    .getByRole("dialog", { name: "Leave the table?" })
+    .getByRole("button", { name: "Leave the table" })
+    .click();
+  await expect(lobby(leila)).toBeVisible();
+  await expect(
+    cloth(omid).getByText(`for ${LEILA.name}`, { exact: true }),
+  ).toBeVisible();
+
+  // Omid is the last person now. The question does not say that a bot
+  // just sits in, or that the table closes with nothing lost.
+  await omid.getByRole("button", { name: "Leave the table" }).click();
+  const question = omid.getByRole("dialog", { name: "Leave the table?" });
+  await expect(question.getByText("Bots finish the match")).toBeVisible();
+  await expect(
+    question.getByText(/The result still counts for you/),
+  ).toBeVisible();
+  await question.getByRole("button", { name: "Leave the table" }).click();
+  await expect(lobby(omid)).toBeVisible();
+
+  // The bots play the match to its end, and the table closes. It is
+  // gone from the lobby of both, with the block "A bot plays for you".
+  for (const page of [omid, leila]) {
+    await expect(page.getByRole("heading", { name: TABLE })).toHaveCount(0, {
+      timeout: 60_000,
+    });
+    await expect(
+      page.getByText(
+        "A bot plays in your seat. The result still counts for you.",
+      ),
+    ).toHaveCount(0);
+  }
+
+  // The match is in the games of both: it counted. They sat on
+  // different teams, so one won and the other lost.
+  const outcome = async (page: Page) => {
+    await page.goto("/stats");
+    const game = page.locator(".recent li", { hasText: TABLE });
+    await expect(game).toBeVisible();
+    return /Won/.test((await game.textContent()) ?? "") ? "won" : "lost";
+  };
+  expect([await outcome(omid), await outcome(leila)].sort()).toEqual([
+    "lost",
+    "won",
+  ]);
+});

@@ -514,6 +514,12 @@ export const en = {
     "The match goes on and the bot plays your cards. You can take your seat back as long as this match goes on.",
   lv_botStake:
     "The result still counts for you. The stake is {0} a player: if your team wins, you are owed {0}. If it loses, you owe {0}.",
+  lv_lastT: "Bots finish the match",
+  lv_last:
+    "You are the last person here. Bots play the match to its end, and then the table closes. You can take your seat back until then.",
+  lv_soloT: "The table closes",
+  lv_solo:
+    "You are the only person here. The match ends with no result, and nothing is added to who owes whom.",
   lv_endT: "The match ends for everyone",
   lv_end: "This table has no bots, so the match cannot go on without you.",
   lv_endRule:
@@ -1094,6 +1100,12 @@ export const fa: Record<MessageKey, string> = {
     "بازی ادامه پیدا می‌کند و ربات با برگ‌های شما بازی می‌کند. تا وقتی این بازی تمام نشده، می‌توانید برگردید و صندلی‌تان را پس بگیرید.",
   lv_botStake:
     "نتیجهٔ بازی همچنان به حساب شماست. شرط نفری {0} است: اگر تیم شما ببرد، {0} طلبکار می‌شوید و اگر ببازد، {0} بدهکار.",
+  lv_lastT: "ربات‌ها بازی را تمام می‌کنند",
+  lv_last:
+    "شما آخرین نفر سر این میز هستید. ربات‌ها بازی را تا آخر ادامه می‌دهند و بعد میز بسته می‌شود. تا آن موقع می‌توانید برگردید و صندلی‌تان را پس بگیرید.",
+  lv_soloT: "میز بسته می‌شود",
+  lv_solo:
+    "فقط شما سر این میز هستید. بازی بدون نتیجه تمام می‌شود و چیزی به حساب‌ها اضافه نمی‌شود.",
   lv_endT: "بازی برای همه تمام می‌شود",
   lv_end: "این میز ربات ندارد و بازی بدون شما نمی‌تواند ادامه پیدا کند.",
   lv_endRule:
