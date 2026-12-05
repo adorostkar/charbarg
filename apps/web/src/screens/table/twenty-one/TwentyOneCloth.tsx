@@ -5,7 +5,7 @@ import {
   type TwentyOneHandView,
 } from "@charbarg/engine";
 import type { TableInfo } from "@charbarg/protocol";
-import type { ReactNode } from "react";
+import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { Filled } from "../../../i18n/Filled.tsx";
 import { useI18n } from "../../../i18n/I18n.tsx";
 import { Button } from "../../../ui/Button.tsx";
@@ -95,6 +95,40 @@ function Outcome(props: { hand: TwentyOneHandView }) {
       {t(`t21_${end.outcome}`)} <Net chips={end.net} />
     </span>
   );
+}
+
+/**
+ * Makes the seats of the other players smaller when they are taller
+ * than their place, so they never lie over the dealer or over my row.
+ * That happens in a short window: a phone browser with its bars
+ * showing, a full table, and a question with a long text.
+ *
+ * It gives the two elements to watch: the place, and the seats in it.
+ * The seats get `--fit`, a number from 0.5 to 1 to scale them by.
+ */
+function useFitInside() {
+  const place = useRef<HTMLDivElement>(null);
+  const content = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const outer = place.current;
+    const inner = content.current;
+    if (!outer || !inner || typeof ResizeObserver === "undefined") return;
+    const fit = () => {
+      // Both heights are those of the layout: scaling does not change them.
+      const asked = inner.offsetHeight;
+      const scale = asked > 0 ? outer.clientHeight / asked : 1;
+      inner.style.setProperty(
+        "--fit",
+        String(Math.min(1, Math.max(0.5, scale))),
+      );
+    };
+    const watch = new ResizeObserver(fit);
+    watch.observe(outer);
+    watch.observe(inner);
+    fit();
+    return () => watch.disconnect();
+  }, []);
+  return [place, content] as const;
 }
 
 /**
@@ -308,6 +342,7 @@ export function TwentyOneCloth(props: {
 
   const starts = you.isHost || you.canStart;
   const myFace = mine ? faceOf(mine) : null;
+  const [mid, seats] = useFitInside();
 
   return (
     <Cloth
@@ -337,8 +372,10 @@ export function TwentyOneCloth(props: {
         )}
       </div>
 
-      <div className="t21-mid">
-        <div className="t21-seats">{others.map(seat)}</div>
+      <div className="t21-mid" ref={mid}>
+        <div className="t21-seats" ref={seats}>
+          {others.map(seat)}
+        </div>
         {props.slip}
       </div>
 

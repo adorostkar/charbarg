@@ -782,6 +782,35 @@ describe("Persian and the phone", () => {
     expect(screen.getAllByText("شرط از ۱۰ تا ۵۰۰").length).toBeGreaterThan(0);
   });
 
+  test("in a short window the seats of the others are made smaller, to fit their place", () => {
+    // The seats ask for 240 px, and their place has 180.
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        observe() {}
+        disconnect() {}
+      },
+    );
+    const height = (name: "offsetHeight" | "clientHeight", px: number) =>
+      vi.spyOn(HTMLElement.prototype, name, "get").mockReturnValue(px);
+    const asked = height("offsetHeight", 240);
+    const place = height("clientHeight", 180);
+    const fit = () =>
+      document
+        .querySelector<HTMLElement>(".t21-seats")!
+        .style.getPropertyValue("--fit");
+    const { unmount } = render(page({}, "phone"));
+    expect(fit()).toBe("0.75");
+    unmount();
+    // With room enough they keep their size.
+    place.mockReturnValue(300);
+    render(page({}, "phone"));
+    expect(fit()).toBe("1");
+    asked.mockRestore();
+    place.mockRestore();
+    vi.unstubAllGlobals();
+  });
+
   test("on the phone the score sheet is in the panel behind the handle", async () => {
     render(page({}, "phone"));
     await userEvent.click(button("Open the table panel"));

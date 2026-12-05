@@ -1,13 +1,17 @@
 /* The 21 table. The frame is the shared one of the table screen. The
    cloth is 21's own layout: the dealer on top, the other players in a
    grid, my own hands large at the bottom. --fw is the width of a card
-   in a fan. */
+   in a fan.
+
+   On the phone the large cards and the gaps follow the height of the
+   window: a phone browser with its bars showing is much shorter than
+   the screen. At 844 px they have the sizes of the design. */
 .t21-cloth {
   grid-row: 2;
   grid-column: 1;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: clamp(4px, calc(var(--dvh) * 0.95), 8px);
   padding: 9px 8px 8px;
 }
 /* The art lies a little above the middle, under the other players. */
@@ -45,6 +49,7 @@
 
 /* The dealer: the computer. Its star is that of a bot. */
 .t21-dealer {
+  --fw: clamp(34px, calc(var(--dvh) * 5.22), 44px);
   display: grid;
   justify-items: center;
   gap: 4px;
@@ -133,7 +138,9 @@
 .t21-seats {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 9px 10px;
+  gap: clamp(4px, calc(var(--dvh) * 1.07), 9px) 10px;
+  /* --fit is below 1 when the seats are taller than their place. */
+  transform: scale(var(--fit, 1));
 }
 .t21-seat {
   display: grid;
@@ -275,16 +282,16 @@
 }
 /* More hands after a split: smaller cards that cover more. */
 .t21-cols--1 {
-  --fw: 62px;
+  --fw: clamp(44px, calc(var(--dvh) * 7.35), 62px);
 }
 .t21-cols--2 {
-  --fw: 54px;
+  --fw: clamp(40px, calc(var(--dvh) * 6.4), 54px);
 }
 .t21-cols--3 {
-  --fw: 48px;
+  --fw: clamp(38px, calc(var(--dvh) * 5.7), 48px);
 }
 .t21-cols--4 {
-  --fw: 42px;
+  --fw: clamp(36px, calc(var(--dvh) * 5), 42px);
 }
 .t21-cols--1 .t21-fan > * + * {
   margin-left: calc(var(--fw) * -0.4);
