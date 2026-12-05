@@ -189,6 +189,15 @@ describe("login", () => {
     });
     expect(user).toMatchObject({ name: "علی", locale: "fa" });
     expect((await browser.ok(API.getSession)).user).toEqual(user);
+    // The marks that turn the text around are taken out of a name. The
+    // joiner of Persian stays.
+    const turned = await browser.ok(API.updateMe, {
+      name: "می\u200Cنا\u202Eexe.gpj",
+    });
+    expect(turned.user.name).toBe("می\u200Cناexe.gpj");
+    expect((await browser.fail(API.updateMe, { name: "\u202E" })).code).toBe(
+      "bad_request",
+    );
     expect((await browser.fail(API.updateMe, { locale: "de" })).code).toBe(
       "bad_request",
     );

@@ -1,4 +1,4 @@
-import type { GameId, Locale } from "@charbarg/protocol";
+import { DIRECTION_MARKS, type GameId, type Locale } from "@charbarg/protocol";
 import type { Mail } from "./mailer.ts";
 
 /** Every mail the site sends, with the facts it needs. */
@@ -175,11 +175,12 @@ function persian(mail: MailContent): Parts {
 
 /**
  * A text that a person chose, made safe for a mail: one line, with no
- * control character. New names cannot hold these: the protocol refuses
+ * control character and no mark that turns the text around. New names cannot hold these: the protocol refuses
  * them. A name from before that rule may, so it is cleaned here too.
  */
 function oneLine(text: string): string {
   return text
+    .replace(DIRECTION_MARKS, "")
     .replace(/[\p{Cc}\u2028\u2029]+/gu, " ")
     .replace(/ {2,}/g, " ")
     .trim();

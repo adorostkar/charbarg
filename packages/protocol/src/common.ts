@@ -14,18 +14,32 @@ export const Email = z.string().trim().toLowerCase().pipe(z.email().max(254));
 export type Email = z.infer<typeof Email>;
 
 /**
+ * The marks that turn the direction of the text around them: the
+ * embeddings and overrides (U+202A to U+202E) and the isolates (U+2066
+ * to U+2069). With them a name can show its letters in another order
+ * than it holds them, or turn the text after it. A name needs none of
+ * them. The joiner of Persian (U+200C) is not one of them.
+ */
+export const DIRECTION_MARKS = /[\u202A-\u202E\u2066-\u2069]/g;
+
+/**
  * A short text of one line that people choose and others read: a name.
  * It holds no line break and no other control character, so it cannot
- * add lines of its own to a mail or a page. Spaces at both ends are cut
- * off first.
+ * add lines of its own to a mail or a page. Direction marks are taken
+ * out, and spaces at both ends are cut off, before the rest is
+ * checked.
  */
 export const oneLine = (max: number) =>
   z
     .string()
-    .trim()
-    .min(1)
-    .max(max)
-    .regex(/^[^\p{Cc}\u2028\u2029]*$/u, "must be one line of plain text");
+    .transform((text) => text.replace(DIRECTION_MARKS, "").trim())
+    .pipe(
+      z
+        .string()
+        .min(1)
+        .max(max)
+        .regex(/^[^\p{Cc}\u2028\u2029]*$/u, "must be one line of plain text"),
+    );
 
 /** The name a person shows to others. */
 export const DisplayName = oneLine(40);

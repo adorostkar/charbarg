@@ -231,7 +231,8 @@ describe("mail texts", () => {
   it("keeps a name and a table name from adding lines of their own to a mail", () => {
     // Names like these cannot be chosen any more. One from before that
     // rule could still be in the database.
-    const evil = "Admin\n\nLog in: evil.example/x\r\n\u2028\tnow\u0000";
+    const evil =
+      "Ad\u202Emin\n\nLog in: \u2066evil.example/x\r\n\u2028\tnow\u0000";
     const one = "Admin Log in: evil.example/x now";
     for (const locale of ["en", "fa"] as const) {
       for (const content of contents) {
@@ -252,6 +253,8 @@ describe("mail texts", () => {
         for (const part of [changed.subject, changed.text, changed.html]) {
           // No control character but the line breaks of the layout.
           expect(part).not.toMatch(/[^\P{Cc}\n]|[\u2028\u2029]/u);
+          // No mark that turns the text around.
+          expect(part).not.toMatch(/[\u202A-\u202E\u2066-\u2069]/);
         }
         // The name is there, as one line.
         expect(changed.text).toContain(one);

@@ -74,6 +74,27 @@ describe("accounts", () => {
     }
   });
 
+  it("takes the marks that turn the text around out of a name", () => {
+    for (const Name of [DisplayName, TableName]) {
+      // A name that reads "Aliexe.gpj" but shows as "Alijpg.exe".
+      expect(Name.parse("Ali\u202Egpj.exe")).toBe("Aligpj.exe");
+      expect(Name.parse("\u2066Sara\u2069")).toBe("Sara");
+      expect(Name.parse(" \u202B Mina \u202C ")).toBe("Mina");
+      for (let code = 0x202a; code <= 0x202e; code++) {
+        expect(Name.parse(`A${String.fromCodePoint(code)}B`)).toBe("AB");
+      }
+      for (let code = 0x2066; code <= 0x2069; code++) {
+        expect(Name.parse(`A${String.fromCodePoint(code)}B`)).toBe("AB");
+      }
+      // The joiner of Persian stays: the name needs it.
+      expect(Name.parse("می\u200Cنا")).toBe("می\u200Cنا");
+      // Nothing is left of a name of marks only.
+      expect(Name.safeParse("\u202E\u2066 \u2069").success).toBe(false);
+      // The length is counted without them.
+      expect(Name.parse("\u202E" + "x".repeat(40))).toBe("x".repeat(40));
+    }
+  });
+
   it("refuses a bad email and a short new password", () => {
     expect(
       LoginRequest.safeParse({ email: "ali", password: "x" }).success,
