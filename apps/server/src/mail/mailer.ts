@@ -140,21 +140,40 @@ export class FallbackMailer implements Mailer {
 }
 
 /**
- * The mailer the settings ask for: Resend first, then SMTP. With neither,
- * the development mailer, which sends nothing.
+ * The mailer the settings ask for: Resend first, then SMTP.
+ *
+ * With neither, no mail can be sent. That is fine on a developer machine
+ * and wrong on the real site, where invites and resets would reach
+ * nobody. So an https site refuses to start without a mailer, unless
+ * `MAIL_DEV=true` says that this is wanted.
  */
 export function createMailer(
-  config: Config["mail"],
+  config: Pick<Config, "mail" | "publicUrl">,
   log: { info(message: string): void; warn(message: string): void },
 ): Mailer {
+  const { mail } = config;
   const mailers: Mailer[] = [];
-  if (config.resendApiKey) {
-    mailers.push(new ResendMailer(config.resendApiKey, config.from));
+  if (mail.resendApiKey) {
+    mailers.push(new ResendMailer(mail.resendApiKey, mail.from));
   }
-  if (config.smtpUrl) mailers.push(new SmtpMailer(config.smtpUrl, config.from));
-  if (mailers.length === 0) {
-    log.warn("No RESEND_API_KEY and no SMTP_URL: mail is not sent.");
-    return new DevMailer(config.devDir, (message) => log.info(message));
+  if (mail.smtpUrl) mailers.push(new SmtpMailer(mail.smtpUrl, mail.from));
+  if (mailers.length > 0) {
+    return new FallbackMailer(mailers, (message) => log.warn(message));
   }
-  return new FallbackMailer(mailers, (message) => log.warn(message));
+  if (config.publicUrl.startsWith("https:") && !mail.dev) {
+    throw new Error(
+      "No mail can be sent: RESEND_API_KEY and SMTP_URL are both not set, " +
+        `and PUBLIC_URL (${config.publicUrl}) is a real https site. ` +
+        "Set one of them. To run with no real mail on purpose, set MAIL_DEV=true.",
+    );
+  }
+  log.warn(
+    "MAIL IS NOT SENT. RESEND_API_KEY and SMTP_URL are both not set, so " +
+      "invites and password resets reach nobody. This is only right for " +
+      "development. " +
+      (mail.devDir
+        ? `Each mail is written to a file in ${mail.devDir}.`
+        : "Set MAIL_DEV_DIR to get each mail as a file."),
+  );
+  return new DevMailer(mail.devDir, (message) => log.warn(message));
 }

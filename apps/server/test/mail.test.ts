@@ -2,7 +2,9 @@ import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { loadConfig } from "../src/config.ts";
 import {
+  createMailer,
   DevMailer,
   FallbackMailer,
   type Mail,
@@ -119,6 +121,45 @@ describe("fallback", () => {
     await expect(
       new FallbackMailer([broken, broken]).send(mail),
     ).rejects.toThrow();
+  });
+});
+
+describe("choice of mailer", () => {
+  const choose = (env: Record<string, string | undefined>) => {
+    const warnings: string[] = [];
+    const mailer = createMailer(loadConfig(env), {
+      info: () => {},
+      warn: (message) => warnings.push(message),
+    });
+    return { mailer, warnings };
+  };
+
+  it("uses Resend and SMTP when they are set, with no warning", () => {
+    const { mailer, warnings } = choose({
+      PUBLIC_URL: "https://cards.example.com",
+      RESEND_API_KEY: "re_key",
+      SMTP_URL: "smtp://127.0.0.1:2525",
+    });
+    expect(mailer).toBeInstanceOf(FallbackMailer);
+    expect(warnings).toEqual([]);
+  });
+
+  it("refuses to start an https site that can send no mail", () => {
+    expect(() => choose({ PUBLIC_URL: "https://cards.example.com" })).toThrow(
+      /RESEND_API_KEY.*SMTP_URL.*MAIL_DEV=true/,
+    );
+  });
+
+  it("warns loudly when no mail is sent on purpose or in development", () => {
+    for (const env of [
+      { PUBLIC_URL: "https://cards.example.com", MAIL_DEV: "true" },
+      { PUBLIC_URL: "http://localhost:3000" },
+    ]) {
+      const { mailer, warnings } = choose(env);
+      expect(mailer).toBeInstanceOf(DevMailer);
+      expect(warnings).toHaveLength(1);
+      expect(warnings[0]).toContain("MAIL IS NOT SENT");
+    }
   });
 });
 

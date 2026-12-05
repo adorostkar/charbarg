@@ -26,9 +26,12 @@ export interface Config {
     /** `smtp://user:password@host:587` or `smtps://...`. */
     smtpUrl: string | null;
     /**
-     * With no Resend key and no SMTP address, no mail is sent. Each mail is
-     * kept in memory and, if this is set, written to this folder.
+     * With no Resend key and no SMTP address, no mail is sent. That is
+     * meant for development. On an https site the server then refuses to
+     * start, unless this says that it is wanted.
      */
+    dev: boolean;
+    /** Without real mail: also write each mail to a file in this folder. */
     devDir: string | null;
   };
   /** How long a login lasts. */
@@ -58,6 +61,7 @@ const Env = z.object({
   MAIL_FROM: z.string().default("Charbarg <charbarg@localhost>"),
   RESEND_API_KEY: z.string().optional(),
   SMTP_URL: z.string().optional(),
+  MAIL_DEV: z.enum(["true", "false"]).default("false"),
   MAIL_DEV_DIR: z.string().optional(),
   SESSION_DAYS: number(30, 1),
   INVITE_DAYS: number(7, 1),
@@ -98,6 +102,7 @@ export function loadConfig(
       from: e.MAIL_FROM,
       resendApiKey: e.RESEND_API_KEY ?? null,
       smtpUrl: e.SMTP_URL ?? null,
+      dev: e.MAIL_DEV === "true",
       devDir: e.MAIL_DEV_DIR ?? null,
     },
     sessionDays: e.SESSION_DAYS,

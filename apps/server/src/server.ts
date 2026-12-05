@@ -50,7 +50,7 @@ export async function createServer(options: ServerOptions): Promise<Server> {
   const ctx: Context = createContext({
     config,
     db,
-    mailer: options.mailer ?? createMailer(config.mail, log),
+    mailer: options.mailer ?? createMailer(config, log),
     now,
     log,
   });

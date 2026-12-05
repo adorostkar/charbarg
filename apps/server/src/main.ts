@@ -3,10 +3,19 @@ import { openDatabase } from "./db/database.ts";
 import { migrate } from "./db/migrations.ts";
 import { createServer } from "./server.ts";
 
-const config = loadConfig();
-const db = openDatabase(config.databaseUrl);
-await migrate(db);
-const { app } = await createServer({ config, db });
+async function build() {
+  const config = loadConfig();
+  const db = openDatabase(config.databaseUrl);
+  await migrate(db);
+  const { app } = await createServer({ config, db });
+  return { config, db, app };
+}
+
+// A wrong setting must stop the start with a clear line, not a stack.
+const { config, db, app } = await build().catch((error: unknown) => {
+  console.error(`Charbarg cannot start. ${(error as Error).message}`);
+  process.exit(1);
+});
 
 const admin = await db
   .selectFrom("users")

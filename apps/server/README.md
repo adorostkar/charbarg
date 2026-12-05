@@ -58,9 +58,14 @@ the old database, so you can go back.
 ## Mail in development
 
 With no `RESEND_API_KEY` and no `SMTP_URL`, the server sends no mail.
-It writes one line to the log for each mail. Set `MAIL_DEV_DIR=data/mail`
-and it also writes each mail to a file in that folder, so you can open
-the link in it.
+It says so in the log at start, and writes one line for each mail. Set
+`MAIL_DEV_DIR=data/mail` and it also writes each mail to a file in that
+folder, so you can open the link in it.
+
+On the real site this would be a silent fault: invites and resets would
+reach nobody. So when `PUBLIC_URL` starts with `https`, the server does
+not start without a mailer. Set `MAIL_DEV=true` if you really want an
+https site with no mail.
 
 ## Tests
 
