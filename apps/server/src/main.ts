@@ -1,3 +1,4 @@
+import { adminHint } from "./admin-hint.ts";
 import { loadConfig } from "./config.ts";
 import { openDatabase } from "./db/database.ts";
 import { migrate } from "./db/migrations.ts";
@@ -22,11 +23,7 @@ const admin = await db
   .select("id")
   .where("role", "=", "admin")
   .executeTakeFirst();
-if (!admin) {
-  app.log.warn(
-    "There is no admin account yet. Make one with: npm run cli -w @charbarg/server -- create-admin",
-  );
-}
+if (!admin) app.log.warn(adminHint());
 
 let closing = false;
 async function shutDown(): Promise<void> {

@@ -1,6 +1,8 @@
+import { readFileSync } from "node:fs";
 import { API } from "@charbarg/protocol";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { hashPassword, verifyPassword } from "../src/accounts/passwords.ts";
+import { adminHint } from "../src/admin-hint.ts";
 import { runCli } from "../src/cli.ts";
 import { loadConfig } from "../src/config.ts";
 import { createContext } from "../src/context.ts";
@@ -399,5 +401,32 @@ describe("a test server with the rate limits off", () => {
     // A server with the limits on says nothing.
     createContext({ ...parts, config: loadConfig({}) });
     expect(said).toHaveLength(1);
+  });
+});
+
+describe("the hint of a server with no admin account", () => {
+  const read = (path: string) =>
+    readFileSync(new URL(path, import.meta.url), "utf8");
+  const ARGS = 'create-admin --email you@example.com --name "Your name"';
+
+  it("gives the command of the README when the server was started through npm", () => {
+    const command = `npm run cli -w @charbarg/server -- ${ARGS}`;
+    const hint = adminHint({ npm_lifecycle_event: "start" });
+    expect(hint).toBe(
+      `There is no admin account yet. Make one with: ${command}`,
+    );
+    // The same command as in the README of the server.
+    expect(read("../README.md")).toContain(command);
+  });
+
+  it("gives the command of the deploy guide when it was started straight with node", () => {
+    const command = `docker compose exec app node src/cli.ts ${ARGS}`;
+    const hint = adminHint({});
+    expect(hint).toContain(`Make one with: ${command}`);
+    expect(hint).toContain(`(without Docker: node src/cli.ts ${ARGS})`);
+    // In a container there is no npm script to call.
+    expect(hint).not.toContain("npm run");
+    // The same command as in the deploy guide.
+    expect(read("../../../docs/deploy.md")).toContain(command);
   });
 });
