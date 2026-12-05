@@ -1,0 +1,24 @@
+# Nothing goes into the image but what is listed here. So a secret in a
+# file such as .env can never get in.
+*
+
+!package.json
+!package-lock.json
+!tsconfig.base.json
+
+!packages
+!apps
+
+**/node_modules
+**/dist
+**/coverage
+**/test
+**/test-results
+**/playwright-report
+**/data
+**/.env*
+**/*.log
+**/.DS_Store
+apps/web/e2e
+apps/web/shots
+apps/web/.e2e-data
