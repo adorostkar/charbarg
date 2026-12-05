@@ -16,11 +16,13 @@ import { recordRoutes } from "./http/record-routes.ts";
 import { siteRoutes } from "./http/site-routes.ts";
 import { socketRoutes } from "./http/socket-routes.ts";
 import { tableRoutes } from "./http/table-routes.ts";
+import { voiceRoutes } from "./http/voice-routes.ts";
 import { webRoutes } from "./http/web-routes.ts";
 import { createMailer, type Mailer } from "./mail/mailer.ts";
 import { Records } from "./records/record.ts";
 import { Lobby } from "./tables/lobby.ts";
 import { defaultGames, type GameRegistry } from "./tables/registry.ts";
+import { Voice } from "./voice/voice.ts";
 
 export interface ServerOptions {
   config: Config;
@@ -127,8 +129,11 @@ export async function createServer(options: ServerOptions): Promise<Server> {
   authRoutes(app, ctx);
   const games = options.games ?? defaultGames();
   const lobby = new Lobby(ctx, games);
+  const voice = new Voice(ctx, lobby);
+  app.addHook("onClose", async () => voice.stop());
   // The tables that were open when the server stopped are open again.
   await lobby.load();
+  await voice.start();
   // No clock of a table may run on after the server has stopped.
   app.addHook("onClose", async () => lobby.shutdown());
 
@@ -136,6 +141,7 @@ export async function createServer(options: ServerOptions): Promise<Server> {
   tableRoutes(app, ctx, lobby);
   inviteRoutes(app, ctx, lobby);
   socketRoutes(app, ctx, lobby);
+  voiceRoutes(app, ctx, lobby, voice);
   recordRoutes(app, ctx, new Records(ctx));
   webRoutes(app, config.webDir);
 

@@ -5,4 +5,5 @@ export * from "./games.ts";
 export * from "./timing.ts";
 export * from "./records.ts";
 export * from "./tables.ts";
+export * from "./voice.ts";
 export * from "./ws.ts";

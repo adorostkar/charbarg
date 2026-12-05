@@ -48,6 +48,10 @@ All settings come from the environment. For development, put them in
 | `ACT_TOGETHER_SECONDS` | `30`                            | How long seats have that must act at the same time, at a table with no turn timer.                                                                                                                                                                     |
 | `RATE_LIMITS`          | `on`                            | `off` lifts the limits on tries of logins, links and mails. For a test server only: the server refuses to start with it on an https `PUBLIC_URL`, and says in its log that the limits are off.                                                         |
 | `WEB_DIR`              |                                 | The folder with the built web app (`apps/web/dist` after `npm run build -w @charbarg/web`). With it, the server also sends the pages of the site, on the same address as the calls. Without it, it sends no pages: in development they come from Vite. |
+| `VOICE_API_URL`        |                                 | Where the server reaches the voice service, such as `http://voice:7880`. With it, voice is on. Without it, the site runs without voice. See "Voice at the table".                                                                                      |
+| `VOICE_SECRET`         |                                 | The secret that the server and the voice service share. At least 32 characters. Needed when voice is on.                                                                                                                                               |
+| `VOICE_KEY`            | `charbarg`                      | The name of that secret in the settings of the voice service.                                                                                                                                                                                          |
+| `VOICE_URL`            | `PUBLIC_URL` as `ws` or `wss`   | Where a browser reaches the voice service. The default fits a site behind nginx. For development: `ws://127.0.0.1:7880`.                                                                                                                               |
 
 ## Move from SQLite to PostgreSQL
 
@@ -283,6 +287,60 @@ the table).
   closes. A person who leaves in a hand gets the row when that hand is
   over. When the server stops, nothing is written: the people still sit
   there, with their chips, when it starts again.
+
+## Voice at the table
+
+The sound does not go through this server. It goes through a voice
+service that runs beside it: [LiveKit](https://livekit.io), an open
+media server. This server only decides who is in the voice of a table
+and who may talk. The code is in `src/voice/`.
+
+- The rule (`voiceRight`): a person who sits at the table talks and
+  listens. A person who has the table open and does not sit there only
+  listens. Nobody else is in the voice of the table. A guest is a person
+  like any other.
+- A page asks for a way in (`POST /api/tables/:tableId/voice`). It gets
+  the address of the voice service and a token that works for one
+  minute. The token only lets the person come into the room of this
+  table and listen. It never holds the right to talk.
+- The right to talk is given by this server, in the room, to a person
+  who is in it and has a seat. The voice service tells this server when
+  someone comes into a room (`POST /api/voice/events`, signed with the
+  shared secret). Then, and after every change of the table, the server
+  compares the people in the room with the table: it gives or takes the
+  right to talk, and it puts out a person who has no place there. So a
+  page that was changed by hand gains nothing, and neither does a token
+  from before a person left the seat.
+- When the right to talk is taken away, the voice service stops the
+  sound of that person at once. When the table closes, the room is
+  closed and everyone in it is put out.
+- A call to the voice service that fails is tried again a few times.
+  At the start, the server looks at the rooms that are left from before
+  and sets them right.
+- With no `VOICE_API_URL` the site runs without voice. A table keeps
+  its voice setting, and the call answers `unavailable`, with the
+  reason `off`. If the voice service does not answer, the reason is
+  `down`. The rest of the site does not need the voice service.
+- No package was added for this. A token is a few lines with
+  `node:crypto` (`src/voice/jwt.ts`), and the calls to the voice service
+  are plain `fetch` (`src/voice/livekit.ts`).
+
+To try it on a developer machine, start LiveKit in Docker and point the
+server to it. The server must listen where the container can reach it
+for the events (`host.docker.internal` is the machine, seen from a
+container):
+
+```sh
+docker run --rm -p 7880:7880 -p 7881:7881 -p 7882:7882/udp \
+  --add-host host.docker.internal:host-gateway \
+  -e LIVEKIT_CONFIG='{port: 7880, rtc: {tcp_port: 7881, udp_port: 7882, node_ip: 127.0.0.1}, room: {auto_create: false}, keys: {charbarg: a-secret-of-32-characters-or-more}, webhook: {api_key: charbarg, urls: ["http://host.docker.internal:3000/api/voice/events"]}}' \
+  livekit/livekit-server:v1.13.11
+```
+
+```sh
+HOST=0.0.0.0 VOICE_API_URL=http://127.0.0.1:7880 VOICE_URL=ws://127.0.0.1:7880 \
+  VOICE_SECRET=a-secret-of-32-characters-or-more npm run dev -w @charbarg/server
+```
 
 ## A player who is not there
 

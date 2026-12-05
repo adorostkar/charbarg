@@ -73,6 +73,20 @@ export interface Config {
    * also sends the pages of the site. See `http/web-routes.ts`.
    */
   webDir: string | null;
+  /** Voice at the tables. `null`: this site runs without voice. */
+  voice: VoiceConfig | null;
+}
+
+/** How the server and the browsers reach the voice service (LiveKit). */
+export interface VoiceConfig {
+  /** Where the server reaches it, such as `http://voice:7880`. */
+  apiUrl: string;
+  /** Where a browser reaches it: `wss://cards.example.com`. */
+  url: string;
+  /** The name of the key that the server and the service share. */
+  key: string;
+  /** The secret of that key. It signs everything between the two. */
+  secret: string;
 }
 
 const number = (fallback: number, min: number) =>
@@ -105,7 +119,38 @@ const Env = z.object({
   ACT_TOGETHER_SECONDS: seconds(TIMING.actTogetherSeconds),
   RATE_LIMITS: z.enum(["on", "off"]).default("on"),
   WEB_DIR: z.string().optional(),
+  VOICE_API_URL: z.url({ protocol: /^https?$/ }).optional(),
+  VOICE_URL: z.url({ protocol: /^wss?$/ }).optional(),
+  VOICE_KEY: z.string().min(1).default("charbarg"),
+  VOICE_SECRET: z.string().optional(),
 });
+
+/** The voice service wants a secret of at least this many characters. */
+const VOICE_SECRET_MIN_LENGTH = 32;
+
+function voiceConfig(e: z.infer<typeof Env>): VoiceConfig | null {
+  // The address of the voice service is the switch. Without it the
+  // site runs without voice, whatever else is set.
+  if (e.VOICE_API_URL === undefined) return null;
+  if ((e.VOICE_SECRET ?? "").length < VOICE_SECRET_MIN_LENGTH) {
+    throw new Error(
+      "Bad settings:\nVoice is on (VOICE_API_URL is set), so VOICE_SECRET " +
+        `must be set, with at least ${VOICE_SECRET_MIN_LENGTH} characters. ` +
+        "Make one with: openssl rand -hex 32",
+    );
+  }
+  return {
+    apiUrl: e.VOICE_API_URL.replace(/\/+$/, ""),
+    // The default is the address of the site: nginx passes the voice
+    // connection on to the voice service.
+    url: (e.VOICE_URL ?? e.PUBLIC_URL.replace(/^http/, "ws")).replace(
+      /\/+$/,
+      "",
+    ),
+    key: e.VOICE_KEY,
+    secret: e.VOICE_SECRET!,
+  };
+}
 
 function parseTrustProxy(value: string): boolean | number | string {
   if (value === "true") return true;
@@ -159,5 +204,6 @@ export function loadConfig(
     actTogetherSeconds: e.ACT_TOGETHER_SECONDS,
     rateLimits: e.RATE_LIMITS === "on",
     webDir: e.WEB_DIR ?? null,
+    voice: voiceConfig(e),
   };
 }

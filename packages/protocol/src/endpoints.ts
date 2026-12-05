@@ -37,6 +37,7 @@ import {
   TableResponse,
   TablesResponse,
 } from "./tables.ts";
+import { VoiceResponse } from "./voice.ts";
 
 /** One HTTP call: where it is, what it takes and what it gives back. */
 export interface Endpoint<
@@ -270,6 +271,17 @@ export const API = {
     path: "/api/tables/:tableId/invites",
     request: TableInviteRequest,
     response: Empty,
+  }),
+  /**
+   * Come into the voice of a table. Only for a table with voice, and
+   * only for a person who sits at it or has it open. Ask again for
+   * every new connection to the voice service.
+   */
+  joinVoice: endpoint({
+    method: "POST",
+    path: "/api/tables/:tableId/voice",
+    request: null,
+    response: VoiceResponse,
   }),
 
   // ---- Who owes whom. No real money moves: these are records.
