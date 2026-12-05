@@ -1,5 +1,6 @@
 import { Fragment, type ReactNode } from "react";
 import { useI18n } from "../../../i18n/I18n.tsx";
+import { Num } from "../../../ui/Num.tsx";
 
 /**
  * A layer over the cloth with a result: of a hand, of the match, or of a
@@ -50,7 +51,9 @@ export function ResultNumbers(props: { sides: readonly ResultSide[] }) {
           {index > 0 && <em>–</em>}
           <span>
             <i>{side.label}</i>
-            <b>{num(side.points)}</b>
+            <b>
+              <Num value={side.points} />
+            </b>
           </span>
         </Fragment>
       ))}

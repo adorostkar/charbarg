@@ -2,6 +2,7 @@ import type { Suit } from "@charbarg/engine";
 import { useI18n } from "../i18n/I18n.tsx";
 import { cx } from "./cx.ts";
 import { isRedSuit, SuitIcon } from "./Icon.tsx";
+import { Num } from "./Num.tsx";
 
 /** A pair of numbers: first "We", then "They". */
 export type Pair = readonly [we: number, they: number];
@@ -61,9 +62,13 @@ export function MatchPoints(props: { points: Pair }) {
   const label = `${t("points")}: ${t("we")} ${num(we)}${t("sep")}${t("they")} ${num(they)}`;
   return (
     <span className="match-points" role="img" aria-label={label}>
-      <b>{num(we)}</b>
+      <b>
+        <Num value={we} />
+      </b>
       <i>–</i>
-      <b>{num(they)}</b>
+      <b>
+        <Num value={they} />
+      </b>
     </span>
   );
 }

@@ -32,9 +32,17 @@ export function dirOf(lang: Lang): Dir {
 
 const PERSIAN_DIGITS = "۰۱۲۳۴۵۶۷۸۹";
 
-/** Persian text uses Persian digits. English text keeps the digits. */
+/**
+ * Persian text uses Persian digits. English text keeps the digits.
+ * A number below zero gets the true minus sign, not a hyphen. To show it
+ * on a page, use the `Num` component: it keeps the sign in front of the
+ * digits in Persian too.
+ */
 export function digits(lang: Lang, value: number | string): string {
-  const text = String(value);
+  const text =
+    typeof value === "number" && value < 0
+      ? `−${Math.abs(value)}`
+      : String(value);
   if (lang !== "fa") return text;
   return text.replace(/\d/g, (d) => PERSIAN_DIGITS.charAt(Number(d)));
 }

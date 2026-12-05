@@ -1,6 +1,8 @@
+import { Fragment } from "react";
 import { Link } from "react-router";
 import { useI18n } from "../../../i18n/I18n.tsx";
 import { Button, buttonClass, LinkButton } from "../../../ui/Button.tsx";
+import { Num } from "../../../ui/Num.tsx";
 import type { Debt } from "../../lobby/lobby.ts";
 import { ResultLayer } from "./Result.tsx";
 import { DebtLines, Slip } from "./Slip.tsx";
@@ -32,7 +34,7 @@ export function LeftEnd(props: {
   onStay: () => void;
   onSeeAccounts: () => void;
 }) {
-  const { t, num, money } = useI18n();
+  const { t, money } = useI18n();
   const { debts } = props;
   // The score stays in one piece and in this order in both languages.
   const [before, after] = t("l_endText", "\u0000").split("\u0000");
@@ -45,7 +47,12 @@ export function LeftEnd(props: {
       <p>
         {before}
         <span className="result__score">
-          {props.points.map((points) => num(points)).join(" – ")}
+          {props.points.map((points, index) => (
+            <Fragment key={index}>
+              {index > 0 && " – "}
+              <Num value={points} />
+            </Fragment>
+          ))}
         </span>
         {after}
       </p>

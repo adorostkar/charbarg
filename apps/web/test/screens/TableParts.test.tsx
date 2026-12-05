@@ -7,8 +7,10 @@ import { sampleTableWaiting } from "../../src/sample/table.tsx";
 import { BeforeGameCloth } from "../../src/screens/table/moments/BeforeGame.tsx";
 import { LeftEnd } from "../../src/screens/table/moments/LeftEnd.tsx";
 import { MatchEnd } from "../../src/screens/table/moments/MatchEnd.tsx";
+import { ResultNumbers } from "../../src/screens/table/moments/Result.tsx";
 import { MySeat, Seat } from "../../src/screens/table/Seat.tsx";
 import { personFace, seatFace } from "../../src/screens/table/seats.ts";
+import { MatchPoints } from "../../src/ui/Score.tsx";
 
 /*
  * The parts of the table that every game shares, used as another game
@@ -124,6 +126,62 @@ describe("a seat, for another game", () => {
       ),
     );
     expect(screen.getByTestId("card").textContent).toBe("4♣");
+  });
+});
+
+describe("a number below zero in a result", () => {
+  const sides = [
+    { label: "ما", points: -40 },
+    { label: "حریف", points: 165 },
+  ];
+  const fa = (ui: React.ReactNode) => (
+    <I18nProvider currency={euro} lang="fa">
+      {ui}
+    </I18nProvider>
+  );
+
+  test("in Persian the true minus sign stays in front of the digits", () => {
+    render(fa(<ResultNumbers sides={sides} />));
+    const number = screen.getByText("−۴۰");
+    expect(number.tagName).toBe("BDI");
+    expect(number.getAttribute("dir")).toBe("ltr");
+    // A number of zero or more needs no direction of its own.
+    expect(screen.getByText("۱۶۵").tagName).toBe("B");
+    expect(screen.getByRole("img", { name: "ما −۴۰، حریف ۱۶۵" })).toBeTruthy();
+  });
+
+  test("in English it is the true minus sign too, not a hyphen", () => {
+    render(within(<ResultNumbers sides={sides} />));
+    expect(screen.getByText("−40")).toBeTruthy();
+  });
+
+  test("the score of a match that ended early keeps the sign in front", () => {
+    render(
+      fa(
+        <MemoryRouter>
+          <LeftEnd
+            leftBy="مینا"
+            points={[-40, 165]}
+            stake={0}
+            debts={null}
+            spared={null}
+            meId="ali"
+            lobby
+            onStay={() => {}}
+            onSeeAccounts={() => {}}
+          />
+        </MemoryRouter>,
+      ),
+    );
+    expect(screen.getByText("−۴۰").tagName).toBe("BDI");
+  });
+
+  test("the match points above the cloth keep the sign in front", () => {
+    render(fa(<MatchPoints points={[-40, 165]} />));
+    expect(screen.getByText("−۴۰").tagName).toBe("BDI");
+    expect(
+      screen.getByRole("img", { name: "امتیاز: ما −۴۰، حریف ۱۶۵" }),
+    ).toBeTruthy();
   });
 });
 

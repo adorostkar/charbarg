@@ -20,6 +20,12 @@ describe("numbers", () => {
     expect(digits("en", 2045)).toBe("2045");
   });
 
+  test("a number below zero has the true minus sign in front, not a hyphen", () => {
+    expect(digits("en", -40)).toBe("−40");
+    expect(digits("fa", -40)).toBe("−۴۰");
+    expect(fill("fa", "امتیاز {0}", [-5])).toBe("امتیاز −۵");
+  });
+
   test("a percentage is whole, and has no sign in Persian", () => {
     expect(percent("en", 27, 46)).toBe("59%");
     expect(percent("fa", 27, 46)).toBe("۵۹");
