@@ -176,9 +176,11 @@ describe("a number below zero in a result", () => {
     expect(screen.getByText("−۴۰").tagName).toBe("BDI");
   });
 
-  test("the match points above the cloth keep the sign in front", () => {
+  test("the match points above the cloth keep the sign in front, and mark it", () => {
     render(fa(<MatchPoints points={[-40, 165]} />));
     expect(screen.getByText("−۴۰").tagName).toBe("BDI");
+    expect(screen.getByText("−۴۰").parentElement?.className).toBe("is-neg");
+    expect(screen.getByText("۱۶۵").className).toBe("");
     expect(
       screen.getByRole("img", { name: "امتیاز: ما −۴۰، حریف ۱۶۵" }),
     ).toBeTruthy();

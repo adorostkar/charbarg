@@ -53,7 +53,8 @@ function useTricksLabel(): (team: string, tricks: number) => string {
 }
 
 /**
- * The match points: only the two numbers, such as "4 – 5".
+ * The match points: only the two numbers, such as "4 – 5". A number
+ * below zero is red, but not on the layer with a result.
  * The word "Points" is not shown. Screen readers get it from the label.
  */
 export function MatchPoints(props: { points: Pair }) {
@@ -62,11 +63,11 @@ export function MatchPoints(props: { points: Pair }) {
   const label = `${t("points")}: ${t("we")} ${num(we)}${t("sep")}${t("they")} ${num(they)}`;
   return (
     <span className="match-points" role="img" aria-label={label}>
-      <b>
+      <b className={we < 0 ? "is-neg" : undefined}>
         <Num value={we} />
       </b>
       <i>–</i>
-      <b>
+      <b className={they < 0 ? "is-neg" : undefined}>
         <Num value={they} />
       </b>
     </span>

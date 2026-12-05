@@ -64,6 +64,13 @@ html[dir="rtl"] .score-sheet__team--end .tally {
   font-weight: 400;
   color: var(--ink-2);
 }
+/* A score below zero is red where there is room for colour. */
+.match-points .is-neg {
+  color: var(--lak);
+}
+.result .match-points .is-neg {
+  color: inherit;
+}
 
 /* Score sheet */
 .score-sheet__title {
