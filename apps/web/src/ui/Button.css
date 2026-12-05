@@ -63,6 +63,11 @@
   white-space: nowrap;
   text-decoration: none;
 }
+/* A button that cannot be used now is dimmed. */
+.btn[aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: default;
+}
 .btn--dark {
   --fill: var(--lajvard);
   --edge: var(--lajvard);

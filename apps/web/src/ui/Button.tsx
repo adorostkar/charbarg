@@ -22,10 +22,30 @@ export function buttonClass(kind: ButtonKind = "light", extra?: string) {
 
 type NativeButton = ButtonHTMLAttributes<HTMLButtonElement>;
 
-export function Button(props: NativeButton & { kind?: ButtonKind }) {
-  const { kind, className, type = "button", ...rest } = props;
+export function Button(
+  props: NativeButton & {
+    kind?: ButtonKind;
+    /**
+     * The button cannot be used now: a form waits for the server, or
+     * something is still missing. It is dimmed and a click does nothing.
+     * It can still take the focus, so keyboard users do not lose their place.
+     */
+    busy?: boolean;
+  },
+) {
+  const { kind, busy, className, type = "button", onClick, ...rest } = props;
   return (
-    <button type={type} className={buttonClass(kind, className)} {...rest} />
+    <button
+      type={type}
+      className={buttonClass(kind, className)}
+      aria-disabled={busy || undefined}
+      onClick={(event) => {
+        // This also stops a submit button from sending its form.
+        if (busy) event.preventDefault();
+        else onClick?.(event);
+      }}
+      {...rest}
+    />
   );
 }
 

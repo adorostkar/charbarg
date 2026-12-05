@@ -87,6 +87,15 @@ export function Buttons() {
         <Specimen name="Button quiet">
           <Button kind="quiet">{t("chat")}</Button>
         </Specimen>
+        <Specimen name="Button busy (dimmed: a form waits, or something is missing)">
+          <Button kind="main" busy>
+            {t("nt_go")}
+          </Button>
+          <Button kind="dark" busy>
+            {t("send")}
+          </Button>
+          <Button busy>{t("cancel")}</Button>
+        </Specimen>
         <Specimen name="LinkButton">
           <LinkButton>{t("seeAll")}</LinkButton>
         </Specimen>
