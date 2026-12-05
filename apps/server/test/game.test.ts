@@ -1,6 +1,7 @@
 import { API, type CreateTableRequest } from "@charbarg/protocol";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { UserRow } from "../src/db/schema.ts";
+import type { Connection } from "../src/tables/connection.ts";
 import type { Table } from "../src/tables/table.ts";
 import type { TokenView } from "./helpers/fake-game.ts";
 import { testGames } from "./helpers/games.ts";
@@ -494,6 +495,97 @@ describe("a game at a table", () => {
         status: "finished",
         seq: 6,
       });
+    });
+
+    it("says in the step when the server played because a turn timer ran out", async () => {
+      // Long enough that a person who plays at once is never late, also
+      // on a busy machine.
+      const table = await quickTable(0.6);
+      // A page of a watcher, with no socket: it gets what a socket gets.
+      const mina = (await server.member("Mina")).user;
+      const [watcher] = await server.db
+        .selectFrom("users")
+        .selectAll()
+        .where("id", "=", mina.id)
+        .execute();
+      const steps: { seq: number; seat: number; timedOut: number[] }[] = [];
+      const pictures: number[][] = [];
+      const page = (): Connection => ({
+        user: watcher!,
+        send(message) {
+          if (message.type !== "game") return;
+          const [event] = message.events as { seat: number }[];
+          if (event === undefined) pictures.push(message.timedOut);
+          else if (message.seq > 0) {
+            steps.push({
+              seq: message.seq,
+              seat: event.seat,
+              timedOut: message.timedOut,
+            });
+          }
+        },
+        close() {},
+      });
+      await table.connect(page());
+      await table.start(users.Ali!);
+
+      // Ali plays himself, at once. Sara lets her time run out. Omid
+      // plays himself. Then all three let the time run out.
+      await play(table, "Ali");
+      await vi.waitFor(() => expect(steps).toHaveLength(2), { timeout: 3000 });
+      await play(table, "Omid");
+      await vi.waitFor(() => expect(table.game).toBeNull(), { timeout: 5000 });
+      expect(steps).toEqual([
+        { seq: 1, seat: 0, timedOut: [] },
+        { seq: 2, seat: 1, timedOut: [1] },
+        { seq: 3, seat: 2, timedOut: [] },
+        { seq: 4, seat: 0, timedOut: [0] },
+        { seq: 5, seat: 1, timedOut: [1] },
+        { seq: 6, seat: 2, timedOut: [2] },
+      ]);
+      // The start of the game is no step of a clock.
+      expect(pictures).toEqual([[]]);
+    });
+
+    it("does not call the move of a bot, or of the server for a player who left, a timeout", async () => {
+      const table = await server.lobby.create(users.Ali!, {
+        ...base,
+        botsAllowed: true,
+        turnSeconds: 0.3,
+      });
+      await table.sit(users.Sara!, undefined);
+      const got: { seat: number; timedOut: number[]; left: boolean[] }[] = [];
+      const [me] = await server.db
+        .selectFrom("users")
+        .selectAll()
+        .where("id", "=", users.Ali!.id)
+        .execute();
+      await table.connect({
+        user: me!,
+        send(message) {
+          if (message.type !== "game" || message.seq === 0) return;
+          const [event] = message.events as { seat: number }[];
+          if (event === undefined) return;
+          got.push({
+            seat: event.seat,
+            timedOut: message.timedOut,
+            left: message.players.map((player) => player!.left),
+          });
+        },
+        close() {},
+      });
+      // Ali, Sara and a bot. Sara leaves at once: a bot stands in.
+      await table.start(users.Ali!);
+      await table.leave(users.Sara!.id);
+      await vi.waitFor(() => expect(got).toHaveLength(3), { timeout: 3000 });
+      expect(got).toEqual([
+        // Ali did nothing: his time ran out.
+        { seat: 0, timedOut: [0], left: [false, true, false] },
+        // The bot that stands in for Sara, and the bot of the table: a
+        // bot plays. Nobody ran out of time.
+        { seat: 1, timedOut: [], left: [false, true, false] },
+        { seat: 2, timedOut: [], left: [false, true, false] },
+      ]);
     });
 
     it("stops the clock of a person who plays in time", async () => {

@@ -227,6 +227,7 @@ describe("table socket", () => {
         null,
         { user: { id: "u2", name: "Sara" }, left: true },
       ],
+      timedOut: [],
       view: { viewer: 0, legalActions: [] },
       events: [],
       turn: [{ seat: 0, deadline: null }],

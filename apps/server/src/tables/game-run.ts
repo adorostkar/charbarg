@@ -27,6 +27,11 @@ export interface GamePlayer {
 export interface GameStep {
   /** The public events of the step. */
   events: unknown[];
+  /**
+   * The game seats that the server acted for in this step because the
+   * time of their person ran out.
+   */
+  timedOut: number[];
 }
 
 /** What a game in play needs from its table. */
@@ -161,8 +166,12 @@ export class GameRun {
     await this.#apply(seat, action);
   }
 
-  /** Apply one action for a seat. The engine checks it fully. */
-  async #apply(seat: number, action: unknown): Promise<void> {
+  /**
+   * Apply one action for a seat. The engine checks it fully. `timedOut`
+   * says that the server chose the action because the time of the person
+   * on that seat ran out.
+   */
+  async #apply(seat: number, action: unknown, timedOut = false): Promise<void> {
     let step;
     try {
       step = this.entry.game.apply(this.state, seat, action);
@@ -180,7 +189,10 @@ export class GameRun {
     // If the seat must act again, that is a new turn.
     this.#turnSince.delete(seat);
     await this.advance(this.entry.pauseAfter?.(step.events) ?? 0, () =>
-      this.#host.announce(this, { events: step.events }),
+      this.#host.announce(this, {
+        events: step.events,
+        timedOut: timedOut ? [seat] : [],
+      }),
     );
   }
 
@@ -269,7 +281,11 @@ export class GameRun {
   /** Play for a seat: a bot's choice, or the default action. */
   async #playFor(seat: number): Promise<void> {
     const { game, bot } = this.entry;
-    const useBot = this.players[seat]?.control === "bot" && bot !== undefined;
+    const control = this.players[seat]?.control;
+    const useBot = control === "bot" && bot !== undefined;
+    // Only a person can run out of time. A seat whose player left, and a
+    // bot of a game that has no bot of its own, just get the default.
+    const timedOut = control === "person";
     if (useBot) {
       try {
         await this.#apply(seat, bot(game.view(this.state, seat), this.#botRng));
@@ -281,7 +297,7 @@ export class GameRun {
         );
       }
     }
-    await this.#apply(seat, game.defaultAction(this.state, seat));
+    await this.#apply(seat, game.defaultAction(this.state, seat), timedOut);
   }
 
   /** Change who plays a seat, and start its clock anew. */

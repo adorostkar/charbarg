@@ -340,6 +340,7 @@ function messageOf(
     ),
     view: poker.view(hand.state, hand.players[ME] === null ? "spectator" : ME),
     events: hand.events,
+    timedOut: [],
     turn: poker.seatsToAct(hand.state).map((seat) => ({
       seat,
       deadline: turnSeconds === null ? null : hand.now + turnSeconds * 1000,

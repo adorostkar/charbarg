@@ -59,6 +59,7 @@ function hand(
     seq,
     seatMap: stacks.map((_, index) => index),
     players: [],
+    timedOut: [],
     view: poker.view(state, viewer),
     events,
     turn: poker.seatsToAct(state).map((seat) => ({ seat, deadline: null })),

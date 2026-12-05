@@ -96,6 +96,17 @@ export const GameMessage = z.object({
   view: z.unknown(),
   /** The public events of this step. Empty in the picture after connect. */
   events: z.array(z.unknown()),
+  /**
+   * The game seats that the server acted for in this step because the
+   * time of their person ran out: the turn timer of the table, or the
+   * limit for seats that act at the same time. What the server did for
+   * them is in `events`. Empty in every other step, and in the picture
+   * after connect.
+   *
+   * A step that the server plays for a seat whose player has left is
+   * not in here: see `left` in `players`. A step of a bot is not either.
+   */
+  timedOut: z.array(z.int().nonnegative()),
   /** The seats that must act now. */
   turn: z.array(
     z.object({

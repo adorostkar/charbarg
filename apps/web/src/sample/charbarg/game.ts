@@ -245,6 +245,7 @@ export function sampleMessage(
     // The game seats are the table seats, in the same order.
     seatMap: game.state.hands.map((_, seat) => seat),
     players: [],
+    timedOut: [],
     view: charbarg.view(game.state, viewer),
     events: game.events,
     turn: charbarg.seatsToAct(game.state).map((seat) => ({

@@ -473,7 +473,7 @@ export class Table {
   #moved(step: GameStep): void {
     this.#listener.gameMoved?.(this, step);
     for (const connection of this.#connections) {
-      const message = this.#gameMessage(connection, step.events);
+      const message = this.#gameMessage(connection, step);
       if (message) connection.send(message);
     }
   }
@@ -484,7 +484,7 @@ export class Table {
    */
   #playersChanged(): void {
     for (const connection of this.#connections) {
-      const message = this.#gameMessage(connection, []);
+      const message = this.#gameMessage(connection);
       if (message) connection.send(message);
     }
   }
@@ -493,7 +493,10 @@ export class Table {
    * The game as one connection may see it: the view of the person's own
    * seat, or the spectator view. The events hold only public facts.
    */
-  #gameMessage(connection: Connection, events: unknown[]): GameMessage | null {
+  #gameMessage(
+    connection: Connection,
+    step: GameStep = { events: [], timedOut: [] },
+  ): GameMessage | null {
     const run = this.game;
     if (!run) return null;
     return {
@@ -517,7 +520,8 @@ export class Table {
           },
       ),
       view: run.view(connection.user.id),
-      events,
+      events: step.events,
+      timedOut: step.timedOut,
       turn: run.turn(),
       now: this.#ctx.now(),
     };
@@ -536,7 +540,7 @@ export class Table {
       }
       this.#connections.add(connection);
       connection.send({ type: "chatHistory", messages: [...this.#chat] });
-      const game = this.#gameMessage(connection, []);
+      const game = this.#gameMessage(connection);
       if (game) connection.send(game);
       // Everyone sees the new watcher, or that the player is connected.
       this.#changed();
@@ -1403,7 +1407,7 @@ export class Table {
       this.game = run;
       this.#changed();
       await run.advance(this.entry.pauseAfter?.(step.events) ?? 0, () =>
-        this.#moved({ events: step.events }),
+        this.#moved({ events: step.events, timedOut: [] }),
       );
     }
   }

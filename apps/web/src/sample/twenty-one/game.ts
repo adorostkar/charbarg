@@ -305,6 +305,7 @@ export function sampleMessage(
     ),
     view: twentyOne.view(game.state, viewer),
     events: game.events,
+    timedOut: [],
     turn: twentyOne.seatsToAct(game.state).map((seat) => ({
       seat,
       deadline: seconds === null ? null : game.now + seconds * 1000,

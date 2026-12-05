@@ -50,6 +50,7 @@ export function sampleMessageOf<T extends GameTypes>(
     // The game seats are the table seats, in the same order.
     seatMap: [0, 1, 2, 3],
     players: [],
+    timedOut: [],
     view: game.view(step.state, viewer),
     events: step.events,
     turn: game.seatsToAct(step.state).map((seat) => ({

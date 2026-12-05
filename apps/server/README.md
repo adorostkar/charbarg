@@ -187,6 +187,11 @@ TEST_DATABASE_URL=postgres://user@localhost:5432/postgres npm test -w @charbarg/
   numbers are in the protocol package (`HAKEM_SEARCH`, `hakemSearchMs`),
   so the page and the server use the same. With a turn timer, the message of each step says when the time of the seat
   that must act is up.
+- When the server acts for a person whose time ran out, the message of
+  that step says so (`timedOut`, the game seats), so a page can tell
+  the person truthfully. A step that the server plays for a player who
+  left is not a timeout (`left` in `players` says why), and a step of a
+  bot is not either.
 - A finished game stays in the database as the record: who sat where,
   the stake and the result. A seat keeps the person who started in it.
   If that person left for good, the seat says when, and who played on:

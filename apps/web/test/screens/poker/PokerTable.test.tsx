@@ -702,6 +702,7 @@ function liveHand(stacks: number[], gameId = "g1") {
       seq,
       seatMap: [0, 1],
       players: [],
+      timedOut: [],
       view: poker.view(state, 0),
       events,
       turn: poker.seatsToAct(state).map((seat) => ({ seat, deadline: null })),

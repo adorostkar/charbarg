@@ -629,6 +629,59 @@ describe("a table of hands", () => {
       expect(view(table, "Ali").bets).toEqual([3, 1, null, null, null]);
     });
 
+    it("says for each of them if the server acted because the time ran out", async () => {
+      const table = await open(ali);
+      await sara.ok(API.sitDown, {}, at(table));
+      await omid.ok(API.sitDown, {}, at(table));
+      const socket = connect(table, ali);
+      await socket.waitFor((m) => m.type === "table");
+      await ali.ok(API.startGame, undefined, at(table));
+      // All three must bet at the same time. Ali bets himself. Omid
+      // leaves the table: the server bets for his seat at once. Sara
+      // does nothing: the server bets for her when the limit is over.
+      await act(table, "Ali", { type: "bet", amount: 2 });
+      await omid.ok(API.leaveTable, undefined, at(table));
+      await vi.waitFor(() => expect(view(table, "Ali").phase).toBe("show"));
+      // They show one by one, with no limit: Ali, then Sara, by hand.
+      await act(table, "Ali", { type: "show" });
+      await act(table, "Sara", { type: "show" });
+      await socket.waitFor((m) => m.type === "gameOver");
+
+      const steps = socket.messages.flatMap((m) => {
+        if (m.type !== "game" || m.events.length === 0) return [];
+        const [event] = m.events as { type: string; seat: number }[];
+        return [
+          {
+            what: `${event!.type} ${event!.seat}`,
+            timedOut: m.timedOut,
+            left: m.players.map((player) => player?.left ?? null),
+          },
+        ];
+      });
+      const gone = [false, false, true, null, null];
+      expect(steps).toEqual([
+        {
+          what: "bet 0",
+          timedOut: [],
+          left: [false, false, false, null, null],
+        },
+        // The seat of a player who left: the game plays for it. That is
+        // no timeout: `left` says why.
+        { what: "bet 2", timedOut: [], left: gone },
+        // Sara is at the table and did not bet in time.
+        { what: "bet 1", timedOut: [1], left: gone },
+        { what: "shown 0", timedOut: [], left: gone },
+        { what: "shown 1", timedOut: [], left: gone },
+        { what: "shown 2", timedOut: [], left: gone },
+      ]);
+      // Every picture without a step has no timeout in it.
+      for (const message of socket.messages) {
+        if (message.type === "game" && message.events.length === 0) {
+          expect(message.timedOut).toEqual([]);
+        }
+      }
+    });
+
     it("uses the turn timer of the table when it has one", async () => {
       // A turn timer of 1.5 seconds: longer than the limit for acting
       // together. Opened without the form, which allows 5 seconds or more.
