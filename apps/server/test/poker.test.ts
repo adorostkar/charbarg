@@ -663,7 +663,9 @@ describe("poker at a table", () => {
     });
 
     it("writes no row when the server stops with people at the table", async () => {
-      await start();
+      // One hand only: the next one must not start while the test looks.
+      const oneHand = { NEXT_HAND_SECONDS: "600" };
+      await start(oneHand);
       const table = await open();
       await sara.ok(API.sitDown, {}, at(table));
       await ali.ok(API.startGame, undefined, at(table));
@@ -671,7 +673,7 @@ describe("poker at a table", () => {
       await server.stop();
       server = await startTestServer({
         database: server.database,
-        env,
+        env: { ...env, ...oneHand },
         listen: true,
       });
       // Both still sit there, with their chips. No stay is over.
@@ -703,7 +705,8 @@ describe("poker at a table", () => {
     });
 
     it("plays for nothing at a table with no buy-in", async () => {
-      await start();
+      // One hand only: the next one must not start while the test looks.
+      await start({ NEXT_HAND_SECONDS: "600" });
       const table = await open({ stake: 0 });
       // Play chips: 100 big blinds.
       await sara.ok(API.sitDown, {}, at(table));
