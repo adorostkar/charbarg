@@ -4,6 +4,7 @@
 #   docker compose down              stop it. The data stays.
 #
 # The settings are in the file .env. Copy .env.example to make it.
+# The guide is docs/deploy.md.
 
 name: charbarg
 

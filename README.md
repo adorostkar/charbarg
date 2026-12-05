@@ -18,3 +18,7 @@ npm install
 ```sh
 npm test
 ```
+
+## Put it on a server
+
+To run Charbarg on your own server with Docker, see [docs/deploy.md](docs/deploy.md).
