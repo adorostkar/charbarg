@@ -29,6 +29,7 @@ import { freeSeats } from "../lobby/lobby.ts";
 import { useGameName } from "../lobby/TableRow.tsx";
 import { Chat } from "./Chat.tsx";
 import { isHandsTable, turnsAreTimed, type Side } from "./common.ts";
+import { AwayEndLayer } from "./moments/AwayEnd.tsx";
 import { BeforeGameCloth } from "./moments/BeforeGame.tsx";
 import { TableGuestProvider } from "./moments/Guest.tsx";
 import { leaveKind, LeaveQuestion } from "./moments/Leave.tsx";
@@ -453,6 +454,19 @@ export function TableShell(
               hands={isHandsTable(table)}
               onRetry={props.onRetry}
             />
+          </div>
+        )}
+        {!offline && props.awayEnd && props.cloth === null && (
+          // My match ended while I was away: a layer over the table.
+          <div className="table-body__layer">
+            <TableGuestProvider guest={tableGuest}>
+              <AwayEndLayer
+                end={props.awayEnd}
+                meId={props.me.id}
+                lobby={!guest}
+                onSit={props.onSit}
+              />
+            </TableGuestProvider>
           </div>
         )}
         <div className="table-body__stamp" aria-live="polite">

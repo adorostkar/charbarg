@@ -224,6 +224,34 @@ export function TablePage() {
       ? (mine.state.data?.tables.find((one) => one.you.seat !== null) ?? null)
       : null;
 
+  // I was away too long and my match ended there (a table with no
+  // bots). When I come back, the page asks the server how it ended.
+  const left = live.table?.you.left ?? null;
+  const missedId =
+    live.table !== null &&
+    live.table.you.seat === null &&
+    live.game === null &&
+    left?.why === "away"
+      ? left.gameId
+      : null;
+  const missed = useLoad(
+    async () =>
+      missedId === null
+        ? null
+        : call(API.getGameAccounts, null, { gameId: missedId }),
+    missedId ?? "",
+  );
+  // The layer about it shows until it is put away.
+  const [closedMissed, setClosedMissed] = useState<string | null>(null);
+  const missedGame =
+    missedId !== null &&
+    missedId !== closedMissed &&
+    missed.state.status === "ok" &&
+    missed.state.data?.reason === "player_left" &&
+    missed.state.data.leftBy?.id === me.id
+      ? missed.state.data
+      : null;
+
   // A table that is gone, or that I may not see: back to the lobby.
   const gone = live.status === "closed";
   useEffect(() => {
@@ -352,6 +380,14 @@ export function TablePage() {
       otherTable={otherTable}
       onRetry={retry}
       seatGraceSeconds={site.seatGraceSeconds}
+      awayEnd={
+        missedGame && {
+          stake: missedGame.stake,
+          debts: missedGame.lines,
+          onClose: () => setClosedMissed(missedGame.gameId),
+          onSeeAccounts: () => navigate(DEBTS_PATH),
+        }
+      }
       guestEmail={guest ? guestEmailOf(me.id) : null}
       onPlayAgain={forgetGame}
       // The page of who owes whom is not built yet.

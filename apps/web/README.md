@@ -127,6 +127,8 @@ are for review and for the comparison with the mockup. Their names:
   connection, and the slip counts down the seat.
 - `offline`: my own connection is lost.
 - `back`: my connection is back.
+- `away-end`: I was away too long at a table with no bots, and the
+  match ended.
 
 In the code, `src/screens/table/` has the table. Each moment has its
 parts and its look in its own files in `src/screens/table/moments/`.

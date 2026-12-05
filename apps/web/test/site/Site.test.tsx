@@ -876,6 +876,75 @@ describe("a game at the table", () => {
     expect(server.sent("GET /api/games/g1/accounts")).toEqual([]);
   });
 
+  test("a person who was away too long reads that the match ended, and what it added", async () => {
+    const me = person();
+    // The table is before a game again. My seat was given up in game g7.
+    const after = table({
+      seats: [{ kind: "empty" }, ...full.seats.slice(1)],
+      you: {
+        ...table().you,
+        seat: null,
+        canSit: true,
+        left: { at: 1, why: "away", gameId: "g7" },
+      },
+    });
+    const server = fakeServer({
+      ...signedIn(me, []),
+      "GET /api/tables/t9": { table: after },
+      "GET /api/games/g7/accounts": {
+        gameId: "g7",
+        game: "hokm",
+        tableName: "Evening Hokm",
+        stake: 1000,
+        reason: "player_left",
+        leftBy: { id: me.id, name: me.name, guest: false },
+        lines: [
+          {
+            from: { id: me.id, name: me.name, guest: false },
+            to: { id: "u-Babak", name: "Babak", guest: false },
+            amount: 1000,
+          },
+        ],
+      },
+      "POST /api/tables/t9/sit": {},
+    });
+    open("/tables/t9");
+    await heading("You were away too long");
+    const layer = within(
+      document.querySelector<HTMLElement>(".table-body__layer")!,
+    );
+    expect(layer.getByText("You owe Babak")).toBeTruthy();
+    expect(layer.getByRole("link", { name: "Back to the lobby" })).toBeTruthy();
+    await userEvent.click(
+      layer.getByRole("button", { name: "Sit down again" }),
+    );
+    await waitFor(() =>
+      expect(server.sent("POST /api/tables/t9/sit")).toHaveLength(1),
+    );
+    expect(document.querySelector(".table-body__layer")).toBeNull();
+  });
+
+  test("a person who left by hand, or whose match did not end by them, gets no such layer", async () => {
+    const after = table({
+      seats: [{ kind: "empty" }, ...full.seats.slice(1)],
+      you: {
+        ...table().you,
+        seat: null,
+        canSit: true,
+        left: { at: 1, why: "left", gameId: "g7" },
+      },
+    });
+    const server = fakeServer({
+      ...signedIn(person(), []),
+      "GET /api/tables/t9": { table: after },
+    });
+    open("/tables/t9");
+    await heading("Evening Hokm");
+    expect(screen.getByText("You are watching")).toBeTruthy();
+    expect(server.sent("GET /api/games/g7/accounts")).toHaveLength(0);
+    expect(document.querySelector(".table-body__layer")).toBeNull();
+  });
+
   test("a lost connection shows on the table, and goes when it is back", async () => {
     const server = await openTable();
     act(() => server.tell(SOCKET, step(4)));

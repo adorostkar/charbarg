@@ -13,6 +13,7 @@ import { Navigate, useParams } from "react-router";
 import { useI18n } from "../i18n/I18n.tsx";
 import type { Lang } from "../i18n/format.ts";
 import { HokmTableView } from "../screens/table/HokmTableScreen.tsx";
+import type { Debt } from "../screens/lobby/lobby.ts";
 import type { GameEnd } from "../screens/table/tableScreen.ts";
 import type { TableNotice } from "../screens/table/moments/Notice.tsx";
 import {
@@ -58,6 +59,8 @@ interface Moment {
   seconds?: number;
   /** I am a guest of this table, with this name. */
   guest?: string;
+  /** My match ended while I was away: what it added to who owes whom. */
+  awayEnd?: readonly Debt[];
   /** I watch, and a seat is free for me. */
   canSit?: boolean;
   /** The table where I sit now, when a bot holds my seat at this one. */
@@ -470,6 +473,24 @@ const MOMENTS: Record<string, (lang: Lang) => Moment> = {
       seconds: 6,
     };
   },
+  /** I was away too long at a table with no bots: the match ended. */
+  "away-end": (lang) => {
+    const p = samplePeople(lang);
+    const table = withSeat(sampleTableInPlay(lang), 0, { kind: "empty" });
+    return {
+      table: {
+        ...table,
+        status: "waiting",
+        you: { ...table.you, seat: null, canSit: true },
+      },
+      frame: null,
+      canSit: true,
+      awayEnd: [
+        { from: p.ali, to: p.babak, amount: table.stake },
+        { from: p.ali, to: p.mina, amount: table.stake },
+      ],
+    };
+  },
   /** My connection is back: I have my seat and my cards. */
   back: (lang) => ({
     table: sampleTableInPlay(lang),
@@ -522,6 +543,14 @@ function MomentView(props: { moment: Moment }) {
       }
       onLeave={() => {}}
       onRetry={() => {}}
+      awayEnd={
+        props.moment.awayEnd && {
+          stake: table.stake,
+          debts: props.moment.awayEnd,
+          onClose: () => {},
+          onSeeAccounts: () => {},
+        }
+      }
     />
   );
 }

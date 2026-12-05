@@ -7,6 +7,7 @@ import type {
 } from "@charbarg/protocol";
 import type { InviteDraft } from "../lobby/InviteForm.tsx";
 import type { Debt } from "../lobby/lobby.ts";
+import type { AwayEnd } from "./moments/AwayEnd.tsx";
 import type { ChatLine } from "./Chat.tsx";
 
 /*
@@ -95,6 +96,11 @@ export interface TableShellProps {
    * it. What a guest wins or loses is kept under it.
    */
   guestEmail?: string | null;
+  /**
+   * A match of mine ended while I was away too long, at a table with no
+   * bots. The frame lays a layer over the table before a game.
+   */
+  awayEnd?: AwayEnd | null;
   /**
    * How long the server keeps the seat of a person with no connection,
    * in seconds (`SiteInfo.seatGraceSeconds`). Left out means 120.
