@@ -93,6 +93,18 @@ export const en = {
   db_howText:
     "When a match with a stake ends, each loser owes the stake to one winner. Marking as paid only changes this record.",
   db_linesFail: "The lines could not be loaded.",
+  db_howPoker:
+    "A poker table is counted once, when it closes: what each player won or lost there becomes the fewest payments between the players.",
+  db_tbl: "Poker table",
+  db_tblClosed: "Table closed",
+  db_cIn: "Bought in",
+  db_cOut: "Left with",
+  db_cNet: "Up or down",
+  db_tblOwes: "Who owes whom from this table",
+  db_tblNone: "Nobody owes anything from this table.",
+  db_tblBots:
+    "Bots played at this table too. Only what people lost to people is owed, so a payment can be less than what a player won or lost.",
+  db_tblFail: "The table could not be loaded.",
   em_owe: "Nothing is owed",
   em_oweText: "You owe nobody, and nobody owes you.",
   em_oweWhen: "When a match with a stake ends, it shows here.",
@@ -678,6 +690,18 @@ export const fa: Record<MessageKey, string> = {
   db_howText:
     "وقتی یک بازیِ شرطی تمام می‌شود، هر بازنده به یکی از برنده‌ها یک شرط بدهکار می‌شود. ثبت پرداخت فقط همین حساب را عوض می‌کند.",
   db_linesFail: "ردیف‌ها بارگیری نشد.",
+  db_howPoker:
+    "میز پوکر یک بار حساب می‌شود، وقتی بسته شود: برد و باخت هر بازیکن سر آن میز به کمترین پرداخت‌ها بین بازیکن‌ها تبدیل می‌شود.",
+  db_tbl: "میز پوکر",
+  db_tblClosed: "میز بسته شد",
+  db_cIn: "ورودی",
+  db_cOut: "خروجی",
+  db_cNet: "برد و باخت",
+  db_tblOwes: "حساب این میز",
+  db_tblNone: "از این میز کسی به کسی بدهکار نیست.",
+  db_tblBots:
+    "سر این میز ربات هم بازی کرد. فقط آنچه آدم‌ها به آدم‌ها باخته‌اند حساب می‌شود؛ برای همین بدهی می‌تواند کمتر از برد یا باخت یک بازیکن باشد.",
+  db_tblFail: "میز بارگیری نشد.",
   em_owe: "بدهی و طلبی نیست",
   em_oweText: "نه به کسی بدهکارید، نه از کسی طلبکار.",
   em_oweWhen: "هر وقت یک بازیِ شرطی تمام شود، این‌جا دیده می‌شود.",

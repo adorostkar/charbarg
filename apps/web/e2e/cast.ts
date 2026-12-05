@@ -72,6 +72,8 @@ export const CAST = {
   Peyman: "poker-pots.spec.ts",
   Setareh: "poker-pots.spec.ts",
   Shirin: "poker-pots.spec.ts",
+  Shadi: "poker-debts.spec.ts",
+  Farid: "poker-debts.spec.ts",
   // Voice.
   Simin: "voice/voice.spec.ts",
   Jamshid: "voice/voice.spec.ts",

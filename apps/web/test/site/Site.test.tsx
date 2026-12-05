@@ -527,6 +527,171 @@ describe("who owes whom, from the server", () => {
       await form.findByText("This is more than this person owes you."),
     ).toBeTruthy();
   });
+
+  test("a poker table that closed is one line with its own words, and a tap opens the slip of the table", async () => {
+    const day = 24 * 60 * 60 * 1000;
+    const server = fakeServer({
+      ...signedIn(person(), []),
+      "GET /api/accounts": accounts(40),
+      "GET /api/accounts/u-kaveh": {
+        user: kaveh,
+        balance: 4000,
+        lines: [
+          {
+            kind: "table",
+            id: "t",
+            at: Date.now() - 2 * day,
+            amount: 3000,
+            tableId: "t-poker",
+            game: "poker",
+            tableName: "Slow Hold’em",
+          },
+          game("a", 1000),
+        ],
+      },
+      "GET /api/tables/t-poker/accounts": {
+        tableId: "t-poker",
+        game: "poker",
+        tableName: "Slow Hold’em",
+        closedAt: Date.now() - 2 * day,
+        chipValue: 100,
+        players: [
+          {
+            user: { id: "u-sara", name: "Sara", guest: false },
+            buyIns: 1,
+            boughtIn: 10000,
+            leftWith: 15000,
+            net: 5000,
+            settled: 3000,
+          },
+          {
+            user: { id: "g-sina", name: "Sina", guest: true },
+            buyIns: 1,
+            boughtIn: 10000,
+            leftWith: 10000,
+            net: 0,
+            settled: 0,
+          },
+          {
+            user: kaveh,
+            buyIns: 2,
+            boughtIn: 20000,
+            leftWith: 17000,
+            net: -3000,
+            settled: -3000,
+          },
+        ],
+        lines: [
+          {
+            from: kaveh,
+            to: { id: "u-sara", name: "Sara", guest: false },
+            amount: 3000,
+          },
+        ],
+      },
+    });
+    open("/debts");
+    await userEvent.click(
+      await screen.findByRole("button", { name: /^Kaveh/ }),
+    );
+    // A table has no "Won" or "Lost" between two people: the amount says it.
+    const line = await screen.findByRole("button", { name: /^Slow Hold’em/ });
+    expect(line.textContent).toBe("Slow Hold’em2 days ago · Poker table+€30");
+    // A match line is as before, and does not open.
+    expect(screen.getByText("3 days ago · Won")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^Evening Hokm/ })).toBeNull();
+    // The slip is asked for when the line is tapped, not before.
+    expect(server.sent("GET /api/tables/t-poker/accounts")).toHaveLength(0);
+
+    await userEvent.click(line);
+    const slip = within(
+      await screen.findByRole("dialog", { name: "Poker table" }),
+    );
+    expect(await slip.findByText("Table closed · 2 days ago")).toBeTruthy();
+    const rows = [...document.querySelectorAll(".table-slip tbody tr")].map(
+      (row) =>
+        [...row.querySelectorAll("td")]
+          .map((cell) => cell.textContent)
+          .join("|"),
+    );
+    expect(rows).toEqual([
+      "Sara (you)|€100|€150|+€50",
+      "Sina (guest)|€100|€100|€0",
+      "Kaveh|€200|€170|−€30",
+    ]);
+    expect(
+      document.querySelector(".table-slip tr.is-self")!.textContent,
+    ).toMatch(/^Sara/);
+    // Who owes whom from this table, seen from me.
+    expect(slip.getByText("Kaveh owes you")).toBeTruthy();
+    // I won 50 and am owed 30: the rest was won from bots. A note says so.
+    expect(
+      slip.getByText(/^Bots played at this table too\. Only what people lost/),
+    ).toBeTruthy();
+    // The page says how a poker table is counted.
+    expect(
+      screen.getByText(/A poker table is counted once, when it closes/),
+    ).toBeTruthy();
+  });
+
+  test("the slip of a table that cannot be read says so, and a table where nobody owes anything says that", async () => {
+    const table = {
+      kind: "table",
+      id: "t",
+      at: Date.now(),
+      amount: 3000,
+      tableId: "t-poker",
+      game: "poker",
+      tableName: "Slow Hold’em",
+    };
+    const server = fakeServer({
+      ...signedIn(person(), []),
+      "GET /api/accounts": accounts(40),
+      "GET /api/accounts/u-kaveh": {
+        user: kaveh,
+        balance: 4000,
+        lines: [table],
+      },
+      "GET /api/tables/t-poker/accounts": { refuse: "not_found", status: 404 },
+    });
+    open("/debts");
+    await userEvent.click(
+      await screen.findByRole("button", { name: /^Kaveh/ }),
+    );
+    await userEvent.click(
+      await screen.findByRole("button", { name: /^Slow Hold’em/ }),
+    );
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "The table could not be loaded.",
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Close" }));
+
+    server.set("GET /api/tables/t-poker/accounts", {
+      tableId: "t-poker",
+      game: "poker",
+      tableName: "Slow Hold’em",
+      closedAt: Date.now(),
+      chipValue: 100,
+      players: [
+        {
+          user: { id: "u-sara", name: "Sara", guest: false },
+          buyIns: 1,
+          boughtIn: 10000,
+          leftWith: 10000,
+          net: 0,
+          settled: 0,
+        },
+      ],
+      lines: [],
+    });
+    await userEvent.click(
+      screen.getByRole("button", { name: /^Slow Hold’em/ }),
+    );
+    expect(
+      await screen.findByText("Nobody owes anything from this table."),
+    ).toBeTruthy();
+    expect(screen.queryByText(/^Bots played/)).toBeNull();
+  });
 });
 
 describe("the stats page", () => {

@@ -150,12 +150,17 @@ export function DebtsPage() {
     (userId: string) => call(API.getAccount, null, { userId }),
     [],
   );
+  const loadTable = useCallback(
+    (tableId: string) => call(API.getTableAccounts, null, { tableId }),
+    [],
+  );
   return (
     <SiteShell {...shell}>
       <DebtsScreen
         me={me}
         accounts={accounts}
         loadAccount={loadAccount}
+        loadTable={loadTable}
         onMarkPaid={async (userId, amount) => {
           await call(API.markPaid, { amount }, { userId });
           // The totals and the lines of that account are read again.

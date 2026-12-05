@@ -4,6 +4,7 @@ import type {
   AccountsResponse,
   GameId,
   Person,
+  TableAccountsResponse,
 } from "@charbarg/protocol";
 import type { Lang } from "../i18n/format.ts";
 import { samplePeople } from "./people.ts";
@@ -16,7 +17,10 @@ import { samplePeople } from "./people.ts";
 
 const DAY = 24 * 60 * 60 * 1000;
 
-/** A game line: the game, the name of its table, days ago, euros. */
+/**
+ * A game line: the game, the name of its table, days ago, euros. A line
+ * of poker is a whole table that closed, not one match.
+ */
 type GameRow = [
   game: GameId,
   table: [en: string, fa: string],
@@ -29,6 +33,10 @@ type PayRow = ["pay", by: "me" | "them", days: number, euros: number];
 const QUICK: [string, string] = ["Quick Hokm", "حکمِ سرپایی"];
 const FRIDAY: [string, string] = ["Friday night Hokm", "حکمِ شب جمعه"];
 const SHELEM: [string, string] = ["Kaveh’s Shelem", "شلمِ کاوه"];
+const HOLDEM: [string, string] = ["Slow Hold’em", "هولدمِ آرام"];
+/** The poker table that closed, and when. */
+const HOLDEM_TABLE = "table-slow-holdem";
+const HOLDEM_DAYS = 3;
 
 const ACCOUNTS: [
   who: "babak" | "kaveh" | "mina" | "dariush",
@@ -59,7 +67,7 @@ const ACCOUNTS: [
     [
       // I paid Dariush 35, and he marked it.
       ["pay", "them", 2, 35],
-      ["poker", ["Slow Hold’em", "هولدمِ آرام"], 3, -35],
+      ["poker", HOLDEM, HOLDEM_DAYS, -35],
     ],
   ],
 ];
@@ -90,15 +98,16 @@ function linesOf(
       };
     }
     const [game, table, days, euros] = row;
-    return {
-      kind: "game",
+    const line = {
       id,
       at: now - days * DAY,
       amount: euros * 100,
-      gameId: `game-${id}`,
       game,
       tableName: table[lang === "fa" ? 1 : 0],
     };
+    return game === "poker"
+      ? { ...line, kind: "table", tableId: HOLDEM_TABLE }
+      : { ...line, kind: "game", gameId: `game-${id}` };
   });
 }
 
@@ -128,7 +137,7 @@ export function sampleAccounts(lang: Lang, now: number): AccountsResponse {
     return {
       user: member(p[who]),
       balance: lines.reduce((sum, line) => sum + line.amount, 0),
-      games: lines.filter((line) => line.kind === "game").length,
+      games: lines.filter((line) => line.kind !== "payment").length,
       lastAt: Math.max(...lines.map((line) => line.at)),
     };
   });
@@ -152,6 +161,49 @@ export function sampleAccounts(lang: Lang, now: number): AccountsResponse {
         to: member(p.golnar),
         amount: 500,
       },
+    ],
+  };
+}
+
+/**
+ * The slip of the sample poker table that closed: I lost 35 there and
+ * Saman 15, both to Dariush. Saman bought in twice.
+ */
+export function sampleTableAccounts(
+  lang: Lang,
+  now: number,
+): TableAccountsResponse {
+  const p = samplePeople(lang);
+  const player = (
+    user: { id: string; name: string },
+    buyIns: number,
+    leftWith: number,
+  ) => {
+    const boughtIn = buyIns * 10000;
+    const net = leftWith - boughtIn;
+    return {
+      user: member(user),
+      buyIns,
+      boughtIn,
+      leftWith,
+      net,
+      settled: net,
+    };
+  };
+  return {
+    tableId: HOLDEM_TABLE,
+    game: "poker",
+    tableName: HOLDEM[lang === "fa" ? 1 : 0],
+    closedAt: now - HOLDEM_DAYS * DAY,
+    chipValue: 100,
+    players: [
+      player(p.dariush, 1, 15000),
+      player(p.saman, 2, 18500),
+      player(p.ali, 1, 6500),
+    ],
+    lines: [
+      { from: member(p.ali), to: member(p.dariush), amount: 3500 },
+      { from: member(p.saman), to: member(p.dariush), amount: 1500 },
     ],
   };
 }

@@ -39,7 +39,12 @@ import type { SiteShellData } from "../screens/shell/SiteShell.tsx";
 import { ADMIN_PATH, SiteShell } from "../screens/shell/SiteShell.tsx";
 import { HokmTableScreen } from "../screens/table/HokmTableScreen.tsx";
 import { useToast } from "../ui/Toast.tsx";
-import { NO_ACCOUNTS, sampleAccount, sampleAccounts } from "./accounts.ts";
+import {
+  NO_ACCOUNTS,
+  sampleAccount,
+  sampleAccounts,
+  sampleTableAccounts,
+} from "./accounts.ts";
 import { SAMPLE_SETTINGS, sampleMembers } from "./admin.ts";
 import { MY_TABLE_ID, sampleNewTable, sampleTables } from "./lobby.ts";
 import { SampleCharbargRoutes } from "./charbarg/pages.tsx";
@@ -202,6 +207,7 @@ export function SampleDebtsPage(props: { empty?: boolean }) {
         me={shell.me}
         accounts={props.empty ? NO_ACCOUNTS : sampleAccounts(lang, now)}
         loadAccount={async (userId) => sampleAccount(lang, userId, now)}
+        loadTable={async () => sampleTableAccounts(lang, now)}
         // Only the server can mark an amount as paid.
         onMarkPaid={async () => toast("—")}
       />

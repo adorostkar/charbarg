@@ -84,6 +84,7 @@ export default defineConfig({
         "poker.spec.ts",
         "poker-more.spec.ts",
         "poker-pots.spec.ts",
+        "poker-debts.spec.ts",
         "poker-sample.spec.ts",
       ],
       fullyParallel: false,

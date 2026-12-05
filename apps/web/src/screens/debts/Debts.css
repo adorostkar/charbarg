@@ -102,6 +102,64 @@
   font-weight: 600;
   color: var(--ink-2);
 }
+/* A line that opens: the poker table behind it. The whole line is the
+   button, and the name of the table is underlined like a link. */
+.account__lines li.account__opens {
+  display: block;
+  padding: 0;
+}
+.account__open {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 0 10px;
+  width: 100%;
+  padding: 8px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: start;
+}
+.account__open .recent__text b {
+  color: var(--lajvard);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.account__open > b {
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+/* The slip of a closed poker table, in a sheet. */
+.table-slip {
+  display: grid;
+  gap: 14px;
+}
+.table-slip__head {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr);
+  align-items: center;
+  gap: 0 10px;
+}
+.table-slip__head .emblem {
+  width: 30px;
+  height: 30px;
+}
+.table-slip .stats-table .table-slip__name {
+  font-weight: 700;
+  white-space: normal;
+}
+.table-slip__name i {
+  font-style: normal;
+  font-weight: 400;
+  color: var(--ink-2);
+}
+.table-slip > .label {
+  margin-bottom: -8px;
+}
+.table-slip .note {
+  margin: 0;
+}
 .account__foot {
   display: flex;
   flex-wrap: wrap;

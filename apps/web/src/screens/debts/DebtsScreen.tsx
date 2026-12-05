@@ -5,6 +5,7 @@ import type {
   AccountSummary,
   Me,
   Person,
+  TableAccountsResponse,
 } from "@charbarg/protocol";
 import { useEffect, useState } from "react";
 import { currencyName } from "../../i18n/format.ts";
@@ -18,6 +19,7 @@ import { Sheet } from "../../ui/Sheet.tsx";
 import { useToast } from "../../ui/Toast.tsx";
 import { agoText } from "../stats/stats.ts";
 import { PayForm } from "./PayForm.tsx";
+import { TableSlip } from "./TableSlip.tsx";
 
 /** Where the page of who owes whom is. */
 export const DEBTS_PATH = "/debts";
@@ -33,6 +35,15 @@ type Lines =
       of: string;
     };
 
+/** A line of a poker table that closed. A tap opens the slip of the table. */
+type TableLine = Extract<AccountLine, { kind: "table" }>;
+
+/** The slip of the table that is open in the sheet. */
+type Slip =
+  | { status: "loading"; tableId: string }
+  | { status: "failed"; tableId: string }
+  | { status: "ok"; tableId: string; slip: TableAccountsResponse };
+
 /** What changes when an account gets a new line. */
 const stamp = (account: AccountSummary) =>
   `${account.balance}:${account.games}:${account.lastAt}`;
@@ -40,7 +51,8 @@ const stamp = (account: AccountSummary) =>
 /**
  * Who owes whom, the full page: my three totals, one account for each
  * person I played with for a stake, the games and payments behind each
- * amount, and who owes whom among the others.
+ * amount, and who owes whom among the others. A poker table that closed
+ * is one line, and a tap on it opens the slip of that table.
  *
  * Every amount is what the server says. The page computes no debts.
  * Only the person who is owed can mark an amount as paid, a part of it
@@ -52,6 +64,8 @@ export function DebtsScreen(props: {
   accounts: AccountsResponse | null;
   /** The games and payments behind my account with one person. */
   loadAccount: (userId: string) => Promise<AccountResponse>;
+  /** What one closed poker table added: who won or lost what there. */
+  loadTable: (tableId: string) => Promise<TableAccountsResponse>;
   /** "This person paid me." A refusal is thrown and shown in the form. */
   onMarkPaid: (userId: string, amount: number) => Promise<void>;
   /** The time, for "3 days ago". The default is now. */
@@ -59,11 +73,25 @@ export function DebtsScreen(props: {
 }) {
   const { t, lang, currency, money } = useI18n();
   const toast = useToast();
-  const { accounts, loadAccount } = props;
+  const { accounts, loadAccount, loadTable } = props;
   const [now] = useState(() => (props.now ?? new Date()).getTime());
   const [openId, setOpenId] = useState<string | null>(null);
   const [lines, setLines] = useState<Record<string, Lines>>({});
   const [payTo, setPayTo] = useState<AccountSummary | null>(null);
+  const [slip, setSlip] = useState<Slip | null>(null);
+  const openTable = (line: TableLine) => {
+    const { tableId } = line;
+    setSlip({ status: "loading", tableId });
+    // An answer for a table that is no longer the open one is dropped.
+    const mine = (old: Slip | null) => old?.tableId === tableId;
+    loadTable(tableId).then(
+      (table) =>
+        setSlip((old) =>
+          mine(old) ? { status: "ok", tableId, slip: table } : old,
+        ),
+      () => setSlip((old) => (mine(old) ? { status: "failed", tableId } : old)),
+    );
+  };
 
   // The open account loads its lines, and again when it changed.
   const open = accounts?.accounts.find((one) => one.user.id === openId);
@@ -93,7 +121,7 @@ export function DebtsScreen(props: {
 
   const howItCounts = (
     <FlatNote label={t("db_how")}>
-      {`${t("db_howText")} ${t("curNote", currencyName(lang, currency))}`}
+      {`${t("db_howText")} ${t("db_howPoker")} ${t("curNote", currencyName(lang, currency))}`}
     </FlatNote>
   );
   const hello = (
@@ -156,6 +184,7 @@ export function DebtsScreen(props: {
                 setOpenId(account.user.id === openId ? null : account.user.id)
               }
               onPay={() => setPayTo(account)}
+              onOpenTable={openTable}
             />
           ))}
         </Panel>
@@ -199,6 +228,21 @@ export function DebtsScreen(props: {
           />
         )}
       </Sheet>
+      <Sheet
+        open={slip !== null}
+        onClose={() => setSlip(null)}
+        title={t("db_tbl")}
+      >
+        {slip?.status === "loading" && <p className="note" />}
+        {slip?.status === "failed" && (
+          <p className="note" role="alert">
+            {t("db_tblFail")}
+          </p>
+        )}
+        {slip?.status === "ok" && (
+          <TableSlip slip={slip.slip} meId={props.me.id} now={now} />
+        )}
+      </Sheet>
     </main>
   );
 }
@@ -211,6 +255,7 @@ function AccountRow(props: {
   now: number;
   onToggle: () => void;
   onPay: () => void;
+  onOpenTable: (line: TableLine) => void;
 }) {
   const { t, money } = useI18n();
   const { account, lines } = props;
@@ -260,6 +305,7 @@ function AccountRow(props: {
                   line={line}
                   name={user.name}
                   now={props.now}
+                  onOpenTable={props.onOpenTable}
                 />
               ))}
             </ul>
@@ -279,11 +325,12 @@ function AccountRow(props: {
   );
 }
 
-/** One line behind an amount: a game, or a payment. */
+/** One line behind an amount: a game, a poker table, or a payment. */
 function AccountLineRow(props: {
   line: AccountLine;
   name: string;
   now: number;
+  onOpenTable: (line: TableLine) => void;
 }) {
   const { t, lang, money } = useI18n();
   const { line } = props;
@@ -303,6 +350,26 @@ function AccountLineRow(props: {
           </span>
         </div>
         <b className="account__paid">{money(Math.abs(line.amount))}</b>
+      </li>
+    );
+  }
+  if (line.kind === "table") {
+    // A table has no winner and no loser between two people: the amount
+    // says which way it went. The line opens the slip of the table.
+    return (
+      <li className="account__opens">
+        <button
+          type="button"
+          className="account__open"
+          onClick={() => props.onOpenTable(line)}
+        >
+          <Emblem game={line.game} />
+          <span className="recent__text">
+            <b>{line.tableName}</b>
+            <span>{`${when} · ${t("db_tbl")}`}</span>
+          </span>
+          <SignedMoney amount={line.amount} />
+        </button>
       </li>
     );
   }

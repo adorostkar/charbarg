@@ -105,6 +105,18 @@ owed. The pages show the amounts as the server sends them and compute
 no debts. `/sample/debts`, `/sample/debts-empty` and `/sample/empty`
 show them with sample data and with nothing owed.
 
+A poker table is counted once, when it closes. It is one line of an
+account (the kind `table`), with the words "Poker table" in the place
+of "Won" or "Lost": the amount says which way it went. A tap on the
+line opens the slip of the table in a sheet (`getTableAccounts`,
+`screens/debts/TableSlip.tsx`): what each person bought in for, what
+they left with, and who owes whom from that table. When bots won or
+lost there, a note says that only what people lost to people is owed.
+The story `e2e/poker-debts.spec.ts` plays such a table on the real
+server until it closes. The Stats page shows a person's own gain or
+loss at poker, as soon as a stay is over. It does not say that this is
+what is owed.
+
 Live play: `src/site/tableSocket.ts` keeps what the socket of a table
 sends (the table, the newest step of the game, its end, the chat, the
 last reaction) and sends what the person does. The table page gives it
