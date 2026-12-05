@@ -22,7 +22,7 @@ const MINA: Person = {
   password: "mina-password-1",
 };
 
-test("two people play a whole match for a stake, see who owes whom, and can start another", async ({
+test("two people play a whole match for a stake, see who owes whom and the stats, and can start another", async ({
   browser,
 }) => {
   test.setTimeout(15 * 60_000);
@@ -163,4 +163,50 @@ test("two people play a whole match for a stake, see who owes whom, and can star
   // The box in the lobby says the same.
   await loser.goto("/");
   await expect(loser.getByText(`You owe ${WINNER.name}`)).toBeVisible();
+
+  // The stats: the match counts for both, with the score and the money.
+  // A payment changes who owes whom, not what a game gave.
+  const high = Math.max(we!, they!);
+  const low = Math.min(we!, they!);
+  const recent = (page: typeof babak) =>
+    page.locator(".recent li", { hasText: "Whole match" });
+  const myRow = (page: typeof babak) => page.locator("tr.is-self");
+  await winner.goto("/stats");
+  await expect(summary(winner)).toHaveText(
+    "1matches played1won (100%)+€10won and lost, in total",
+  );
+  await expect(recent(winner)).toContainText(`Today · Won ${high} – ${low}`);
+  // The partner of each was a bot, from the start.
+  await expect(recent(winner)).toContainText(/With Bot \d, against /);
+  await expect(recent(winner)).toContainText(LOSER.name);
+  await expect(recent(winner)).toContainText("+€10");
+  // Other stories leave players on the board too, so the places are
+  // not fixed: the one who won is above the one who lost.
+  const place = async (page: typeof babak) =>
+    Number(await myRow(page).locator("td").first().textContent());
+  await expect(myRow(winner)).toContainText("+€10");
+  const winnerPlace = await place(winner);
+  await expect(
+    winner.locator(".stats-table tr", { hasText: LOSER.name }),
+  ).toContainText("−€10");
+
+  await loser.goto("/stats");
+  await expect(summary(loser)).toHaveText(
+    "1matches played0won (0%)−€10won and lost, in total",
+  );
+  await expect(recent(loser)).toContainText(`Today · Lost ${low} – ${high}`);
+  await expect(recent(loser)).toContainText("−€10");
+  await expect(myRow(loser)).toContainText("−€10");
+  expect(await place(loser)).toBeGreaterThan(winnerPlace);
+  // The leaderboard of one game is another answer of the server.
+  await loser.getByRole("button", { name: "Hokm" }).click();
+  await expect(myRow(loser)).toContainText("−€10");
+  // Nobody of this match played Charbarg.
+  await loser.getByRole("button", { name: "Charbarg" }).click();
+  await expect(myRow(loser)).toHaveCount(0);
+  await expect(
+    loser
+      .getByText("You are not on the board yet.", { exact: false })
+      .or(loser.getByText("Nobody has finished a match of Charbarg yet.")),
+  ).toBeVisible();
 });

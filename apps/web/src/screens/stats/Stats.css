@@ -119,6 +119,12 @@ html[dir="rtl"] .stats-table tr.is-self td:first-child {
   padding-top: 6px;
 }
 
+/* One grey line in a panel with nothing to show. */
+.stats__none {
+  margin: 0;
+  padding: 22px 0;
+  color: var(--ink-2);
+}
 .recent {
   list-style: none;
   margin: 0 0 14px;

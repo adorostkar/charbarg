@@ -169,5 +169,15 @@ export function signedIn(me: Me, tables: TableInfo[] = []) {
       accounts: [],
       others: [],
     },
+    // Nobody has finished a game, unless a test says more.
+    "GET /api/stats": { games: {}, bestPartner: null },
+    "GET /api/history": { games: [], next: null },
+    "GET /api/leaderboard/all": {
+      game: "all",
+      rows: [],
+      you: null,
+      players: 0,
+      memberCount: 1,
+    },
   };
 }

@@ -2,6 +2,7 @@ import {
   API,
   GAME_RULES,
   type AccountSummary,
+  type LeaderboardFilter,
   type TableInfo,
 } from "@charbarg/protocol";
 import { useCallback, useEffect, useState } from "react";
@@ -24,11 +25,11 @@ import type { InviteDraft } from "../screens/lobby/InviteForm.tsx";
 import { LobbyScreen, tablePath } from "../screens/lobby/LobbyScreen.tsx";
 import { SiteShell } from "../screens/shell/SiteShell.tsx";
 import { StatsScreen } from "../screens/stats/StatsScreen.tsx";
-import { NO_STATS } from "../screens/stats/stats.ts";
 import { TableRoomScreen } from "../screens/table/TableRoomScreen.tsx";
 import { guestEmailOf } from "../session/guestEmail.ts";
 import { useMe, useSession } from "../session/Session.tsx";
 import { useToast } from "../ui/Toast.tsx";
+import { useHistory, useLeaderboard } from "./statsData.ts";
 import { TABLE_SCREENS } from "./tableScreens.tsx";
 import { standInSeat } from "../screens/table/seats.ts";
 import { useTableVoice } from "../voice/useTableVoice.ts";
@@ -151,22 +152,68 @@ export function DebtsPage() {
 }
 
 /**
- * The stats page. The server has no calls for it yet. Until it has, the
- * page shows that no game is finished: zeros, and no made-up people.
+ * The stats page: my numbers, the leaderboard of the members, and my
+ * games that are over.
  */
 export function StatsPage() {
   const { me, site } = useMe();
+  const { t } = useI18n();
+  const navigate = useNavigate();
+  const toast = useToast();
   const tables = useLobbyTables();
   const shell = useShell(tables.state.status === "ok" ? tables.state.data : []);
+  const stats = useLoad(() => call(API.getStats, null), "stats");
+  const history = useHistory();
+  const [filter, setFilter] = useState<LeaderboardFilter>("all");
+  // The leaderboard is for members: the server refuses a guest.
+  const member = me.role !== "guest";
+  const { board, failed, retry } = useLeaderboard(filter, member);
+
+  const noAnswer =
+    stats.state.status === "failed" ||
+    history.state.status === "failed" ||
+    (board === null && failed !== null);
+  if (noAnswer) {
+    return (
+      <ServerDownScreen
+        onRetry={async () => {
+          retry();
+          await Promise.all([stats.reload(), history.reload()]);
+        }}
+      />
+    );
+  }
+  const ready =
+    stats.state.status === "ok" &&
+    history.state.status === "ok" &&
+    (board !== null || !member);
   return (
     <SiteShell {...shell}>
-      <StatsScreen
-        me={me}
-        site={site}
-        stats={NO_STATS}
-        // The page with all games is not designed yet.
-        onSeeAllGames={() => {}}
-      />
+      {ready && stats.state.status === "ok" && (
+        <StatsScreen
+          me={me}
+          site={site}
+          stats={stats.state.data}
+          board={board}
+          // Until the board of a new filter is here, the one before shows.
+          filter={failed === null ? filter : (board?.game ?? filter)}
+          onFilter={(game) => {
+            setFilter(game);
+            // The same filter again, after no answer: ask again.
+            if (failed !== null) retry();
+          }}
+          history={history.games}
+          hasOlder={history.hasOlder}
+          onOlder={async () => {
+            try {
+              await history.older();
+            } catch (error) {
+              toast(t(errorKeyOf(error)));
+            }
+          }}
+          onSeeTables={() => void navigate("/")}
+        />
+      )}
     </SiteShell>
   );
 }

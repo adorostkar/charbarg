@@ -7,28 +7,55 @@ import type { Lang } from "../../src/i18n/format.ts";
 import { en } from "../../src/i18n/messages.ts";
 import { sampleMe } from "../../src/sample/people.ts";
 import { SAMPLE_SITE } from "../../src/sample/site.ts";
-import { sampleStats } from "../../src/sample/stats.ts";
 import { StatsScreen } from "../../src/screens/stats/StatsScreen.tsx";
 import {
   agoText,
-  leaderboard,
+  matchPeople,
+  scoreMineFirst,
   sumTotals,
 } from "../../src/screens/stats/stats.ts";
+import type { HistoryGame, LeaderboardFilter } from "@charbarg/protocol";
+import { useState } from "react";
+import { sampleStats, type SampleStatsKind } from "../../src/sample/stats.ts";
 
 const NOW = new Date(2026, 11, 5, 20, 0);
 const games = orderGames(SAMPLE_SITE.games);
-const stats = sampleStats("en", NOW.getTime());
+const sample = sampleStats("en", NOW.getTime());
 
-function page(lang: Lang = "en", onSeeAllGames = () => {}) {
+/** The screen with the sample numbers, and a filter that works. */
+function Page(props: {
+  lang: Lang;
+  kind?: SampleStatsKind;
+  history?: HistoryGame[];
+  hasOlder?: boolean;
+  onOlder?: () => Promise<void>;
+  onSeeTables?: () => void;
+}) {
+  const data = sampleStats(props.lang, NOW.getTime(), props.kind);
+  const [filter, setFilter] = useState<LeaderboardFilter>("all");
+  return (
+    <StatsScreen
+      me={sampleMe(props.lang)}
+      site={SAMPLE_SITE}
+      stats={data.stats}
+      board={data.board(filter)}
+      filter={filter}
+      onFilter={setFilter}
+      history={props.history ?? data.history}
+      hasOlder={props.hasOlder ?? false}
+      onOlder={props.onOlder ?? (async () => {})}
+      onSeeTables={props.onSeeTables ?? (() => {})}
+      now={NOW}
+    />
+  );
+}
+function page(
+  lang: Lang = "en",
+  props: Omit<Parameters<typeof Page>[0], "lang"> = {},
+) {
   return (
     <I18nProvider currency={SAMPLE_SITE.currency} lang={lang}>
-      <StatsScreen
-        me={sampleMe(lang)}
-        site={SAMPLE_SITE}
-        stats={sampleStats(lang, NOW.getTime())}
-        now={NOW}
-        onSeeAllGames={onSeeAllGames}
-      />
+      <Page lang={lang} {...props} />
     </I18nProvider>
   );
 }
@@ -37,7 +64,7 @@ const panel = (title: string) =>
 
 describe("the numbers", () => {
   test("the summary adds up the games with a stake, and leaves 21 out", () => {
-    expect(sumTotals(stats.mine, games)).toEqual({
+    expect(sumTotals(sample.stats.games, games)).toEqual({
       played: 108,
       won: 57,
       net: 9000,
@@ -49,34 +76,31 @@ describe("the numbers", () => {
     expect(summary.getByText("+€90")).toBeTruthy();
   });
 
-  test("the leaderboard is sorted by wins, then by win rate", () => {
-    const all = leaderboard(stats.players, "all", games);
-    // Nasrin and Kaveh both won 51. Nasrin played fewer matches.
-    expect(all.slice(0, 4).map((row) => row.user.name)).toEqual([
-      "Shirin",
-      "Ali",
-      "Nasrin",
-      "Kaveh",
+  test("a match in the history: my side first, bots by number, who left", () => {
+    const words = { bot: "Bot", botN: (n: number) => `Bot ${n}` };
+    const match = (id: string) =>
+      sample.history.find((game) => game.id === id) as Extract<
+        HistoryGame,
+        { kind: "match" }
+      >;
+    // I sat on side 1 of a match that ended 4 – 7 for side 0.
+    expect(scoreMineFirst({ ...match("r1"), side: 1, score: [4, 7] })).toEqual([
+      7, 4,
     ]);
-    const wins = all.map((row) => row.totals.won);
-    expect(wins).toEqual([...wins].sort((a, b) => b - a));
+    expect(scoreMineFirst(match("r6"))).toBeNull();
 
-    // Same wins: the one who played fewer matches comes first.
-    const tie = leaderboard(
-      [
-        {
-          user: { id: "a", name: "A" },
-          games: { hokm: { played: 10, won: 5, net: 0 } },
-        },
-        {
-          user: { id: "b", name: "B" },
-          games: { hokm: { played: 8, won: 5, net: 0 } },
-        },
-      ],
-      "hokm",
-      games,
-    );
-    expect(tie.map((row) => row.user.id)).toEqual(["b", "a"]);
+    expect(matchPeople(match("r7"), "ali", words)).toEqual({
+      partners: ["Leila"],
+      opponents: ["Bot 1", "Bot 2"],
+      leftBy: null,
+    });
+    expect(matchPeople(match("r6"), "ali", words).leftBy).toBe("Saman");
+    // The same match, as Saman sees it.
+    expect(matchPeople({ ...match("r6"), side: 1 }, "saman", words)).toEqual({
+      partners: ["Omid"],
+      opponents: ["Ali", "Nasrin"],
+      leftBy: "me",
+    });
   });
 });
 
@@ -138,13 +162,61 @@ describe("the page", () => {
     ).toBeTruthy();
   });
 
-  test("the link to all games tells the owner", async () => {
-    const onSeeAllGames = vi.fn();
-    render(page("en", onSeeAllGames));
-    await userEvent.click(
-      screen.getByRole("button", { name: "See all games" }),
+  test("my row comes after the first ten when I am not among them", () => {
+    const board = sample.board("all");
+    const me = { ...board.you!, rank: 14 };
+    render(
+      <I18nProvider currency={SAMPLE_SITE.currency} lang="en">
+        <StatsScreen
+          me={sampleMe("en")}
+          site={SAMPLE_SITE}
+          stats={sample.stats}
+          board={{
+            ...board,
+            rows: board.rows.filter((row) => row.user.id !== me.user.id),
+            you: me,
+          }}
+          filter="all"
+          onFilter={() => {}}
+          history={[]}
+          hasOlder={false}
+          onOlder={async () => {}}
+          onSeeTables={() => {}}
+        />
+      </I18nProvider>,
     );
-    expect(onSeeAllGames).toHaveBeenCalledTimes(1);
+    const rows = panel("Leaderboard").getAllByRole("row");
+    expect(rows).toHaveLength(11);
+    const last = rows[10]!;
+    expect(last.classList.contains("is-self")).toBe(true);
+    expect(last.querySelector("td")!.textContent).toBe("14");
+    expect(screen.queryByText(/You are not on the board yet/)).toBeNull();
+  });
+
+  test("five recent games show; the link shows the rest, then asks for older ones", async () => {
+    const onOlder = vi.fn(async () => {});
+    render(page("en", { hasOlder: true, onOlder }));
+    const recent = panel("Recent games");
+    expect(recent.getAllByRole("listitem")).toHaveLength(5);
+    await userEvent.click(
+      recent.getByRole("button", { name: "See all games" }),
+    );
+    expect(recent.getAllByRole("listitem")).toHaveLength(7);
+    // A match that ended because a player left has no score.
+    expect(
+      recent.getByText("9 days ago · Won · Saman left the table"),
+    ).toBeTruthy();
+    expect(recent.getByText("With Leila, against Bot 1 & Bot 2")).toBeTruthy();
+    expect(recent.queryByRole("button", { name: "See all games" })).toBeNull();
+    await userEvent.click(recent.getByRole("button", { name: "Older games" }));
+    expect(onOlder).toHaveBeenCalledTimes(1);
+  });
+
+  test("with five games or fewer and no older ones, there is no link", () => {
+    render(page("en", { history: sample.history.slice(0, 5) }));
+    const recent = panel("Recent games");
+    expect(recent.getAllByRole("listitem")).toHaveLength(5);
+    expect(recent.queryByRole("button")).toBeNull();
   });
 
   test("Persian keeps the sign in front of the number", () => {
@@ -154,6 +226,89 @@ describe("the page", () => {
     expect(amount.getAttribute("dir")).toBe("ltr");
     expect(amount.parentElement!.textContent).toBe("−۴۰ یورو");
     expect(panel("بازی‌های اخیر").getByText("دیروز · برد ۷ – ۴")).toBeTruthy();
+  });
+});
+
+describe("nothing to show", () => {
+  test("a new site: no numbers, no board, and a way to the tables", async () => {
+    const onSeeTables = vi.fn();
+    render(page("en", { kind: "site", onSeeTables }));
+    expect(document.querySelector(".stats-summary")).toBeNull();
+    expect(screen.queryByRole("table")).toBeNull();
+    expect(
+      panel("Your games").getByText("You have not finished a match yet"),
+    ).toBeTruthy();
+    const board = panel("Leaderboard");
+    expect(board.getByText("Nobody has finished a match yet")).toBeTruthy();
+    expect(board.queryByRole("group")).toBeNull();
+    expect(
+      panel("Recent games").getByText("Your finished matches show here."),
+    ).toBeTruthy();
+    await userEvent.click(
+      screen.getByRole("button", { name: "See the tables" }),
+    );
+    expect(onSeeTables).toHaveBeenCalledTimes(1);
+  });
+
+  test("the others have played, I have not: the board without me, and why", () => {
+    render(page("en", { kind: "me" }));
+    const board = panel("Leaderboard");
+    expect(board.getAllByRole("row")).toHaveLength(10);
+    expect(board.queryByText("(you)")).toBeNull();
+    expect(
+      board.getByText(
+        "You are not on the board yet. Finish one match to appear.",
+      ),
+    ).toBeTruthy();
+  });
+
+  test("a game nobody has finished says so, and the filter stays", () => {
+    const board = sample.board("all");
+    render(
+      <I18nProvider currency={SAMPLE_SITE.currency} lang="en">
+        <StatsScreen
+          me={sampleMe("en")}
+          site={SAMPLE_SITE}
+          stats={sample.stats}
+          board={{ ...board, game: "spades", rows: [], you: null, players: 0 }}
+          filter="spades"
+          onFilter={() => {}}
+          history={[]}
+          hasOlder={false}
+          onOlder={async () => {}}
+          onSeeTables={() => {}}
+        />
+      </I18nProvider>,
+    );
+    const panelOf = panel("Leaderboard");
+    expect(
+      panelOf.getByText("Nobody has finished a match of Spades yet."),
+    ).toBeTruthy();
+    expect(
+      panelOf.getByRole("button", { name: "Spades", pressed: true }),
+    ).toBeTruthy();
+    expect(panelOf.queryByRole("table")).toBeNull();
+  });
+
+  test("a guest gets no leaderboard", () => {
+    render(
+      <I18nProvider currency={SAMPLE_SITE.currency} lang="en">
+        <StatsScreen
+          me={sampleMe("en")}
+          site={SAMPLE_SITE}
+          stats={sample.stats}
+          board={null}
+          filter="all"
+          onFilter={() => {}}
+          history={[]}
+          hasOlder={false}
+          onOlder={async () => {}}
+          onSeeTables={() => {}}
+        />
+      </I18nProvider>,
+    );
+    expect(screen.queryByRole("heading", { name: "Leaderboard" })).toBeNull();
+    expect(screen.getByRole("heading", { name: "Your games" })).toBeTruthy();
   });
 });
 

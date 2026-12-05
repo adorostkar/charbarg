@@ -33,10 +33,9 @@ describe("who may see what", () => {
   test("a person who is not signed in lands on sign in, and comes back to the page they wanted", async () => {
     const me = person();
     const server = fakeServer({
+      ...signedIn(me, []),
       "GET /api/session": { user: null },
       "POST /api/auth/login": { user: me },
-      "GET /api/site": SITE,
-      "GET /api/tables": { tables: [] },
     });
     open("/stats");
     await heading("Sign in");
@@ -475,20 +474,107 @@ describe("who owes whom, from the server", () => {
   });
 });
 
-describe("what the server cannot tell yet", () => {
-  test("the stats page shows zeros and no games, with no made-up people", async () => {
-    fakeServer(signedIn(person(), []));
+describe("the stats page", () => {
+  const sara = { id: "u-sara", name: "Sara" };
+  const row = (rank: number, user: { id: string; name: string }) => ({
+    rank,
+    user,
+    totals: { played: 4, won: 3 - rank, lost: 1 + rank, net: 1000 },
+  });
+  const match = (id: string, tableName: string) => ({
+    kind: "match",
+    id,
+    game: "hokm",
+    tableName,
+    endedAt: Date.now(),
+    outcome: "won",
+    net: 500,
+    stake: 500,
+    reason: "finished",
+    side: 0,
+    score: [7, 3],
+    players: [
+      { user: { ...sara, guest: false }, side: 0, playedBy: "person" },
+      {
+        user: { id: "u-omid", name: "Omid", guest: false },
+        side: 1,
+        playedBy: "person",
+      },
+    ],
+  });
+  const answers = () => ({
+    ...signedIn(person(), []),
+    "GET /api/stats": {
+      games: { hokm: { played: 4, won: 2, lost: 2, net: 1000 } },
+      bestPartner: null,
+    },
+    "GET /api/leaderboard/all": {
+      game: "all",
+      rows: [row(1, sara), row(2, { id: "u-omid", name: "Omid" })],
+      you: row(1, sara),
+      players: 2,
+      memberCount: 5,
+    },
+    "GET /api/leaderboard/hokm": {
+      game: "hokm",
+      rows: [row(1, { id: "u-omid", name: "Omid" })],
+      you: null,
+      players: 1,
+      memberCount: 5,
+    },
+    "GET /api/history": {
+      games: [match("g1", "Evening Hokm")],
+      next: "c20",
+    },
+    "GET /api/history/before/c20": {
+      games: [match("g0", "Morning Hokm")],
+      next: null,
+    },
+  });
+
+  test("shows my numbers, the leaderboard and my games, as the server gives them", async () => {
+    const server = fakeServer(answers());
     open("/stats");
     await heading("Your numbers");
-    const summary = document.querySelector(".stats-summary")!;
-    expect(summary.textContent).toBe(
-      "0matches played0won (0%)€0won and lost, in total",
+    await waitFor(() =>
+      expect(document.querySelector(".stats-summary")!.textContent).toBe(
+        "4matches played2won (50%)+€10won and lost, in total",
+      ),
     );
-    expect(screen.getByText("You have not finished a game yet.")).toBeTruthy();
-    expect(screen.getByText("Nobody has finished a game yet.")).toBeTruthy();
-    expect(screen.getByText("Your finished games show here.")).toBeTruthy();
-    expect(screen.queryByRole("table")).toBeNull();
-    expect(screen.queryByRole("button", { name: "See all games" })).toBeNull();
+    expect(
+      screen.getByText("The 2 most active of 5 members, sorted by wins."),
+    ).toBeTruthy();
+    expect(screen.getByText("(you)").closest("tr")!.textContent).toContain(
+      "Sara",
+    );
+    expect(screen.getByText("Today · Won 7 – 3")).toBeTruthy();
+    expect(screen.getByText("Against Omid")).toBeTruthy();
+
+    // Another game on the leaderboard is another call.
+    await userEvent.click(screen.getByRole("button", { name: "Hokm" }));
+    await screen.findByText(
+      "You are not on the board yet. Finish one match to appear.",
+    );
+    expect(server.sent("GET /api/leaderboard/hokm")).toHaveLength(1);
+
+    // The history comes in parts.
+    await userEvent.click(
+      screen.getByRole("button", { name: "See all games" }),
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Older games" }));
+    await screen.findByText("Morning Hokm");
+    expect(screen.getByText("Evening Hokm")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Older games" })).toBeNull();
+  });
+
+  test("with no answer it says that the site cannot be reached, and tries again", async () => {
+    const { "GET /api/stats": stats, ...rest } = answers();
+    const server = fakeServer(rest);
+    open("/stats");
+    await heading("The site cannot be reached");
+    server.set("GET /api/stats", stats);
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await heading("Your numbers");
   });
 });
 

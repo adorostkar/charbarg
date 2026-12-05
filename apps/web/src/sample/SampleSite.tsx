@@ -1,4 +1,4 @@
-import type { Me, TableInfo } from "@charbarg/protocol";
+import type { LeaderboardFilter, Me, TableInfo } from "@charbarg/protocol";
 import {
   createContext,
   useContext,
@@ -48,7 +48,7 @@ import { sampleMe, samplePeople } from "./people.ts";
 import { SampleShelemRoutes } from "./shelem/pages.tsx";
 import { SamplePokerRoutes } from "./poker/pages.tsx";
 import { SampleSpadesRoutes } from "./spades/pages.tsx";
-import { sampleStats } from "./stats.ts";
+import { sampleStats, type SampleStatsKind } from "./stats.ts";
 import { SAMPLE_SITE } from "./site.ts";
 import { useSampleTable, useSampleTalk } from "./table.tsx";
 
@@ -208,18 +208,26 @@ export function SampleDebtsPage(props: { empty?: boolean }) {
   );
 }
 
-export function SampleStatsPage() {
+export function SampleStatsPage(props: { kind?: SampleStatsKind }) {
   const { lang } = useI18n();
   const shell = useSampleShell();
+  const navigate = useNavigate();
   const [now] = useState(() => Date.now());
+  const [filter, setFilter] = useState<LeaderboardFilter>("all");
+  const sample = sampleStats(lang, now, props.kind);
   return (
     <SiteShell {...shell}>
       <StatsScreen
         me={shell.me}
         site={SAMPLE_SITE}
-        stats={sampleStats(lang, now)}
-        // The page with all games is not designed yet.
-        onSeeAllGames={() => {}}
+        stats={sample.stats}
+        board={sample.board(filter)}
+        filter={filter}
+        onFilter={setFilter}
+        history={sample.history}
+        hasOlder={false}
+        onOlder={async () => {}}
+        onSeeTables={() => void navigate("/")}
       />
     </SiteShell>
   );
@@ -375,6 +383,8 @@ export function SampleRoutes() {
         <Route path="/bot-busy" element={<SampleLobbyPage bot="busy" />} />
         <Route path="/empty" element={<SampleLobbyPage empty />} />
         <Route path="/stats" element={<SampleStatsPage />} />
+        <Route path="/stats-empty" element={<SampleStatsPage kind="site" />} />
+        <Route path="/stats-empty-me" element={<SampleStatsPage kind="me" />} />
         <Route path={DEBTS_PATH} element={<SampleDebtsPage />} />
         <Route path="/debts-empty" element={<SampleDebtsPage empty />} />
         {/* The key gives each table its own game. */}

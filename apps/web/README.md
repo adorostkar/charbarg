@@ -75,11 +75,16 @@ How the code is laid out:
   lobby, the stats page, the Hokm table in the middle of a hand, and the
   pages for getting in. They are for review, with no server.
 
-Not wired yet:
-
-- The stats are not read from the server yet. On the real site they say
-  that no game is finished. Made-up people and numbers show only under
-  `/sample`. Their shapes are in `src/screens/stats/stats.ts`.
+The stats come from the server (`getStats`, `getLeaderboard`,
+`getHistory`): my numbers per game, the leaderboard of the members for
+all games or one, and my games that are over. The server sorts the
+leaderboard and gives the first ten and my own row. The page computes
+only the share of wins and the three sums at the top. The history comes
+20 games at a time: five show, "See all games" shows the rest, and
+"Older games" asks for the next part. `/sample/stats` shows the page
+with the numbers of the design, `/sample/stats-empty` a new site, and
+`/sample/stats-empty-me` a site where the others have played and I have
+not.
 
 Who owes whom comes from the server (`getAccounts`, `getAccount`,
 `markPaid`): the box in the lobby, the page `/debts` with the games and
