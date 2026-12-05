@@ -10,11 +10,15 @@ import {
   GameAccountsResponse,
   HistoryGame,
   HistoryResponse,
+  LEADERBOARD_GAMES,
+  LeaderboardFilter,
+  LeaderboardResponse,
   LoginRequest,
   MarkPaidRequest,
   Person,
   seatRange,
   SignUpRequest,
+  StatsResponse,
   TableClientMessage,
   TableServerMessage,
   type TableInfo,
@@ -356,6 +360,68 @@ describe("game history", () => {
     ]) {
       expect(HistoryGame.safeParse(game).success).toBe(false);
     }
+  });
+});
+
+describe("stats and the leaderboard", () => {
+  const totals = { played: 5, won: 3, lost: 1, net: -500 };
+
+  it("reads my numbers per game, for the games I played only", () => {
+    const stats = {
+      games: { hokm: totals, "twenty-one": { ...totals, net: 0 } },
+      bestPartner: {
+        user: { id: "u2", name: "Shirin", guest: false },
+        played: 28,
+        won: 19,
+      },
+    };
+    expect(StatsResponse.parse(stats)).toEqual(stats);
+    expect(StatsResponse.parse({ games: {}, bestPartner: null })).toEqual({
+      games: {},
+      bestPartner: null,
+    });
+    for (const games of [
+      { bridge: totals },
+      { hokm: { ...totals, played: -1 } },
+      { hokm: { ...totals, net: 0.5 } },
+      { hokm: { played: 5, won: 3, net: 0 } },
+    ]) {
+      expect(
+        StatsResponse.safeParse({ games, bestPartner: null }).success,
+      ).toBe(false);
+    }
+  });
+
+  it("has a leaderboard for all games and for each game with a stake", () => {
+    expect(LEADERBOARD_GAMES).toEqual([
+      "hokm",
+      "shelem",
+      "spades",
+      "poker",
+      "charbarg",
+    ]);
+    for (const game of ["all", ...LEADERBOARD_GAMES]) {
+      expect(LeaderboardFilter.parse(game)).toBe(game);
+    }
+    for (const game of ["twenty-one", "bridge", "", undefined]) {
+      expect(LeaderboardFilter.safeParse(game).success).toBe(false);
+    }
+    const row = { rank: 1, user: { id: "u1", name: "Ali" }, totals };
+    const board = {
+      game: "poker",
+      rows: [row],
+      you: { ...row, rank: 14 },
+      players: 14,
+      memberCount: 20,
+    };
+    expect(LeaderboardResponse.parse(board)).toEqual(board);
+    expect(
+      LeaderboardResponse.safeParse({ ...board, rows: [{ ...row, rank: 0 }] })
+        .success,
+    ).toBe(false);
+    expect(fillPath(API.getLeaderboard.path, { game: "all" })).toBe(
+      "/api/leaderboard/all",
+    );
   });
 });
 

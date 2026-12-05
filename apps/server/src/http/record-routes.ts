@@ -1,6 +1,7 @@
-import { API } from "@charbarg/protocol";
+import { API, LeaderboardFilter } from "@charbarg/protocol";
 import type { FastifyInstance } from "fastify";
 import type { Context } from "../context.ts";
+import { ApiFailure } from "../errors.ts";
 import {
   getAccount,
   getGameAccounts,
@@ -9,11 +10,13 @@ import {
 } from "../records/accounts.ts";
 import { listHistory } from "../records/history.ts";
 import type { Records } from "../records/record.ts";
+import { getLeaderboard, getStats } from "../records/stats.ts";
 import { route } from "./route.ts";
 
 /**
- * Who owes whom, and the game history. Every call first counts the games that ended since the
- * last look, so what it gives is up to date.
+ * Who owes whom, the game history, the stats and the leaderboard. Every
+ * call first counts the games that ended since the last look, so what it
+ * gives is up to date.
  */
 export function recordRoutes(
   app: FastifyInstance,
@@ -48,5 +51,19 @@ export function recordRoutes(
   route(app, API.getHistoryBefore, "user", async ({ user, params }) => {
     await records.catchUp();
     return listHistory(ctx.db, user, params.before!);
+  });
+
+  route(app, API.getStats, "user", async ({ user }) => {
+    await records.catchUp();
+    return getStats(ctx.db, user);
+  });
+
+  route(app, API.getLeaderboard, "member", async ({ user, params }) => {
+    const game = LeaderboardFilter.safeParse(params.game);
+    if (!game.success) {
+      throw new ApiFailure("bad_request", "This game has no leaderboard");
+    }
+    await records.catchUp();
+    return getLeaderboard(ctx.db, user, game.data);
   });
 }

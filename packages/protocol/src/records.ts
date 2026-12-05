@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { Id, PublicUser, Timestamp } from "./common.ts";
-import { GameId } from "./games.ts";
+import { GAME_IDS, GAME_RULES, GameId } from "./games.ts";
 import { Amount } from "./tables.ts";
 
 /*
@@ -232,3 +232,88 @@ export const HistoryResponse = z.object({
   next: z.string().nullable(),
 });
 export type HistoryResponse = z.infer<typeof HistoryResponse>;
+
+/*
+ * Stats and the leaderboard.
+ *
+ * What counts as one played game:
+ * - Hokm, Shelem, Spades, Charbarg: one match that was played to its end,
+ *   or that ended because a player left. Then the one who left lost, the
+ *   other side won, and the partner neither won nor lost. A match that
+ *   ended because the table closed does not count.
+ * - Poker: one stay at a table. Won means: left with more than bought in.
+ * - 21: one round in which chips were won or lost.
+ */
+
+/** The numbers of one person, for one game or for several together. */
+export const Totals = z.object({
+  played: z.int().nonnegative(),
+  won: z.int().nonnegative(),
+  /** `played` minus `won` minus the games that were neither. */
+  lost: z.int().nonnegative(),
+  /** The money won (above zero) or lost (below) in total. 0 for 21. */
+  net: SignedAmount,
+});
+export type Totals = z.infer<typeof Totals>;
+
+/** The numbers per game. A game that was never played is not in it. */
+export const GameTotals = z.partialRecord(GameId, Totals);
+export type GameTotals = z.infer<typeof GameTotals>;
+
+/** My own numbers. */
+export const StatsResponse = z.object({
+  games: GameTotals,
+  /**
+   * The partner I won the most matches with, and how many matches we
+   * played together. `null` if I never won with a partner.
+   */
+  bestPartner: z
+    .object({
+      user: Person,
+      played: z.int().positive(),
+      won: z.int().positive(),
+    })
+    .nullable(),
+});
+export type StatsResponse = z.infer<typeof StatsResponse>;
+
+/** The games of the leaderboard: all games with a stake. 21 is not one. */
+export const LEADERBOARD_GAMES: readonly GameId[] = GAME_IDS.filter(
+  (game) => GAME_RULES[game].stake !== "none",
+);
+
+/** One game of the leaderboard, or `all` for all of them together. */
+export const LeaderboardFilter = z
+  .union([z.literal("all"), GameId])
+  .refine((game) => game === "all" || LEADERBOARD_GAMES.includes(game), {
+    message: "this game is not on the leaderboard",
+  });
+export type LeaderboardFilter = z.infer<typeof LeaderboardFilter>;
+
+export const LeaderboardRow = z.object({
+  /** 1 for the first place. */
+  rank: z.int().positive(),
+  user: PublicUser,
+  totals: Totals,
+});
+export type LeaderboardRow = z.infer<typeof LeaderboardRow>;
+
+/**
+ * The leaderboard of the members. Guests are not on it. It is sorted by
+ * wins. With the same wins, the better share of wins is first.
+ */
+export const LeaderboardResponse = z.object({
+  game: LeaderboardFilter,
+  /** The first ten. */
+  rows: z.array(LeaderboardRow),
+  /**
+   * My own row, also when I am not among the first ten. `null` if I have
+   * not played such a game.
+   */
+  you: LeaderboardRow.nullable(),
+  /** How many members have played such a game. */
+  players: z.int().nonnegative(),
+  /** How many members the site has. */
+  memberCount: z.int().nonnegative(),
+});
+export type LeaderboardResponse = z.infer<typeof LeaderboardResponse>;

@@ -26,7 +26,9 @@ import {
   AccountsResponse,
   GameAccountsResponse,
   HistoryResponse,
+  LeaderboardResponse,
   MarkPaidRequest,
+  StatsResponse,
 } from "./records.ts";
 import {
   CreateTableRequest,
@@ -309,6 +311,25 @@ export const API = {
     path: "/api/history/before/:before",
     request: null,
     response: HistoryResponse,
+  }),
+
+  // ---- Stats and the leaderboard.
+  /** My numbers per game, and my best partner. */
+  getStats: endpoint({
+    method: "GET",
+    path: "/api/stats",
+    request: null,
+    response: StatsResponse,
+  }),
+  /**
+   * The leaderboard of the members. `game` is `all` or one game with a
+   * stake: see `LeaderboardFilter`. Not for guests.
+   */
+  getLeaderboard: endpoint({
+    method: "GET",
+    path: "/api/leaderboard/:game",
+    request: null,
+    response: LeaderboardResponse,
   }),
 } as const;
 
