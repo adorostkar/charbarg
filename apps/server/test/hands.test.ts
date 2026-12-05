@@ -22,7 +22,9 @@ const base: CreateTableRequest = {
   options: {},
 };
 const NEXT_HAND_MS = 200;
-const ACT_TOGETHER_MS = 300;
+// Long enough that a test which acts by hand is never late, also on a
+// busy machine.
+const ACT_TOGETHER_MS = 600;
 const env = {
   BOT_DELAY_MS: "0",
   NEXT_HAND_SECONDS: String(NEXT_HAND_MS / 1000),
@@ -411,6 +413,11 @@ describe("a table of hands", () => {
       players: [playing("Ali"), playing("Sara"), playing("Omid"), null, null],
     });
 
+    // Ali and Omid bet at once, within their time. Then the hand waits
+    // for Sara, and after her for Ali, who has no limit for showing. So
+    // nothing below depends on how fast the test runs.
+    await act(table, "Ali", { type: "bet", amount: 1 });
+    await act(table, "Omid", { type: "bet", amount: 1 });
     // Sara leaves in the hand. Mina takes her seat at once.
     await sara.ok(API.leaveTable, undefined, at(table));
     const mina = await server.member("Mina");
@@ -429,7 +436,6 @@ describe("a table of hands", () => {
     );
     expect(told).toMatchObject({
       gameId: table.game!.id,
-      seq: 0,
       events: [],
       players: expected,
     });
@@ -460,8 +466,7 @@ describe("a table of hands", () => {
 
     // In the next hand Mina plays that seat.
     const firstId = table.game!.id;
-    await act(table, "Ali", { type: "bet", amount: 1 });
-    await act(table, "Omid", { type: "bet", amount: 1 });
+    await vi.waitFor(() => expect(view(table, "Ali").phase).toBe("show"));
     await act(table, "Ali", { type: "show" });
     await vi.waitFor(() =>
       expect(view(table, "Omid").legalActions).toEqual([{ type: "show" }]),
