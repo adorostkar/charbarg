@@ -24,21 +24,23 @@ npm run dev -w @charbarg/server
 All settings come from the environment. For development, put them in
 `apps/server/.env` (the file is read if it is there, and git ignores it).
 
-| Name             | Default                         | What it is                                                                                                                                                              |
-| ---------------- | ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `HOST`           | `127.0.0.1`                     | The address to listen on. Use `0.0.0.0` in a container.                                                                                                                 |
-| `PORT`           | `3000`                          | The port to listen on.                                                                                                                                                  |
-| `PUBLIC_URL`     | `http://localhost:3000`         | The address people type in the browser. Links in emails start with it. Requests from pages of any other origin are refused. With `https`, the login cookie is `Secure`. |
-| `TRUST_PROXY`    | `false`                         | Whose `X-Forwarded-For` to believe. Behind one nginx, use `1`. Without a proxy, keep `false`.                                                                           |
-| `DATABASE_URL`   | `sqlite:data/charbarg.db`       | `sqlite:<file>` or `postgres://user:password@host:5432/name`.                                                                                                           |
-| `LOG_LEVEL`      | `info`                          | `silent`, `error`, `warn`, `info` or `debug`.                                                                                                                           |
-| `MAIL_FROM`      | `Charbarg <charbarg@localhost>` | The sender of all mail.                                                                                                                                                 |
-| `RESEND_API_KEY` |                                 | The key of a [Resend](https://resend.com) account. Mail goes through Resend if it is set.                                                                               |
-| `SMTP_URL`       |                                 | `smtp://user:password@host:587`. Used if Resend is not set, or if Resend fails.                                                                                         |
-| `MAIL_DEV_DIR`   |                                 | See "Mail in development".                                                                                                                                              |
-| `SESSION_DAYS`   | `30`                            | A login ends after this many days without use.                                                                                                                          |
-| `INVITE_DAYS`    | `7`                             | How long a sign-up link works.                                                                                                                                          |
-| `RESET_MINUTES`  | `60`                            | How long a password reset link works.                                                                                                                                   |
+| Name                 | Default                         | What it is                                                                                                                                                              |
+| -------------------- | ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `HOST`               | `127.0.0.1`                     | The address to listen on. Use `0.0.0.0` in a container.                                                                                                                 |
+| `PORT`               | `3000`                          | The port to listen on.                                                                                                                                                  |
+| `PUBLIC_URL`         | `http://localhost:3000`         | The address people type in the browser. Links in emails start with it. Requests from pages of any other origin are refused. With `https`, the login cookie is `Secure`. |
+| `TRUST_PROXY`        | `false`                         | Whose `X-Forwarded-For` to believe. Behind one nginx, use `1`. Without a proxy, keep `false`.                                                                           |
+| `DATABASE_URL`       | `sqlite:data/charbarg.db`       | `sqlite:<file>` or `postgres://user:password@host:5432/name`.                                                                                                           |
+| `LOG_LEVEL`          | `info`                          | `silent`, `error`, `warn`, `info` or `debug`.                                                                                                                           |
+| `MAIL_FROM`          | `Charbarg <charbarg@localhost>` | The sender of all mail.                                                                                                                                                 |
+| `RESEND_API_KEY`     |                                 | The key of a [Resend](https://resend.com) account. Mail goes through Resend if it is set.                                                                               |
+| `SMTP_URL`           |                                 | `smtp://user:password@host:587`. Used if Resend is not set, or if Resend fails.                                                                                         |
+| `MAIL_DEV`           | `false`                         | Set it to `true` to run an https site with no mailer. See "Mail in development".                                                                                        |
+| `MAIL_DEV_DIR`       |                                 | See "Mail in development".                                                                                                                                              |
+| `SESSION_DAYS`       | `30`                            | A login ends after this many days without use.                                                                                                                          |
+| `INVITE_DAYS`        | `7`                             | How long a sign-up link works.                                                                                                                                          |
+| `RESET_MINUTES`      | `60`                            | How long a password reset link works.                                                                                                                                   |
+| `TABLE_INVITE_HOURS` | `24`                            | How long a guest link to a table works.                                                                                                                                 |
 
 ## Move from SQLite to PostgreSQL
 
@@ -106,3 +108,20 @@ TEST_DATABASE_URL=postgres://user@localhost:5432/postgres npm test -w @charbarg/
 - A new password logs the account out on every device.
 - Members can invite up to the limit the admin sets (5 at the start).
   An invite that ran out or was taken back does not count.
+
+## Table invites and guests
+
+- The host of a table and the people who sit at it can invite by email.
+  One person can send 30 invite mails an hour, site invites and table
+  invites together.
+- A member gets a link to the table. For a private table the invite is
+  also what lets the member see it. Other members get the same answer as
+  for a table that does not exist.
+- A person with no account gets a guest link. It holds a random secret
+  of 256 bits, and the database keeps only a hash of it. It works once
+  and for 24 hours. Tries of links are counted like the other links.
+- A guest has no email and no password. A guest can use only the table
+  of the invite. Every other table answers "not found", and a guest
+  cannot open a table or invite anyone.
+- When a table closes, its guests are logged out and unused guest links
+  stop working.
