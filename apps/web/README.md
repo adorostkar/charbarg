@@ -337,9 +337,11 @@ seats, check or bet), `allin`, `show` (a showdown with a side pot),
 `rebuy` (out of chips), `sit` (watching), `away` (away too long),
 `omaha`, `draw`, `before` (my own table before the first hand),
 `offline`, `late` (my time ran out), `lost` (another player lost the
-connection), and `seats-2`, `seats-3`, `seats-4`, `seats-5`, `seats-7`,
-`seats-8` (a full table of each size). `?panel=open` opens the panel
-with the score sheet on the phone.
+connection), `stopped` (the table waits: a seat holds more chips than a
+hand can take), `failed` (the next hand did not start), and `seats-2`,
+`seats-3`, `seats-4`, `seats-5`, `seats-7`, `seats-8` (a full table of
+each size). `?panel=open` opens the panel with the score sheet on the
+phone.
 
 ### Voice at the table
 

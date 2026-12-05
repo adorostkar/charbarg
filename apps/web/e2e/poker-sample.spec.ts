@@ -28,6 +28,8 @@ for (const moment of [
   "draw",
   "late",
   "lost",
+  "stopped",
+  "failed",
 ]) {
   test(`the moment "${moment}" fits the window and the cloth, in both languages`, async ({
     page,

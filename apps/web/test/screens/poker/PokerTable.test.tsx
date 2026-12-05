@@ -99,6 +99,8 @@ function moment(
 
 const cloth = () => within(document.querySelector<HTMLElement>(".cloth")!);
 const button = (name: string | RegExp) => screen.getByRole("button", { name });
+/** The line that says what happens now. */
+const now = () => within(document.querySelector<HTMLElement>(".pk-now")!);
 const cards = (selector: string) =>
   [...document.querySelectorAll(`${selector} [role="img"]`)].map((card) =>
     card.getAttribute("aria-label"),
@@ -584,6 +586,97 @@ describe("the host and the bots", () => {
     expect(onRemoveBot).toHaveBeenCalledExactlyOnceWith(1);
     await userEvent.click(button("Start the first hand"));
     expect(onStart).toHaveBeenCalledOnce();
+  });
+
+  test("a seat holds more chips than a hand can take: the table names the player and nobody can start", async () => {
+    const onStart = vi.fn();
+    render(moment("stopped", { onStart }));
+    expect(now().getByText("The table waits")).toBeTruthy();
+    expect(
+      cloth().getByText(
+        "Dariush has more chips than a hand can take. The next hand can start when Dariush has left the table with the chips.",
+      ),
+    ).toBeTruthy();
+    expect(cloth().queryByText("You can start")).toBeNull();
+    await userEvent.click(button("Start the next hand"));
+    expect(onStart).not.toHaveBeenCalled();
+  });
+
+  test("the seats with too many chips are named together, and my own seat is told what to do", () => {
+    const made = POKER_MOMENTS.stopped!("en");
+    const stop = (seats: number[]): TableInfo => ({
+      ...made.table,
+      stopped: { why: "stack_limit", seats },
+    });
+    const page = render(moment("stopped", { table: stop([1, 2]) }));
+    expect(
+      cloth().getByText(
+        "Bot and Dariush have more chips than a hand can take. The next hand can start when they have left the table with their chips.",
+      ),
+    ).toBeTruthy();
+    page.rerender(moment("stopped", { table: stop([0, 2]) }));
+    expect(
+      cloth().getByText(
+        "You have more chips than a hand can take. Leave the table with your chips, then the next hand can start.",
+      ),
+    ).toBeTruthy();
+    page.unmount();
+    render(moment("stopped", {}, "fa"));
+    expect(now().getByText("میز منتظر است")).toBeTruthy();
+    expect(
+      cloth().getByText(
+        "چیپ‌های داریوش بیشتر از اندازهٔ یک دست است. دست بعد وقتی شروع می‌شود که داریوش با چیپ‌هایش از میز بلند شود.",
+      ),
+    ).toBeTruthy();
+  });
+
+  test("the start of the next hand failed: the table says that the host can start again", async () => {
+    const onStart = vi.fn();
+    const page = render(moment("failed", { onStart }));
+    expect(now().getByText("The next hand did not start")).toBeTruthy();
+    expect(
+      cloth().getByText(
+        "Something went wrong on the server. You can start it again.",
+      ),
+    ).toBeTruthy();
+    await userEvent.click(button("Start the next hand"));
+    expect(onStart).toHaveBeenCalledOnce();
+
+    // A player who is not the host reads who can start.
+    const made = POKER_MOMENTS.failed!("en");
+    const other: TableInfo = {
+      ...made.table,
+      you: { ...made.table.you, isHost: false, canStart: false },
+    };
+    page.rerender(moment("failed", { table: other }));
+    expect(
+      cloth().getByText(
+        "Something went wrong on the server. The host can start it again.",
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^Start/ })).toBeNull();
+
+    // With too few players the seats show why the table waits.
+    const few: TableInfo = {
+      ...made.table,
+      seats: made.table.seats.map((seat, at) =>
+        at === 0 ? seat : { kind: "empty" as const },
+      ),
+    };
+    page.rerender(moment("failed", { table: few }));
+    expect(now().getByText("Waiting for players")).toBeTruthy();
+    expect(cloth().queryByText(/went wrong/)).toBeNull();
+  });
+
+  test("a person who watches reads why the table waits", () => {
+    const made = POKER_MOMENTS.stopped!("en");
+    const watcher: TableInfo = {
+      ...made.table,
+      you: { ...made.table.you, seat: null, isHost: false, canSit: true },
+    };
+    render(moment("stopped", { table: watcher }));
+    expect(now().getByText("You are watching")).toBeTruthy();
+    expect(cloth().getByText(/^Dariush has more chips/)).toBeTruthy();
   });
 
   test("a player who is not the host cannot seat or remove a bot", () => {

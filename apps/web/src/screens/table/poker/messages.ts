@@ -125,6 +125,18 @@ export const pokerEn = {
   pk_soon: "The next hand starts soon",
   pk_few: "Waiting for players",
   pk_fewText: "A hand needs 2 players with chips.",
+  // The table waits and the seats do not show why.
+  pk_stopT: "The table waits",
+  pk_stopMe:
+    "You have more chips than a hand can take. Leave the table with your chips, then the next hand can start.",
+  pk_stop1:
+    "{0} has more chips than a hand can take. The next hand can start when {0} has left the table with the chips.",
+  pk_stopN:
+    "{0} have more chips than a hand can take. The next hand can start when they have left the table with their chips.",
+  pk_failT: "The next hand did not start",
+  pk_failText:
+    "Something went wrong on the server. The host can start it again.",
+  pk_failHost: "Something went wrong on the server. You can start it again.",
   pk_firstHand: "Start the first hand",
   pk_nextStart: "Start the next hand",
   pk_youAllIn: "You are all-in",
@@ -261,6 +273,16 @@ export const pokerFa: Record<keyof typeof pokerEn, string> = {
   pk_soon: "دست بعد به‌زودی شروع می‌شود",
   pk_few: "منتظر بازیکن",
   pk_fewText: "هر دست ۲ بازیکنِ چیپ‌دار می‌خواهد.",
+  pk_stopT: "میز منتظر است",
+  pk_stopMe:
+    "چیپ‌های شما بیشتر از اندازهٔ یک دست است. با چیپ‌هایتان از میز بلند شوید تا دست بعد شروع شود.",
+  pk_stop1:
+    "چیپ‌های {0} بیشتر از اندازهٔ یک دست است. دست بعد وقتی شروع می‌شود که {0} با چیپ‌هایش از میز بلند شود.",
+  pk_stopN:
+    "چیپ‌های {0} بیشتر از اندازهٔ یک دست است. دست بعد وقتی شروع می‌شود که آن‌ها با چیپ‌هایشان از میز بلند شوند.",
+  pk_failT: "دست بعد شروع نشد",
+  pk_failText: "در سرور مشکلی پیش آمد. میزبان می‌تواند دوباره شروع کند.",
+  pk_failHost: "در سرور مشکلی پیش آمد. می‌توانید دوباره شروع کنید.",
   pk_firstHand: "شروع دست اول",
   pk_nextStart: "شروع دست بعد",
   pk_youAllIn: "آل‌این هستید",

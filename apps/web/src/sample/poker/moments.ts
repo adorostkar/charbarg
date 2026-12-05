@@ -1,6 +1,7 @@
 import {
   bestHand,
   bestOmahaHand,
+  POKER_MAX_STACK,
   type Card,
   type PokerHand,
   type PokerSeatView,
@@ -766,12 +767,76 @@ export const POKER_MOMENTS: Record<string, (lang: Lang) => PokerMoment> = {
     };
   },
 
+  /**
+   * The table waits: Dariush holds more chips than a hand can take. The
+   * next hand starts when he has left with them. The bots lost them.
+   */
+  stopped: (lang) => {
+    const made = afterOneHand(lang);
+    const dariush = samplePeople(lang).dariush;
+    const chips = POKER_MAX_STACK + BUY_IN;
+    return {
+      ...made,
+      table: {
+        ...made.table,
+        stopped: { why: "stack_limit", seats: [2] },
+        seats: made.table.seats.map((seat) =>
+          seat.kind === "person" && seat.user.id === dariush.id
+            ? { ...seat, chips }
+            : seat,
+        ),
+        sheet: made.table.sheet && {
+          ...made.table.sheet,
+          players: made.table.sheet.players.map((line) =>
+            line.user?.id === dariush.id
+              ? { ...line, chips, net: POKER_MAX_STACK }
+              : line.user === null
+                ? {
+                    ...line,
+                    buyIns: POKER_MAX_STACK / BUY_IN + 1,
+                    boughtIn: chips,
+                    net: -POKER_MAX_STACK,
+                  }
+                : line,
+          ),
+        },
+        you: { ...made.table.you, canStart: false },
+      },
+    };
+  },
+
+  /** The next hand did not start for a fault of the server. I am the host. */
+  failed: (lang) => {
+    const made = afterOneHand(lang);
+    return {
+      ...made,
+      table: { ...made.table, stopped: { why: "failed", seats: [] } },
+    };
+  },
+
   /** My own connection is lost. The page tries again. */
   offline: (lang) => ({
     ...POKER_MOMENTS.play!(lang),
     notice: { kind: "offline" },
   }),
 };
+
+/** The table of `before` after its first hand: it waits again. */
+function afterOneHand(lang: Lang): PokerMoment {
+  const made = POKER_MOMENTS.before!(lang);
+  return {
+    ...made,
+    table: {
+      ...made.table,
+      sheet: made.table.sheet && {
+        ...made.table.sheet,
+        hands: pastHands(samplePeople(lang), { dariush: 2 }, [
+          [1, "dariush", 6, null],
+        ]),
+      },
+    },
+  };
+}
 
 /**
  * A table with this many seats, all taken, on the flop: the seat after

@@ -89,7 +89,7 @@ export function PokerCloth(props: {
   /** A layer over the cloth. */
   layer?: ReactNode;
 }) {
-  const { t, num, money, dir } = useI18n();
+  const { t, num, money, dir, lang } = useI18n();
   // With no turn timer the countdown starts later: see `tableTimes.tsx`.
   const countFrom = useCountdownFrom();
   const timerTerms = useTimerTerms();
@@ -304,6 +304,32 @@ export function PokerCloth(props: {
   ).length;
   const free = freeSeats(table);
 
+  // The table waits and the seats do not show why: the table says it.
+  // A seat with too many chips comes first, then too few players (the
+  // seats show that), then a start that failed.
+  const stop = table.status === "waiting" ? table.stopped : null;
+  const waits =
+    stop?.why === "stack_limit"
+      ? "limit"
+      : players < 2
+        ? "few"
+        : stop?.why === "failed"
+          ? "failed"
+          : null;
+  const stopText =
+    waits === "failed"
+      ? t(table.you.isHost ? "pk_failHost" : "pk_failText")
+      : waits === "limit" && stop
+        ? mySeat !== null && stop.seats.includes(mySeat)
+          ? t("pk_stopMe")
+          : t(
+              stop.seats.length === 1 ? "pk_stop1" : "pk_stopN",
+              new Intl.ListFormat(lang, { type: "conjunction" }).format(
+                stop.seats.map((tableSeat) => props.faceOf(tableSeat).name),
+              ),
+            )
+        : null;
+
   // The cards I marked to change, kept for the draw of one hand.
   const [marks, setMarks] = useState<{ hand: string | null; cards: Card[] }>({
     hand: null,
@@ -322,6 +348,7 @@ export function PokerCloth(props: {
         <div className="pk-row pk-row--top">{otherSeat(0, false)}</div>
         <NowLine main={t("pk_watch")} />
         <Controls>
+          {stopText && <p>{stopText}</p>}
           <p>{free > 0 ? text : t("pk_noSeat")}</p>
           <div className="pk-ctl__row">
             {/* A guest has only this table, so there is no way to the lobby. */}
@@ -466,15 +493,20 @@ export function PokerCloth(props: {
         <>
           <NowLine
             main={
-              players < 2
-                ? t("pk_few")
-                : table.you.canStart
-                  ? t("w_ready")
-                  : t("w_waitHost")
+              waits === "limit"
+                ? t("pk_stopT")
+                : waits === "few"
+                  ? t("pk_few")
+                  : waits === "failed"
+                    ? t("pk_failT")
+                    : table.you.canStart
+                      ? t("w_ready")
+                      : t("w_waitHost")
             }
-            hint={players < 2 ? t("pk_fewText") : ""}
+            hint={waits === "few" ? t("pk_fewText") : ""}
           />
           <Controls>
+            {stopText && <p>{stopText}</p>}
             <div className="pk-ctl__row">
               {leave}
               {free > 0 && table.you.canInvite && (
