@@ -880,6 +880,28 @@ describe("the table driven by the messages of the server", () => {
     ).toBeTruthy();
   });
 
+  test("the layer names the time that the site keeps a seat", () => {
+    const page = render(moment("away"));
+    expect(
+      screen.getByText(
+        "Your connection was lost for more than 2 minutes. Your seat is free again.",
+      ),
+    ).toBeTruthy();
+    page.rerender(moment("away", { seatGraceSeconds: 90 }));
+    expect(
+      screen.getByText(
+        "Your connection was lost for more than 90 seconds. Your seat is free again.",
+      ),
+    ).toBeTruthy();
+    page.unmount();
+    render(moment("away", { seatGraceSeconds: 300 }, "fa"));
+    expect(
+      screen.getByText(
+        "ارتباط شما بیشتر از ۵ دقیقه قطع بود. صندلی شما دوباره خالی است.",
+      ),
+    ).toBeTruthy();
+  });
+
   test("between two hands, with no hand in sight, the table says that the next one comes", () => {
     render(live({ game: null }));
     expect(

@@ -103,7 +103,7 @@ export const pokerEn = {
   pk_awLabel: "Connection lost",
   pk_awT: "You were away too long",
   pk_awFree:
-    "Your connection was lost for more than 2 minutes. Your seat is free again.",
+    "Your connection was lost for more than {0}. Your seat is free again.",
   pk_awHand:
     "The hand in play was finished for you: the game checked when it could, and folded when it could not.",
   pk_awChips: "You left with {0} chips",
@@ -242,7 +242,7 @@ export const pokerFa: Record<keyof typeof pokerEn, string> = {
     "یک دست در جریان است. اگر الان بروید، بازی تا آخر این دست به جای شما بازی می‌کند: هر جا بشود چک می‌کند و اگر نشود فولد.",
   pk_awLabel: "ارتباط قطع شد",
   pk_awT: "غیبت شما طولانی شد",
-  pk_awFree: "ارتباط شما بیشتر از ۲ دقیقه قطع بود. صندلی شما دوباره خالی است.",
+  pk_awFree: "ارتباط شما بیشتر از {0} قطع بود. صندلی شما دوباره خالی است.",
   pk_awHand:
     "دستِ در جریان به جای شما تمام شد: بازی هر جا شد چک کرد و هر جا نشد فولد.",
   pk_awChips: "با {0} چیپ بلند شدید",
