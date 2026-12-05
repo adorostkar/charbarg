@@ -99,6 +99,27 @@ function moment(
 
 const cloth = () => within(document.querySelector<HTMLElement>(".cloth")!);
 const button = (name: string | RegExp) => screen.getByRole("button", { name });
+/** The table of a moment with a bot in the seat of every other person. */
+function withBotsOnly(name: string, lang: Lang = "en"): TableInfo {
+  const made = POKER_MOMENTS[name]!(lang).table;
+  return {
+    ...made,
+    seats: made.seats.map((seat, at) =>
+      seat.kind === "person" && at !== made.you.seat
+        ? { kind: "bot", standsInFor: null, chips: seat.chips }
+        : seat,
+    ),
+  };
+}
+
+/** Open the question "Leave the table?" and give its box. */
+async function leaveQuestion() {
+  await userEvent.click(
+    screen.getAllByRole("button", { name: "Leave the table" })[0]!,
+  );
+  return within(screen.getByRole("dialog", { name: "Leave the table?" }));
+}
+
 /** The line that says what happens now. */
 const now = () => within(document.querySelector<HTMLElement>(".pk-now")!);
 const cards = (selector: string) =>
@@ -388,9 +409,11 @@ describe("the end of a hand", () => {
     ).toBeTruthy();
     expect(
       question.getByText(
-        "This result stays in the score sheet and counts for who owes whom.",
+        "This result stays in the score sheet. When the table closes, it is counted into who owes whom.",
       ),
     ).toBeTruthy();
+    // Other people stay at the table: it does not close.
+    expect(question.queryByText(/You are the last person here/)).toBeNull();
     expect(question.queryByText(/A hand is in play/)).toBeNull();
     await userEvent.click(
       question.getByRole("button", { name: "Leave the table" }),
@@ -424,7 +447,75 @@ describe("the end of a hand", () => {
       screen.getByRole("dialog", { name: "Leave the table?" }),
     );
     expect(question.getByText(/This table has no stake/)).toBeTruthy();
-    expect(question.queryByText(/counts for who owes whom/)).toBeNull();
+    expect(question.queryByText(/counted into who owes whom/)).toBeNull();
+  });
+
+  test("the last person who leaves reads that the table closes and who owes whom is worked out", async () => {
+    render(moment("show", { table: withBotsOnly("show") }));
+    const question = await leaveQuestion();
+    expect(
+      question.getByText(
+        "This result stays in the score sheet. When the table closes, it is counted into who owes whom.",
+      ),
+    ).toBeTruthy();
+    expect(
+      question.getByText(
+        "You are the last person here. When you leave, the table closes and who owes whom is worked out.",
+      ),
+    ).toBeTruthy();
+  });
+
+  test("the last person at a table with play chips reads only that nothing is added", async () => {
+    render(moment("show", { table: { ...withBotsOnly("show"), stake: 0 } }));
+    const question = await leaveQuestion();
+    expect(
+      question.getByText(
+        "This table has no stake. Nothing is added to who owes whom.",
+      ),
+    ).toBeTruthy();
+    expect(question.queryByText(/You are the last person here/)).toBeNull();
+    expect(question.queryByText(/counted into who owes whom/)).toBeNull();
+  });
+
+  test("the last person who leaves in a hand reads that the hand does not count, with the chips from before it", async () => {
+    render(moment("play", { table: withBotsOnly("play") }));
+    const question = await leaveQuestion();
+    // 230 chips before the hand, 214 in it: the hand does not count.
+    expect(
+      question.getByText(
+        "You bought in for 200 and leave with 230. That is 30 up.",
+      ),
+    ).toBeTruthy();
+    expect(
+      question.getByText(
+        "A hand is in play. It does not count, because the table closes: you leave with the chips you had before it.",
+      ),
+    ).toBeTruthy();
+    expect(question.queryByText(/plays it to the end for you/)).toBeNull();
+    expect(question.getByText(/^You are the last person here/)).toBeTruthy();
+  });
+
+  test("in Persian the leave question says when the result is counted", async () => {
+    render(moment("play", { table: withBotsOnly("play", "fa") }, "fa"));
+    await userEvent.click(
+      screen.getAllByRole("button", { name: "بلند شدن از میز" })[0]!,
+    );
+    const question = within(screen.getByRole("dialog"));
+    expect(
+      question.getByText(
+        "این نتیجه در برگهٔ امتیاز می‌ماند. وقتی میز بسته شود، به حساب‌ها اضافه می‌شود.",
+      ),
+    ).toBeTruthy();
+    expect(
+      question.getByText(
+        "شما آخرین نفر سر این میز هستید. با رفتن شما میز بسته می‌شود و حساب‌ها مشخص می‌شود.",
+      ),
+    ).toBeTruthy();
+    expect(
+      question.getByText(
+        "یک دست در جریان است. چون میز بسته می‌شود، این دست حساب نمی‌شود: با همان چیپ‌هایی بلند می‌شوید که پیش از این دست داشتید.",
+      ),
+    ).toBeTruthy();
   });
 
   test("out of chips: I keep the seat and may buy in again", async () => {
@@ -560,6 +651,12 @@ describe("watching and sitting down", () => {
         /You bought in for 200 and left with 30. That is 170 down./,
       ),
     ).toBeTruthy();
+    expect(
+      layer.getByText(
+        "This result stays in the score sheet. When the table closes, it is counted into who owes whom.",
+      ),
+    ).toBeTruthy();
+    expect(layer.queryByText(/You are the last person here/)).toBeNull();
     await userEvent.click(
       layer.getByRole("button", { name: "Sit down · €100" }),
     );

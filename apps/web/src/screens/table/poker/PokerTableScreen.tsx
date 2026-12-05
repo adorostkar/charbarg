@@ -176,14 +176,21 @@ export function PokerTableView(
       : net < 0
         ? t("pk_lvDown", -net)
         : t("pk_lvEven");
-  // The design says a result counts for who owes whom. A table with play
-  // chips adds nothing, and says so.
+  // A poker table is counted into who owes whom once, when it closes. A
+  // table with play chips adds nothing, and says so.
   const counts = (
     <p className="note">{t(table.stake > 0 ? "pk_lvNote" : "e_none")}</p>
   );
+  // The table closes when its last person leaves. A hand in play then
+  // does not count: everyone has the chips of the table, as before it.
+  const last =
+    mySeat !== null &&
+    !table.seats.some(
+      (seat) => seat.kind === "person" && seat.user.id !== me.id,
+    );
   // What I would leave with now: what I took away before, and my chips.
   const leaveWith =
-    (line?.leftWith ?? 0) + (mine && inPlay ? mine.stack : tableChips);
+    (line?.leftWith ?? 0) + (mine && inPlay && !last ? mine.stack : tableChips);
   const boughtIn = line?.boughtIn ?? 0;
 
   const sitLabel = table.stake > 0 ? t("pk_sit", money(table.stake)) : t("sit");
@@ -218,8 +225,15 @@ export function PokerTableView(
           <p>
             {t("pk_lv", boughtIn, leaveWith)} {upOrDown(leaveWith - boughtIn)}
           </p>
-          {inPlay && mine !== null && !mine.folded && <p>{t("pk_lvHand")}</p>}
+          {inPlay &&
+            mine !== null &&
+            (last ? (
+              <p>{t("pk_lvHandLast")}</p>
+            ) : (
+              !mine.folded && <p>{t("pk_lvHand")}</p>
+            ))}
           {counts}
+          {last && table.stake > 0 && <p className="note">{t("pk_lvLast")}</p>}
         </>
       }
       cloth={(parts) => (

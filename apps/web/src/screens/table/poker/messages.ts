@@ -96,7 +96,12 @@ export const pokerEn = {
   pk_lvDown: "That is {0} down.",
   pk_lvEven: "You are even.",
   pk_lvNote:
-    "This result stays in the score sheet and counts for who owes whom.",
+    "This result stays in the score sheet. When the table closes, it is counted into who owes whom.",
+  // The last person leaves: the table closes.
+  pk_lvLast:
+    "You are the last person here. When you leave, the table closes and who owes whom is worked out.",
+  pk_lvHandLast:
+    "A hand is in play. It does not count, because the table closes: you leave with the chips you had before it.",
   pk_lvHand:
     "A hand is in play. If you leave now, the game plays it to the end for you: it checks when it can, and folds when it cannot.",
   // Away too long: my seat is free again.
@@ -249,7 +254,12 @@ export const pokerFa: Record<keyof typeof pokerEn, string> = {
   pk_lvUp: "یعنی {0} برد.",
   pk_lvDown: "یعنی {0} باخت.",
   pk_lvEven: "نه برد، نه باخت.",
-  pk_lvNote: "این نتیجه در برگهٔ امتیاز می‌ماند و در حساب‌ها حساب می‌شود.",
+  pk_lvNote:
+    "این نتیجه در برگهٔ امتیاز می‌ماند. وقتی میز بسته شود، به حساب‌ها اضافه می‌شود.",
+  pk_lvLast:
+    "شما آخرین نفر سر این میز هستید. با رفتن شما میز بسته می‌شود و حساب‌ها مشخص می‌شود.",
+  pk_lvHandLast:
+    "یک دست در جریان است. چون میز بسته می‌شود، این دست حساب نمی‌شود: با همان چیپ‌هایی بلند می‌شوید که پیش از این دست داشتید.",
   pk_lvHand:
     "یک دست در جریان است. اگر الان بروید، بازی تا آخر این دست به جای شما بازی می‌کند: هر جا بشود چک می‌کند و اگر نشود فولد.",
   pk_awLabel: "ارتباط قطع شد",
