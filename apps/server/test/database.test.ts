@@ -1,4 +1,4 @@
-import { type Kysely, sql } from "kysely";
+import type { Kysely } from "kysely";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { databaseKind, openDatabase } from "../src/db/database.ts";
 import { migrate } from "../src/db/migrations.ts";
@@ -107,17 +107,45 @@ describe("database", () => {
   });
 
   it("fills in the address of guests that were made before it was kept", async () => {
-    // Go back to the shape before the step that added the column.
-    await sql`drop index users_guest_email`.execute(db);
-    await sql`alter table users drop column guest_email`.execute(db);
-    await sql`delete from kysely_migration where name = '005_guest_email'`.execute(
-      db,
-    );
-    const old = db as unknown as Kysely<{
+    // A database as it was before the step that added the column.
+    const before = await createTestDatabase();
+    const old = openDatabase(before.url) as unknown as Kysely<{
       users: Omit<UserRow, "guest_email">;
       tables: Record<string, unknown>;
       table_invites: Record<string, unknown>;
     }>;
+    try {
+      await migrate(old as unknown as Db, "004_table_invites");
+      await fillOldGuests(old);
+      await migrate(old as unknown as Db);
+
+      const rows = await (old as unknown as Db)
+        .selectFrom("users")
+        .select(["id", "guest_email"])
+        .orderBy("id")
+        .execute();
+      expect(rows).toEqual([
+        { id: "g1", guest_email: "mina@example.com" },
+        // Two rows cannot share one address. Both are left without one.
+        { id: "g2", guest_email: null },
+        { id: "g3", guest_email: null },
+        { id: "g4", guest_email: null },
+        { id: "u1", guest_email: null },
+      ]);
+    } finally {
+      await old.destroy();
+      await before.drop();
+    }
+  });
+
+  /** Guests and their invites, in the shape of before the address was kept. */
+  async function fillOldGuests(
+    old: Kysely<{
+      users: Omit<UserRow, "guest_email">;
+      tables: Record<string, unknown>;
+      table_invites: Record<string, unknown>;
+    }>,
+  ): Promise<void> {
     const { guest_email: _, ...admin } = user;
     void _;
     const guest = (id: string) => ({
@@ -177,23 +205,7 @@ describe("database", () => {
         // g4 has no invite row.
       ])
       .execute();
-
-    await migrate(db);
-
-    const rows = await db
-      .selectFrom("users")
-      .select(["id", "guest_email"])
-      .orderBy("id")
-      .execute();
-    expect(rows).toEqual([
-      { id: "g1", guest_email: "mina@example.com" },
-      // Two rows cannot share one address. Both are left without one.
-      { id: "g2", guest_email: null },
-      { id: "g3", guest_email: null },
-      { id: "g4", guest_email: null },
-      { id: "u1", guest_email: null },
-    ]);
-  });
+  }
 
   it("refuses an address that is not SQLite or PostgreSQL", () => {
     expect(databaseKind("sqlite:data/x.db")).toBe("sqlite");

@@ -198,12 +198,20 @@ const migrations: Record<string, Migration> = {
   },
 };
 
-/** Bring the database up to date. Safe to run at every start. */
-export async function migrate(db: Db): Promise<void> {
+/**
+ * Bring the database up to date. Safe to run at every start.
+ *
+ * With `upTo`, stop after the step of that name. Tests use it to build a
+ * database as it was before a later step.
+ */
+export async function migrate(db: Db, upTo?: string): Promise<void> {
   const migrator = new Migrator({
     db,
     provider: { getMigrations: async () => migrations },
   });
-  const { error } = await migrator.migrateToLatest();
+  const { error } =
+    upTo === undefined
+      ? await migrator.migrateToLatest()
+      : await migrator.migrateTo(upTo);
   if (error) throw error;
 }
