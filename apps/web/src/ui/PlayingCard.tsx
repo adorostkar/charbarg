@@ -1,5 +1,5 @@
 import type { Card, Suit } from "@charbarg/engine";
-import type { CSSProperties } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { useI18n } from "../i18n/I18n.tsx";
 import { cx } from "./cx.ts";
 import { isRedSuit, SuitIcon } from "./Icon.tsx";
@@ -75,23 +75,55 @@ export function PlayingCard(props: {
 }
 
 /**
+ * A card that lies face down, at full size: the deck, a hidden card.
+ * Its width is the CSS value `--w`. Children lie on it, such as the
+ * number of cards left in a deck.
+ */
+export function CardBack(props: {
+  className?: string;
+  style?: CSSProperties;
+  children?: ReactNode;
+}) {
+  return (
+    <span
+      className={cx("playing-card playing-card--back", props.className)}
+      style={props.style}
+      aria-hidden={props.children === undefined ? true : undefined}
+    >
+      {props.children}
+    </span>
+  );
+}
+
+/**
  * My hand: a row of cards I can play from.
  *
  * `playable` holds the cards I may play now. Those are lifted, and the
  * others get a turquoise tint. When it is not my turn, pass `null`: then
  * no card is marked and none can be played.
  *
+ * In a game where a card is first chosen and then played, `picked` is
+ * the card I chose: it is lifted with a saffron outline. `onPlay` is
+ * then a tap on a card, and the game decides what it means.
+ *
+ * With `apart`, the cards never overlap, also on the phone. Use it for a
+ * hand of four cards or fewer.
+ *
  * The order of the cards is the order given. It does not change in Persian.
  */
 export function Hand(props: {
   cards: readonly Card[];
   playable: readonly Card[] | null;
+  /** The card I chose, in a game that asks to choose first. */
+  picked?: Card | null;
+  /** The cards lie side by side and never overlap. */
+  apart?: boolean;
   onPlay: (card: Card) => void;
 }) {
   const { cards, playable, onPlay } = props;
   const name = useCardName();
   return (
-    <div className="hand">
+    <div className={cx("hand", props.apart && "hand--apart")}>
       {cards.map((card) => {
         const ok = playable !== null && playable.includes(card);
         return (
@@ -101,9 +133,13 @@ export function Hand(props: {
               className={cx(
                 faceClass(card),
                 playable !== null && (ok ? "is-ok" : "is-no"),
+                card === props.picked && "is-picked",
               )}
               aria-label={name(card)}
               aria-disabled={!ok}
+              aria-pressed={
+                props.picked === undefined ? undefined : card === props.picked
+              }
               onClick={() => {
                 if (ok) onPlay(card);
               }}

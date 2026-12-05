@@ -1,9 +1,8 @@
 import { Link } from "react-router";
 import { useI18n } from "../../../i18n/I18n.tsx";
 import { Button, buttonClass, LinkButton } from "../../../ui/Button.tsx";
-import type { Pair } from "../../../ui/Score.tsx";
 import type { Debt } from "../../lobby/lobby.ts";
-import { ResultLayer, ResultNumbers } from "./Result.tsx";
+import { ResultLayer, ResultNumbers, type ResultSide } from "./Result.tsx";
 import { DebtLines, Slip } from "./Slip.tsx";
 
 /**
@@ -11,12 +10,12 @@ import { DebtLines, Slip } from "./Slip.tsx";
  * points, what it means for who owes whom, and what to do next.
  */
 export function MatchEnd(props: {
-  /** My team won. */
-  won: boolean;
+  /** Who won, in words: "Your team won the match". */
+  title: string;
   /** How many hands the match had. */
   hands: number;
-  /** The match points, "We" first. */
-  points: Pair;
+  /** The points of each side: two teams, or each player who plays alone. */
+  sides: readonly ResultSide[];
   /** The stake of the table, in the smallest unit of the site currency. */
   stake: number;
   /** What the match added to who owes whom, if that is known. */
@@ -31,11 +30,8 @@ export function MatchEnd(props: {
   // The lines show only when the server sent some.
   const debts = props.debts && props.debts.length > 0 ? props.debts : null;
   return (
-    <ResultLayer
-      label={t("e_lbl", props.hands)}
-      title={t(props.won ? "e_won" : "e_lost")}
-    >
-      <ResultNumbers numbers={props.points} />
+    <ResultLayer label={t("e_lbl", props.hands)} title={props.title}>
+      <ResultNumbers sides={props.sides} />
       {props.stake === 0 ? (
         <Slip>{t("e_none")}</Slip>
       ) : (

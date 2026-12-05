@@ -3,15 +3,17 @@ import { GAME_IDS } from "@charbarg/protocol";
 import { useState, type CSSProperties } from "react";
 import { useI18n } from "../i18n/I18n.tsx";
 import { Cloth, ClothArt } from "../ui/Cloth.tsx";
-import { CardBacks, Hand, PlayingCard } from "../ui/PlayingCard.tsx";
+import { CardBack, CardBacks, Hand, PlayingCard } from "../ui/PlayingCard.tsx";
 import { Section, Specimen, Specimens } from "./parts.tsx";
 
 const FACES: Card[] = ["AS", "KH", "QD", "JC", "TS", "7H", "2D", "9C"];
 const HAND: Card[] = ["KS", "9S", "QH", "5H", "AC", "7C", "JD", "6D"];
+const FEW: Card[] = ["4C", "7D", "KS", "9H"];
 
 export function CardsAndCloth() {
   const { t } = useI18n();
   const [played, setPlayed] = useState<Card | null>(null);
+  const [picked, setPicked] = useState<Card | null>("7D");
   return (
     <Section title="Playing cards and the cloth">
       <Specimens wide>
@@ -43,6 +45,28 @@ export function CardsAndCloth() {
           <CardBacks count={7} />
           <CardBacks count={13} />
           <CardBacks count={1} />
+        </Specimen>
+        <Specimen
+          name="CardBack: a card face down, plain and with something on it"
+          on="cloth"
+        >
+          <CardBack />
+          <CardBack style={{ "--w": "42px" } as CSSProperties}>
+            <b className="gallery-deck-count">28</b>
+          </CardBack>
+        </Specimen>
+      </Specimens>
+      <Specimens wide>
+        <Specimen name="Hand apart, with a picked card: four cards or fewer never overlap. Click a card to pick it.">
+          <Cloth className="grow">
+            <Hand
+              cards={FEW}
+              playable={FEW}
+              picked={picked}
+              apart
+              onPlay={setPicked}
+            />
+          </Cloth>
         </Specimen>
       </Specimens>
       <Specimens>

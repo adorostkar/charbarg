@@ -1,9 +1,11 @@
 import type { SeatInfo, TableInfo } from "@charbarg/protocol";
 import { render, screen } from "@testing-library/react";
+import { MemoryRouter } from "react-router";
 import { describe, expect, test } from "vitest";
 import { I18nProvider } from "../../src/i18n/I18n.tsx";
 import { sampleTableWaiting } from "../../src/sample/table.tsx";
 import { BeforeGameCloth } from "../../src/screens/table/moments/BeforeGame.tsx";
+import { MatchEnd } from "../../src/screens/table/moments/MatchEnd.tsx";
 import { MySeat, Seat } from "../../src/screens/table/Seat.tsx";
 import { personFace, seatFace } from "../../src/screens/table/seats.ts";
 
@@ -121,5 +123,37 @@ describe("a seat, for another game", () => {
       ),
     );
     expect(screen.getByTestId("card").textContent).toBe("4♣");
+  });
+});
+
+describe("a result, for a game with players who play alone", () => {
+  test("the end of the match takes its title and one number for each side", () => {
+    render(
+      within(
+        <MemoryRouter>
+          <MatchEnd
+            title="Mina won the match"
+            hands={6}
+            sides={[
+              { label: "You", points: 41 },
+              { label: "Mina", points: 64 },
+              { label: "Babak", points: 37 },
+            ]}
+            stake={0}
+            debts={null}
+            meId="ali"
+            lobby
+            onPlayAgain={() => {}}
+            onSeeAccounts={() => {}}
+          />
+        </MemoryRouter>,
+      ),
+    );
+    expect(
+      screen.getByRole("heading", { name: "Mina won the match" }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("img", { name: "You 41, Mina 64, Babak 37" }),
+    ).toBeTruthy();
   });
 });

@@ -203,3 +203,12 @@
   grid-template-rows: 0 minmax(0, 1fr);
   height: 600px;
 }
+
+/* A number on a card back, as a deck shows it. */
+.gallery-deck-count {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  color: var(--gach);
+  font-size: 14px;
+}

@@ -115,7 +115,25 @@
   background: rgba(10, 85, 87, 0.42);
 }
 
+/* The card I chose, in a game that asks to choose first. */
+.hand .playing-card.is-picked,
+.hand .playing-card.is-picked:hover,
+.hand .playing-card.is-picked:focus-visible {
+  transform: translateY(-10px);
+  outline: 2px solid var(--zaferan);
+  outline-offset: 1px;
+}
+/* A hand of four cards or fewer: side by side, also on the phone. */
+.hand--apart .hand__slot,
+.hand--apart .hand__slot:last-child {
+  flex: 0 0 calc(var(--hw) + 6px);
+}
+
 /* A card back is lapis with small saffron stars and an ivory outline. */
+.playing-card--back {
+  border: 1.5px solid var(--gach);
+  background: var(--lajvard) var(--stars) center / 16px 16px;
+}
 .card-backs {
   display: flex;
   direction: ltr;

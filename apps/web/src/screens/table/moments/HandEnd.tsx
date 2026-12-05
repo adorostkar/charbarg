@@ -47,7 +47,12 @@ export function HandEnd(props: {
       label={t("h_lbl", hand.handNumber)}
       title={t(weWon ? "weWin" : "theyWin")}
     >
-      <ResultNumbers numbers={props.tricks} />
+      <ResultNumbers
+        sides={[
+          { label: t("we"), points: props.tricks[0] },
+          { label: t("they"), points: props.tricks[1] },
+        ]}
+      />
       {hand.kot !== "none" && (
         <>
           <span className="result__worth">

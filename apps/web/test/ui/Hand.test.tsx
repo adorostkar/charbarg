@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { expect, test, vi } from "vitest";
 import { I18nProvider } from "../../src/i18n/I18n.tsx";
 import type { Lang } from "../../src/i18n/format.ts";
-import { Hand } from "../../src/ui/PlayingCard.tsx";
+import { CardBack, Hand } from "../../src/ui/PlayingCard.tsx";
 
 const euro = { code: "EUR", decimals: 2 };
 const cards: Card[] = ["KS", "QH", "AC", "7C", "TD"];
@@ -70,4 +70,41 @@ test("the cards keep their order and their Latin ranks in Persian", () => {
     .map((button) => button.getAttribute("aria-label"));
   expect(names).toEqual(["K پیک", "Q دل", "A گشنیز", "7 گشنیز", "10 خشت"]);
   expect(card("10 خشت").textContent).toBe("1010");
+});
+
+test("a game that asks to choose first marks the card I chose", () => {
+  render(
+    <I18nProvider currency={euro} lang="en">
+      <Hand
+        cards={["4C", "7D", "KS"]}
+        playable={["4C", "7D", "KS"]}
+        picked="7D"
+        apart
+        onPlay={() => {}}
+      />
+    </I18nProvider>,
+  );
+  expect(card("7 Diamonds").getAttribute("aria-pressed")).toBe("true");
+  expect(card("7 Diamonds").classList.contains("is-picked")).toBe(true);
+  expect(card("4 Clubs").getAttribute("aria-pressed")).toBe("false");
+  expect(
+    document.querySelector(".hand")!.classList.contains("hand--apart"),
+  ).toBe(true);
+});
+
+test("a hand with no choosing has no pressed state", () => {
+  render(hand(["AC"]));
+  expect(card("A Clubs").hasAttribute("aria-pressed")).toBe(false);
+});
+
+test("a card that lies face down carries what is put on it", () => {
+  render(
+    <I18nProvider currency={euro} lang="en">
+      <CardBack>
+        <b>28</b>
+      </CardBack>
+    </I18nProvider>,
+  );
+  const back = document.querySelector(".playing-card--back")!;
+  expect(back.textContent).toBe("28");
 });

@@ -3,6 +3,7 @@ import {
   type HokmAction,
   type Seat as GameSeat,
 } from "@charbarg/engine";
+import { useI18n } from "../../i18n/I18n.tsx";
 import { ScoreLine, ScoreSheet } from "../../ui/Score.tsx";
 import { weFirst, type Side } from "./common.ts";
 import { useSecondsLeft, useTableFrame } from "./FramePlayer.ts";
@@ -97,6 +98,7 @@ export function HokmTableView(
     notice: TableNotice | null;
   },
 ) {
+  const { t } = useI18n();
   const { table, notice, end } = props;
   const faceAt = useSeatFaces(table);
   // The match ended early because a player left: its last picture stays
@@ -205,9 +207,14 @@ export function HokmTableView(
                 view?.result &&
                 frame.live && (
                   <MatchEnd
-                    won={view.result.winner === we}
+                    title={t(view.result.winner === we ? "e_won" : "e_lost")}
                     hands={view.history.length}
-                    points={weFirst(view.result.score, we)}
+                    sides={weFirst(view.result.score, we).map(
+                      (score, side) => ({
+                        label: t(side === 0 ? "we" : "they"),
+                        points: score,
+                      }),
+                    )}
                     stake={table.stake}
                     debts={end?.debts ?? null}
                     meId={props.me.id}
