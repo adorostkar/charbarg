@@ -1,0 +1,36 @@
+# Charbarg on one machine, behind your own nginx.
+#
+#   docker compose up -d --build     start it, or start the newest version
+#   docker compose down              stop it. The data stays.
+#
+# The settings are in the file .env. Copy .env.example to make it.
+
+name: charbarg
+
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    init: true
+    env_file: .env
+    environment:
+      # Inside the container these two are fixed. APP_PORT sets the port
+      # on the machine.
+      HOST: 0.0.0.0
+      PORT: 3000
+      # nginx on this machine is the one proxy in front of the site.
+      TRUST_PROXY: ${TRUST_PROXY:-1}
+    ports:
+      # Only this machine reaches this port. The world comes in through
+      # nginx.
+      - "127.0.0.1:${APP_PORT:-3000}:3000"
+    volumes:
+      # The SQLite database is the file /data/charbarg.db.
+      - data:/data
+    logging:
+      options:
+        max-size: 10m
+        max-file: "5"
+
+volumes:
+  data:
