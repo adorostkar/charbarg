@@ -260,7 +260,7 @@ export function PokerTableView(
                   <p className="result__small">{t("pk_awHand")}</p>
                 )}
                 {/* The chips come when the hand I left is over. */}
-                {line && line.seat === null && (
+                {line && line.seat === null && line.chips === null && (
                   <Slip>
                     <b>{t("pk_awChips", num(line.leftWith))}</b>
                     {t("pk_aw", line.boughtIn, line.leftWith)}{" "}
