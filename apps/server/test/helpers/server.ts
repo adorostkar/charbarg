@@ -115,6 +115,8 @@ export interface TestServer {
   mailer: DevMailer;
   /** Wait for the work the server does after a reply, such as a mail. */
   idle(): Promise<void>;
+  /** `http://127.0.0.1:<port>` if the server listens, else `null`. */
+  address: string | null;
   /** Move the clock of the server forward. */
   advance(ms: number): void;
   /** A new browser with no login. */
@@ -142,6 +144,8 @@ export async function startTestServer(
     env?: Record<string, string>;
     /** The games to host. The default is the games of the site. */
     games?: GameRegistry;
+    /** Listen on a real port, for tests with real WebSockets. */
+    listen?: boolean;
   } = {},
 ): Promise<TestServer & { database: TestDatabase }> {
   const database = options.database ?? (await createTestDatabase());
@@ -163,6 +167,10 @@ export async function startTestServer(
     ...(options.games ? { games: options.games } : {}),
   });
   await app.ready();
+  // With no port to listen on, tests call the app without a network.
+  const address = options.listen
+    ? await app.listen({ port: 0, host: "127.0.0.1" })
+    : null;
   const stop = async () => {
     await app.close();
     await db.destroy();
@@ -203,6 +211,7 @@ export async function startTestServer(
     config,
     mailer,
     database,
+    address,
     idle: () => ctx.idle(),
     advance: (ms) => {
       offset += ms;

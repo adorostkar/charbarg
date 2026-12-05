@@ -41,6 +41,7 @@ All settings come from the environment. For development, put them in
 | `INVITE_DAYS`        | `7`                             | How long a sign-up link works.                                                                                                                                          |
 | `RESET_MINUTES`      | `60`                            | How long a password reset link works.                                                                                                                                   |
 | `TABLE_INVITE_HOURS` | `24`                            | How long a guest link to a table works.                                                                                                                                 |
+| `BOT_DELAY_MS`       | `900`                           | How long a bot waits before it plays, in milliseconds.                                                                                                                  |
 
 ## Move from SQLite to PostgreSQL
 
@@ -131,3 +132,22 @@ TEST_DATABASE_URL=postgres://user@localhost:5432/postgres npm test -w @charbarg/
   for the guest belongs to the member.
 - When a table closes, its guests are logged out and unused guest links
   stop working.
+
+## Games at a table
+
+- The host starts the game. If bots are allowed, they fill the empty
+  seats.
+- The server keeps the whole state of a game, with all hidden cards, and
+  saves it after every step. So a game goes on after a restart. The
+  clocks start anew then.
+- A browser gets only the view of its own seat. A person who watches
+  gets the spectator view. The seed of a game never leaves the server.
+- People play, chat and react through the WebSocket of the table
+  (`/api/tables/:tableId/ws`). It uses the login cookie, and it refuses
+  pages of other sites like every other call. A person who is not
+  seated watches: they read the chat and cannot write.
+- A socket may send 40 messages in ten seconds, a person 8 chat lines or
+  reactions in ten seconds. The chat lives in memory: the last 50 lines,
+  until the server stops.
+- A finished game stays in the database as the record: who sat where,
+  the stake and the result.

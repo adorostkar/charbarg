@@ -1,4 +1,5 @@
 import cookie from "@fastify/cookie";
+import websocket from "@fastify/websocket";
 import Fastify, { type FastifyInstance } from "fastify";
 import { findSession, SESSION_COOKIE } from "./accounts/sessions.ts";
 import type { Config } from "./config.ts";
@@ -12,6 +13,7 @@ import {
 } from "./http/auth-routes.ts";
 import { inviteRoutes } from "./http/invite-routes.ts";
 import { siteRoutes } from "./http/site-routes.ts";
+import { socketRoutes } from "./http/socket-routes.ts";
 import { tableRoutes } from "./http/table-routes.ts";
 import { createMailer, type Mailer } from "./mail/mailer.ts";
 import { Lobby } from "./tables/lobby.ts";
@@ -63,6 +65,8 @@ export async function createServer(options: ServerOptions): Promise<Server> {
   app.addHook("onClose", () => ctx.idle());
 
   await app.register(cookie);
+  // A message of a table socket is small. Refuse anything large.
+  await app.register(websocket, { options: { maxPayload: 16 * 1024 } });
   app.decorateRequest("user", null);
   app.decorateRequest("sessionToken", null);
 
@@ -126,6 +130,7 @@ export async function createServer(options: ServerOptions): Promise<Server> {
   siteRoutes(app, ctx, games);
   tableRoutes(app, ctx, lobby);
   inviteRoutes(app, ctx, lobby);
+  socketRoutes(app, lobby);
 
   return { app, ctx, lobby };
 }

@@ -1,7 +1,11 @@
 import {
+  type ChatMessage,
+  CLOSE_CODES,
   GAME_RULES,
+  type GameMessage,
   type GameOptions,
   type PublicUser,
+  type Reaction,
   type SeatInfo,
   type TableInfo,
   type TableStatus,
@@ -15,7 +19,9 @@ import type {
   UserRow,
 } from "../db/schema.ts";
 import { ApiFailure } from "../errors.ts";
+import { RateLimiter } from "../util/rate-limit.ts";
 import { newId } from "../util/secrets.ts";
+import type { Connection } from "./connection.ts";
 import {
   type GameHost,
   type GamePlayer,
@@ -35,6 +41,9 @@ import {
   setTableWaiting,
   type StoredTable,
 } from "./store.ts";
+
+/** How many chat lines a table keeps for people who come later. */
+const CHAT_HISTORY = 50;
 
 /** A seat of a table, as the server keeps it in memory. */
 export type SeatState =
@@ -85,6 +94,15 @@ export class Table {
    * and never leaves the server.
    */
   #carry: unknown;
+  /** The open sockets to this table: players and watchers. */
+  readonly #connections = new Set<Connection>();
+  /**
+   * The last chat lines, oldest first. They live in memory only: a
+   * restart of the server forgets them.
+   */
+  readonly #chat: ChatMessage[] = [];
+  /** Chat lines and reactions of one person: 8 in ten seconds. */
+  readonly #talk: RateLimiter;
   #queue: Promise<unknown> = Promise.resolve();
 
   constructor(
@@ -101,6 +119,7 @@ export class Table {
     this.host = { id: stored.table.host_id, name: stored.hostName };
     this.status = stored.table.status;
     this.#invited = new Set(stored.invitedEmails);
+    this.#talk = new RateLimiter(8, 10_000, ctx.now);
     this.#carry =
       stored.table.carry === null ? null : JSON.parse(stored.table.carry);
     this.seats = Array.from({ length: stored.table.seat_count }, () => ({
@@ -172,6 +191,135 @@ export class Table {
     const result = this.#queue.then(work);
     this.#queue = result.catch(() => {});
     return result;
+  }
+
+  #isConnected(userId: string): boolean {
+    for (const connection of this.#connections) {
+      if (connection.user.id === userId) return true;
+    }
+    return false;
+  }
+
+  /** The table changed: tell the lobby and everyone at the table. */
+  #changed(): void {
+    this.#listener.changed(this);
+    for (const connection of this.#connections) {
+      connection.send({ type: "table", table: this.info(connection.user) });
+    }
+    if (this.status === "closed") {
+      for (const connection of this.#connections) {
+        connection.close(CLOSE_CODES.tableClosed);
+      }
+      this.#connections.clear();
+    }
+  }
+
+  /** The game moved one step: give every connection its own picture. */
+  #moved(step: GameStep): void {
+    this.#listener.gameMoved?.(this, step);
+    for (const connection of this.#connections) {
+      const message = this.#gameMessage(connection, step.events);
+      if (message) connection.send(message);
+    }
+  }
+
+  /**
+   * The game as one connection may see it: the view of the person's own
+   * seat, or the spectator view. The events hold only public facts.
+   */
+  #gameMessage(connection: Connection, events: unknown[]): GameMessage | null {
+    const run = this.game;
+    if (!run) return null;
+    return {
+      type: "game",
+      gameId: run.id,
+      seq: run.seq,
+      seatMap: run.seatMap,
+      view: run.view(connection.user.id),
+      events,
+      turn: run.turn(),
+      now: this.#ctx.now(),
+    };
+  }
+
+  /**
+   * A person opened a socket to this table. A seated person plays through
+   * it. Anyone else watches. The first messages are the table and, if a
+   * game is in play, the game as this person may see it.
+   */
+  connect(connection: Connection): Promise<void> {
+    return this.#run(async () => {
+      if (this.status === "closed") {
+        connection.close(CLOSE_CODES.tableClosed);
+        return;
+      }
+      this.#connections.add(connection);
+      connection.send({ type: "chatHistory", messages: [...this.#chat] });
+      const game = this.#gameMessage(connection, []);
+      if (game) connection.send(game);
+      // Everyone sees the new watcher, or that the player is connected.
+      this.#changed();
+    });
+  }
+
+  /**
+   * Who may talk at the table: the people who sit at it. A person who
+   * watches can read the chat and cannot write.
+   */
+  #talker(connection: Connection): { seat: number; from: PublicUser } {
+    const seat = this.seatOf(connection.user.id);
+    if (seat < 0) {
+      throw new ApiFailure("not_seated", "Only the people at the table talk");
+    }
+    if (!this.#talk.allow(connection.user.id)) {
+      throw new ApiFailure("rate_limited", "Too many messages. Wait a little.");
+    }
+    return {
+      seat,
+      from: { id: connection.user.id, name: connection.user.name },
+    };
+  }
+
+  /** A chat line from a seated person, to everyone at the table. */
+  chat(connection: Connection, text: string): Promise<void> {
+    return this.#run(async () => {
+      const { from } = this.#talker(connection);
+      const message: ChatMessage = {
+        id: newId(),
+        from,
+        text,
+        at: this.#ctx.now(),
+      };
+      this.#chat.push(message);
+      if (this.#chat.length > CHAT_HISTORY) this.#chat.shift();
+      for (const other of this.#connections) {
+        other.send({ type: "chat", message });
+      }
+    });
+  }
+
+  /** A quick reaction from a seated person, to everyone at the table. */
+  reaction(connection: Connection, reaction: Reaction): Promise<void> {
+    return this.#run(async () => {
+      const { seat, from } = this.#talker(connection);
+      for (const other of this.#connections) {
+        other.send({
+          type: "reaction",
+          from,
+          seat,
+          reaction,
+          at: this.#ctx.now(),
+        });
+      }
+    });
+  }
+
+  /** A socket to this table was closed. */
+  disconnect(connection: Connection): Promise<void> {
+    return this.#run(async () => {
+      if (!this.#connections.delete(connection)) return;
+      this.#changed();
+    });
   }
 
   /** The seat number of a person, or -1. */
@@ -266,10 +414,17 @@ export class Table {
             kind: "person",
             user: seat.user,
             guest: seat.guest,
-            connected: false,
+            connected: this.#isConnected(seat.user.id),
           }
         : seat,
     );
+    // People with an open socket who do not sit here, once each.
+    const watchers = new Map<string, PublicUser>();
+    for (const { user: other } of this.#connections) {
+      if (this.seatOf(other.id) < 0) {
+        watchers.set(other.id, { id: other.id, name: other.name });
+      }
+    }
     return {
       id: this.id,
       game: this.row.game,
@@ -284,7 +439,7 @@ export class Table {
       options: JSON.parse(this.row.options) as GameOptions,
       status: this.status,
       seats,
-      watchers: [],
+      watchers: [...watchers.values()],
       createdAt: this.row.created_at,
       you: {
         seat: mySeat >= 0 ? mySeat : null,
@@ -338,7 +493,7 @@ export class Table {
         guest: user.role === "guest",
         satAt: row.sat_at,
       };
-      this.#listener.changed(this);
+      this.#changed();
     });
   }
 
@@ -400,7 +555,7 @@ export class Table {
         if (run && gameSeat >= 0) await run.setControl(gameSeat, "auto");
       }
       this.#listener.seatChanged(userId, null);
-      this.#listener.changed(this);
+      this.#changed();
     });
   }
 
@@ -440,7 +595,7 @@ export class Table {
       satAt: now,
     };
     if (run && gameSeat >= 0) await run.setControl(gameSeat, "person");
-    this.#listener.changed(this);
+    this.#changed();
   }
 
   /** Why this person cannot start a game now, or `null` if they can. */
@@ -481,7 +636,7 @@ export class Table {
       botDelayMs: this.#ctx.config.botDelayMs,
       now: () => this.#ctx.now(),
       save: (run) => saveGameStep(this.#ctx.db, run.id, run.state, run.seq),
-      announce: (_run, step) => this.#listener.gameMoved?.(this, step),
+      announce: (_run, step) => this.#moved(step),
       finished: (run, result) => this.#endGame(run, "finished", result),
       warn: (message) => this.#ctx.log.warn(message),
     };
@@ -596,8 +751,8 @@ export class Table {
         seq: 0,
       });
       this.game = run;
-      this.#listener.changed(this);
-      this.#listener.gameMoved?.(this, { events: step.events });
+      this.#changed();
+      this.#moved({ events: step.events });
       await run.advance(this.entry.pauseAfter?.(step.events) ?? 0);
     });
   }
@@ -659,6 +814,9 @@ export class Table {
       if (seat.kind === "bot") this.seats[index] = { kind: "empty" };
     });
     this.#listener.gameOver?.(this, run.id, reason, result);
-    if (!closing) this.#listener.changed(this);
+    for (const connection of this.#connections) {
+      connection.send({ type: "gameOver", gameId: run.id, reason, result });
+    }
+    if (!closing) this.#changed();
   }
 }

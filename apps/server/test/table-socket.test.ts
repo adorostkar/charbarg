@@ -1,0 +1,575 @@
+import { API, CLOSE_CODES, type CreateTableRequest } from "@charbarg/protocol";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { testGames } from "./helpers/games.ts";
+import { type Client, linkToken, startTestServer } from "./helpers/server.ts";
+import { TableSocket } from "./helpers/socket.ts";
+
+type TestServer = Awaited<ReturnType<typeof startTestServer>>;
+
+const base: CreateTableRequest = {
+  game: "spades",
+  variant: null,
+  name: "Test table",
+  visibility: "open",
+  botsAllowed: false,
+  voice: false,
+  turnSeconds: null,
+  stake: 0,
+  options: {},
+};
+
+describe("the socket of a table", () => {
+  let server: TestServer;
+  let ali: Client;
+  let sara: Client;
+  let omid: Client;
+  let sockets: TableSocket[];
+
+  beforeEach(async () => {
+    server = await startTestServer({
+      games: testGames(),
+      env: { BOT_DELAY_MS: "0" },
+      listen: true,
+    });
+    ali = await server.admin();
+    sara = (await server.member("Sara")).browser;
+    omid = (await server.member("Omid")).browser;
+    sockets = [];
+  });
+  afterEach(async () => {
+    await Promise.all(sockets.map((socket) => socket.close()));
+    await server.close();
+  });
+
+  const open = async (who: Client, changes: Partial<CreateTableRequest> = {}) =>
+    (await who.ok(API.createTable, { ...base, ...changes })).table.id;
+  const userRow = (name: string) =>
+    server.db
+      .selectFrom("users")
+      .selectAll()
+      .where("name", "=", name)
+      .executeTakeFirstOrThrow();
+  const connect = (
+    tableId: string,
+    browser: Client | null,
+    headers?: Record<string, string>,
+  ) => {
+    const socket = new TableSocket(server.address!, tableId, browser, headers);
+    sockets.push(socket);
+    return socket;
+  };
+
+  describe("who may open it", () => {
+    it("closes at once for a person who is not logged in", async () => {
+      const tableId = await open(ali);
+      const socket = connect(tableId, null);
+      expect(await socket.closed).toBe(CLOSE_CODES.unauthorized);
+      expect(socket.raw).toEqual([]);
+    });
+
+    it("closes for a table that does not exist, or that the person may not see", async () => {
+      const hidden = await open(ali, { visibility: "private" });
+      const unknown = connect("no-such-table", sara);
+      const secret = connect(hidden, sara);
+      // The same answer for both: nobody learns which tables there are.
+      expect(await unknown.closed).toBe(CLOSE_CODES.notFound);
+      expect(await secret.closed).toBe(CLOSE_CODES.notFound);
+      expect(unknown.raw).toEqual([]);
+      expect(secret.raw).toEqual([]);
+    });
+
+    it("closes for a guest at any table but the one of the invite", async () => {
+      const mine = await open(ali, { visibility: "private" });
+      const other = await open(sara);
+      await ali.ok(
+        API.inviteToTable,
+        { email: "mina@example.com" },
+        { tableId: mine },
+      );
+      const mina = server.client();
+      await mina.ok(API.joinAsGuest, {
+        token: linkToken(server.mailer.last("mina@example.com")),
+        name: "Mina",
+        locale: "en",
+      });
+      const refused = connect(other, mina);
+      const missing = connect("no-such-table", mina);
+      expect(await refused.closed).toBe(CLOSE_CODES.forbidden);
+      expect(await missing.closed).toBe(CLOSE_CODES.forbidden);
+      expect(refused.raw).toEqual([]);
+
+      // At the table of the invite the guest is let in.
+      const allowed = connect(mine, mina);
+      const first = await allowed.waitFor((m) => m.type === "table");
+      expect(first).toMatchObject({ type: "table", table: { id: mine } });
+    });
+
+    it("refuses a page of another site", async () => {
+      const tableId = await open(ali);
+      const socket = connect(tableId, ali, { origin: "https://evil.example" });
+      // The server answers 403 before a socket exists.
+      expect(await socket.closed).toBe(-1);
+      expect(socket.refusal).toContain("403");
+      expect(socket.raw).toEqual([]);
+
+      // The site's own page is let in.
+      const own = connect(tableId, ali, {
+        origin: "https://cards.example.com",
+      });
+      await own.waitFor((m) => m.type === "table");
+    });
+  });
+
+  describe("who is at the table", () => {
+    it("shows a seated person as connected and others as watchers", async () => {
+      const tableId = await open(ali);
+      const at = { tableId };
+      const before = (await sara.ok(API.getTable, undefined, at)).table;
+      expect(before.seats[0]).toMatchObject({
+        kind: "person",
+        connected: false,
+      });
+      expect(before.watchers).toEqual([]);
+
+      const aliSocket = connect(tableId, ali);
+      const first = await aliSocket.waitFor((m) => m.type === "table");
+      expect(first).toMatchObject({
+        type: "table",
+        table: { id: tableId, you: { seat: 0, isHost: true }, watchers: [] },
+      });
+      if (first.type === "table") {
+        expect(first.table.seats[0]).toMatchObject({ connected: true });
+      }
+
+      // Sara opens the table without a seat: she watches.
+      const saraSocket = connect(tableId, sara);
+      const hers = await saraSocket.waitFor((m) => m.type === "table");
+      expect(hers).toMatchObject({
+        table: { you: { seat: null }, watchers: [{ name: "Sara" }] },
+      });
+      // Ali is told about the watcher.
+      await aliSocket.waitFor(
+        (m) => m.type === "table" && m.table.watchers.length === 1,
+      );
+      // Two tabs of one person count once.
+      const second = connect(tableId, sara);
+      await second.waitFor((m) => m.type === "table");
+      expect(
+        (await omid.ok(API.getTable, undefined, at)).table.watchers,
+      ).toEqual([expect.objectContaining({ name: "Sara" })]);
+
+      // She sits down: now she is a player, not a watcher.
+      await sara.ok(API.sitDown, {}, at);
+      const seated = await aliSocket.waitFor(
+        (m) => m.type === "table" && m.table.seats[1]?.kind === "person",
+      );
+      expect(seated).toMatchObject({ table: { watchers: [] } });
+      if (seated.type === "table") {
+        expect(seated.table.seats[1]).toMatchObject({ connected: true });
+      }
+
+      // Both her tabs close: she keeps the seat but is not connected.
+      await saraSocket.close();
+      await second.close();
+      const gone = await aliSocket.waitFor(
+        (m) =>
+          m.type === "table" &&
+          m.table.seats[1]?.kind === "person" &&
+          !m.table.seats[1].connected,
+      );
+      expect(gone).toMatchObject({ table: { watchers: [] } });
+    });
+  });
+
+  describe("a whole game over the sockets", () => {
+    /** Every token text in a piece of text. */
+    const tokensIn = (text: string) => text.match(/tok-\d+-\d+/g) ?? [];
+
+    it("plays to the end, and gives nobody the hidden tokens of another", async () => {
+      const tableId = await open(ali);
+      const at = { tableId };
+      await sara.ok(API.sitDown, {}, at);
+      await omid.ok(API.sitDown, {}, at);
+      const mina = (await server.member("Mina")).browser;
+
+      // Three players and a watcher, each with a real socket.
+      const players = [
+        { name: "Ali", socket: connect(tableId, ali) },
+        { name: "Sara", socket: connect(tableId, sara) },
+        { name: "Omid", socket: connect(tableId, omid) },
+      ];
+      const watcher = connect(tableId, mina);
+      const everyone = [...players.map((p) => p.socket), watcher];
+      await Promise.all(
+        everyone.map((s) => s.waitFor((m) => m.type === "table")),
+      );
+
+      await ali.ok(API.startGame, undefined, at);
+      const gameAt = (socket: TableSocket, seq: number) =>
+        socket.waitFor(
+          (m): m is Extract<typeof m, { type: "game" }> =>
+            m.type === "game" && m.seq === seq,
+        );
+      await Promise.all(everyone.map((s) => gameAt(s, 0)));
+
+      // What only the server knows: every hand, and the seed.
+      const row = await server.db
+        .selectFrom("games")
+        .selectAll()
+        .executeTakeFirstOrThrow();
+      const hands = JSON.parse(row.state!).hands as string[][];
+      expect(hands.flat()).toHaveLength(6);
+      expect(new Set(hands.flat()).size).toBe(6);
+
+      // Things that are refused do not change the game.
+      const seat1 = await gameAt(players[1]!.socket, 0);
+      players[1]!.socket.send({
+        type: "action",
+        id: "too-early",
+        gameId: seat1.gameId,
+        seq: 0,
+        action: (seat1.view as { hand: string[] }).hand.map((token) => ({
+          type: "play",
+          token,
+        }))[0],
+      });
+      watcher.send({
+        type: "action",
+        id: "not-a-player",
+        gameId: seat1.gameId,
+        seq: 0,
+        action: { type: "play", token: hands[0]![0] },
+      });
+      players[0]!.socket.send("this is not JSON");
+      expect(
+        await players[1]!.socket.waitFor((m) => m.type === "error"),
+      ).toMatchObject({ code: "illegal_action", replyTo: "too-early" });
+      expect(await watcher.waitFor((m) => m.type === "error")).toMatchObject({
+        code: "illegal_action",
+        replyTo: "not-a-player",
+      });
+      expect(
+        await players[0]!.socket.waitFor((m) => m.type === "error"),
+      ).toMatchObject({ code: "bad_request", replyTo: null });
+
+      // Play: each player, on their turn, sends one of the actions their
+      // own last game message allows.
+      for (let seq = 0; seq < 6; seq++) {
+        const turn = players[seq % 3]!;
+        const game = await gameAt(turn.socket, seq);
+        expect(game.turn).toEqual([{ seat: seq % 3, deadline: null }]);
+        const { legalActions } = game.view as { legalActions: unknown[] };
+        expect(legalActions).toHaveLength(seq < 3 ? 2 : 1);
+        turn.socket.send({
+          type: "action",
+          id: `step-${seq}`,
+          gameId: game.gameId,
+          seq,
+          action: legalActions[0],
+        });
+        // Everyone, the watcher too, hears of every step.
+        await Promise.all(everyone.map((s) => gameAt(s, seq + 1)));
+      }
+
+      // The game is over for everyone, with the result.
+      for (const socket of everyone) {
+        expect(await socket.waitFor((m) => m.type === "gameOver")).toEqual({
+          type: "gameOver",
+          gameId: row.id,
+          reason: "finished",
+          result: { lastSeat: 2, plays: 6 },
+        });
+        await socket.waitFor(
+          (m) => m.type === "table" && m.table.status === "waiting",
+        );
+        expect(socket.messages.filter((m) => m.type === "error")).toHaveLength(
+          socket === watcher ||
+            socket === players[1]!.socket ||
+            socket === players[0]!.socket
+            ? 1
+            : 0,
+        );
+      }
+      const done = await server.db
+        .selectFrom("games")
+        .selectAll()
+        .executeTakeFirstOrThrow();
+      expect(done).toMatchObject({ status: "finished", seq: 6, state: null });
+
+      // Now go through all that every connection received.
+      const check = (
+        socket: TableSocket,
+        own: string[],
+        viewer: number | string,
+      ) => {
+        // Tokens that were played are public from that message on.
+        const open = new Set<string>();
+        let lastSeq = -1;
+        expect(socket.raw.length).toBeGreaterThan(8);
+        for (const [index, text] of socket.raw.entries()) {
+          const message = socket.messages[index]!;
+          if (message.type === "game") {
+            // No step is missing and none comes twice.
+            expect(message.seq).toBe(lastSeq + 1);
+            lastSeq = message.seq;
+            expect((message.view as { viewer: unknown }).viewer).toBe(viewer);
+            expect(message.seatMap).toEqual([0, 1, 2]);
+            for (const event of message.events as { token: string }[]) {
+              open.add(event.token);
+            }
+          }
+          for (const token of tokensIn(text)) {
+            // A token in a message is my own, or it was played.
+            expect(
+              own.includes(token) || open.has(token),
+              `${token} in ${text}`,
+            ).toBe(true);
+          }
+          // Nothing of the inside of the server.
+          expect(text).not.toContain(row.seed);
+          expect(text).not.toContain('"hands"');
+          expect(text).not.toContain('"seed"');
+          expect(text).not.toContain('"carry"');
+        }
+        expect(lastSeq).toBe(6);
+        // In the end all six tokens were played, so all are public.
+        expect(open.size).toBe(6);
+      };
+      players.forEach((player, seat) =>
+        check(player.socket, hands[seat]!, seat),
+      );
+      check(watcher, [], "spectator");
+
+      // The check itself must be able to see a token: each player did
+      // get their own two tokens, and the watcher got none before a play.
+      for (const [seat, player] of players.entries()) {
+        const first = player.socket.messages.find((m) => m.type === "game")!;
+        // A token is in the view twice: in the hand, and as an action.
+        expect([...new Set(tokensIn(JSON.stringify(first)))].sort()).toEqual(
+          [...hands[seat]!].sort(),
+        );
+      }
+      const watched = watcher.messages.find((m) => m.type === "game")!;
+      expect(tokensIn(JSON.stringify(watched))).toEqual([]);
+    });
+  });
+
+  describe("chat and reactions", () => {
+    let tableId: string;
+    let aliSocket: TableSocket;
+    let saraSocket: TableSocket;
+    let watcher: TableSocket;
+
+    beforeEach(async () => {
+      tableId = await open(ali);
+      await sara.ok(API.sitDown, {}, { tableId });
+      aliSocket = connect(tableId, ali);
+      saraSocket = connect(tableId, sara);
+      watcher = connect(tableId, omid);
+      await Promise.all(
+        [aliSocket, saraSocket, watcher].map((socket) =>
+          socket.waitFor((m) => m.type === "chatHistory"),
+        ),
+      );
+    });
+
+    const chatOf = (socket: TableSocket) =>
+      socket.messages.flatMap((m) =>
+        m.type === "chat" ? [m.message.text] : [],
+      );
+    /** Wait until a line with this text arrived at every socket. */
+    const everyoneGot = (
+      text: string,
+      sockets = [aliSocket, saraSocket, watcher],
+    ) =>
+      Promise.all(
+        sockets.map((socket) =>
+          socket.waitFor((m) => m.type === "chat" && m.message.text === text),
+        ),
+      );
+
+    it("sends a line of a seated person to everyone at the table", async () => {
+      const before = Date.now();
+      saraSocket.send({ type: "chat", text: "  salam!  " });
+      const [line] = await everyoneGot("salam!");
+      expect(line).toMatchObject({
+        type: "chat",
+        message: { from: { name: "Sara" }, text: "salam!" },
+      });
+      if (line!.type === "chat") {
+        expect(line!.message.at).toBeGreaterThanOrEqual(before);
+        expect(line!.message.id).toMatch(/\S/);
+      }
+      // Everyone got the same line once, the sender too.
+      for (const socket of [aliSocket, saraSocket, watcher]) {
+        expect(chatOf(socket)).toEqual(["salam!"]);
+      }
+    });
+
+    it("lets a watcher read, but not write or react", async () => {
+      watcher.send({ type: "chat", text: "let me in" });
+      watcher.send({ type: "reaction", reaction: "wow" });
+      await watcher.waitFor(
+        () => watcher.messages.filter((m) => m.type === "error").length === 2,
+      );
+      for (const refusal of watcher.messages.filter(
+        (m) => m.type === "error",
+      )) {
+        expect(refusal).toMatchObject({ code: "not_seated", replyTo: null });
+      }
+      // A line of a player comes after it. Nothing of the watcher went out.
+      aliSocket.send({ type: "chat", text: "hello" });
+      await everyoneGot("hello");
+      for (const socket of [aliSocket, saraSocket, watcher]) {
+        expect(chatOf(socket)).toEqual(["hello"]);
+        expect(socket.messages.some((m) => m.type === "reaction")).toBe(false);
+      }
+    });
+
+    it("gives the earlier lines to a person who comes later, the last 50", async () => {
+      for (let i = 1; i <= 3; i++) {
+        aliSocket.send({ type: "chat", text: `line ${i}` });
+        await everyoneGot(`line ${i}`);
+      }
+      const late = connect(tableId, (await server.member("Mina")).browser);
+      const history = await late.waitFor((m) => m.type === "chatHistory");
+      expect(history).toMatchObject({
+        messages: [
+          { text: "line 1", from: { name: "Ali" } },
+          { text: "line 2" },
+          { text: "line 3" },
+        ],
+      });
+
+      // The table keeps 50 lines. Older ones fall out.
+      const table = server.lobby.get(tableId)!;
+      for (let i = 4; i <= 60; i++) {
+        // Straight to the table: 60 lines over the socket would be a flood.
+        server.advance(2000);
+        await table.chat(
+          { user: await userRow("Ali"), send: () => {}, close: () => {} },
+          `line ${i}`,
+        );
+      }
+      const later = connect(tableId, omid);
+      const kept = await later.waitFor(
+        (m): m is Extract<typeof m, { type: "chatHistory" }> =>
+          m.type === "chatHistory",
+      );
+      expect(kept.messages).toHaveLength(50);
+      expect(kept.messages[0]!.text).toBe("line 11");
+      expect(kept.messages.at(-1)!.text).toBe("line 60");
+    });
+
+    it("sends a reaction to everyone, with the seat of the sender", async () => {
+      saraSocket.send({ type: "reaction", reaction: "nice-one" });
+      for (const socket of [aliSocket, saraSocket, watcher]) {
+        expect(
+          await socket.waitFor((m) => m.type === "reaction"),
+        ).toMatchObject({
+          type: "reaction",
+          from: { name: "Sara" },
+          seat: 1,
+          reaction: "nice-one",
+        });
+      }
+    });
+
+    it("refuses a line or a reaction that the protocol does not allow", async () => {
+      const broken = [
+        { type: "chat", text: "   " },
+        { type: "chat", text: "x".repeat(501) },
+        { type: "chat" },
+        { type: "reaction", reaction: "boo" },
+        { type: "shout", text: "hi" },
+      ];
+      for (const message of broken) aliSocket.send(message);
+      aliSocket.send({ type: "chat", text: "a good line" });
+      await everyoneGot("a good line");
+      const errors = aliSocket.messages.filter((m) => m.type === "error");
+      expect(errors).toHaveLength(broken.length);
+      for (const error of errors) {
+        expect(error).toMatchObject({ code: "bad_request", replyTo: null });
+      }
+      for (const socket of [saraSocket, watcher]) {
+        expect(chatOf(socket)).toEqual(["a good line"]);
+        expect(socket.messages.some((m) => m.type === "reaction")).toBe(false);
+      }
+    });
+
+    it("stops a person who talks too fast: 8 lines in ten seconds", async () => {
+      for (let i = 1; i <= 8; i++) {
+        aliSocket.send({
+          type: i % 2 ? "chat" : "reaction",
+          ...(i % 2 ? { text: `line ${i}` } : { reaction: "oof" }),
+        });
+      }
+      aliSocket.send({ type: "chat", text: "one too many" });
+      expect(await aliSocket.waitFor((m) => m.type === "error")).toMatchObject({
+        code: "rate_limited",
+      });
+      // Sara is not held back by Ali's lines. The socket of Ali stays open.
+      saraSocket.send({ type: "chat", text: "from Sara" });
+      await everyoneGot("from Sara");
+      expect(chatOf(watcher)).toEqual([
+        "line 1",
+        "line 3",
+        "line 5",
+        "line 7",
+        "from Sara",
+      ]);
+      // Ten seconds later Ali can talk again.
+      server.advance(11_000);
+      aliSocket.send({ type: "chat", text: "back again" });
+      await everyoneGot("back again");
+    });
+
+    it("closes a socket that floods the server", async () => {
+      for (let i = 0; i < 45; i++) {
+        saraSocket.send({ type: "reaction", reaction: "hurry-up" });
+      }
+      expect(await saraSocket.closed).toBe(CLOSE_CODES.rateLimited);
+      // The others are still there.
+      aliSocket.send({ type: "chat", text: "still here" });
+      await everyoneGot("still here", [aliSocket, watcher]);
+    });
+  });
+
+  describe("a table that closes", () => {
+    it("tells everyone and closes their sockets", async () => {
+      const tableId = await open(ali, { botsAllowed: true });
+      const player = connect(tableId, ali);
+      const watcher = connect(tableId, sara);
+      await Promise.all(
+        [player, watcher].map((s) => s.waitFor((m) => m.type === "table")),
+      );
+      // A game with bots is in play when the only person leaves.
+      await ali.ok(API.startGame, undefined, { tableId });
+      await watcher.waitFor((m) => m.type === "game");
+      await ali.ok(API.leaveTable, undefined, { tableId });
+
+      for (const socket of [player, watcher]) {
+        expect(await socket.closed).toBe(CLOSE_CODES.tableClosed);
+        const over = socket.messages.findIndex((m) => m.type === "gameOver");
+        const closed = socket.messages.findIndex(
+          (m) => m.type === "table" && m.table.status === "closed",
+        );
+        // First the end of the game, then the table as closed. Never a
+        // picture of the table as waiting in between.
+        expect(socket.messages[over]).toMatchObject({
+          reason: "table_closed",
+          result: null,
+        });
+        expect(closed).toBeGreaterThan(over);
+        expect(closed).toBe(socket.messages.length - 1);
+        expect(
+          socket.messages
+            .slice(over)
+            .some((m) => m.type === "table" && m.table.status === "waiting"),
+        ).toBe(false);
+      }
+      // It is gone: a new socket finds no such table.
+      expect(await connect(tableId, sara).closed).toBe(CLOSE_CODES.notFound);
+    });
+  });
+});
