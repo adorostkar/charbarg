@@ -314,7 +314,13 @@ export const charbarg: Game<CharbargTypes> = {
   minSeats: CHARBARG_MIN_SEATS,
   maxSeats: CHARBARG_MAX_SEATS,
 
-  create({ seatCount, seed }) {
+  create({ seatCount, options, seed }) {
+    const isEmpty =
+      typeof options === "object" &&
+      options !== null &&
+      !Array.isArray(options) &&
+      Object.keys(options).length === 0;
+    if (!isEmpty) throw new Error("Charbarg has no options");
     const isValid =
       Number.isInteger(seatCount) &&
       seatCount >= CHARBARG_MIN_SEATS &&

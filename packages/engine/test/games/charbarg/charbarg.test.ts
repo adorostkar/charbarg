@@ -57,6 +57,22 @@ describe("Charbarg: start of the match", () => {
     }
   });
 
+  it("takes no options", () => {
+    const bad = [
+      { points: 100 },
+      { teams: undefined },
+      [],
+      null,
+      undefined,
+      "none",
+    ];
+    for (const options of bad) {
+      expect(() =>
+        charbarg.create({ seatCount: 2, options: options as never, seed: "s" }),
+      ).toThrow("no options");
+    }
+  });
+
   it("deals 4 cards to each player and 4 face up on the table", () => {
     for (const [seatCount, stock] of [
       [2, 40],
