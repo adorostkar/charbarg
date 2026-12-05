@@ -6,6 +6,7 @@ import {
   seedRng,
   shelem,
   SHELEM_BIDS,
+  SHELEM_REDEAL_LIMIT,
   shelemBot,
   shelemMatchWinner,
   shuffle,
@@ -33,6 +34,7 @@ import { allCards } from "./support.ts";
 
 // How many full matches each kind of player plays.
 const BOT_MATCHES = 30;
+const SHY_MATCHES = 6;
 const RANDOM_MATCHES = 60;
 // In the first matches of each kind, every action that is not legal is
 // tried on every step, to see that it is refused.
@@ -40,7 +42,8 @@ const PROBED_MATCHES = 2;
 
 const SEATS: Seat[] = [0, 1, 2, 3];
 const VIEWERS: Viewer[] = [...SEATS, "spectator"];
-// A long match of bots has about 60 hands of at most 70 actions.
+// A long match of bots has about 60 hands of at most 70 actions, and a few
+// more for each redeal.
 const MAX_STEPS = 20_000;
 
 // The table options change from match to match.
@@ -71,6 +74,20 @@ const randomPlayer: Player = (view, rng) => {
   if (chosen.type !== "discard") return chosen;
   const cards = shuffle(chosen.from, rng).slice(0, chosen.count);
   return { type: "discard", cards };
+};
+
+/**
+ * Bots that never want to bid: in the bidding they pass. Only the last
+ * seat lets the bot call, and only once the hand was dealt again as often
+ * as the bot allows. So every hand shows that the bot ends the passes.
+ */
+const shyPlayer: Player = (view, rng) => {
+  const isLastCall =
+    view.bidding.length === 3 && view.bidding.every((c) => c.bid === "pass");
+  const mayCall = isLastCall && view.redeals >= SHELEM_REDEAL_LIMIT;
+  return view.phase === "bidding" && !mayCall
+    ? { type: "pass" }
+    : shelemBot(view, rng);
 };
 
 /** True if the action is what the entry in the list of legal actions allows. */
@@ -206,6 +223,7 @@ function checkViews(state: ShelemState, probeViewer: Viewer, rng: Rng) {
       same(view.bidding, state.bidding) && same(view.history, state.history),
       `view of ${viewer} has a wrong bidding or score sheet`,
     );
+    check(view.redeals === state.redeals, `view of ${viewer}: wrong redeals`);
     // The view must not depend on hidden cards in any way.
     const other = withOtherHiddenCards(state, viewer, rng);
     check(
@@ -237,8 +255,54 @@ function checkEvents(
       "the score does not add up",
     );
     check(declarer === before.declarer, "the wrong declarer is on the sheet");
+    check(event.redeals === before.redeals, "wrong redeals on the sheet");
     check(same(after.history.at(-1), { ...event, type: undefined }), "sheet");
   }
+}
+
+/**
+ * Check a step of the bidding. If it is the fourth pass with no bid, the
+ * same dealer must deal the same hand again, and nothing else may change.
+ * If not, the cards must stay where they are.
+ */
+function checkRedeal(
+  events: ShelemEvent[],
+  before: ShelemState,
+  action: ShelemAction,
+  after: ShelemState,
+) {
+  const allPassed =
+    action.type === "pass" &&
+    before.bidding.length === 3 &&
+    before.bidding.every((call) => call.bid === "pass");
+  const types = events.map((event) => event.type);
+  if (!allPassed) {
+    check(!types.includes("allPassed"), "a redeal with no four passes");
+    const sameHand = after.handNumber === before.handNumber;
+    check(
+      after.redeals === (sameHand ? before.redeals : 0),
+      `redeals went from ${before.redeals} to ${after.redeals}`,
+    );
+    return;
+  }
+  check(same(types, ["passed", "allPassed", "dealt"]), `events: ${types}`);
+  const wanted: ShelemEvent = {
+    type: "allPassed",
+    handNumber: before.handNumber,
+    dealer: before.dealer,
+    redeals: before.redeals + 1,
+  };
+  check(same(events[1], wanted), `event: ${JSON.stringify(events[1])}`);
+  check(after.redeals === before.redeals + 1, "the redeal is not counted");
+  check(after.phase === "bidding", `phase ${after.phase} after a redeal`);
+  check(after.bidding.length === 0, "old calls are left after a redeal");
+  check(after.turn === (before.dealer + 1) % 4, "wrong first seat");
+  const kept = (state: ShelemState) => ({
+    ...state,
+    ...{ rng: 0, hands: 0, widow: 0, bidding: 0, turn: 0, redeals: 0 },
+  });
+  check(same(kept(after), kept(before)), "a redeal changed something else");
+  check(!same(after.rng, before.rng), "a redeal with no new shuffle");
 }
 
 /** True if the engine takes the action. It must refuse in the right way. */
@@ -342,7 +406,7 @@ function playChecked(
   );
   checkCards(record.state);
   checkViews(record.state, "spectator", rng);
-  // Every hand of a match must get its own shuffle.
+  // Every deal of a match must get its own shuffle, a redeal too.
   const deals = new Set([dealOf(record.state)]);
 
   try {
@@ -362,14 +426,17 @@ function playChecked(
         JSON.parse(JSON.stringify(step.state)),
       );
       checkEvents(step.events, before, action, after);
+      checkRedeal(step.events, before, action, after);
       checkCards(after);
       checkViews(after, VIEWERS[record.actions.length % VIEWERS.length]!, rng);
 
-      if (after.handNumber > before.handNumber) {
+      const isNewHand = after.handNumber > before.handNumber;
+      if (isNewHand || after.redeals > before.redeals) {
         const deal = dealOf(after);
-        check(!deals.has(deal), "a hand got the same deal as an earlier hand");
+        check(!deals.has(deal), "a deal is the same as an earlier deal");
         deals.add(deal);
-        check(after.dealer === (before.dealer + 1) % 4, "wrong next dealer");
+        const dealer = isNewHand ? (before.dealer + 1) % 4 : before.dealer;
+        check(after.dealer === dealer, "wrong dealer of the new deal");
       }
 
       record.actions.push({ seat, action });
@@ -421,18 +488,21 @@ function playMany(name: string, count: number, player: Player) {
 
 describe("Shelem simulation", () => {
   let botMatches: MatchRecord[];
+  let shyMatches: MatchRecord[];
   let matches: MatchRecord[];
 
   beforeAll(() => {
     botMatches = playMany("bots", BOT_MATCHES, shelemBot);
+    shyMatches = playMany("shy", SHY_MATCHES, shyPlayer);
     matches = [
       ...botMatches,
+      ...shyMatches,
       ...playMany("random", RANDOM_MATCHES, randomPlayer),
     ];
   }, 120_000);
 
   it("plays every match to a valid end, with all checks on every step", () => {
-    expect(matches).toHaveLength(BOT_MATCHES + RANDOM_MATCHES);
+    expect(matches).toHaveLength(BOT_MATCHES + SHY_MATCHES + RANDOM_MATCHES);
     for (const { result, state } of matches) {
       expect(state.phase).toBe("finished");
       const [high, low] = [
@@ -459,6 +529,43 @@ describe("Shelem simulation", () => {
     expect(new Set(deals).size).toBe(BOT_MATCHES);
   });
 
+  it("deals again when all four pass, as often as they do", () => {
+    const random = matches.slice(BOT_MATCHES + SHY_MATCHES);
+    const redeals = random.flatMap((match) =>
+      match.state.history.map((hand) => hand.redeals),
+    );
+    // Hands were dealt once, again once, and again more than once.
+    expect(redeals).toContain(0);
+    expect(redeals).toContain(1);
+    expect(Math.max(...redeals)).toBeGreaterThan(1);
+    for (const match of random) {
+      const count = match.events.filter((e) => e.type === "allPassed").length;
+      // Redeals of the hand in play when the match ended are not on the sheet.
+      expect(count).toBeGreaterThanOrEqual(
+        match.state.history.reduce((sum, hand) => sum + hand.redeals, 0),
+      );
+    }
+  });
+
+  it("lets four bots pass, but not for ever", () => {
+    for (const { state } of shyMatches) {
+      // Everyone passed until the bot of the last seat had to bid.
+      for (const hand of state.history) {
+        expect(hand).toMatchObject({
+          redeals: SHELEM_REDEAL_LIMIT,
+          declarer: hand.dealer,
+          bid: 90,
+        });
+      }
+    }
+    // Bots that play as they like never pass more often than that.
+    for (const { state } of botMatches) {
+      for (const hand of state.history) {
+        expect(hand.redeals).toBeLessThanOrEqual(SHELEM_REDEAL_LIMIT);
+      }
+    }
+  });
+
   it("covers the ways a hand and a match can go", () => {
     const hands = matches.flatMap((match) => match.state.history);
     const seen = new Set<string>();
@@ -480,19 +587,17 @@ describe("Shelem simulation", () => {
       "number made",
       "shelem lost",
     ]);
-    // A last seat bid after three passes, and another one passed too.
+    // A last seat bid after three passes with no redeal before.
+    expect(hands.some((hand) => hand.redeals === 0)).toBe(true);
     expect(
       matches.some((match) =>
         match.events.some(
           (event, i, events) =>
             event.type === "bid" &&
-            [1, 2, 3].every((back) => events[i - back]?.type === "passed"),
+            [1, 2, 3].every((back) => events[i - back]?.type === "passed") &&
+            events[i - 4]?.type === "dealt" &&
+            events[i - 5]?.type !== "allPassed",
         ),
-      ),
-    ).toBe(true);
-    expect(
-      matches.some((match) =>
-        match.events.some((event) => event.type === "allPassed"),
       ),
     ).toBe(true);
     // Matches ended above 1165 and by a lead of 1165, and both teams won.
