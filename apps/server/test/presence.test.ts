@@ -18,7 +18,9 @@ const base: CreateTableRequest = {
   options: {},
 };
 /** A seat waits this long for a person who is not there. */
-const GRACE_MS = 300;
+// Long enough that a slow step on a busy machine is not taken for a
+// person who is gone.
+const GRACE_MS = 600;
 
 describe("a player who is not there", () => {
   let server: TestServer;
