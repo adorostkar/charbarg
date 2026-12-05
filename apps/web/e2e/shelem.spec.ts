@@ -111,16 +111,14 @@ test("the bidding: a person bids, a person passes, and the winner takes the 4 ca
     },
     callIfAsked,
   );
-  // All three pages name the same bid.
-  const bid = (await tag(roya).textContent())!;
-  expect(bid).toMatch(/^Bid \d+$|^Shelem$|^Blind Shelem$/);
+  // The test server deals the same cards in the first game of every
+  // table. With these cards Roya bids 90 and all others pass. All three
+  // pages name that bid, and she is the declarer.
+  const bid = "Bid 90";
+  await expect(tag(roya)).toHaveText(bid);
   await expect(tag(farhad)).toHaveText(bid);
   await expect(tag(admin)).toHaveText(bid);
-
-  // Roya bid higher than everyone, so she is the declarer, unless a bot
-  // bid Shelem. Then the rest of this story has nothing to check.
-  const mine = roya.locator(".my-seat .hakem-tag");
-  test.skip(!(await mine.isVisible()), "a bot bid Shelem in this deal");
+  await expect(roya.locator(".my-seat .hakem-tag")).toBeVisible();
 
   // She holds 16 cards and must put 4 down. Four of them have the mark of
   // the 4 cards. Nobody else sees a card more.
@@ -163,10 +161,11 @@ test("the bidding: a person bids, a person passes, and the winner takes the 4 ca
       `The suit of ${ROYA.name}’s first card becomes trump.`,
     ),
   ).toBeVisible();
+  // The first card of her hand is a heart.
   expect(await takeShelemTurn(roya, "bid")).toBe(true);
   for (const page of [roya, farhad, admin]) {
     await expect(
-      cloth(page).getByRole("img", { name: /^Trump:/ }),
+      cloth(page).getByRole("img", { name: "Trump: Hearts" }),
     ).toBeVisible();
   }
 });
@@ -212,21 +211,22 @@ test("they play the hand to its end, with a new connection, and a watcher who ne
   await expect(result(roya).getByText("Hand 1")).toBeVisible();
   await expect(result(farhad).getByText("Hand 1")).toBeVisible();
   await expect(result(admin).getByText("Hand 1")).toBeVisible();
-  const royaTitle = await result(roya).getByRole("heading").textContent();
-  const other: Record<string, string> = {
-    "Your team made the bid": "They made their bid",
-    "Your team did not make the bid": "They did not make their bid",
-    "They made their bid": "Your team made the bid",
-    "They did not make their bid": "Your team did not make the bid",
-  };
-  await expect(result(farhad).getByRole("heading")).toHaveText(
-    other[royaTitle!]!,
+  // With these cards her team makes 100 of the 165 points of a hand:
+  // more than her bid of 90.
+  await expect(result(roya).getByRole("heading")).toHaveText(
+    "Your team made the bid",
   );
-  // The points made by both teams are the 165 points of a hand.
-  const made = (
-    await result(roya).locator(".result__numbers b").allTextContents()
-  ).map(Number);
-  expect(made[0]! + made[1]!).toBe(165);
+  await expect(result(farhad).getByRole("heading")).toHaveText(
+    "They made their bid",
+  );
+  await expect(result(roya).locator(".result__numbers b")).toHaveText([
+    "100",
+    "65",
+  ]);
+  await expect(result(farhad).locator(".result__numbers b")).toHaveText([
+    "65",
+    "100",
+  ]);
   await expect(result(roya).getByText(/Next hand in \d second/)).toBeVisible();
   // The score sheet has the hand as a finished row.
   await expect(

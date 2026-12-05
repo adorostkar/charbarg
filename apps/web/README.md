@@ -377,12 +377,16 @@ npm run shots -w @charbarg/web
     back while the 4 cards are chosen and again in the middle of the
     hand, the end of the hand, and a watcher who never sees a card that
     is not on the table.
-    Four short stories at tables of their own: a turn timer runs out and
-    the game passes, puts 4 cards down and leads for the person, with a
-    slip on both pages that says so; a player
-    leaves a match with bots and takes the seat back; a player leaves a
-    match with no bots and it ends for everyone; a person bids Shelem,
-    then Blind Shelem, and the match ends by the gap of 1165 points.
+    Five short stories at tables of their own. They count on the cards
+    of the first game of a table, which are the same in every run.
+    A turn timer runs out and the game passes, puts 4 cards down and
+    leads for the person, with a slip on both pages that says so each
+    time. Four people play with no bots, three pass, and the game makes
+    the lowest bid for the last one, who may not pass. A player leaves a
+    match with bots and takes the seat back. A player leaves a match
+    with no bots and it ends for everyone. A person bids Shelem, then
+    Blind Shelem twice, loses all three, and the match ends by the gap
+    of 1165 points.
   - `spades` is live play of Spades on the real server: two people, two
     bots and a person who watches. One person bids a number, the other
     bids Nil. It has the spade mark, a page that is lost and comes back
@@ -441,10 +445,13 @@ npm run shots -w @charbarg/web
   trick stays on the table for a moment, as it does for people.
 - `e2e:shelem-match` lets two people play a whole match of Shelem
   against each other, to the end, and start another. A match goes to
-  1165 points. It takes three to ten minutes.
+  1165 points. With the cards of the test server it has 9 hands and
+  takes about five minutes.
 - `e2e:spades-match` lets two people play a whole match of Spades
-  against each other, to 500 points, and start another. One of them
-  bids Blind Nil when the table offers it. It takes some minutes.
+  against each other, to 500 points, and start another. With the cards
+  of the test server it has 15 hands and takes about nine minutes. One
+  of them would bid Blind Nil, but with these cards the table never
+  offers it to that person. The short stories of `spades` have that bid.
 - `e2e:voice` checks voice at the table with real sound: five people in
   real browsers with made-up microphones, the real server and the real
   voice service. It needs the voice service, so it is apart from `e2e`.

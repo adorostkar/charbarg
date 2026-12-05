@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { adminPage, newMember, type Person } from "./people.ts";
+import { ADMIN } from "./server.ts";
 import {
   callIfAsked,
   chooseFour,
@@ -13,6 +14,8 @@ import { leaveAll, leaveTable, openTable, sitDown } from "./tables.ts";
  * Short stories of Shelem on the real server, each at a table of its
  * own: a turn timer that runs out, a player who leaves, and the two
  * special bids. Everything goes through the controls of the pages.
+ * The test server deals the same cards in the first game of every table
+ * (TEST_DEAL_SEED), so each story knows its cards.
  */
 test.describe.configure({ mode: "serial" });
 
@@ -59,73 +62,40 @@ test.beforeAll(async ({ browser }) => {
 });
 
 test("a turn timer runs out: the game passes, puts 4 cards down and leads for the person", async () => {
-  test.setTimeout(4 * 60_000);
+  test.setTimeout(3 * 60_000);
   const table = { game: "Shelem", name: "Shelem with a timer" } as const;
-  await openTable(arash, table, { timer: true });
-  await sitDown(neda, table.name);
-  await start(arash);
+  // Neda opens the table, so she calls first. Arash calls after her.
+  await openTable(neda, table, { timer: true });
+  await sitDown(arash, table.name);
+  await start(neda);
   await expect(cloth(arash).getByText("Bidding")).toBeVisible();
 
-  // Arash bids when it is his turn. Neda does nothing. Her turn in the
-  // bidding always comes: Arash bids, and the bots never end the bidding
-  // before her. When her time runs out, the game passes for her. In the
-  // last seconds of her turn the countdown shows on her page, and then a
-  // slip says what the game did: to her, and by her name to him.
-  const when = `the time of ${NEDA.name} ran out in the bidding`;
-  let seen = false;
-  await Promise.all([
-    Promise.all([
-      expect(
-        neda.locator(".my-seat.is-count"),
-        `the countdown shows before ${when}`,
-      ).toBeVisible({ timeout: 90_000 }),
-      expect(lateSlip(neda), `her slip, after ${when}`).toHaveText(
-        "You ran out of timeThe game passed for you.",
-        { timeout: 90_000 },
-      ),
-      expect(lateSlip(arash), `his slip, after ${when}`).toHaveText(
-        `${NEDA.name} ran out of timeThe game passed for ${NEDA.name}.`,
-        { timeout: 90_000 },
-      ),
-    ]).finally(() => {
-      seen = true;
-    }),
-    playShelemUntil(
-      [{ page: arash, calling: "bid" }],
-      () => Promise.resolve(seen),
-      callIfAsked,
-    ),
-  ]);
-  // Her controls are gone. Her row of the pad says "Pass" on both pages
-  // for as long as the pad lies there: her pass may end the bidding, and
-  // then the gold tag of the declarer is on the cloth in its place.
+  // Neda does nothing. In the last seconds of her turn the countdown
+  // shows on her page. When her time runs out, the game passes for her,
+  // and a slip says so: to her, and by her name to him.
+  await expect(neda.locator(".my-seat.is-count")).toBeVisible({
+    timeout: 30_000,
+  });
+  await expect(lateSlip(neda)).toHaveText(
+    "You ran out of timeThe game passed for you.",
+    { timeout: 30_000 },
+  );
+  await expect(lateSlip(arash)).toHaveText(
+    `${NEDA.name} ran out of timeThe game passed for ${NEDA.name}.`,
+  );
+  // Her controls are gone. The call is with Arash now, so the pad of the
+  // calls lies on the cloth, and her row says "Pass" on both pages.
   await expect(
     neda.getByRole("button", { name: "Pass", exact: true }),
   ).toHaveCount(0);
-  for (const [page, name] of [
-    [neda, "You"],
-    [arash, NEDA.name],
-  ] as const) {
-    await expect(
-      callsOf(page, name)
-        .filter({ hasText: /^Pass$/ })
-        .or(tag(page))
-        .first(),
-      `the pad of the calls says "Pass" for ${NEDA.name}, or the bidding is over`,
-    ).toBeVisible();
-  }
-  // The bidding goes on to its end.
-  await playShelemUntil(
-    [{ page: arash, calling: "bid" }],
-    () => tag(arash).isVisible(),
-    callIfAsked,
-  );
-  // Arash bid higher than everyone, so he is the declarer, unless a bot
-  // bid Shelem. Then the rest of this story has nothing to check.
-  test.skip(
-    !(await arash.locator(".my-seat .hakem-tag").isVisible()),
-    "a bot bid Shelem in this deal",
-  );
+  await expect(callsOf(neda, "You")).toHaveText(["Pass"]);
+  await expect(callsOf(arash, NEDA.name)).toHaveText(["Pass"]);
+
+  // Arash bids 90. With these cards the two bots pass, so he is the
+  // declarer.
+  expect(await callIfAsked(arash, "bid")).toBe(true);
+  await expect(arash.locator(".my-seat .hakem-tag")).toHaveText("Bid 90");
+  await expect(tag(neda)).toHaveText("Bid 90");
 
   // He holds 16 cards and chooses none. When his time runs out, the game
   // puts 4 cards down for him: he holds 12 cards and must lead.
@@ -142,22 +112,61 @@ test("a turn timer runs out: the game passes, puts 4 cards down and leads for th
   await expect(cloth(arash).getByText("No trump yet")).toBeVisible();
   await expect(turnLine(arash)).toContainText("Your lead");
 
-  // He does not lead. When his time runs out, the game leads for him,
-  // and that card makes the trump for everyone.
-  await expect(cloth(arash).getByRole("img", { name: /^Trump:/ })).toBeVisible({
-    timeout: 30_000,
-  });
+  // He does not lead. When his time runs out, the game leads the jack of
+  // diamonds for him, and that card makes the trump for everyone.
+  for (const page of [arash, neda]) {
+    await expect(
+      cloth(page).getByRole("img", { name: "Trump: Diamonds" }),
+    ).toBeVisible({ timeout: 30_000 });
+  }
   await expect(handCards(arash)).toHaveCount(11);
   await expect(lateSlip(arash)).toHaveText(
-    /^You ran out of timeThe game played .+ for you\.$/,
+    "You ran out of timeThe game played J for you.",
   );
+  await expect(
+    lateSlip(arash).getByRole("img", { name: "J Diamonds" }),
+  ).toBeVisible();
   await expect(lateSlip(neda)).toHaveText(
-    new RegExp(
-      `^${ARASH.name} ran out of timeThe game played .+ for ${ARASH.name}\\.$`,
-    ),
+    `${ARASH.name} ran out of timeThe game played J for ${ARASH.name}.`,
   );
-  await expect(cloth(neda).getByRole("img", { name: /^Trump:/ })).toBeVisible();
   await leaveAll([neda, arash]);
+});
+
+test("a turn timer runs out for the last person to call: the game bids 90 for them", async () => {
+  test.setTimeout(2 * 60_000);
+  const table = { game: "Shelem", name: "Shelem, the last must bid" } as const;
+  // Four people and no bots. They call in the order of their seats.
+  await openTable(arash, table, { bots: false, timer: true });
+  for (const page of [neda, hamid, admin]) await sitDown(page, table.name);
+  await expect(cloth(arash).getByText("Everyone is here")).toBeVisible();
+  await start(arash);
+  const pass = (page: Page) =>
+    page.getByRole("button", { name: "Pass", exact: true });
+
+  // Three pass, each when the call is theirs.
+  for (const page of [arash, neda, hamid]) {
+    await expect(pass(page)).toBeVisible();
+    expect(await callIfAsked(page, "pass")).toBe(true);
+  }
+  // The last person may not pass: someone must play the hand. The Pass
+  // button is dimmed.
+  await expect(pass(admin)).toHaveAttribute("aria-disabled", "true");
+  // They do nothing. When their time runs out, the game makes the lowest
+  // bid for them, and a slip says so on every page.
+  await expect(lateSlip(admin)).toHaveText(
+    "You ran out of timeThe game bid 90 for you.",
+    { timeout: 30_000 },
+  );
+  for (const page of [arash, neda, hamid]) {
+    await expect(lateSlip(page)).toHaveText(
+      `${ADMIN.name} ran out of timeThe game bid 90 for ${ADMIN.name}.`,
+    );
+    await expect(tag(page)).toHaveText("Bid 90");
+  }
+  // They are the declarer and hold 16 cards.
+  await expect(admin.locator(".my-seat .hakem-tag")).toHaveText("Bid 90");
+  await expect(pickCards(admin)).toHaveCount(16);
+  await leaveAll([hamid, neda, admin, arash]);
 });
 
 test("a player who leaves a match with bots gives the seat to a bot, and takes it back", async () => {
@@ -203,10 +212,9 @@ test("a player who leaves a match with bots gives the seat to a bot, and takes i
   const now = await handCards(neda).evaluateAll((all) =>
     all.map((card) => card.getAttribute("aria-label")),
   );
-  expect(now.length).toBeGreaterThan(0);
-  // In the bidding no card is played. After it, only the declarer holds
-  // other cards than were dealt.
-  if (now.length === 12) expect(now.sort()).toEqual([...cards].sort());
+  // The first call is with Arash, who does not call in this story. So
+  // the bot called nothing and played nothing for her.
+  expect(now.sort()).toEqual([...cards].sort());
   await expect(
     cloth(arash).getByText(`for ${NEDA.name}`, { exact: true }),
   ).toHaveCount(0);
@@ -291,32 +299,28 @@ test("a person bids Shelem, then Blind Shelem, loses both, and the match ends by
   await playShelemUntil(players, () => result(arash).isVisible());
   // A Shelem wins or loses 330, whatever the points made.
   await expect(
-    result(arash).getByText(/^You bid Shelem · Trump:/),
+    result(arash).getByText("You bid Shelem · Trump: Hearts"),
   ).toBeVisible();
   await expect(
-    result(neda).getByText(new RegExp(`^${ARASH.name} bid Shelem · Trump:`)),
+    result(neda).getByText(`${ARASH.name} bid Shelem · Trump: Hearts`),
   ).toBeVisible();
-  const made = await result(arash)
-    .getByRole("heading", { name: "Your team made the bid" })
-    .isVisible();
-  expect((await points(arash))[0]).toBe(made ? 330 : -330);
-  await expect(result(neda).getByRole("heading")).toHaveText(
-    made ? "They made their bid" : "They did not make their bid",
+  // With these cards his team wins 100 of the 165 points, not all of
+  // them: the Shelem is lost.
+  await expect(result(arash).getByRole("heading")).toHaveText(
+    "Your team did not make the bid",
   );
-  expect((await points(neda))[1]).toBe(made ? 330 : -330);
+  expect((await points(arash))[0]).toBe(-330);
+  await expect(result(neda).getByRole("heading")).toHaveText(
+    "They did not make their bid",
+  );
+  expect((await points(neda))[1]).toBe(-330);
 
-  // From hand 2 on: he bids Blind Shelem. He does not take the 4 cards:
-  // he holds 12 cards and leads at once. It wins or loses 660.
-  const matchOver = () =>
-    result(arash)
-      .getByRole("heading", { name: /won the match$/ })
-      .isVisible();
-  let blind = 0;
-  while (!(await matchOver())) {
+  // Hand 2 and hand 3: he bids Blind Shelem. He does not take the 4
+  // cards: he holds 12 cards and leads at once. It wins or loses 660.
+  const blindShelemHand = async () => {
     await expect(result(arash)).toBeHidden({ timeout: 10_000 });
     await untilArashCalls();
     await special("Blind Shelem").click();
-    blind += 1;
     await expect(arash.locator(".my-seat .hakem-tag")).toHaveText(
       "Blind Shelem",
     );
@@ -325,31 +329,34 @@ test("a person bids Shelem, then Blind Shelem, loses both, and the match ends by
     await expect(pickCards(arash)).toHaveCount(0);
     await expect(turnLine(arash)).toContainText("Your lead");
     await playShelemUntil(players, () => result(arash).isVisible());
-    if (!(await matchOver())) {
-      await expect(
-        result(arash).getByText(/^You bid Blind Shelem · Trump:/),
-      ).toBeVisible();
-      const [mine] = await points(arash);
-      expect(Math.abs(mine!)).toBe(660);
-    }
-  }
-  expect(blind).toBeGreaterThanOrEqual(1);
-
-  // The match is over: one team leads by 1165 or more, or has more than
-  // 1165. Both people read it from their own side.
-  const score = (
-    await result(arash).locator(".result__numbers b").allTextContents()
-  ).map((text) => Number(text.replace("−", "-")));
-  expect(
-    Math.abs(score[0]! - score[1]!) >= 1165 || Math.max(...score) > 1165,
-  ).toBe(true);
-  const arashWon = score[0]! > score[1]!;
+  };
+  // Hand 2 is lost: 990 below zero, against 155.
+  await blindShelemHand();
+  await expect(
+    result(arash).getByText("You bid Blind Shelem · Trump: Spades"),
+  ).toBeVisible();
   await expect(result(arash).getByRole("heading")).toHaveText(
-    arashWon ? "Your team won the match" : "They won the match",
+    "Your team did not make the bid",
   );
+  expect((await points(arash))[0]).toBe(-660);
+  // Hand 3 is lost too, and with it the match: the other team leads by
+  // 1165 points or more. Both people read it from their own side.
+  await blindShelemHand();
+  await expect(result(arash).getByText("Match over · 3 hands")).toBeVisible();
+  await expect(result(arash).getByRole("heading")).toHaveText(
+    "They won the match",
+  );
+  await expect(result(arash).locator(".result__numbers b")).toHaveText([
+    "−1650",
+    "250",
+  ]);
   await expect(result(neda).getByRole("heading")).toHaveText(
-    arashWon ? "They won the match" : "Your team won the match",
+    "Your team won the match",
   );
+  await expect(result(neda).locator(".result__numbers b")).toHaveText([
+    "250",
+    "−1650",
+  ]);
   // The score sheet names the special bids.
   const sheet = arash.locator(".score-box .score-sheet__hands tbody");
   await expect(sheet.getByText("Blind Shelem").first()).toBeVisible();

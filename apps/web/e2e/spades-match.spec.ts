@@ -47,7 +47,9 @@ test("two people play a whole match of Spades against each other, and can start 
 
   // They play hand after hand until the end of the match shows. Both bid
   // the number their controls start at. When a team is far behind, its
-  // cards come face down: Dariush looks at them, Golnar bids Blind Nil.
+  // cards come face down: Dariush looks at them, Golnar would bid Blind
+  // Nil. The test server deals the same cards in every run, and with
+  // them only the team of Dariush falls that far behind.
   const matchOver = (text: string) =>
     result(dariush).getByRole("heading", { name: text });
   let hands = 0;
@@ -68,36 +70,31 @@ test("two people play a whole match of Spades against each other, and can start 
     },
   );
 
-  // How often the table offered Blind Nil depends on the cards. The run
-  // says it, so a person can see if this match had one.
-  test.info().annotations.push({
-    type: "steps",
-    description: JSON.stringify(taken),
-  });
-  console.log(`Spades match: ${JSON.stringify(taken)}`);
+  // The match has 15 hands. Each person bid 15 times and played 13
+  // cards in each hand, and Dariush looked at face-down cards 7 times.
+  expect(taken).toEqual({ look: 7, blindNil: 0, nil: 0, bid: 30, card: 390 });
 
-  // Both see the end, each from their own side, with the same score.
-  const dariushWon = await matchOver("Your team won the match").isVisible();
+  // The team of Golnar wins, 526 to 295. Both see the end, each from
+  // their own side, with the same score.
+  await expect(matchOver("They won the match")).toBeVisible();
   await expect(
-    result(golnar).getByRole("heading", {
-      name: dariushWon ? "They won the match" : "Your team won the match",
-    }),
+    result(golnar).getByRole("heading", { name: "Your team won the match" }),
   ).toBeVisible();
   const score = async (page: typeof dariush) =>
     await result(page).locator(".result__numbers b").allTextContents();
   const [we, they] = await score(dariush);
+  expect([we, they]).toEqual(["295", "526"]);
   expect(await score(golnar)).toEqual([they, we]);
   // The match ends when a team has 500 points or more, or 200 below zero.
   const points = [we!, they!].map((text) => Number(text.replace("−", "-")));
   expect(Math.max(...points) >= 500 || Math.min(...points) <= -200).toBe(true);
-  expect(dariushWon).toBe(points[0]! > points[1]!);
   // The score sheet has a row for each hand of the match. The last hand
   // has no result of its own, so one hand more was played than shown.
   const label = await result(dariush)
     .getByText(/^Match over · \d+ hands$/)
     .textContent();
   const played = Number(/\d+/.exec(label!)![0]);
-  expect(played).toBeGreaterThanOrEqual(2);
+  expect(played).toBe(15);
   expect(hands).toBeGreaterThanOrEqual(played - 1);
   await expect(
     dariush.locator(".score-box .score-sheet__hands tbody tr"),

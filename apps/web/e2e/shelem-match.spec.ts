@@ -49,7 +49,9 @@ test("two people play a whole match of Shelem against each other, and can start 
 
   // They play hand after hand until the end of the match shows. Kaveh
   // bids in every hand, so a person is the declarer in most hands and
-  // puts the 4 cards down. Pari passes when she may.
+  // puts the 4 cards down. Pari passes when she may. The test server
+  // deals the same cards in every run: Kaveh is the declarer in all 9
+  // hands of this match, and fails 6 of them.
   const matchOver = (text: string) =>
     result(kaveh).getByRole("heading", { name: text });
   let hands = 0;
@@ -73,30 +75,29 @@ test("two people play a whole match of Shelem against each other, and can start 
     },
   );
 
-  // Both see the end, each from their own side, with the same score.
-  const kavehWon = await matchOver("Your team won the match").isVisible();
+  // The team of Pari wins, 720 to 780 below zero. Both see the end,
+  // each from their own side, with the same score.
+  await expect(matchOver("They won the match")).toBeVisible();
   await expect(
-    result(pari).getByRole("heading", {
-      name: kavehWon ? "They won the match" : "Your team won the match",
-    }),
+    result(pari).getByRole("heading", { name: "Your team won the match" }),
   ).toBeVisible();
   const score = async (page: typeof kaveh) =>
     await result(page).locator(".result__numbers b").allTextContents();
   const [we, they] = await score(kaveh);
+  expect([we, they]).toEqual(["−780", "720"]);
   expect(await score(pari)).toEqual([they, we]);
   // A team wins above 1165 points, or with a lead of 1165.
   const points = [we!, they!].map((text) => Number(text.replace("−", "-")));
   expect(
     Math.max(...points) > 1165 || Math.abs(points[0]! - points[1]!) >= 1165,
   ).toBe(true);
-  expect(kavehWon).toBe(points[0]! > points[1]!);
   // The score sheet has a row for each hand of the match. The last hand
   // has no result of its own, so one hand more was played than shown.
   const label = await result(kaveh)
     .getByText(/^Match over · \d+ hands$/)
     .textContent();
   const played = Number(/\d+/.exec(label!)![0]);
-  expect(played).toBeGreaterThanOrEqual(2);
+  expect(played).toBe(9);
   expect(hands).toBeGreaterThanOrEqual(played - 1);
   await expect(
     kaveh.locator(".score-box .score-sheet__hands tbody tr"),
