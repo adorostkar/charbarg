@@ -325,8 +325,14 @@ describe("21 at a table", () => {
     expect(new Set(his.slice(0, firstAsPlayer))).toEqual(
       new Set(["spectator"]),
     );
-    expect(new Set(his.slice(firstAsPlayer))).toEqual(new Set([3]));
     expect(gamesOf(omidSocket)[firstAsPlayer]!.seq).toBe(0);
+    // From then on he played, until he left at the end. If a round was
+    // in play then, he watched the rest of it.
+    const lastAsPlayer = his.lastIndexOf(3);
+    expect(new Set(his.slice(firstAsPlayer, lastAsPlayer + 1))).toEqual(
+      new Set([3]),
+    );
+    expect(lastAsPlayer - firstAsPlayer).toBeGreaterThan(10);
     // Sara played seat 1, and watched after she left.
     const hers = viewers(saraSocket);
     expect(hers[0]).toBe(1);
@@ -357,7 +363,6 @@ describe("21 at a table", () => {
     );
     await server.stop();
     const last = before.last("game")!;
-    const wasOver = before.last("gameOver")?.gameId === first.gameId;
     expect(dealt.type).toBe("game");
 
     server = await startTestServer({
@@ -365,6 +370,13 @@ describe("21 at a table", () => {
       env,
       listen: true,
     });
+    // With a Blackjack the round was over at once. The record knows.
+    const { status } = await server.db
+      .selectFrom("games")
+      .select("status")
+      .where("id", "=", first.gameId)
+      .executeTakeFirstOrThrow();
+    const wasOver = status !== "active";
     const aliAgain = server.client();
     aliAgain.cookie = ali.cookie;
     const after = connect(tableId, aliAgain);
