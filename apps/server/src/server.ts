@@ -2,7 +2,7 @@ import cookie from "@fastify/cookie";
 import Fastify, { type FastifyInstance } from "fastify";
 import { findSession, SESSION_COOKIE } from "./accounts/sessions.ts";
 import type { Config } from "./config.ts";
-import type { Context } from "./context.ts";
+import { type Context, createContext } from "./context.ts";
 import type { Db } from "./db/schema.ts";
 import { ApiFailure } from "./errors.ts";
 import {
@@ -13,7 +13,6 @@ import {
 import { inviteRoutes } from "./http/invite-routes.ts";
 import { siteRoutes } from "./http/site-routes.ts";
 import { createMailer, type Mailer } from "./mail/mailer.ts";
-import { createLimits } from "./util/rate-limit.ts";
 
 export interface ServerOptions {
   config: Config;
@@ -48,14 +47,14 @@ export async function createServer(options: ServerOptions): Promise<Server> {
     warn: (message: string) => app.log.warn(message),
     error: (message: string) => app.log.error(message),
   };
-  const ctx: Context = {
+  const ctx: Context = createContext({
     config,
     db,
     mailer: options.mailer ?? createMailer(config.mail, log),
     now,
     log,
-    limits: createLimits(now),
-  };
+  });
+  app.addHook("onClose", () => ctx.idle());
 
   await app.register(cookie);
   app.decorateRequest("user", null);

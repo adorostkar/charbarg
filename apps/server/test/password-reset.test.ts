@@ -1,5 +1,5 @@
 import { API } from "@charbarg/protocol";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ADMIN, linkToken, startTestServer } from "./helpers/server.ts";
 
 type TestServer = Awaited<ReturnType<typeof startTestServer>>;
@@ -15,6 +15,7 @@ describe("password reset", () => {
 
   const forgot = async (email: string = ADMIN.email, ip?: string) => {
     await server.client(ip).ok(API.forgotPassword, { email });
+    await server.idle();
     return server.mailer.last(email);
   };
   const login = (password: string) =>
@@ -133,7 +134,27 @@ describe("password reset", () => {
       .raw(API.forgotPassword, { email: "nobody@example.com" });
     expect(reply.statusCode).toBe(200);
     expect(reply.json()).toEqual({});
+    await server.idle();
     expect(server.mailer.outbox).toEqual([]);
+  });
+
+  it("does not make a known email wait for its lookup or its mail", async () => {
+    // A mail server that hangs. The lookup, the database write and the
+    // mail are one piece of work. If the reply waited for that work, this
+    // call would hang too.
+    let release: (() => void) | undefined;
+    server.mailer.send = () =>
+      new Promise((resolve) => {
+        release = resolve;
+      });
+    const reply = await server
+      .client()
+      .raw(API.forgotPassword, { email: ADMIN.email });
+    expect(reply.statusCode).toBe(200);
+    expect(reply.json()).toEqual({});
+    // The work goes on after the reply, up to the mail. Let it end.
+    await vi.waitFor(() => expect(release).toBeDefined());
+    release!();
   });
 
   it("refuses a made-up link and a weak new password", async () => {
@@ -183,6 +204,7 @@ describe("password reset", () => {
     expect(
       await attacker.fail(API.forgotPassword, { email: ADMIN.email }),
     ).toEqual({ status: 429, code: "rate_limited" });
+    await server.idle();
     expect(server.mailer.outbox).toEqual([]);
   });
 

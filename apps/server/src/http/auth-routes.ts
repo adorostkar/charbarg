@@ -66,9 +66,11 @@ export function authRoutes(app: FastifyInstance, ctx: Context): void {
   route(app, API.forgotPassword, "public", async ({ body, request }) => {
     limit(ctx.limits.forgotIp, request.ip);
     // Over the limit for this account: say nothing and send nothing, so
-    // nobody can fill a mailbox or learn that the account exists.
+    // nobody can fill a mailbox.
     if (ctx.limits.forgotEmail.allow(body.email)) {
-      await requestPasswordReset(ctx, body.email);
+      // The reply does not wait for the lookup, the database or the mail.
+      // It is the same, and as fast, for a known and an unknown email.
+      ctx.later("password reset", () => requestPasswordReset(ctx, body.email));
     }
     return {};
   });

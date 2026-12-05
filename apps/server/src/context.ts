@@ -1,7 +1,7 @@
 import type { Config } from "./config.ts";
 import type { Db } from "./db/schema.ts";
 import type { Mailer } from "./mail/mailer.ts";
-import type { Limits } from "./util/rate-limit.ts";
+import { createLimits, type Limits } from "./util/rate-limit.ts";
 
 export interface Logger {
   info(message: string): void;
@@ -18,4 +18,33 @@ export interface Context {
   now: () => number;
   log: Logger;
   limits: Limits;
+  /**
+   * Do some work after the reply is sent. The caller does not wait for
+   * it, so the reply takes the same time whatever the work turns out to
+   * be. A failure is written to the log.
+   */
+  later(name: string, work: () => Promise<void>): void;
+  /** Resolves when all work given to `later` is done. */
+  idle(): Promise<void>;
+}
+
+export function createContext(
+  parts: Pick<Context, "config" | "db" | "mailer" | "now" | "log">,
+): Context {
+  const pending = new Set<Promise<void>>();
+  return {
+    ...parts,
+    limits: createLimits(parts.now),
+    later(name, work) {
+      const run = work()
+        .catch((error: unknown) => {
+          parts.log.error(`${name} failed: ${String(error)}`);
+        })
+        .finally(() => pending.delete(run));
+      pending.add(run);
+    },
+    async idle() {
+      while (pending.size > 0) await Promise.all(pending);
+    },
+  };
 }

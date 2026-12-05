@@ -110,6 +110,8 @@ export interface TestServer {
   db: Db;
   config: Config;
   mailer: DevMailer;
+  /** Wait for the work the server does after a reply, such as a mail. */
+  idle(): Promise<void>;
   /** Move the clock of the server forward. */
   advance(ms: number): void;
   /** A new browser with no login. */
@@ -194,6 +196,7 @@ export async function startTestServer(
     config,
     mailer,
     database,
+    idle: () => ctx.idle(),
     advance: (ms) => {
       offset += ms;
     },

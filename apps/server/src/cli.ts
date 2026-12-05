@@ -3,12 +3,11 @@ import { DisplayName, Email, Locale, NewPassword } from "@charbarg/protocol";
 import { z } from "zod";
 import { createAdmin } from "./accounts/users.ts";
 import { loadConfig } from "./config.ts";
-import type { Context } from "./context.ts";
+import { createContext } from "./context.ts";
 import { copyDatabase } from "./db/copy.ts";
 import { openDatabase } from "./db/database.ts";
 import { migrate } from "./db/migrations.ts";
 import { DevMailer } from "./mail/mailer.ts";
-import { createLimits } from "./util/rate-limit.ts";
 
 const HELP = `Charbarg server commands
 
@@ -96,14 +95,13 @@ export async function runCli(args: string[], io: CliIo): Promise<number> {
       io.out(`Cannot make the admin:\n${z.prettifyError(input.error)}`);
       return 1;
     }
-    const ctx: Context = {
+    const ctx = createContext({
       config,
       db,
       mailer: new DevMailer(),
       now: Date.now,
       log: { info: io.out, warn: io.out, error: io.out },
-      limits: createLimits(Date.now),
-    };
+    });
     try {
       const admin = await createAdmin(ctx, input.data);
       io.out(`Made the admin account ${admin.email}.`);

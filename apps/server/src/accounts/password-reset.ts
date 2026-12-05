@@ -11,9 +11,11 @@ import { findUserByEmail } from "./users.ts";
 const MINUTE = 60_000;
 
 /**
- * Send a reset link to an account, if there is one with this email. The
- * caller never learns if there was one. Only the newest link of an
- * account works.
+ * Send a reset link to an account, if there is one with this email. Only
+ * the newest link of an account works.
+ *
+ * This takes longer for a known email than for an unknown one. So the
+ * route must not wait for it: see `ctx.later`.
  */
 export async function requestPasswordReset(
   ctx: Context,
@@ -39,21 +41,14 @@ export async function requestPasswordReset(
       })
       .execute();
   });
-  // Do not wait for the mail. The reply must take the same time with or
-  // without an account.
-  void ctx.mailer
-    .send(
-      renderMail(user.locale, email, {
-        kind: "passwordReset",
-        name: user.name,
-        link:
-          ctx.config.publicUrl + fillPath(WEB_PATHS.resetPassword, { token }),
-        minutes: ctx.config.resetMinutes,
-      }),
-    )
-    .catch((error: unknown) => {
-      ctx.log.error(`Could not send a reset mail: ${String(error)}`);
-    });
+  await ctx.mailer.send(
+    renderMail(user.locale, email, {
+      kind: "passwordReset",
+      name: user.name,
+      link: ctx.config.publicUrl + fillPath(WEB_PATHS.resetPassword, { token }),
+      minutes: ctx.config.resetMinutes,
+    }),
+  );
 }
 
 /**
