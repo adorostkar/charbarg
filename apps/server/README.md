@@ -44,6 +44,7 @@ All settings come from the environment. For development, put them in
 | `BOT_DELAY_MS`         | `900`                           | How long a bot waits before it plays, in milliseconds.                                                                                                                                                                                                 |
 | `SEAT_GRACE_SECONDS`   | `120`                           | How long a seat waits for a person who has no open connection. See "A player who is not there".                                                                                                                                                        |
 | `HEARTBEAT_SECONDS`    | `30`                            | How often the server asks every WebSocket if the other end is still there.                                                                                                                                                                             |
+| `MAX_SOCKETS`          | `1000`                          | How many WebSockets the server has open at most, for all people together. One more is refused.                                                                                                                                                         |
 | `NEXT_HAND_SECONDS`    | `4`                             | At a table of hands: the wait from the end of one hand to the start of the next.                                                                                                                                                                       |
 | `ACT_TOGETHER_SECONDS` | `30`                            | How long seats have that must act at the same time, at a table with no turn timer.                                                                                                                                                                     |
 | `RATE_LIMITS`          | `on`                            | `off` lifts the limits on tries of logins, links and mails. For a test server only: the server refuses to start with it on an https `PUBLIC_URL`, and says in its log that the limits are off.                                                         |
@@ -453,6 +454,19 @@ howl at each other.
 - A browser can vanish without closing its socket. The server asks every
   socket every `HEARTBEAT_SECONDS` if the other end is there, and closes
   one that has not answered by the next time.
+- One person has at most 3 open sockets to one table and 5 to the lobby
+  (`SOCKETS_PER_PERSON` in the protocol): tabs and devices. One more
+  takes the place of the oldest, which is closed with the code 4409
+  (`replaced`). A page that gets this code must not connect again by
+  itself: it would close another page of the same person. It can say
+  that the table is open in another tab.
+- The server has at most `MAX_SOCKETS` sockets open, for all people
+  together. One more is closed at once with the code 1013, "try again
+  later".
+- A socket whose page does not read what it is sent is cut when more
+  than 1 MB waits for it. A page that is only slow connects again.
+- A change at a table costs the same work for each socket that hears of
+  it. The picture of the table is made once for all of them.
 
 ## Who owes whom, history and stats
 

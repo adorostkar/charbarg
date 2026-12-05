@@ -25,11 +25,26 @@ export const CLOSE_CODES = {
   forbidden: 4403,
   /** No such table. */
   notFound: 4404,
+  /**
+   * This person opened the same thing too many times: a table or the
+   * lobby, in other tabs or on other devices. The server keeps the
+   * newest ones and closed this one, the oldest. The page must not
+   * connect again by itself: it would close another page of the same
+   * person. See `SOCKETS_PER_PERSON`.
+   */
+  replaced: 4409,
   /** The table was closed. */
   tableClosed: 4410,
   /** The client sent too much or too fast. */
   rateLimited: 4429,
 } as const;
+
+/**
+ * How many sockets one person may have open at the same time: to one
+ * table, and to the lobby. One more closes the oldest, with the close
+ * code `replaced`.
+ */
+export const SOCKETS_PER_PERSON = { table: 3, lobby: 5 } as const;
 
 // ---------------------------------------------------------------- lobby
 

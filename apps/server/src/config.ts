@@ -53,6 +53,11 @@ export interface Config {
    * there. A socket that does not answer until the next time is closed.
    */
   heartbeatSeconds: number;
+  /**
+   * How many WebSockets the server has open at most, for all people
+   * together. One more is refused.
+   */
+  maxSockets: number;
   /** How long a bot waits before it plays. */
   botDelayMs: number;
   /** At a table of hands: the wait from one hand to the next. */
@@ -121,6 +126,7 @@ const Env = z.object({
   TABLE_INVITE_HOURS: number(24, 1),
   SEAT_GRACE_SECONDS: seconds(120),
   HEARTBEAT_SECONDS: seconds(30),
+  MAX_SOCKETS: number(1000, 1),
   BOT_DELAY_MS: number(900, 0),
   NEXT_HAND_SECONDS: seconds(TIMING.nextHandSeconds),
   ACT_TOGETHER_SECONDS: seconds(TIMING.actTogetherSeconds),
@@ -214,6 +220,7 @@ export function loadConfig(
     tableInviteHours: e.TABLE_INVITE_HOURS,
     seatGraceSeconds: e.SEAT_GRACE_SECONDS,
     heartbeatSeconds: e.HEARTBEAT_SECONDS,
+    maxSockets: e.MAX_SOCKETS,
     botDelayMs: e.BOT_DELAY_MS,
     nextHandSeconds: e.NEXT_HAND_SECONDS,
     actTogetherSeconds: e.ACT_TOGETHER_SECONDS,

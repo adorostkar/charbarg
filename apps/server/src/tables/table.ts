@@ -499,8 +499,14 @@ export class Table {
   /** The table changed: tell the lobby and everyone at the table. */
   #changed(): void {
     this.#checkPresence();
+    // The part that is the same for everyone is made once, not once
+    // for each connection: making it looks at every connection.
+    const shared = this.publicInfo();
     for (const connection of this.#connections) {
-      connection.send({ type: "table", table: this.info(connection.user) });
+      connection.send({
+        type: "table",
+        table: this.info(connection.user, shared),
+      });
     }
     if (this.status === "closed") {
       for (const connection of this.#connections) {
@@ -812,11 +818,14 @@ export class Table {
     };
   }
 
-  /** The table as one person sees it. */
-  info(user: UserRow): TableInfo {
+  /**
+   * The table as one person sees it. Whoever tells many people at once
+   * passes the part that is the same for all of them: `publicInfo()`.
+   */
+  info(user: UserRow, shared: TablePublic = this.publicInfo()): TableInfo {
     const mySeat = this.seatOf(user.id);
     return {
-      ...this.publicInfo(),
+      ...shared,
       you: {
         seat: mySeat >= 0 ? mySeat : null,
         isHost: user.id === this.host.id,

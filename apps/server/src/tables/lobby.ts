@@ -1,4 +1,8 @@
-import type { CreateTableRequest, TableInfo } from "@charbarg/protocol";
+import type {
+  CreateTableRequest,
+  TableInfo,
+  TablePublic,
+} from "@charbarg/protocol";
 import type { LobbyConnection } from "./connection.ts";
 import { currencyDecimals, getSettings } from "../accounts/settings.ts";
 import type { Context } from "../context.ts";
@@ -122,8 +126,13 @@ export class Lobby implements TableListener {
     this.#telling = true;
     setImmediate(() => {
       this.#telling = false;
+      // The picture of each table is made once for all who get it.
+      const shared = this.#shared();
       for (const connection of this.#watching) {
-        connection.send({ type: "tables", tables: this.list(connection.user) });
+        connection.send({
+          type: "tables",
+          tables: this.list(connection.user, shared),
+        });
       }
     });
   }
@@ -146,12 +155,21 @@ export class Lobby implements TableListener {
     this.#presenceChanged(connection.user.id);
   }
 
-  /** The tables a person may see, newest first. */
-  list(user: UserRow): TableInfo[] {
+  /** All open tables, newest first, each with its public picture. */
+  #shared(): { table: Table; info: TablePublic }[] {
     return [...this.#tables.values()]
-      .filter((table) => table.canSee(user))
       .sort((a, b) => b.row.created_at - a.row.created_at)
-      .map((table) => table.info(user));
+      .map((table) => ({ table, info: table.publicInfo() }));
+  }
+
+  /**
+   * The tables a person may see, newest first. Whoever tells many
+   * people at once passes the pictures of the tables: `#shared()`.
+   */
+  list(user: UserRow, shared = this.#shared()): TableInfo[] {
+    return shared
+      .filter(({ table }) => table.canSee(user))
+      .map(({ table, info }) => table.info(user, info));
   }
 
   /** Make a person leave the table they sit at, if they sit at one. */

@@ -1,8 +1,16 @@
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { API, CLOSE_CODES, type CreateTableRequest } from "@charbarg/protocol";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import {
+  API,
+  CLOSE_CODES,
+  type CreateTableRequest,
+  SOCKETS_PER_PERSON,
+  type TableInfo,
+} from "@charbarg/protocol";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { UserRow } from "../src/db/schema.ts";
+import { MAX_WAITING_BYTES, sender } from "../src/http/socket-routes.ts";
 import { testGames } from "./helpers/games.ts";
 import { type Client, linkToken, startTestServer } from "./helpers/server.ts";
 import { LobbySocket, TableSocket } from "./helpers/socket.ts";
@@ -634,6 +642,250 @@ describe("the socket of a table", () => {
       }
       // It is gone: a new socket finds no such table.
       expect(await connect(tableId, sara).closed).toBe(CLOSE_CODES.notFound);
+    });
+  });
+
+  describe("many sockets of one person", () => {
+    let more: (TableSocket | LobbySocket)[];
+    beforeEach(() => {
+      more = [];
+    });
+    afterEach(() => Promise.all(more.map((socket) => socket.close())));
+    const lobbySocket = (browser: Client, address = server.address!) => {
+      const socket = new LobbySocket(address, browser);
+      more.push(socket);
+      return socket;
+    };
+    const isOpen = async (socket: TableSocket | LobbySocket) =>
+      (await Promise.race([socket.closed, Promise.resolve("open")])) === "open";
+
+    it("keeps the newest three at a table, and tells the oldest that it was replaced", async () => {
+      const tableId = await open(ali);
+      const other = await open(omid);
+      const host = connect(tableId, ali);
+      const elsewhere = connect(other, sara);
+      const mine = [];
+      for (let i = 0; i < SOCKETS_PER_PERSON.table; i++) {
+        mine.push(connect(tableId, sara));
+        await mine.at(-1)!.waitFor((m) => m.type === "table");
+      }
+      await elsewhere.waitFor((m) => m.type === "table");
+      for (const socket of mine) expect(await isOpen(socket)).toBe(true);
+
+      // One more: the oldest goes, with a close code of its own.
+      const fourth = connect(tableId, sara);
+      await fourth.waitFor((m) => m.type === "table");
+      expect(await mine[0]!.closed).toBe(CLOSE_CODES.replaced);
+      // And one more: the next oldest goes.
+      const fifth = connect(tableId, sara);
+      await fifth.waitFor((m) => m.type === "table");
+      expect(await mine[1]!.closed).toBe(CLOSE_CODES.replaced);
+
+      // The three that are left get every change. Her socket at the
+      // other table and the sockets of other people are not counted.
+      await omid.ok(API.leaveTable, undefined, { tableId: other });
+      await omid.ok(API.sitDown, {}, { tableId });
+      const left = [mine[2]!, fourth, fifth];
+      for (const socket of [...left, host]) {
+        await socket.waitFor(
+          (m) => m.type === "table" && m.table.seats[1]?.kind === "person",
+        );
+        expect(await isOpen(socket)).toBe(true);
+      }
+      expect(await elsewhere.closed).toBe(CLOSE_CODES.tableClosed);
+      // She is one watcher, whatever the number of her sockets.
+      expect(host.last("table")!.table.watchers).toEqual([
+        expect.objectContaining({ name: "Sara" }),
+      ]);
+    });
+
+    it("keeps the newest five in the lobby", async () => {
+      const mine = [];
+      for (let i = 0; i < SOCKETS_PER_PERSON.lobby; i++) {
+        mine.push(lobbySocket(sara));
+        await mine.at(-1)!.waitFor((m) => m.type === "tables");
+      }
+      const other = lobbySocket(ali);
+      await other.waitFor((m) => m.type === "tables");
+      const sixth = lobbySocket(sara);
+      await sixth.waitFor((m) => m.type === "tables");
+      expect(await mine[0]!.closed).toBe(CLOSE_CODES.replaced);
+
+      await open(ali, { name: "New table" });
+      for (const socket of [...mine.slice(1), sixth, other]) {
+        await socket.waitFor(() => socket.names().includes("New table"));
+        expect(await isOpen(socket)).toBe(true);
+      }
+      expect(mine[0]!.names()).toEqual([]);
+    });
+
+    it("keeps three of twelve sockets that come all at once", async () => {
+      const tableId = await open(ali);
+      const host = connect(tableId, ali);
+      await host.waitFor((m) => m.type === "table");
+      // The server may take them in any order. Whatever the order, nine
+      // are replaced and three stay.
+      const many = Array.from({ length: 12 }, () => connect(tableId, sara));
+      const codes: number[] = [];
+      for (const socket of many) void socket.closed.then((c) => codes.push(c));
+      await vi.waitFor(() => expect(codes).toHaveLength(9), {
+        timeout: 20_000,
+      });
+      expect(new Set(codes)).toEqual(new Set([CLOSE_CODES.replaced]));
+      const open3 = [];
+      for (const socket of many) if (await isOpen(socket)) open3.push(socket);
+      expect(open3).toHaveLength(3);
+      for (const socket of open3)
+        await socket.waitFor((m) => m.type === "table");
+      // She is one watcher, and nobody once the last three are closed.
+      expect(host.last("table")!.table.watchers).toHaveLength(1);
+      await Promise.all(open3.map((socket) => socket.close()));
+      await host.waitFor(
+        (m) => m.type === "table" && m.table.watchers.length === 0,
+      );
+    });
+
+    it("refuses a socket when the server has as many as it takes", async () => {
+      const full = await startTestServer({
+        games: testGames(),
+        env: { MAX_SOCKETS: "3" },
+        listen: true,
+      });
+      try {
+        const admin = await full.admin();
+        const mina = (await full.member("Mina")).browser;
+        const { table } = await admin.ok(API.createTable, base);
+        const atTable = new TableSocket(full.address!, table.id, admin);
+        const inLobby = new LobbySocket(full.address!, admin);
+        const third = new LobbySocket(full.address!, mina);
+        more.push(atTable, inLobby, third);
+        await atTable.waitFor((m) => m.type === "table");
+        await inLobby.waitFor((m) => m.type === "tables");
+        await third.waitFor((m) => m.type === "tables");
+
+        // 1013 is the standard code for "try again later".
+        const refused = new TableSocket(full.address!, table.id, mina);
+        more.push(refused);
+        expect(await refused.closed).toBe(1013);
+        expect(refused.raw).toEqual([]);
+        // A place that is given up is free again.
+        await third.close();
+        const later = new TableSocket(full.address!, table.id, mina);
+        more.push(later);
+        await later.waitFor((m) => m.type === "table");
+      } finally {
+        await Promise.all(more.map((socket) => socket.close()));
+        await full.close();
+      }
+    });
+
+    it("cuts a socket that does not read what it is sent", () => {
+      const sent: string[] = [];
+      let cut = 0;
+      const socket = {
+        OPEN: 1 as const,
+        readyState: 1 as const,
+        bufferedAmount: 0,
+        send: (text: string) => void sent.push(text),
+        terminate: () => void (cut += 1),
+      };
+      const send = sender<{ n: number }>(socket as never);
+      send({ n: 1 });
+      socket.bufferedAmount = MAX_WAITING_BYTES;
+      send({ n: 2 });
+      expect([sent, cut]).toEqual([['{"n":1}', '{"n":2}'], 0]);
+      // More than a megabyte waits: no more is added, and it is cut.
+      socket.bufferedAmount = MAX_WAITING_BYTES + 1;
+      send({ n: 3 });
+      expect([sent, cut]).toEqual([['{"n":1}', '{"n":2}'], 1]);
+    });
+  });
+
+  describe("a change with many people there", () => {
+    /** People who are not in the database: enough for a connection. */
+    const crowd = (count: number, admin: UserRow) =>
+      Array.from({ length: count }, (_, index) => ({
+        ...admin,
+        id: `crowd-${index}`,
+        name: `Person ${index}`,
+        email: `person${index}@example.com`,
+        role: "member" as const,
+      }));
+
+    it("makes the picture of the table once, for 300 connections as for 3", async () => {
+      const table = server.lobby.get(await open(ali))!;
+      const made = vi.spyOn(table, "publicInfo");
+      const got = new Map<string, TableInfo[]>();
+      const people = crowd(100, await userRow("Sara"));
+      const connectAll = async (from: number, to: number) => {
+        for (const user of people.slice(from, to)) {
+          // Three sockets each: as many as one person may have.
+          for (let n = 0; n < 3; n++) {
+            await table.connect({
+              user,
+              send(message) {
+                if (message.type !== "table") return;
+                got.set(user.id, [...(got.get(user.id) ?? []), message.table]);
+              },
+              close() {},
+            });
+          }
+        }
+      };
+      const costOfOneChange = async () => {
+        made.mockClear();
+        got.clear();
+        await sara.ok(API.sitDown, {}, { tableId: table.id });
+        const cost = made.mock.calls.length;
+        await sara.ok(API.leaveTable, undefined, { tableId: table.id });
+        return cost;
+      };
+
+      await connectAll(0, 1);
+      const few = await costOfOneChange();
+      await connectAll(1, 100);
+      const many = await costOfOneChange();
+      // The same work for 3 connections and for 300.
+      expect(many).toBe(few);
+      // Each of the 300 got the table, with the part that is their own.
+      expect(got.size).toBe(100);
+      for (const [id, tables] of got) {
+        const last = tables.at(-1)!;
+        expect(tables).toHaveLength(6);
+        expect(last.watchers).toHaveLength(100);
+        expect(last.you).toMatchObject({ seat: null, isHost: false });
+        expect(last.watchers.some((watcher) => watcher.id === id)).toBe(true);
+      }
+    });
+
+    it("makes the picture of each table once for all who look at the lobby", async () => {
+      const tables = [await open(ali), await open(sara), await open(omid)].map(
+        (id) => server.lobby.get(id)!,
+      );
+      const made = tables.map((table) => vi.spyOn(table, "publicInfo"));
+      const lists = new Map<string, TableInfo[]>();
+      for (const user of crowd(100, await userRow("Sara"))) {
+        server.lobby.watch({
+          user,
+          send: (message) => void lists.set(user.id, message.tables),
+        });
+      }
+      for (const spy of made) spy.mockClear();
+      lists.clear();
+      const mina = (await server.member("Mina")).browser;
+      await mina.ok(API.sitDown, {}, { tableId: tables[0]!.id });
+      await vi.waitFor(() => expect(lists.size).toBe(100));
+      // One change, one list for each of the 100, and each table drawn
+      // a few times at most: not once for each person.
+      for (const spy of made) expect(spy.mock.calls.length).toBeLessThan(5);
+      for (const list of lists.values()) {
+        expect(list.map((t) => t.host.name).sort()).toEqual([
+          "Ali",
+          "Omid",
+          "Sara",
+        ]);
+        expect(list.every((t) => t.you.seat === null)).toBe(true);
+      }
     });
   });
 
