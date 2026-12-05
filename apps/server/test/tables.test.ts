@@ -1,5 +1,6 @@
 import { API, type CreateTableRequest } from "@charbarg/protocol";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { defaultGames, GameRegistry } from "../src/tables/registry.ts";
 import { type Client, startTestServer } from "./helpers/server.ts";
 
 type TestServer = Awaited<ReturnType<typeof startTestServer>>;
@@ -35,7 +36,12 @@ describe("tables in the lobby", () => {
     table.seats.map((seat) => seat.kind);
 
   it("tells which games the server hosts", async () => {
-    expect((await sara.ok(API.getSite)).games).toEqual(["hokm"]);
+    expect((await sara.ok(API.getSite)).games).toEqual([
+      "hokm",
+      "shelem",
+      "spades",
+      "charbarg",
+    ]);
   });
 
   it("opens a table with the host in seat 0", async () => {
@@ -72,10 +78,21 @@ describe("tables in the lobby", () => {
     });
   });
 
-  it("refuses a game the server does not host, and a form that breaks the rules", async () => {
+  it("refuses a game the server does not host", async () => {
+    // A server that hosts Hokm and nothing else.
+    const small = await startTestServer({
+      games: new GameRegistry().register(defaultGames().get("hokm")!),
+    });
+    const admin = await small.admin();
+    expect((await admin.ok(API.getSite)).games).toEqual(["hokm"]);
     expect(
-      await ali.fail(API.createTable, { ...hokmTable, game: "shelem" }),
+      await admin.fail(API.createTable, { ...hokmTable, game: "shelem" }),
     ).toEqual({ status: 409, code: "game_unavailable" });
+    await admin.ok(API.createTable, hokmTable);
+    await small.close();
+  });
+
+  it("refuses a form that breaks the rules", async () => {
     expect(
       (
         await ali.fail(API.createTable, {

@@ -145,6 +145,11 @@ TEST_DATABASE_URL=postgres://user@localhost:5432/postgres npm test -w @charbarg/
 
 ## Games at a table
 
+- The server hosts Hokm, Shelem, Spades and Charbarg, each with its own
+  bot. A game is added in `src/tables/registry.ts`; the table host needs
+  nothing else.
+- The settings of a table are the settings of its game (Shelem: strict
+  mode, triple penalty). The game refuses settings it does not know.
 - A table has as many seats as its game has. Where the game has a
   range (Charbarg: 2 to 4), the host chooses the number when opening
   the table.
@@ -167,9 +172,10 @@ TEST_DATABASE_URL=postgres://user@localhost:5432/postgres npm test -w @charbarg/
 - A socket may send 40 messages in ten seconds, a person 8 chat lines or
   reactions in ten seconds. The chat lives in memory: the last 50 lines,
   until the server stops.
-- After a trick and after a hand of Hokm, the server waits a moment
-  before the next turn counts, so people can see what happened. With a
-  turn timer, the message of each step says when the time of the seat
+- After a trick and after a hand (Hokm, Shelem, Spades), and after a
+  capture and after the count (Charbarg), the server waits a moment
+  before the next turn counts, so people can see what happened. All
+  these waits are in `src/timing.ts`. With a turn timer, the message of each step says when the time of the seat
   that must act is up.
 - A finished game stays in the database as the record: who sat where,
   the stake and the result.

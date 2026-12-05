@@ -4,10 +4,26 @@
  * be changed in one place.
  */
 export const TIMING = {
-  /** Hokm: after a trick is won, before the next turn counts. */
+  /**
+   * Hokm, Shelem, Spades: after a trick is won, before the next turn
+   * counts.
+   */
   afterTrickMs: 1500,
-  /** Hokm: after a hand ends, before the next hand counts. */
+  /**
+   * Hokm, Shelem, Spades: after a hand ends, before the next hand
+   * counts.
+   */
   afterHandMs: 4000,
+  /**
+   * Charbarg: after a card took cards from the table, before the next
+   * turn counts.
+   */
+  afterCaptureMs: 1200,
+  /**
+   * Charbarg: after the count at the end of a hand, before the next
+   * hand counts.
+   */
+  afterCountMs: 5000,
   /**
    * At a table of hands (21, poker): from the end of one hand to the
    * start of the next. The default of the setting NEXT_HAND_SECONDS.

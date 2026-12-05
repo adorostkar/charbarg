@@ -1,9 +1,15 @@
 import {
   type Bot,
+  charbarg,
+  charbargBot,
   type Game,
   type GameTypes,
   hokm,
   hokmBot,
+  shelem,
+  shelemBot,
+  spades,
+  spadesBot,
   type Step,
 } from "@charbarg/engine";
 import type { GameId, GameOptions, SeatRange } from "@charbarg/protocol";
@@ -144,24 +150,75 @@ export class GameRegistry {
   }
 }
 
+/** The waits of the games, in milliseconds. See `TIMING`. */
+export interface GameWaits {
+  afterTrickMs: number;
+  afterHandMs: number;
+  afterCaptureMs: number;
+  afterCountMs: number;
+}
+
+/**
+ * The wait of a trick game. The engine deals the next hand in the same
+ * step that ends a hand, so the end of a hand is known from the events.
+ */
+function trickWaits(waits: GameWaits) {
+  return (events: { type: string }[]): number =>
+    events.some((event) => event.type === "handEnded")
+      ? waits.afterHandMs
+      : events.some((event) => event.type === "trickWon")
+        ? waits.afterTrickMs
+        : 0;
+}
+
 /**
  * The games this server hosts. The waits for people come from `TIMING`.
  * A test can give shorter ones, to play a whole match in a moment.
  */
-export function defaultGames(
-  timing: { afterTrickMs: number; afterHandMs: number } = TIMING,
-): GameRegistry {
-  return new GameRegistry().register({
-    id: "hokm",
-    game: hokm,
-    bot: hokmBot,
-    mode: "match",
-    start: plainStart(hokm),
-    pauseAfter: (events) =>
-      events.some((event) => event.type === "handEnded")
-        ? timing.afterHandMs
-        : events.some((event) => event.type === "trickWon")
-          ? timing.afterTrickMs
-          : 0,
-  });
+export function defaultGames(shorter: Partial<GameWaits> = {}): GameRegistry {
+  const waits: GameWaits = { ...TIMING, ...shorter };
+  return new GameRegistry()
+    .register({
+      id: "hokm",
+      game: hokm,
+      bot: hokmBot,
+      mode: "match",
+      start: plainStart(hokm),
+      pauseAfter: trickWaits(waits),
+    })
+    .register({
+      id: "shelem",
+      game: shelem,
+      bot: shelemBot,
+      mode: "match",
+      // The settings of the table (strict mode, triple penalty) are the
+      // settings of the game. The game refuses what it does not know.
+      start: plainStart(shelem),
+      pauseAfter: trickWaits(waits),
+    })
+    .register({
+      id: "spades",
+      game: spades,
+      bot: spadesBot,
+      mode: "match",
+      start: plainStart(spades),
+      pauseAfter: trickWaits(waits),
+    })
+    .register({
+      id: "charbarg",
+      game: charbarg,
+      bot: charbargBot,
+      mode: "match",
+      // 2, 3 or 4 play: as many as the table has seats.
+      start: plainStart(charbarg),
+      pauseAfter: (events) =>
+        events.some((event) => event.type === "handEnded")
+          ? waits.afterCountMs
+          : events.some(
+                (event) =>
+                  event.type === "cardPlayed" && event.captured.length > 0,
+              )
+            ? waits.afterCaptureMs
+            : 0,
+    });
 }
