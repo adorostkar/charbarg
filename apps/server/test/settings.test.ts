@@ -1,6 +1,6 @@
 import { API } from "@charbarg/protocol";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { ADMIN, startTestServer } from "./helpers/server.ts";
+import { ADMIN, linkToken, startTestServer } from "./helpers/server.ts";
 
 type TestServer = Awaited<ReturnType<typeof startTestServer>>;
 
@@ -78,6 +78,66 @@ describe("site settings", () => {
     ).toEqual({ status: 403, code: "forbidden" });
     expect((await (await admin()).ok(API.getAdminSettings)).inviteLimit).toBe(
       5,
+    );
+  });
+
+  it("shows the admin who the members are", async () => {
+    const browser = await admin();
+    const { browser: sara, user: saraUser } = await server.member("Sara");
+    // Sara: one invite that was used, one open, one taken back.
+    await sara.ok(API.createInvite, { email: "omid@example.com" });
+    const { user: omid } = await server.client().ok(API.signUp, {
+      token: linkToken(server.mailer.last("omid@example.com")),
+      name: "Omid",
+      password: "omid password",
+      locale: "fa",
+    });
+    await sara.ok(API.createInvite, { email: "open@example.com" });
+    const { invite } = await sara.ok(API.createInvite, {
+      email: "typo@example.com",
+    });
+    await sara.ok(API.revokeInvite, undefined, { inviteId: invite.id });
+
+    const { members } = await browser.ok(API.listMembers);
+    const adminId = members[0]!.id;
+    expect(members).toEqual([
+      {
+        id: adminId,
+        name: "Ali",
+        email: ADMIN.email,
+        role: "admin",
+        joinedAt: expect.any(Number),
+        invitedBy: null,
+        invitesUsed: 1,
+      },
+      {
+        id: saraUser.id,
+        name: "Sara",
+        email: "sara@example.com",
+        role: "member",
+        joinedAt: expect.any(Number),
+        invitedBy: { id: adminId, name: "Ali" },
+        invitesUsed: 2,
+      },
+      {
+        id: omid.id,
+        name: "Omid",
+        email: "omid@example.com",
+        role: "member",
+        joinedAt: expect.any(Number),
+        invitedBy: { id: saraUser.id, name: "Sara" },
+        invitesUsed: 0,
+      },
+    ]);
+    // The list holds no password.
+    expect(JSON.stringify(members)).not.toContain("argon2");
+    // It is only for the admin.
+    expect(await sara.fail(API.listMembers)).toEqual({
+      status: 403,
+      code: "forbidden",
+    });
+    expect((await server.client().fail(API.listMembers)).code).toBe(
+      "unauthorized",
     );
   });
 

@@ -1,4 +1,4 @@
-import type { Locale, Me } from "@charbarg/protocol";
+import type { Locale, Me, Member } from "@charbarg/protocol";
 import type { Context } from "../context.ts";
 import type { Db, UserRow } from "../db/schema.ts";
 import { checkThenWrite } from "../db/transaction.ts";
@@ -99,4 +99,39 @@ export async function updateUser(
     .where("id", "=", user.id)
     .execute();
   return next;
+}
+
+/** Everyone with an account, in the order they joined. For the admin. */
+export async function listMembers(ctx: Context): Promise<Member[]> {
+  const now = ctx.now();
+  const users = await ctx.db
+    .selectFrom("users")
+    .selectAll()
+    .where("role", "!=", "guest")
+    .orderBy("created_at")
+    .orderBy("id")
+    .execute();
+  const used = await ctx.db
+    .selectFrom("invites")
+    .select((eb) => ["invited_by", eb.fn.countAll<number>().as("used")])
+    .where("revoked_at", "is", null)
+    .where((eb) =>
+      eb.or([eb("accepted_at", "is not", null), eb("expires_at", ">", now)]),
+    )
+    .groupBy("invited_by")
+    .execute();
+  const usedBy = new Map(used.map((row) => [row.invited_by, row.used]));
+  const names = new Map(users.map((user) => [user.id, user.name]));
+  return users.map((user) => ({
+    id: user.id,
+    name: user.name,
+    email: user.email ?? "",
+    role: user.role === "admin" ? "admin" : "member",
+    joinedAt: user.created_at,
+    invitedBy:
+      user.invited_by === null
+        ? null
+        : { id: user.invited_by, name: names.get(user.invited_by) ?? "" },
+    invitesUsed: usedBy.get(user.id) ?? 0,
+  }));
 }

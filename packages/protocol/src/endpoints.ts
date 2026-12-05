@@ -9,6 +9,7 @@ import {
   InviteResponse,
   InvitesResponse,
   LoginRequest,
+  MembersResponse,
   ResetPasswordRequest,
   SessionResponse,
   SignUpRequest,
@@ -162,6 +163,13 @@ export const API = {
     path: "/api/admin/settings",
     request: UpdateAdminSettingsRequest,
     response: AdminSettings,
+  }),
+  /** Everyone with an account. */
+  listMembers: endpoint({
+    method: "GET",
+    path: "/api/admin/members",
+    request: null,
+    response: MembersResponse,
   }),
 
   // ---- Tables.

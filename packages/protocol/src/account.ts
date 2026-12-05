@@ -5,6 +5,7 @@ import {
   Id,
   Locale,
   NewPassword,
+  PublicUser,
   Timestamp,
   Token,
 } from "./common.ts";
@@ -145,6 +146,26 @@ export const AdminSettings = z.object({
   inviteLimit: z.int().min(0).max(1000),
 });
 export type AdminSettings = z.infer<typeof AdminSettings>;
+
+/** One account, as the admin sees it in the list of members. */
+export const Member = z.object({
+  id: Id,
+  name: z.string(),
+  email: z.string(),
+  role: z.enum(["admin", "member"]),
+  joinedAt: Timestamp,
+  /** `null` for the admin, who was not invited. */
+  invitedBy: PublicUser.nullable(),
+  /** Pending and accepted invites, as in `InvitesResponse.used`. */
+  invitesUsed: z.int().nonnegative(),
+});
+export type Member = z.infer<typeof Member>;
+
+export const MembersResponse = z.object({
+  /** In the order they joined. Guests are not in the list. */
+  members: z.array(Member),
+});
+export type MembersResponse = z.infer<typeof MembersResponse>;
 
 export const UpdateAdminSettingsRequest = AdminSettings.partial();
 export type UpdateAdminSettingsRequest = z.infer<
