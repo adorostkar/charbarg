@@ -50,7 +50,7 @@ const once = (text, find, put) => {
 const css0 = src.indexOf('<style>'), css1 = src.indexOf('</style>');
 let css = src.slice(css0, css1);
 const units = css.match(/\d(?:dvh|vh|vw)\b/g) || [];
-if (units.length !== 16) throw new Error(`phone preview: expected 16 viewport lengths, found ${units.length}. Check them and update this number.`);
+if (units.length !== 21) throw new Error(`phone preview: expected 21 viewport lengths, found ${units.length}. Check them and update this number.`);
 css = css.replace(/(\d)(?:dvh|vh)\b/g, '$1cqh').replace(/(\d)vw\b/g, '$1cqw');
 css = once(css, '@media (min-width:900px){', '@container (min-width:900px){');
 css += `
