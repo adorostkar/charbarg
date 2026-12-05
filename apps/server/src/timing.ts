@@ -1,4 +1,8 @@
-import { HAKEM_SEARCH, POKER_HAND_END } from "@charbarg/protocol";
+import {
+  CHARBARG_PER_SHODAM_LEVEL_MS,
+  HAKEM_SEARCH,
+  POKER_HAND_END,
+} from "@charbarg/protocol";
 
 /**
  * The waits of the server that exist for people: time to see what
@@ -42,6 +46,12 @@ export const TIMING = {
    * hand counts.
    */
   afterCountMs: 5000,
+  /**
+   * Charbarg: after a "per shodam" that left the best sides level, on
+   * top of the wait of that play. The page shows the count for this
+   * long, so the number is in the protocol package, for both sides.
+   */
+  perShodamLevelMs: CHARBARG_PER_SHODAM_LEVEL_MS,
   /**
    * At a table of hands (21, poker): from the end of one hand to the
    * start of the next. The default of the setting NEXT_HAND_SECONDS.

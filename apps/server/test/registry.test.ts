@@ -5,7 +5,12 @@ import {
   type GameTypes,
   seedRng,
 } from "@charbarg/engine";
-import { GAME_RULES, hakemSearchMs, seatRange } from "@charbarg/protocol";
+import {
+  CHARBARG_PER_SHODAM_LEVEL_MS,
+  GAME_RULES,
+  hakemSearchMs,
+  seatRange,
+} from "@charbarg/protocol";
 import { describe, expect, it } from "vitest";
 import { defaultGames, tableSeats } from "../src/tables/registry.ts";
 import { TIMING } from "../src/timing.ts";
@@ -103,7 +108,15 @@ describe("the games of the server", () => {
     let counts = 0;
     let plain = 0;
     for (const events of steps) {
-      const wait = pauseAfter(events);
+      // A "per shodam" that left the sides level adds its own time. It
+      // has a test of its own below.
+      const level = events.some(
+        (event) =>
+          event.type === "perShodam" &&
+          (event as { winner?: unknown }).winner === null,
+      );
+      const wait =
+        pauseAfter(events) - (level ? CHARBARG_PER_SHODAM_LEVEL_MS : 0);
       const sur = (
         events.find((event) => event.type === "cardPlayed") as
           { sur?: string } | undefined
@@ -133,5 +146,45 @@ describe("the games of the server", () => {
     expect(counts).toBeGreaterThanOrEqual(2);
     // A card that takes nothing needs no wait.
     expect(plain).toBeGreaterThan(10);
+  });
+
+  it("holds the next turn of Charbarg for the count after a per shodam that left the sides level", () => {
+    const { pauseAfter } = defaultGames().get("charbarg")!;
+    const play = (captured: number, sur: "none" | "scored" | "cancelled") => ({
+      type: "cardPlayed",
+      seat: 0,
+      captured: Array.from({ length: captured }, () => "card"),
+      sur,
+    });
+    const said = (winner: number | null) => ({
+      type: "perShodam",
+      seat: 0,
+      points: [],
+      score: [],
+      winner,
+    });
+    const wait = (...events: unknown[]) => pauseAfter!(events as never);
+    // The number is the one the page uses.
+    expect(TIMING.perShodamLevelMs).toBe(CHARBARG_PER_SHODAM_LEVEL_MS);
+    expect(CHARBARG_PER_SHODAM_LEVEL_MS).toBe(5000);
+    // On top of the wait of the play itself: none, a capture, a sur.
+    expect(wait(play(0, "none"), said(null))).toBe(5000);
+    expect(wait(play(2, "none"), said(null))).toBe(1200 + 5000);
+    expect(wait(play(3, "scored"), said(null))).toBe(2500 + 5000);
+    expect(wait(play(3, "cancelled"), said(null))).toBe(2500 + 5000);
+    // Nothing said: as before.
+    expect(wait(play(0, "none"))).toBe(0);
+    expect(wait(play(2, "none"))).toBe(TIMING.afterCaptureMs);
+    // With a winner the match is over in that step: the count of a hand.
+    expect(
+      wait(
+        play(2, "none"),
+        said(1),
+        { type: "handEnded" },
+        {
+          type: "matchEnded",
+        },
+      ),
+    ).toBe(TIMING.afterCountMs);
   });
 });

@@ -284,9 +284,12 @@ the start.
   before the next turn counts, so people can see what happened. All
   these waits are in `src/timing.ts`.
 - A scene that the page plays step by step holds the turn timer for as
-  long as it takes: the search for the first Hakem of a Hokm match. Its
-  numbers are in the protocol package (`HAKEM_SEARCH`, `hakemSearchMs`),
-  so the page and the server use the same. With a turn timer, the message of each step says when the time of the seat
+  long as it takes: the search for the first Hakem of a Hokm match
+  (`HAKEM_SEARCH`, `hakemSearchMs`), and the count that the page shows
+  after a "per shodam" in Charbarg that left the best sides level
+  (`CHARBARG_PER_SHODAM_LEVEL_MS`, on top of the wait of that play).
+  These numbers are in the protocol package, so the page and the server
+  use the same. With a turn timer, the message of each step says when the time of the seat
   that must act is up.
 - A turn has one clock, from its start. A person who leaves the seat to
   a bot and takes it back gets the time that is left of the turn, not a

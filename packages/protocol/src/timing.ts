@@ -27,6 +27,16 @@ export function hakemSearchMs(
 }
 
 /**
+ * Charbarg: a player says "per shodam" and the best sides are level, so
+ * the hand goes on. The page shows the count that was made. The next
+ * turn waits this much longer than after the same play with nothing
+ * said: on top of the wait for a capture or a sur, if the card took
+ * cards. A "per shodam" that wins the match ends the game: it needs no
+ * wait of its own.
+ */
+export const CHARBARG_PER_SHODAM_LEVEL_MS = 5000;
+
+/**
  * Poker: the end of a hand stays on the cloth for longer when there is
  * more to see. This time comes on top of the wait for the next hand.
  */

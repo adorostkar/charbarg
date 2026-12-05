@@ -27,6 +27,7 @@ const SHORT: GameWaits = {
   afterCaptureMs: 2,
   afterSurMs: 3,
   afterCountMs: 4,
+  perShodamLevelMs: 5,
   hakemSearch: { startMs: 0, cardMs: 0, doneMs: 0 },
   pokerHandEnd: { boardCardMs: 0, showdownMs: 0 },
 };
@@ -522,6 +523,131 @@ describe("the match games of the site at a table", () => {
     expect(mine[0]!.net + hers[0]!.net).toBe(0);
     expect(Math.abs(mine[0]!.net)).toBe(1500);
   }, 90_000);
+
+  it("records a Charbarg match that a player stopped with per shodam, like any match that was won", async () => {
+    // The cards repeat on this server, and the two people always choose
+    // the same way. So the matches of this table are the same in every
+    // run: one of the first is stopped with "per shodam".
+    server = await startTestServer({
+      games: defaultGames(SHORT),
+      env: {
+        ...env,
+        TEST_DEAL_SEED: "per-shodam",
+        PUBLIC_URL: "http://localhost:3000",
+      },
+      listen: true,
+    });
+    const ali = await server.admin();
+    const sara = (await server.member("Sara")).browser;
+    const table = {
+      ...base,
+      game: "charbarg" as const,
+      botsAllowed: false,
+      stake: 1500,
+      seats: 2,
+    };
+    const tableId = (await ali.ok(API.createTable, table)).table.id;
+    await sara.ok(API.sitDown, { seat: 1 }, { tableId });
+    // Each says "per shodam" as soon as the rules allow it.
+    const choose = (view: CharbargView) =>
+      view.legalActions.find((action) => action.perShodam) ??
+      view.legalActions[0]!;
+    type Over = {
+      gameId: string;
+      result: { winner: number; score: number[]; stoppedBy?: number };
+    };
+    const matches: Over[] = [];
+    for (let match = 0; match < 12; match++) {
+      const pages = [connect(tableId, ali), connect(tableId, sara)];
+      await Promise.all(pages.map((p) => p.waitFor((m) => m.type === "table")));
+      await ali.ok(API.startGame, undefined, { tableId });
+      await Promise.all(
+        pages.map((page) =>
+          playFor(page, (ms) => server.advance(ms), choose as never),
+        ),
+      );
+      const over = pages[0]!.last("gameOver")!;
+      expect(over.reason).toBe("finished");
+      matches.push(over as unknown as Over);
+      await Promise.all(pages.map((page) => page.close()));
+      sockets = [];
+      if (matches.at(-1)!.result.stoppedBy !== undefined) break;
+    }
+    const stopped = matches.at(-1)!;
+    // The match was stopped: the result says by which seat, and the
+    // step before the end was the "per shodam" with a winner.
+    expect(stopped.result.stoppedBy).toBeOneOf([0, 1]);
+    const { winner, score } = stopped.result;
+    expect(score[winner]).toBeGreaterThanOrEqual(CHARBARG_POINTS_TO_WIN);
+    expect(score[winner]).toBeGreaterThan(score[1 - winner]!);
+    const row = await server.db
+      .selectFrom("games")
+      .select(["status", "end_reason", "result"])
+      .where("id", "=", stopped.gameId)
+      .executeTakeFirstOrThrow();
+    expect(row).toMatchObject({ status: "finished", end_reason: "finished" });
+    expect(JSON.parse(row.result!)).toEqual(stopped.result);
+
+    // Who owes whom: the loser owes the winner the stake, as after a
+    // match that was played to the last card.
+    const people = [
+      { browser: ali, name: "Ali" },
+      { browser: sara, name: "Sara" },
+    ];
+    const won = people[winner]!;
+    const lost = people[1 - winner]!;
+    const slip = await ali.ok(API.getGameAccounts, undefined, {
+      gameId: stopped.gameId,
+    });
+    expect(slip).toMatchObject({
+      game: "charbarg",
+      stake: 1500,
+      reason: "finished",
+      leftBy: null,
+      lines: [
+        { from: { name: lost.name }, to: { name: won.name }, amount: 1500 },
+      ],
+    });
+    // The history of both: the newest game, won and lost, with the score.
+    const [hers] = (await won.browser.ok(API.getHistory)).games;
+    const [his] = (await lost.browser.ok(API.getHistory)).games;
+    expect(hers).toMatchObject({
+      id: stopped.gameId,
+      game: "charbarg",
+      outcome: "won",
+      net: 1500,
+      reason: "finished",
+      side: winner,
+      score,
+    });
+    expect(his).toMatchObject({
+      id: stopped.gameId,
+      outcome: "lost",
+      net: -1500,
+      side: 1 - winner,
+      score,
+    });
+    // The stats count every match of the table, the stopped one too.
+    const wins = [0, 1].map(
+      (side) => matches.filter((m) => m.result.winner === side).length,
+    );
+    const board = await ali.ok(API.getLeaderboard, undefined, {
+      game: "charbarg",
+    });
+    for (const [side, person] of people.entries()) {
+      const mine = board.rows.find((r) => r.user.name === person.name)!;
+      expect(mine.totals).toMatchObject({
+        played: matches.length,
+        won: wins[side],
+        net: (wins[side]! - wins[1 - side]!) * 1500,
+      });
+      const stats = await person.browser.ok(API.getStats);
+      expect(stats.games.charbarg).toMatchObject({
+        played: matches.length,
+        won: wins[side],
+      });
+    }
+  }, 120_000);
 
   it("lets only the declarer of Shelem see the cards put down", async () => {
     const { games, states } = watched();

@@ -233,6 +233,7 @@ export interface GameWaits {
   afterCaptureMs: number;
   afterSurMs: number;
   afterCountMs: number;
+  perShodamLevelMs: number;
   hakemSearch: { startMs: number; cardMs: number; doneMs: number };
   pokerHandEnd: { boardCardMs: number; showdownMs: number };
 }
@@ -303,11 +304,21 @@ export function defaultGames(shorter: Partial<GameWaits> = {}): GameRegistry {
         if (events.some((event) => event.type === "handEnded")) {
           return waits.afterCountMs;
         }
+        // "Per shodam" with the best sides level: the hand goes on, and
+        // the page shows the count first. (With a winner the match is
+        // over, and the step has `handEnded`.)
+        const level = events.some(
+          (event) => event.type === "perShodam" && event.winner === null,
+        );
+        const shown = level ? waits.perShodamLevelMs : 0;
         const played = events.find((event) => event.type === "cardPlayed");
-        if (!played || played.captured.length === 0) return 0;
+        if (!played || played.captured.length === 0) return shown;
         // A sur is a capture that gets a longer look. So does a capture
         // that took a sur away from another side.
-        return played.sur === "none" ? waits.afterCaptureMs : waits.afterSurMs;
+        return (
+          shown +
+          (played.sur === "none" ? waits.afterCaptureMs : waits.afterSurMs)
+        );
       },
     })
     .register(hostedTwentyOne)
