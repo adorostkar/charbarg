@@ -721,6 +721,78 @@ export const POKER_MOMENTS: Record<string, (lang: Lang) => PokerMoment> = {
   }),
 };
 
+/**
+ * A table with this many seats, all taken, on the flop: the seat after
+ * mine has the button and I must act. For a look at every size of table.
+ */
+function tableOf(seats: number): (lang: Lang) => PokerMoment {
+  const ids: SampleId[] = [
+    "ali",
+    "neda",
+    "dariush",
+    "hamid",
+    "sara",
+    "omid",
+    "leila",
+    "kaveh",
+    "golnar",
+  ];
+  return (lang) => {
+    const p = samplePeople(lang);
+    const at = ids.slice(0, seats);
+    // Everyone put 4 chips in before the flop. Two players bet 6 on it.
+    const bets = at.map((_, seat) => (seat === 1 || seat === 2 ? 6 : 0));
+    const pot = 4 * seats;
+    return {
+      table: table(lang, {
+        seats: at.map((id) => person(p[id], BUY_IN)),
+        sheet: {
+          players: sheetPlayers(
+            p,
+            at.map((id, seat): Line => [id, seat, BUY_IN, BUY_IN]),
+          ),
+          hands: [],
+        },
+        watchers: [],
+      }),
+      frame: frameOf(
+        view(
+          "holdem",
+          at.map((_, seat) =>
+            inHand(BUY_IN - 4 - bets[seat]!, {
+              bet: bets[seat]!,
+              committed: 4 + bets[seat]!,
+            }),
+          ),
+          {
+            phase: "flop",
+            button: 1 % seats,
+            smallBlindSeat: seats === 2 ? 1 : 2 % seats,
+            bigBlindSeat: seats === 2 ? 0 : 3 % seats,
+            turn: 0,
+            board: ["QD", "JD", "4C"],
+            pots: [{ amount: pot, eligible: at.map((_, seat) => seat) }],
+            totalPot: pot + 12,
+            currentBet: 6,
+            cards: ["AD", "TD"],
+            hand: bestHand(["AD", "TD", "QD", "JD", "4C"]),
+            legalActions: [
+              { type: "fold" },
+              { type: "call", amount: 6 },
+              { type: "raise", min: 12, max: BUY_IN - 4 },
+            ],
+          },
+        ),
+      ),
+      secondsLeft: null,
+      nextHandIn: null,
+    };
+  };
+}
+for (const seats of [2, 3, 4, 5, 7, 8]) {
+  POKER_MOMENTS[`seats-${seats}`] = tableOf(seats);
+}
+
 /** The chat of the sample poker table: two lines and one note. */
 export function samplePokerChat(lang: Lang): ChatLine[] {
   const p = samplePeople(lang);

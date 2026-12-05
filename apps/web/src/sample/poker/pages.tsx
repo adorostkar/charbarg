@@ -1,6 +1,6 @@
 import { POKER_VARIANTS, type PokerVariant } from "@charbarg/engine";
 import type { TableInfo } from "@charbarg/protocol";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Navigate,
   Route,
@@ -34,6 +34,7 @@ import {
  *   by the real rules, with the engine's bot in the other seats.
  *   `?seed=abc` deals the same cards each time.
  * - /sample/poker/moments/<name> shows one moment as a fixed picture.
+ *   `?panel=open` opens the panel with the score sheet on the phone.
  */
 
 /** The chat, the reaction and the voice marks of a sample poker table. */
@@ -94,6 +95,13 @@ function MomentView(props: { moment: PokerMoment }) {
 function SamplePokerMomentPage() {
   const { lang } = useI18n();
   const { moment = "" } = useParams();
+  const [search] = useSearchParams();
+  // `?panel=open` shows the panel with the score sheet at once, for a
+  // picture on a device where nothing can be tapped.
+  const open = search.get("panel") === "open";
+  useEffect(() => {
+    if (open) document.querySelector<HTMLElement>(".handle--open")?.click();
+  }, [open]);
   const make = POKER_MOMENTS[moment];
   if (!make) return <Navigate to="/" replace />;
   return <MomentView key={moment} moment={make(lang)} />;

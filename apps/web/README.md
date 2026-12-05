@@ -245,7 +245,9 @@ same cards each time. The moments: `play` (call or raise), `nine` (nine
 seats, check or bet), `allin`, `show` (a showdown with a side pot),
 `rebuy` (out of chips), `sit` (watching), `away` (away too long),
 `omaha`, `draw`, `before` (my own table before the first hand),
-`offline`.
+`offline`, and `seats-2`, `seats-3`, `seats-4`, `seats-5`, `seats-7`,
+`seats-8` (a full table of each size). `?panel=open` opens the panel
+with the score sheet on the phone.
 
 ## Check it
 

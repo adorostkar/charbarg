@@ -668,9 +668,16 @@ describe("in Persian", () => {
     );
     const line = within(document.querySelector<HTMLElement>(".score-line")!);
     expect(line.getByText("دست ۱۴")).toBeTruthy();
-    // My own row turns with the page. The other seats do not.
+    // My own row turns with the page. The other seats do not, but the
+    // words of a tag in front of a seat do.
     expect(document.querySelector(".pk-me")!.getAttribute("dir")).toBe("rtl");
     expect(document.querySelector(".pk-seat")!.hasAttribute("dir")).toBe(false);
+  });
+
+  test("the tag of a seat that changed cards reads right to left", () => {
+    render(moment("draw", {}, "fa"));
+    const tag = cloth().getByText("عوض: ۳");
+    expect(tag.getAttribute("dir")).toBe("rtl");
   });
 });
 

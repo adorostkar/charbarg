@@ -68,12 +68,13 @@ export function ShownCards(props: {
  * that it is all-in, or how many cards it changed in the draw.
  */
 export function SeatFront(props: { seat: PokerSeatView }) {
-  const { t, num } = useI18n();
+  const { t, num, dir } = useI18n();
   const { seat } = props;
   if (seat.folded) return null;
+  // The seats do not turn in Persian, but the words of a tag do.
   if (seat.allIn) {
     return (
-      <span className="pk-bet pk-bet--all">
+      <span className="pk-bet pk-bet--all" dir={dir}>
         {seat.bet > 0 ? `${t("pk_allin")} ${num(seat.bet)}` : t("pk_allin")}
       </span>
     );
@@ -81,7 +82,7 @@ export function SeatFront(props: { seat: PokerSeatView }) {
   if (seat.bet > 0) return <span className="pk-bet">{num(seat.bet)}</span>;
   if (seat.drew !== null) {
     return (
-      <span className="pk-bet pk-bet--quiet">
+      <span className="pk-bet pk-bet--quiet" dir={dir}>
         {seat.drew === 0 ? t("pk_drew0") : t("pk_drew", seat.drew)}
       </span>
     );
