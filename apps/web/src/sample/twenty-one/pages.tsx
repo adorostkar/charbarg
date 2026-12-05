@@ -1,7 +1,14 @@
 import type { TwentyOneState, Viewer } from "@charbarg/engine";
 import type { TableInfo } from "@charbarg/protocol";
 import { useMemo } from "react";
-import { Navigate, Route, Routes, useNavigate, useParams } from "react-router";
+import {
+  Navigate,
+  Route,
+  Routes,
+  useNavigate,
+  useParams,
+  useSearchParams,
+} from "react-router";
 import { useI18n } from "../../i18n/I18n.tsx";
 import type { Lang } from "../../i18n/format.ts";
 import {
@@ -60,12 +67,19 @@ function PlayPage() {
   const navigate = useNavigate();
   const me = sampleMe(lang);
   const users = useMemo(() => sampleSeatUsers(lang), [lang]);
-  const game = useSampleTwentyOne(ME, users, null, () =>
-    sampleRound(sampleBetState(), 8),
-  );
+  // `?from=insurance` or `?from=play` starts at that moment of the design.
+  const [search] = useSearchParams();
+  const from = search.get("from");
+  const first =
+    from === "insurance"
+      ? sampleRound(sampleInsuranceState(), 9)
+      : from === "play"
+        ? sampleRound(samplePlayState(), 14)
+        : sampleRound(sampleBetState(), 8);
+  const game = useSampleTwentyOne(ME, users, null, () => first);
   const table: TableInfo = {
     ...withPlayedRounds(
-      sampleTwentyOneTable(lang, 8, game.round!.state),
+      sampleTwentyOneTable(lang, first.number, game.round!.state),
       game.played,
       me,
       ME,

@@ -533,6 +533,20 @@ describe("people who come and go", () => {
     expect(screen.getByPlaceholderText("Write a message")).toBeTruthy();
   });
 
+  test("a player with no connection says so, also with cards on the table", () => {
+    const { table, game } = roundOf(samplePlayState(), 14);
+    const away: TableInfo = {
+      ...table,
+      seats: table.seats.map((seat, index) =>
+        index === 0 && seat.kind === "person"
+          ? { ...seat, connected: false }
+          : seat,
+      ),
+    };
+    render(page({ table: away, game }));
+    expect(seats()[0]).toBe("Yasaman121019Reconnecting");
+  });
+
   test("a player who left keeps their name on their cards, and the person who took the seat waits", () => {
     const { table, game } = roundOf(samplePlayState(), 14);
     // Kian left in the round. Omid took his seat.
@@ -553,7 +567,7 @@ describe("people who come and go", () => {
     };
     render(page({ table: taken, game: left }));
     // The cards are Kian's, with the chips he has in the round.
-    expect(seats()[1]).toBe("Kian42014");
+    expect(seats()[1]).toBe("Kian42014Left the table");
     expect(seats().join()).not.toContain("Omid");
   });
 

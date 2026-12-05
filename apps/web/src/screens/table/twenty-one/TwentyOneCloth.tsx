@@ -168,14 +168,21 @@ export function TwentyOneCloth(props: {
   const seat = (row: SeatRow) => {
     const face = faceOf(row);
     const hands = row.round?.hands ?? [];
-    const said = status(row);
+    // A player with no connection says so, with or without cards.
+    // So does a player who left: the game plays their hands to the end.
+    const left = row.playedBy !== null;
+    const said = left ? t("leftTag") : face.away ? t("r_tag") : status(row);
     const idle =
       face.kind === "empty" ||
       row.state?.kind === "out" ||
       row.state?.kind === "next";
     return (
       <div
-        className={cx("t21-seat", idle && "is-idle", face.away && "is-away")}
+        className={cx(
+          "t21-seat",
+          idle && !left && "is-idle",
+          (face.away || left) && "is-away",
+        )}
         key={row.tableSeat}
         dir={dir}
       >
@@ -205,7 +212,7 @@ export function TwentyOneCloth(props: {
               </span>
             ))
           ) : (
-            <span className="t21-status">{face.away ? t("r_tag") : said}</span>
+            <span className="t21-status">{said}</span>
           )}
         </span>
         {hands.length > 0 && said && <span className="t21-status">{said}</span>}
