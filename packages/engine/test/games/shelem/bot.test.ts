@@ -88,13 +88,34 @@ describe("Shelem bot: bidding", () => {
     expect(callWith(GOOD, bidding)).toEqual({ type: "pass" });
   });
 
-  it("makes the lowest bid when it must bid", () => {
+  /** Seat 3 makes the last call with this hand: the three others passed. */
+  function lastCallWith(hand: Card[], redeals: number) {
     const state = biddingState({
       turn: 3,
-      hands: [[], [], [], WEAK],
+      hands: [[], [], [], hand],
       bidding: [0, 1, 2].map((seat) => ({ seat, bid: "pass" })),
+      redeals,
     });
-    expect(botMove(state)).toEqual({ type: "bid", bid: 90 });
+    return botMove(state);
+  }
+
+  it("passes with a weak hand as the last seat too: the cards are dealt again", () => {
+    expect(lastCallWith(WEAK, 0)).toEqual({ type: "pass" });
+    expect(lastCallWith(WEAK, 2)).toEqual({ type: "pass" });
+    expect(lastCallWith(GOOD, 0)).toEqual({ type: "bid", bid: 90 });
+  });
+
+  it("makes the lowest bid as the last seat after 3 redeals, with any hand", () => {
+    expect(lastCallWith(WEAK, 3)).toEqual({ type: "bid", bid: 90 });
+    expect(lastCallWith(WEAK, 8)).toEqual({ type: "bid", bid: 90 });
+    // A seat that is not the last one still passes with a weak hand.
+    const state = biddingState({
+      turn: 2,
+      hands: [[], [], WEAK, []],
+      bidding: [0, 1].map((seat) => ({ seat, bid: "pass" })),
+      redeals: 3,
+    });
+    expect(botMove(state)).toEqual({ type: "pass" });
   });
 
   it("bids Shelem with a hand that wins nearly every trick", () => {

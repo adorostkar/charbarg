@@ -33,7 +33,7 @@ import { allCards } from "./support.ts";
 
 // How many full matches each kind of player plays.
 const BOT_MATCHES = 30;
-const RANDOM_MATCHES = 30;
+const RANDOM_MATCHES = 60;
 // In the first matches of each kind, every action that is not legal is
 // tried on every step, to see that it is refused.
 const PROBED_MATCHES = 2;
@@ -101,14 +101,13 @@ function wantedLegal(state: ShelemState, turn: Seat): ShelemLegal[] {
   const bids = state.bidding.flatMap((call) =>
     call.bid === "pass" ? [] : [call.bid],
   );
-  const passes = state.bidding.length - bids.length;
   const high = bids.length > 0 ? SHELEM_BIDS.indexOf(bids.at(-1)!) : -1;
   const legal: ShelemLegal[] = SHELEM_BIDS.slice(high + 1).map((bid) => ({
     type: "bid",
     bid,
   }));
-  // The dealer must bid if the three others passed with no bid.
-  if (bids.length > 0 || passes < 3) legal.push({ type: "pass" });
+  // Every seat may pass. If all four pass, the cards are dealt again.
+  legal.push({ type: "pass" });
   return legal;
 }
 
@@ -481,7 +480,7 @@ describe("Shelem simulation", () => {
       "number made",
       "shelem lost",
     ]);
-    // A dealer had to bid after three passes.
+    // A last seat bid after three passes, and another one passed too.
     expect(
       matches.some((match) =>
         match.events.some(
@@ -489,6 +488,11 @@ describe("Shelem simulation", () => {
             event.type === "bid" &&
             [1, 2, 3].every((back) => events[i - back]?.type === "passed"),
         ),
+      ),
+    ).toBe(true);
+    expect(
+      matches.some((match) =>
+        match.events.some((event) => event.type === "allPassed"),
       ),
     ).toBe(true);
     // Matches ended above 1165 and by a lead of 1165, and both teams won.

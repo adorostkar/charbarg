@@ -214,6 +214,7 @@ describe("the end of a hand", () => {
     const hand: ShelemHandSummary = {
       handNumber: 6,
       dealer: 0,
+      redeals: 0,
       declarer: 0,
       bid: 120,
       trump: "H",

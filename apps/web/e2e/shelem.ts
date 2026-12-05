@@ -42,15 +42,11 @@ export async function callIfAsked(
   calling: Calling,
 ): Promise<boolean> {
   if (!(await passButton(page).isVisible())) return false;
-  // A person who must bid cannot pass. After a bid of 165 only the two
-  // special bids are left: then even the bidder passes.
-  const mayPass =
-    (await passButton(page).getAttribute("aria-disabled")) !== "true";
+  // A person may always pass. After a bid of 165 only the two special
+  // bids are left: then even the bidder passes.
   const mayBid = await bidButton(page).isVisible();
   const button =
-    mayBid && (calling === "bid" || !mayPass)
-      ? bidButton(page)
-      : passButton(page);
+    mayBid && calling === "bid" ? bidButton(page) : passButton(page);
   await button.click();
   // My call is made when the controls are gone.
   await expect(passButton(page)).toBeHidden();

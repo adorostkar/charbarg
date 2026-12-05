@@ -435,8 +435,8 @@ npm run shots -w @charbarg/web
     of the first game of a table, which are the same in every run.
     A turn timer runs out and the game passes, puts 4 cards down and
     leads for the person, with a slip on both pages that says so each
-    time. Four people play with no bots, three pass, and the game makes
-    the lowest bid for the last one, who may not pass. A player leaves a
+    time. Four people play with no bots, three pass, and the game passes
+    for the last one too: the cards are dealt again. A player leaves a
     match with bots and takes the seat back. A player leaves a match
     with no bots and it ends for everyone. A person bids Shelem, then
     Blind Shelem twice, loses all three, and the match ends by the gap

@@ -106,16 +106,16 @@ describe("my call", () => {
     expect(onBid.mock.calls).toEqual([["shelem"], ["blindShelem"]]);
   });
 
-  test("a seat that must bid cannot pass", async () => {
+  test("the last seat may pass too, when the three others passed", async () => {
     let state = sampleShelemDeal();
     for (const seat of [1, 2, 3]) {
       state = shelem.apply(state, seat, { type: "pass" }).state;
     }
     const { onPass } = controls(state);
     expect(button("Bid 90")).toBeTruthy();
-    expect(button("Pass").getAttribute("aria-disabled")).toBe("true");
+    expect(button("Pass").getAttribute("aria-disabled")).toBeNull();
     await userEvent.click(button("Pass"));
-    expect(onPass).not.toHaveBeenCalled();
+    expect(onPass).toHaveBeenCalledOnce();
   });
 
   test("after a bid of 165 only the two special bids are left", () => {
@@ -169,6 +169,7 @@ describe("the end of a hand", () => {
     const hand: ShelemHandSummary = {
       handNumber: 6,
       dealer: 0,
+      redeals: 0,
       declarer: 1,
       bid: 125,
       trump: "C",

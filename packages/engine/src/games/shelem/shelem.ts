@@ -32,6 +32,7 @@ import {
   SHELEM_BID_STEP,
   SHELEM_HAND_SIZE,
   SHELEM_MIN_BID,
+  SHELEM_REDEAL_LIMIT,
   SHELEM_SEATS,
   SHELEM_WIDOW_SIZE,
   type ShelemAction,
@@ -74,17 +75,32 @@ function biddersLeft(bidding: readonly ShelemCall[]): Seat[] {
   return [0, 1, 2, 3].filter((seat) => !passed.has(seat));
 }
 
-/** Shuffle, deal 12 cards to every seat and 4 to the widow. */
-function startHand(
-  state: ShelemState,
-  dealer: Seat,
-  rng: Rng,
-  events: ShelemEvent[],
-): void {
-  const firstSeat = nextSeat(dealer, SHELEM_SEATS);
+/**
+ * True if three seats passed and nobody has bid. The seat in turn makes
+ * the last call: if it passes too, the cards are dealt again.
+ */
+export function isShelemLastCall(bidding: readonly ShelemCall[]): boolean {
+  return (
+    bidding.length === SHELEM_SEATS - 1 &&
+    bidding.every((item) => item.bid === "pass")
+  );
+}
+
+/**
+ * How many times the cards of this hand were dealt again. A match that was
+ * stored before this rule has no count yet.
+ */
+function redealsOf(state: ShelemState): number {
+  return state.redeals ?? 0;
+}
+
+/**
+ * Shuffle, deal 12 cards to every seat and 4 to the widow. The dealer
+ * deals, and the bidding starts with the seat after the dealer.
+ */
+function deal(state: ShelemState, rng: Rng, events: ShelemEvent[]): void {
+  const firstSeat = nextSeat(state.dealer, SHELEM_SEATS);
   const deck = shuffle(standardDeck(), rng);
-  state.handNumber += 1;
-  state.dealer = dealer;
   state.phase = "bidding";
   // The seat after the dealer gets the first cards and makes the first call.
   state.turn = firstSeat;
@@ -104,13 +120,43 @@ function startHand(
   state.completedTricks = [];
   state.tricksWon = [0, 0];
   state.trickPoints = [0, 0];
-  events.push({ type: "handStarted", handNumber: state.handNumber, dealer });
   events.push({
     type: "dealt",
     firstSeat,
     count: SHELEM_HAND_SIZE,
     widow: SHELEM_WIDOW_SIZE,
   });
+}
+
+/** Start the next hand of the match: `dealer` deals. */
+function startHand(
+  state: ShelemState,
+  dealer: Seat,
+  rng: Rng,
+  events: ShelemEvent[],
+): void {
+  state.handNumber += 1;
+  state.dealer = dealer;
+  state.redeals = 0;
+  events.push({ type: "handStarted", handNumber: state.handNumber, dealer });
+  deal(state, rng, events);
+}
+
+/**
+ * All four seats passed. The same dealer deals the same hand again, with
+ * a new shuffle. The score and the hand number do not change.
+ */
+function redeal(state: ShelemState, events: ShelemEvent[]): void {
+  state.redeals = redealsOf(state) + 1;
+  events.push({
+    type: "allPassed",
+    handNumber: state.handNumber,
+    dealer: state.dealer,
+    redeals: state.redeals,
+  });
+  const rng = createRng(state.rng);
+  deal(state, rng, events);
+  state.rng = rng.state();
 }
 
 function endBidding(
@@ -151,6 +197,10 @@ function call(
   // The bidding is over when one bidder is left, or when no bid can be higher.
   if (high && (left.length === 1 || high.bid === SHELEM_BIDS.at(-1))) {
     endBidding(state, high.seat, high.bid, events);
+    return;
+  }
+  if (left.length === 0) {
+    redeal(state, events);
     return;
   }
   let next = nextSeat(seat, SHELEM_SEATS);
@@ -195,6 +245,7 @@ function endHand(state: ShelemState, events: ShelemEvent[]): void {
   const summary: ShelemHandSummary = {
     handNumber: state.handNumber,
     dealer: state.dealer,
+    redeals: redealsOf(state),
     declarer,
     bid,
     trump,
@@ -276,9 +327,8 @@ function legalActions(state: ShelemState, seat: Seat): ShelemLegal[] {
       high ? SHELEM_BIDS.indexOf(high.bid) + 1 : 0,
     );
     const legal: ShelemLegal[] = bids.map((bid) => ({ type: "bid", bid }));
-    // If the three others passed with no bid, the last seat must bid.
-    const mustBid = !high && biddersLeft(state.bidding).length === 1;
-    if (!mustBid) legal.push({ type: "pass" });
+    // Every seat may pass, the last one too: then the cards are dealt again.
+    legal.push({ type: "pass" });
     return legal;
   }
   if (state.phase === "discard") {
@@ -390,6 +440,7 @@ export const shelem: Game<ShelemTypes> = {
       phase: "bidding",
       handNumber: 0,
       dealer: 0,
+      redeals: 0,
       turn: null,
       hands: [[], [], [], []],
       widow: [],
@@ -456,10 +507,15 @@ export const shelem: Game<ShelemTypes> = {
     }
     const hand = handOf(state, seat);
     if (state.phase === "bidding") {
-      // Pass. A seat that must bid makes the lowest bid.
-      const legal = legalActions(state, seat);
-      const canPass = legal.some((action) => action.type === "pass");
-      return canPass ? { type: "pass" } : { type: "bid", bid: SHELEM_MIN_BID };
+      // Pass. But the last seat makes the lowest bid once the hand was
+      // dealt again too often: seats that only time out must not pass for
+      // ever.
+      const endRedeals =
+        isShelemLastCall(state.bidding) &&
+        redealsOf(state) >= SHELEM_REDEAL_LIMIT;
+      return endRedeals
+        ? { type: "bid", bid: SHELEM_MIN_BID }
+        : { type: "pass" };
     }
     if (state.phase === "discard") {
       return { type: "discard", cards: shelemDiscard(hand) };
@@ -479,6 +535,7 @@ export const shelem: Game<ShelemTypes> = {
       phase: state.phase,
       handNumber: state.handNumber,
       dealer: state.dealer,
+      redeals: redealsOf(state),
       turn: state.turn,
       hand,
       cardCounts: state.hands.map((cards) => cards.length),

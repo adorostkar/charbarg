@@ -59,6 +59,7 @@ export function sampleShelemHistory(
     return {
       handNumber: at + 1,
       dealer: dealerOf(at + 1),
+      redeals: 0,
       declarer,
       bid,
       trump,
@@ -83,6 +84,7 @@ export function sampleShelemDeal(): ShelemState {
     phase: "bidding",
     handNumber: PAST.length + 1,
     dealer: dealerOf(PAST.length + 1),
+    redeals: 0,
     turn: 1,
     hands: [
       // prettier-ignore

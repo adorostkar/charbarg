@@ -23,6 +23,7 @@ export function biddingState(
     phase: "bidding",
     handNumber: 1,
     dealer: 3,
+    redeals: 0,
     turn: 0,
     hands: [
       ["AS", "KS"],

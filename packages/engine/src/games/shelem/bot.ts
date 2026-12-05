@@ -4,10 +4,16 @@ import { isTopCard, pickCard, winningCards } from "../../trick/choose.ts";
 import { partnerOf } from "../../trick/teams.ts";
 import { winningPlay } from "../../trick/trick.ts";
 import { SHELEM_HAND_POINTS, shelemCardPoints } from "./scoring.ts";
-import { shelemDiscard, shelemFirstLead, shelemTrumpSuit } from "./shelem.ts";
+import {
+  isShelemLastCall,
+  shelemDiscard,
+  shelemFirstLead,
+  shelemTrumpSuit,
+} from "./shelem.ts";
 import {
   SHELEM_BID_STEP,
   SHELEM_MIN_BID,
+  SHELEM_REDEAL_LIMIT,
   SHELEM_SEATS,
   type ShelemAction,
   type ShelemTypes,
@@ -52,11 +58,13 @@ function chooseCall(view: ShelemView, seat: Seat): ShelemAction {
   const bids = view.legalActions.flatMap((action) =>
     action.type === "bid" ? [action.bid] : [],
   );
-  const canPass = view.legalActions.some((action) => action.type === "pass");
   const lowestBid = bids[0];
   if (lowestBid === undefined) return { type: "pass" };
-  // A seat that must bid makes the lowest bid.
-  if (!canPass) return { type: "bid", bid: lowestBid };
+  // If all four pass, the cards are dealt again. After too many redeals
+  // the last seat bids, so that four bots cannot pass for ever.
+  const endRedeals =
+    isShelemLastCall(view.bidding) && view.redeals >= SHELEM_REDEAL_LIMIT;
+  if (endRedeals) return { type: "bid", bid: lowestBid };
 
   const limit = shelemBidLimit(view.hand);
   if (limit === null) return { type: "pass" };
@@ -133,7 +141,9 @@ function chooseCard(
 
 /**
  * A simple Shelem bot. It bids as long as its hand looks good enough, and
- * it does not bid against its partner. It puts down tens, fives and low
+ * it does not bid against its partner. With a weak hand it passes, as the
+ * last seat too, but not for ever: after 3 redeals of a hand the last seat
+ * makes the lowest bid. It puts down tens, fives and low
  * cards, and leads its longest suit to make it trump. In play it leads
  * cards that cannot be beaten, wins a trick as cheaply as it can, gives
  * points to a trick that its partner wins, and keeps points away from the

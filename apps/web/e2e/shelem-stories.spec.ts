@@ -132,9 +132,9 @@ test("a turn timer runs out: the game passes, puts 4 cards down and leads for th
   await leaveAll([neda, arash]);
 });
 
-test("a turn timer runs out for the last person to call: the game bids 90 for them", async () => {
+test("a turn timer runs out for the last person to call: the game passes, and the cards are dealt again", async () => {
   test.setTimeout(2 * 60_000);
-  const table = { game: "Shelem", name: "Shelem, the last must bid" } as const;
+  const table = { game: "Shelem", name: "Shelem, all four pass" } as const;
   // Four people and no bots. They call in the order of their seats.
   await openTable(arash, table, { bots: false, timer: true });
   for (const page of [neda, hamid, admin]) await sitDown(page, table.name);
@@ -142,30 +142,39 @@ test("a turn timer runs out for the last person to call: the game bids 90 for th
   await start(arash);
   const pass = (page: Page) =>
     page.getByRole("button", { name: "Pass", exact: true });
+  const cards = await handCards(arash).evaluateAll((all) =>
+    all.map((card) => card.getAttribute("aria-label")),
+  );
 
   // Three pass, each when the call is theirs.
   for (const page of [arash, neda, hamid]) {
     await expect(pass(page)).toBeVisible();
     expect(await callIfAsked(page, "pass")).toBe(true);
   }
-  // The last person may not pass: someone must play the hand. The Pass
-  // button is dimmed.
-  await expect(pass(admin)).toHaveAttribute("aria-disabled", "true");
-  // They do nothing. When their time runs out, the game makes the lowest
-  // bid for them, and a slip says so on every page.
+  // The last person may pass too: the Pass button is not dimmed.
+  await expect(pass(admin)).toBeVisible();
+  await expect(pass(admin)).not.toHaveAttribute("aria-disabled", "true");
+  // They do nothing. When their time runs out, the game passes for
+  // them, and a slip says so on every page.
   await expect(lateSlip(admin)).toHaveText(
-    "You ran out of timeThe game bid 90 for you.",
+    "You ran out of timeThe game passed for you.",
     { timeout: 30_000 },
   );
   for (const page of [arash, neda, hamid]) {
     await expect(lateSlip(page)).toHaveText(
-      `${ADMIN.name} ran out of timeThe game bid 90 for ${ADMIN.name}.`,
+      `${ADMIN.name} ran out of timeThe game passed for ${ADMIN.name}.`,
     );
-    await expect(tag(page)).toHaveText("Bid 90");
   }
-  // They are the declarer and hold 16 cards.
-  await expect(admin.locator(".my-seat .hakem-tag")).toHaveText("Bid 90");
-  await expect(pickCards(admin)).toHaveCount(16);
+  // All four passed, so the cards are dealt again: nobody is the
+  // declarer, the first person calls again, and holds 12 other cards.
+  await expect(tag(arash)).toHaveCount(0);
+  await expect(pass(arash)).toBeVisible();
+  await expect(handCards(arash)).toHaveCount(12);
+  expect(
+    await handCards(arash).evaluateAll((all) =>
+      all.map((card) => card.getAttribute("aria-label")),
+    ),
+  ).not.toEqual(cards);
   await leaveAll([hamid, neda, admin, arash]);
 });
 

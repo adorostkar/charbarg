@@ -12,6 +12,13 @@ export const SHELEM_HAND_SIZE = 12;
 export const SHELEM_WIDOW_SIZE = 4;
 export const SHELEM_MIN_BID = 90;
 export const SHELEM_BID_STEP = 5;
+/**
+ * When all four seats pass, the cards are dealt again. People may pass as
+ * often as they like. After this many redeals of one hand, the bot and
+ * the default action no longer pass as the last seat: they make the lowest
+ * bid. So seats that nobody plays for cannot pass for ever.
+ */
+export const SHELEM_REDEAL_LIMIT = 3;
 
 /**
  * - `bidding`: the seats bid for the right to be the declarer.
@@ -39,6 +46,8 @@ export interface ShelemTrick {
 export interface ShelemHandSummary {
   handNumber: number;
   dealer: Seat;
+  /** How many times the cards were dealt again because all four passed. */
+  redeals: number;
   declarer: Seat;
   bid: ShelemBid;
   trump: Suit;
@@ -60,6 +69,11 @@ export interface ShelemState {
   /** 1 for the first hand of the match. */
   handNumber: number;
   dealer: Seat;
+  /**
+   * How many times the cards of this hand were dealt again because all
+   * four seats passed. 0 for a hand that was dealt once.
+   */
+  redeals: number;
   /** The seat that must act, or `null` when the match is over. */
   turn: Seat | null;
   /**
@@ -74,7 +88,10 @@ export interface ShelemState {
   widow: Card[];
   /** The 4 cards the declarer put down. Only the declarer knows them. */
   discard: Card[];
-  /** Every call of the bidding of this hand, oldest first. */
+  /**
+   * Every call of the bidding, oldest first. The list is empty again after
+   * a redeal: the bidding starts anew.
+   */
   bidding: ShelemCall[];
   /** The seat that won the bidding, or `null` during the bidding. */
   declarer: Seat | null;
@@ -120,6 +137,12 @@ export type ShelemEvent =
   | { type: "dealt"; firstSeat: Seat; count: number; widow: number }
   | { type: "bid"; seat: Seat; bid: ShelemBid }
   | { type: "passed"; seat: Seat }
+  /**
+   * All four seats passed, so the cards are dealt again. A `dealt` event
+   * follows. The hand number, the dealer and the score stay the same.
+   * `redeals` counts the redeals of this hand, this one too: 1, 2, ...
+   */
+  | { type: "allPassed"; handNumber: number; dealer: Seat; redeals: number }
   | { type: "biddingEnded"; declarer: Seat; bid: ShelemBid }
   /** The declarer took up the widow. Nobody else sees the cards. */
   | { type: "widowTaken"; seat: Seat; count: number }
@@ -146,6 +169,11 @@ export interface ShelemView extends BaseView<ShelemLegal> {
   phase: ShelemPhase;
   handNumber: number;
   dealer: Seat;
+  /**
+   * How many times the cards of this hand were dealt again because all
+   * four seats passed. 0 for a hand that was dealt once.
+   */
+  redeals: number;
   turn: Seat | null;
   /**
    * The viewer's own cards, in the order dealt. Empty for a spectator. In
@@ -160,6 +188,7 @@ export interface ShelemView extends BaseView<ShelemLegal> {
   discard: Card[];
   /** How many cards the declarer put down: 0 or 4. */
   discardCount: number;
+  /** Every call since the last deal, oldest first. */
   bidding: ShelemCall[];
   declarer: Seat | null;
   bid: ShelemBid | null;
