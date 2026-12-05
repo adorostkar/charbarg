@@ -187,7 +187,7 @@
    moves to the right, so it never lies under the trump mark in the
    corner. --trump-room is the room the trump mark takes. */
 .table-cloth__top {
-  --trump-room: 66px;
+  --trump-room: 58px;
   display: grid;
   grid-template-columns: minmax(var(--trump-room), 1fr) auto minmax(0, 1fr);
   min-width: 0;
