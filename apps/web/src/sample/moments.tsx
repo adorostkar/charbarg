@@ -418,7 +418,8 @@ const MOMENTS: Record<string, (lang: Lang) => Moment> = {
   "left-bot": (lang) => {
     const p = samplePeople(lang);
     return {
-      table: withSeat(sampleTableInPlay(lang), 3, {
+      // A bot can only sit in at a table that allows bots.
+      table: withSeat({ ...sampleTableInPlay(lang), botsAllowed: true }, 3, {
         kind: "bot",
         standsInFor: p.mina,
         chips: null,
