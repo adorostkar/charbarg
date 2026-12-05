@@ -1,0 +1,505 @@
+/* The 21 table. The frame is the shared one of the table screen. The
+   cloth is 21's own layout: the dealer on top, the other players in a
+   grid, my own hands large at the bottom. --fw is the width of a card
+   in a fan. */
+.t21-cloth {
+  grid-row: 2;
+  grid-column: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 9px 8px 8px;
+}
+/* The art lies a little above the middle, under the other players. */
+.t21-cloth > .cloth-art {
+  top: 38%;
+  height: 70%;
+}
+
+/* A star with a name beside it: the dealer, a seat, me. */
+.t21-who {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.t21-name {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.25;
+}
+.t21-name b {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+.t21-name span {
+  font-size: 12px;
+  white-space: nowrap;
+  opacity: 0.9;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The dealer: the computer. Its star is that of a bot. */
+.t21-dealer {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+}
+.t21-dealer .t21-who {
+  gap: 7px;
+  font-size: 13px;
+}
+.t21-dealer .monogram {
+  width: 28px;
+  height: 28px;
+}
+.t21-dealer b {
+  font-size: 13.5px;
+}
+/* The total of a hand, on an ivory tag. */
+.t21-total {
+  display: inline-block;
+  min-width: 1.6em;
+  padding: 0 6px;
+  background: var(--gach);
+  color: var(--lajvard-d);
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1.5;
+  text-align: center;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+/* A fan of cards: each card covers most of the one before it. Cards
+   never mirror. */
+.t21-fan {
+  display: flex;
+  direction: ltr;
+}
+.t21-fan .playing-card {
+  --w: var(--fw, 44px);
+}
+.t21-fan > * + * {
+  margin-left: calc(var(--fw, 44px) * -0.56);
+}
+/* A card that just came slides in from the dealer. */
+.t21-fan .playing-card.is-new {
+  animation: t21-deal 0.28s ease-out;
+}
+@keyframes t21-deal {
+  from {
+    opacity: 0;
+    translate: 0 -18px;
+  }
+}
+/* Small cards show only the rank and the suit, larger. */
+.t21-fan--mini {
+  --fw: 27px;
+}
+.t21-fan--mini .playing-card__pip,
+.t21-fan--mini .playing-card__index--end {
+  display: none;
+}
+.t21-fan--mini .playing-card__index {
+  top: 2px;
+  left: 2px;
+  width: auto;
+  font-size: 11.5px;
+  letter-spacing: -0.06em;
+}
+.t21-fan--mini .playing-card__index svg {
+  width: 9px;
+  height: 9px;
+  margin-top: 1px;
+}
+.t21-fan--mini > * + * {
+  margin-left: -11px;
+}
+
+/* The other players, two in a row on the phone. */
+.t21-mid {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: center;
+}
+.t21-seats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 9px 10px;
+}
+.t21-seat {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  min-width: 0;
+}
+.t21-seat .monogram,
+.t21-seat .empty-seat {
+  width: 28px;
+  height: 28px;
+  font-size: 12.5px;
+}
+.t21-seat .seat-mark__ring {
+  top: -5px;
+  left: -5px;
+  width: calc(100% + 10px);
+  height: calc(100% + 10px);
+}
+.t21-seat .voice-btn {
+  width: 20px;
+  height: 20px;
+  font-size: 11px;
+}
+.t21-seat .voice-btn::after {
+  inset: -9px -6px;
+}
+.t21-seat .voice-btn__bars {
+  height: 10px;
+}
+.t21-seat .voice-btn__bars i {
+  width: 2px;
+}
+/* A seat that does not play this round, and an empty seat. */
+.t21-seat.is-idle {
+  opacity: 0.55;
+}
+/* A player who lost the connection. */
+.t21-seat.is-away .monogram {
+  opacity: 0.45;
+}
+.t21-hands {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 9px;
+  min-height: 39px;
+}
+.t21-hand {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.t21-status {
+  font-size: 12px;
+  line-height: 1.3;
+  opacity: 0.92;
+}
+/* News on the cloth: the slip lies at the lower edge of the middle. */
+.t21-mid > .slip {
+  position: absolute;
+  z-index: 3;
+  left: 50%;
+  bottom: 2px;
+  transform: translateX(-50%);
+  width: min(100%, 350px);
+}
+
+/* How a hand ended, with what it won or lost. */
+.t21-out {
+  display: inline-block;
+  padding: 0 6px;
+  border: 1px solid rgba(246, 239, 223, 0.6);
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1.55;
+  white-space: nowrap;
+}
+.t21-out--good {
+  border-color: var(--zaferan);
+  background: var(--zaferan);
+  color: var(--lajvard-d);
+}
+.t21-out--bad {
+  opacity: 0.85;
+}
+
+/* My own row and my hands. */
+.t21-me {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.t21-me .monogram {
+  width: 34px;
+  height: 34px;
+  font-size: 15px;
+}
+.t21-me .t21-name {
+  flex: 1;
+}
+.t21-me .t21-name b {
+  font-size: 14px;
+}
+.t21-me .t21-name span {
+  font-size: 13px;
+}
+.t21-cols {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  min-height: calc(var(--fw) * 1.44 + 30px);
+}
+.t21-col {
+  flex: 0 1 auto;
+  min-width: 0;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 4px;
+  padding: 5px 4px 4px;
+  border: 1px solid transparent;
+}
+/* The hand in turn has an ivory line around it. A hand that waits for
+   its turn is dimmed. */
+.t21-col.is-act {
+  border-color: var(--gach);
+  background: rgba(246, 239, 223, 0.08);
+}
+.t21-col.is-wait {
+  opacity: 0.6;
+}
+.t21-col__foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 3px 5px;
+  font-size: 12px;
+}
+/* More hands after a split: smaller cards that cover more. */
+.t21-cols--1 {
+  --fw: 62px;
+}
+.t21-cols--2 {
+  --fw: 54px;
+}
+.t21-cols--3 {
+  --fw: 48px;
+}
+.t21-cols--4 {
+  --fw: 42px;
+}
+.t21-cols--1 .t21-fan > * + * {
+  margin-left: calc(var(--fw) * -0.4);
+}
+.t21-cols--3 .t21-fan > * + *,
+.t21-cols--4 .t21-fan > * + * {
+  margin-left: calc(var(--fw) * -0.66);
+}
+
+/* What happens now: one bold line, one plain, and the last seconds. */
+.t21-now {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  line-height: 1.25;
+}
+.t21-now b {
+  font-size: 14px;
+  font-weight: 800;
+}
+.t21-now i {
+  flex: 1;
+  min-width: 0;
+  font-style: normal;
+  font-size: 12.5px;
+  opacity: 0.92;
+}
+.t21-now__sec {
+  min-width: 1.3em;
+  font: 700 21px/1 var(--f-body);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+/* My buttons, under the line. */
+.t21-ctl {
+  display: grid;
+  gap: 7px;
+}
+.t21-ctl p {
+  font-size: 12.5px;
+  line-height: 1.45;
+  opacity: 0.92;
+  text-align: start;
+}
+.t21-ctl__row {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+}
+.t21-ctl__row > .btn {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 42px;
+  padding-inline: 4px;
+  white-space: normal;
+  line-height: 1.2;
+}
+.t21-ctl__row > .btn.t21-ctl__out {
+  flex: 0 1 auto;
+}
+.t21-ctl .stepper {
+  flex: none;
+}
+.t21-ctl .stepper .icon-btn {
+  width: 42px;
+  height: 42px;
+}
+.t21-ctl .stepper .icon-btn[aria-disabled="true"] {
+  opacity: 0.5;
+}
+.t21-ctl .stepper output {
+  min-width: 2.3em;
+  color: var(--gach);
+  font-size: 26px;
+}
+/* The bets that one tap chooses. */
+.t21-quick {
+  display: flex;
+  gap: 6px;
+}
+.t21-quick .btn {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 32px;
+  padding: 3px 4px;
+  font-size: 12.5px;
+  font-weight: 500;
+}
+.t21-quick .btn[aria-pressed="true"] {
+  --fill: var(--lajvard);
+  --edge: var(--gach);
+  --fg: var(--gach);
+}
+
+/* Words with their buttons at the bottom: before the first round, and
+   for a person who watches. */
+.table-brief.t21-brief {
+  min-height: 0;
+  padding: 4px 4px 2px;
+}
+
+/* The score line and the score sheet. */
+.t21-sheet__mine {
+  margin: 14px 0 0;
+}
+.t21-net--minus {
+  color: var(--lak);
+  font-weight: 700;
+}
+
+:where(.is-desktop) .t21-cloth {
+  width: 100%;
+  max-width: 1000px;
+  justify-self: center;
+  gap: 12px;
+  padding: 16px 22px 14px;
+}
+:where(.is-desktop) .t21-dealer .monogram,
+:where(.is-desktop) .t21-seat .monogram,
+:where(.is-desktop) .t21-seat .empty-seat {
+  width: 40px;
+  height: 40px;
+  font-size: 16px;
+}
+:where(.is-desktop) .t21-dealer b,
+:where(.is-desktop) .t21-name b {
+  font-size: 15px;
+}
+:where(.is-desktop) .t21-name span,
+:where(.is-desktop) .t21-dealer .t21-who {
+  font-size: 14px;
+}
+:where(.is-desktop) .t21-total {
+  font-size: 15px;
+}
+/* On desktop every large fan has cards of one width. */
+:where(.is-desktop) .t21-fan {
+  --fw: 58px;
+}
+:where(.is-desktop) .t21-fan--mini {
+  --fw: 44px;
+}
+:where(.is-desktop) .t21-fan--mini .playing-card__pip {
+  display: grid;
+}
+:where(.is-desktop) .t21-fan--mini .playing-card__index--end {
+  display: flex;
+}
+:where(.is-desktop) .t21-fan--mini .playing-card__index {
+  top: calc(var(--w) * 0.07);
+  left: calc(var(--w) * 0.07);
+  width: calc(var(--w) * 0.3);
+  font-size: calc(var(--w) * 0.27);
+  letter-spacing: -0.05em;
+}
+:where(.is-desktop) .t21-fan--mini .playing-card__index--end {
+  top: auto;
+  left: auto;
+}
+:where(.is-desktop) .t21-fan--mini .playing-card__index svg {
+  width: calc(var(--w) * 0.2);
+  height: calc(var(--w) * 0.2);
+  margin-top: calc(var(--w) * 0.03);
+}
+:where(.is-desktop) .t21-fan--mini > * + * {
+  margin-left: -24px;
+}
+:where(.is-desktop) .t21-seats {
+  grid-template-columns: repeat(4, 1fr);
+  gap: 14px;
+}
+/* A person who watches sees all five seats in the row. */
+:where(.is-desktop) .t21-cloth--watching .t21-seats {
+  grid-template-columns: repeat(5, 1fr);
+}
+:where(.is-desktop) .t21-seat .voice-btn {
+  width: 26px;
+  height: 26px;
+  font-size: 14px;
+}
+:where(.is-desktop) .t21-status,
+:where(.is-desktop) .t21-out {
+  font-size: 13.5px;
+}
+:where(.is-desktop) .t21-hands {
+  min-height: 64px;
+}
+:where(.is-desktop) .t21-me,
+:where(.is-desktop) .t21-now,
+:where(.is-desktop) .t21-ctl {
+  max-width: 560px;
+  width: 100%;
+  align-self: center;
+}
+:where(.is-desktop) .t21-me .monogram {
+  width: 42px;
+  height: 42px;
+  font-size: 17px;
+}
+:where(.is-desktop) .t21-me .t21-name b {
+  font-size: 16px;
+}
+:where(.is-desktop) .t21-me .t21-name span {
+  font-size: 14.5px;
+}
+:where(.is-desktop) .t21-cols {
+  gap: 14px;
+}
+:where(.is-desktop) .t21-col__foot {
+  font-size: 14px;
+}
+:where(.is-desktop) .t21-now b {
+  font-size: 16px;
+}
+:where(.is-desktop) .t21-now i {
+  font-size: 14px;
+}

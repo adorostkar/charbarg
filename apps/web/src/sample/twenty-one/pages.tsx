@@ -1,0 +1,312 @@
+import type { TwentyOneState, Viewer } from "@charbarg/engine";
+import type { TableInfo } from "@charbarg/protocol";
+import { useMemo } from "react";
+import { Navigate, Route, Routes, useNavigate, useParams } from "react-router";
+import { useI18n } from "../../i18n/I18n.tsx";
+import type { Lang } from "../../i18n/format.ts";
+import {
+  TwentyOneTableScreen,
+  TwentyOneTableView,
+} from "../../screens/table/twenty-one/TwentyOneTableScreen.tsx";
+import { useToast } from "../../ui/Toast.tsx";
+import { useSampleTalk } from "../charbarg/tables.ts";
+import { sampleMe, samplePeople } from "../people.ts";
+import {
+  ME,
+  NEXT_ROUND_SECONDS,
+  sampleBetState,
+  sampleEndState,
+  sampleInsuranceState,
+  sampleMessage,
+  samplePlayState,
+  sampleRefillState,
+  sampleRound,
+  sampleSeatUsers,
+  sampleSplitState,
+  useSampleTwentyOne,
+  type SampleRound,
+} from "./game.ts";
+import {
+  asGone,
+  asWatcher,
+  sampleNewTwentyOneTable,
+  sampleTwentyOneChat,
+  sampleTwentyOneTable,
+  withPlayedRounds,
+} from "./tables.ts";
+
+/*
+ * The 21 table with sample data, under /sample/twenty-one. The pages
+ * need no server: the real rules of the engine run in the browser, and
+ * the other players follow a simple plan.
+ *
+ * - /sample/twenty-one/table: the table of the design. Rounds follow
+ *   each other, as at a real table.
+ * - /sample/twenty-one/new: my own table before the first round. I play
+ *   alone against the dealer.
+ * - /sample/twenty-one/moments/<name>: one moment as a fixed picture.
+ */
+
+/** When the next round starts, once this one is over. */
+const nextAt = (round: SampleRound | null) =>
+  round?.state.phase === "finished"
+    ? round.now + NEXT_ROUND_SECONDS * 1000
+    : null;
+
+/** The table of the design, with rounds that go on. */
+function PlayPage() {
+  const { t, lang } = useI18n();
+  const toast = useToast();
+  const navigate = useNavigate();
+  const me = sampleMe(lang);
+  const users = useMemo(() => sampleSeatUsers(lang), [lang]);
+  const game = useSampleTwentyOne(ME, users, null, () =>
+    sampleRound(sampleBetState(), 8),
+  );
+  const table: TableInfo = {
+    ...withPlayedRounds(
+      sampleTwentyOneTable(lang, 8, game.round!.state),
+      game.played,
+      me,
+      ME,
+    ),
+    nextHandAt: nextAt(game.round),
+  };
+  const talk = useSampleTalk(lang, table, sampleTwentyOneChat(lang), 0);
+  return (
+    <TwentyOneTableScreen
+      me={me}
+      table={table}
+      game={game.message}
+      connected
+      end={null}
+      {...talk}
+      onAction={game.act}
+      // Only the server can send an email. The form then says "sent".
+      onSendInvite={() => {}}
+      onStart={() => {}}
+      onFillBots={null}
+      onSit={null}
+      onPlayAgain={() => {}}
+      onSeeAccounts={() => {}}
+      onLeave={() => {
+        toast(t("tb_left"));
+        void navigate("/");
+      }}
+    />
+  );
+}
+
+/** My own table before the first round. I start, and play alone. */
+function NewTablePage() {
+  const { t, lang } = useI18n();
+  const toast = useToast();
+  const navigate = useNavigate();
+  const me = sampleMe(lang);
+  const users = useMemo(() => [samplePeople(lang).ali], [lang]);
+  const game = useSampleTwentyOne(0, users, null, () => null);
+  const base = sampleNewTwentyOneTable(lang);
+  const chips = game.round?.state.seats[0]?.stack ?? 1000;
+  const seated: TableInfo = {
+    ...base,
+    seats: base.seats.map((seat) =>
+      seat.kind === "person" ? { ...seat, chips } : seat,
+    ),
+    sheet: base.sheet && {
+      ...base.sheet,
+      players: base.sheet.players.map((line) => ({ ...line, chips })),
+    },
+  };
+  const table: TableInfo = game.round
+    ? {
+        ...withPlayedRounds(seated, game.played, me, 0),
+        status: "playing",
+        nextHandAt: nextAt(game.round),
+        you: { ...seated.you, canStart: false },
+      }
+    : seated;
+  const talk = useSampleTalk(lang, table, [], 0);
+  return (
+    <TwentyOneTableScreen
+      me={me}
+      table={table}
+      game={game.message}
+      connected
+      end={null}
+      {...talk}
+      onAction={game.act}
+      onSendInvite={() => {}}
+      onStart={() => game.begin([1000, null, null, null, null])}
+      onFillBots={null}
+      onSit={null}
+      onPlayAgain={() => {}}
+      onSeeAccounts={() => {}}
+      onLeave={() => {
+        toast(t("tb_left"));
+        void navigate("/");
+      }}
+    />
+  );
+}
+
+/** One moment: the table, and the step of the round if one is in play. */
+interface Moment {
+  table: TableInfo;
+  round: SampleRound | null;
+  /** Who looks at the round. Without it, I do, from my seat. */
+  viewer?: Viewer;
+  /** Seconds left for what I must do, as the countdown shows them. */
+  secondsLeft?: number;
+  /** Seconds to the next round. */
+  nextIn?: number;
+  /** The layer "You were away too long" shows. */
+  freed?: boolean;
+}
+
+/** A round that began without me: my seat was empty then. */
+function withoutMe(state: TwentyOneState): TwentyOneState {
+  return {
+    ...state,
+    seats: state.seats.map((seat, index) => (index === ME ? null : seat)),
+  };
+}
+
+/** A moment of round `number` at the table of the design. */
+function at(
+  lang: Lang,
+  number: number,
+  state: TwentyOneState,
+  more: Partial<Moment> = {},
+): Moment {
+  return {
+    table: sampleTwentyOneTable(lang, number, state),
+    round: sampleRound(state, number),
+    ...more,
+  };
+}
+
+/** Every moment by name. The name is the last part of the address. */
+const MOMENTS: Record<string, (lang: Lang) => Moment> = {
+  /** Round 8: everyone bets at the same time. */
+  bet: (lang) => at(lang, 8, sampleBetState(), { secondsLeft: 6 }),
+  /** Round 9: the dealer shows an ace, and I am asked about insurance. */
+  insurance: (lang) => at(lang, 9, sampleInsuranceState(), { secondsLeft: 6 }),
+  /** Round 14: my turn with two eights: hit, stand, double or split. */
+  play: (lang) => at(lang, 14, samplePlayState(), { secondsLeft: 6 }),
+  /** The same round: four hands after three splits, the third in turn. */
+  split: (lang) => at(lang, 14, sampleSplitState(), { secondsLeft: 6 }),
+  /** Round 8 is over: each hand with its outcome, and the next round. */
+  end: (lang) => at(lang, 8, sampleEndState(), { nextIn: 5 }),
+  /** Round 14 is over: I ran out of chips and got free ones. */
+  refill: (lang) => at(lang, 14, sampleRefillState(), { nextIn: 5 }),
+  /** I sat down while round 9 was in play: I play from the next one. */
+  next: (lang) => {
+    const state = withoutMe(sampleInsuranceState());
+    const table = sampleTwentyOneTable(lang, 9, sampleInsuranceState());
+    return {
+      table: {
+        ...table,
+        seats: table.seats.map((seat, index) =>
+          index === ME && seat.kind === "person"
+            ? { ...seat, chips: 1000 }
+            : seat,
+        ),
+      },
+      round: sampleRound(state, 9),
+      viewer: "spectator",
+    };
+  },
+  /** I watch round 14. One seat is free. */
+  watch: (lang) => {
+    const state = withoutMe(samplePlayState());
+    state.seats[1]!.hands[0]!.done = false;
+    state.turn = { seat: 1, hand: 0 };
+    return {
+      table: asWatcher(
+        sampleTwentyOneTable(lang, 14, state),
+        samplePeople(lang).ali,
+      ),
+      round: sampleRound(state, 14),
+      viewer: "spectator",
+    };
+  },
+  /** Round 9 goes on without me: I was away too long in round 8. */
+  away: (lang) => {
+    const state = withoutMe(sampleBetState());
+    return {
+      table: asGone(
+        sampleTwentyOneTable(lang, 9, state),
+        samplePeople(lang).ali,
+        1040,
+      ),
+      round: sampleRound(state, 9),
+      viewer: "spectator",
+      freed: true,
+    };
+  },
+  /** My own table before the first round. */
+  wait: (lang) => ({ table: sampleNewTwentyOneTable(lang), round: null }),
+};
+
+export const SAMPLE_TWENTY_ONE_MOMENTS = Object.keys(MOMENTS);
+
+function MomentView(props: { moment: Moment }) {
+  const { lang } = useI18n();
+  const { table, round } = props.moment;
+  const talk = useSampleTalk(
+    lang,
+    table,
+    round ? sampleTwentyOneChat(lang) : [],
+    0,
+  );
+  return (
+    <TwentyOneTableView
+      me={sampleMe(lang)}
+      table={table}
+      message={
+        round &&
+        sampleMessage(
+          round,
+          null,
+          props.moment.viewer ?? ME,
+          sampleSeatUsers(lang),
+        )
+      }
+      fresh={null}
+      secondsLeft={props.moment.secondsLeft ?? null}
+      nextIn={props.moment.nextIn ?? null}
+      notice={null}
+      freed={props.moment.freed}
+      {...talk}
+      onAction={() => {}}
+      onSendInvite={() => {}}
+      onStart={() => {}}
+      onFillBots={null}
+      onSit={table.you.canSit ? () => {} : null}
+      end={null}
+      onPlayAgain={() => {}}
+      onSeeAccounts={() => {}}
+      onLeave={() => {}}
+    />
+  );
+}
+
+function MomentPage() {
+  const { lang } = useI18n();
+  const { moment = "" } = useParams();
+  const make = MOMENTS[moment];
+  if (!make) return <Navigate to="/" replace />;
+  return <MomentView key={moment} moment={make(lang)} />;
+}
+
+/** The pages under /sample/twenty-one. */
+export function SampleTwentyOneRoutes() {
+  return (
+    <Routes>
+      <Route path="/table" element={<PlayPage />} />
+      <Route path="/new" element={<NewTablePage />} />
+      <Route path="/moments/:moment" element={<MomentPage />} />
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
+  );
+}

@@ -44,6 +44,7 @@ import {
   sampleTables,
 } from "./lobby.ts";
 import { SampleCharbargRoutes } from "./charbarg/pages.tsx";
+import { SampleTwentyOneRoutes } from "./twenty-one/pages.tsx";
 import { SampleMomentPage } from "./moments.tsx";
 import { sampleMe, samplePeople } from "./people.ts";
 import { SampleShelemRoutes } from "./shelem/pages.tsx";
@@ -285,6 +286,7 @@ export function SampleRoutes() {
         <Route path="/tables/:tableId" element={<KeyedTablePage />} />
         <Route path="/moments/:moment" element={<SampleMomentPage />} />
         <Route path="/charbarg/*" element={<SampleCharbargRoutes />} />
+        <Route path="/twenty-one/*" element={<SampleTwentyOneRoutes />} />
         <Route path="/shelem/*" element={<SampleShelemRoutes />} />
         <Route path="/poker/*" element={<SamplePokerRoutes />} />
         <Route path="/spades/*" element={<SampleSpadesRoutes />} />

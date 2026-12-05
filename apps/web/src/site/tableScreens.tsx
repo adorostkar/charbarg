@@ -9,6 +9,8 @@ import { ShelemTableScreen } from "../screens/table/shelem/ShelemTableScreen.tsx
 import type { SpadesGameMessage } from "../screens/table/spades/spadesTable.ts";
 import { SpadesTableScreen } from "../screens/table/spades/SpadesTableScreen.tsx";
 import type { TableScreenProps } from "../screens/table/tableScreen.ts";
+import { TwentyOneTableScreen } from "../screens/table/twenty-one/TwentyOneTableScreen.tsx";
+import type { TwentyOneGameMessage } from "../screens/table/twenty-one/twentyOneTable.ts";
 import { PokerTable } from "./pokerTable.tsx";
 
 /*
@@ -57,6 +59,16 @@ function SpadesTable(props: TableScreenProps) {
   );
 }
 
+/** The view of a 21 table is the view of 21 of the engine. */
+function TwentyOneTable(props: TableScreenProps) {
+  return (
+    <TwentyOneTableScreen
+      {...props}
+      game={props.game as TwentyOneGameMessage | null}
+    />
+  );
+}
+
 export const TABLE_SCREENS: Partial<
   Record<GameId, ComponentType<TableScreenProps>>
 > = {
@@ -64,5 +76,6 @@ export const TABLE_SCREENS: Partial<
   charbarg: CharbargTable,
   shelem: ShelemTable,
   poker: PokerTable,
+  "twenty-one": TwentyOneTable,
   spades: SpadesTable,
 };

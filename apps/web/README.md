@@ -82,8 +82,6 @@ Not wired yet:
   Their shapes are in `src/screens/lobby/lobby.ts` and
   `src/screens/stats/stats.ts`.
 - Voice at the table.
-- The tables of the games other than Hokm, Charbarg, Shelem, Spades and
-  poker. Such a table shows a plain page with its people and its terms.
 
 Live play: `src/site/tableSocket.ts` keeps what the socket of a table
 sends (the table, the newest step of the game, its end, the chat, the
@@ -170,6 +168,26 @@ and `?seed=abc` deals the same cards each time. The moments: `two`,
 `four`, `three`, `choose` (a card that captures in two ways), `stay` (a
 card that captures nothing), `capture`, `sur`, `count` (the end of a
 hand), `match-end`, `wait`, `wait-two`.
+
+### The 21 table
+
+`src/screens/table/twenty-one/` has the table of 21. One game of the
+server is one round, and the table goes on from round to round.
+`twentyOneTable.ts` reads a round from the messages of the server: what
+each seat does, what the table asks of me, who began the round in a seat.
+The cloth is 21's own layout: the dealer on top, the other seats in a
+grid, my hands at the bottom. The text is in `messages.ts` there.
+
+| Address                             | What it shows                               |
+| ----------------------------------- | ------------------------------------------- |
+| `/sample/twenty-one/table`          | The table of the design. Rounds go on.      |
+| `/sample/twenty-one/new`            | My own table. I play alone with the dealer. |
+| `/sample/twenty-one/moments/<name>` | One moment as a fixed picture.              |
+
+The real rules run in the browser. The other players follow a simple
+plan: a table of 21 has no bots. The moments: `bet`, `insurance`, `play`,
+`split` (four hands after splits), `end`, `refill` (out of chips), `next`
+(I sat down in a round), `watch`, `away` (my seat was lost), `wait`.
 
 ### The Shelem table
 
