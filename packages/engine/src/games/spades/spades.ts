@@ -244,7 +244,10 @@ export function spadesTrickCount(hand: readonly Card[]): number {
   return tricks + Math.max(0, spades - 3);
 }
 
-/** A simple bid for a hand: the tricks it should win, but 1 at least. */
+/**
+ * A careful bid for a hand: the tricks it should win, but 1 at least. A
+ * half trick does not count, and the bid is never Nil.
+ */
 export function spadesSimpleBid(hand: readonly Card[]): number {
   return Math.min(
     SPADES_MAX_BID,
