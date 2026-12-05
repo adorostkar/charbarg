@@ -1,4 +1,4 @@
-import { API, type TableInfo } from "@charbarg/protocol";
+import { API, GAME_RULES, type TableInfo } from "@charbarg/protocol";
 import { useEffect } from "react";
 import { useNavigate, useParams } from "react-router";
 import { call, failureCode } from "../api/client.ts";
@@ -139,8 +139,11 @@ export function TablePage() {
     useTableSocket(tableId);
   const guest = me.role === "guest";
 
-  // When a game is over, the server says what it added to who owes whom.
-  const overId = live.over?.gameId ?? null;
+  // When a match is over, the server says what it added to who owes
+  // whom. A hand at a table of hands (poker, 21) adds nothing by itself.
+  const matches =
+    live.table !== null && GAME_RULES[live.table.game].stake === "match";
+  const overId = matches ? (live.over?.gameId ?? null) : null;
   const accounts = useLoad(
     async () =>
       overId === null

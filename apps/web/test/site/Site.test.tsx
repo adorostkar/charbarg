@@ -622,6 +622,21 @@ describe("a game at the table", () => {
     expect(screen.getByText("Before the game")).toBeTruthy();
   });
 
+  test("a hand that ends at a table of hands asks nothing about who owes whom", async () => {
+    const server = await openTable(table({ ...full, game: "poker" }));
+    act(() =>
+      server.tell(SOCKET, {
+        type: "gameOver",
+        gameId: "g1",
+        reason: "finished",
+        result: null,
+      }),
+    );
+    // Give a call the time to go out, if the page made one.
+    await new Promise((done) => setTimeout(done, 20));
+    expect(server.sent("GET /api/games/g1/accounts")).toEqual([]);
+  });
+
   test("a lost connection shows on the table, and goes when it is back", async () => {
     const server = await openTable();
     act(() => server.tell(SOCKET, step(4)));

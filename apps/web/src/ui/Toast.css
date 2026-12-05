@@ -21,3 +21,12 @@
 :where(.is-desktop) .toast {
   bottom: 32px;
 }
+/* At a table the toast stays off the hand and the buttons of the
+   player: it shows near the top of the cloth. */
+.layout:has(.table-screen) .toast {
+  top: 58px;
+  bottom: auto;
+}
+.layout.is-desktop:has(.table-screen) .toast {
+  top: 138px;
+}
