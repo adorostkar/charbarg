@@ -237,17 +237,7 @@ export function framesFor(
       live: false,
     });
   }
-  // A person who connects between two hands sees the result of the last
-  // hand first: it is the last line of the history.
   const { view } = message;
-  if (
-    before === null &&
-    message.events.length === 0 &&
-    view.phase === "bidding" &&
-    view.bids.every((bid) => bid === null)
-  ) {
-    handEnded = view.history.at(-1) ?? null;
-  }
   // The last hand of a match has no layer of its own: the end of the
   // match shows at once.
   if (handEnded && view.phase !== "finished") {

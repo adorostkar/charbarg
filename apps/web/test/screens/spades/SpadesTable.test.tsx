@@ -163,16 +163,9 @@ describe("the bidding", () => {
 });
 
 describe("Blind Nil", () => {
-  // With no past hands on the sheet, the page does not show the result
-  // of the last hand first.
-  const sampleBlind = (): SpadesState => ({
-    ...sampleSpadesBlind(),
-    history: [],
-  });
-
   test("my cards are face down until I look, and looking shows them", async () => {
     const onAction = vi.fn();
-    const blind = sampleBlind();
+    const blind = sampleSpadesBlind();
     const { rerender } = render(table({ game: message(blind), onAction }));
     expect(cloth().getByText("Your team is 112 points behind")).toBeTruthy();
     expect(cloth().getByText("Your cards are face down")).toBeTruthy();
@@ -197,7 +190,7 @@ describe("Blind Nil", () => {
 
   test("I bid Blind Nil, see my cards, and the table says what I bid", async () => {
     const onAction = vi.fn();
-    const blind = sampleBlind();
+    const blind = sampleSpadesBlind();
     const { rerender } = render(table({ game: message(blind), onAction }));
     await userEvent.click(button("Blind Nil"));
     expect(onAction).toHaveBeenCalledExactlyOnceWith({
@@ -214,7 +207,7 @@ describe("Blind Nil", () => {
   });
 
   test("my partner waits with her cards face down", () => {
-    render(table({ game: message(sampleBlind(), [], 0, 2) }));
+    render(table({ game: message(sampleSpadesBlind(), [], 0, 2) }));
     expect(cloth().getByText("Ali is bidding")).toBeTruthy();
     expect(cloth().getByText("Your cards are face down")).toBeTruthy();
     expect(document.querySelectorAll(".hand .playing-card--back")).toHaveLength(
@@ -350,25 +343,23 @@ describe("the end of a hand and of the match", () => {
 });
 
 describe("who plays, from the message of the server", () => {
-  test("a player who left keeps the name in the bids and on the score sheet", () => {
-    const base = sampleSpadesTable("en");
-    // Saman left. A bot took the seat. The table does not say for whom.
-    const withBot = {
-      ...base,
-      seats: base.seats.map((seat, at) =>
-        at === 1
-          ? ({ kind: "bot", standsInFor: null, chips: null } as const)
-          : seat,
-      ),
-    };
-    const players = base.seats.map((seat, at) => ({
-      user: seat.kind === "person" ? seat.user : null,
-      left: at === 1,
-    }));
+  const base = sampleSpadesTable("en");
+  const saman = base.seats[1]!.kind === "person" ? base.seats[1]!.user : null;
+  const players = base.seats.map((seat, at) => ({
+    user: seat.kind === "person" ? seat.user : null,
+    left: at === 1,
+  }));
+  const withSeat = (seat: (typeof base.seats)[number]) => ({
+    ...base,
+    seats: base.seats.map((old, at) => (at === 1 ? seat : old)),
+  });
+
+  test("a bot plays for a player who left: the seat says so, and the bids and the sheet keep the name", () => {
+    const table1 = withSeat({ kind: "bot", standsInFor: saman, chips: null });
     const game = { ...message(sampleSpadesBidding()), players };
-    render(table({ table: withBot, game }));
+    render(table({ table: table1, game }));
     // Two bots sit at the table now: they are numbered by their seats.
-    expect(seatText("e")).toBe("Bot 1");
+    expect(seatText("e")).toBe("Bot 1for Saman");
     expect(
       cloth()
         .getAllByRole("row")
@@ -380,6 +371,13 @@ describe("who plays, from the message of the server", () => {
         "Saman & Bot 2",
       ),
     ).toBeTruthy();
+  });
+
+  test("a player who left with no bot keeps the cards of the seat by name", () => {
+    const game = { ...message(sampleSpadesBidding()), players };
+    render(table({ table: withSeat({ kind: "empty" }), game }));
+    expect(seatText("e")).toBe("SamanLeft the table");
+    expect(cloth().getByRole("rowheader", { name: "Saman" })).toBeTruthy();
   });
 });
 

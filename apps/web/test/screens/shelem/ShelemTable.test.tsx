@@ -339,21 +339,20 @@ describe("who plays, from the message of the server", () => {
   const players = (left: number | null) =>
     people.map((user, seat) => ({ user, left: seat === left }));
 
-  test("a player who left keeps the name on the score sheet and in the bidding, and a bot sits in the seat", () => {
-    // Farhad left. A bot took the seat. The table does not say for whom.
+  test("a bot plays for a player who left: the seat says so, and the bidding and the sheet keep the name", () => {
     const withBot = {
       ...base,
       seats: base.seats.map((seat, at) =>
         at === 3
-          ? ({ kind: "bot", standsInFor: null, chips: null } as const)
+          ? ({ kind: "bot", standsInFor: people[3]!, chips: null } as const)
           : seat,
       ),
     };
     const game = { ...message(sampleShelemBidding()), players: players(3) };
     render(table({ table: withBot, game }));
-    // The seat on the cloth is the bot that plays now.
-    expect(document.querySelector(".seat--w .seat__name")!.textContent).toBe(
-      "Bot",
+    // The seat on the cloth is the bot that plays now, for Farhad.
+    expect(document.querySelector(".seat--w .seat__who")!.textContent).toBe(
+      "Botfor Farhad",
     );
     // The bidding names the player whose calls these are.
     expect(
@@ -364,6 +363,21 @@ describe("who plays, from the message of the server", () => {
     // Hand 2 was declared by Farhad.
     const second = document.querySelectorAll(".score-box tbody tr")[3]!;
     expect(second.textContent).toContain("Farhad");
+  });
+
+  test("a player who left with no bot keeps the cards of the seat by name", () => {
+    const without = {
+      ...base,
+      seats: base.seats.map((seat, at) =>
+        at === 3 ? ({ kind: "empty" } as const) : seat,
+      ),
+    };
+    const game = { ...message(sampleShelemBidding()), players: players(3) };
+    render(table({ table: without, game }));
+    expect(document.querySelector(".seat--w .seat__who")!.textContent).toBe(
+      "FarhadLeft the table",
+    );
+    expect(cloth().getByRole("rowheader", { name: "Farhad" })).toBeTruthy();
   });
 
   test("with no word about the players the table says who sits where", () => {

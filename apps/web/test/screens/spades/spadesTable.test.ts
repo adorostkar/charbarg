@@ -244,16 +244,12 @@ describe("the pictures of a game", () => {
     });
   });
 
-  test("a person who connects between two hands sees the result of the last hand first", () => {
+  test("a page that connects starts at the game as it is, also between two hands", () => {
     const end = playOn(sampleSpadesPlay(), has("handEnded"));
     const frames = framesFor(null, message(end.state));
-    expect(frames.map((frame) => frame.handEnded?.handNumber)).toEqual([
-      5,
-      undefined,
-    ]);
-    // Not any more once someone has bid.
-    const bid = playOn(end.state, has("bid"));
-    expect(framesFor(null, message(bid.state))).toHaveLength(1);
+    expect(frames).toHaveLength(1);
+    expect(frames[0]).toMatchObject({ handEnded: null, holdMs: 0, live: true });
+    expect(frames[0]!.view).toMatchObject({ phase: "bidding", handNumber: 6 });
   });
 
   test("the last hand of a match has no result of its own", () => {

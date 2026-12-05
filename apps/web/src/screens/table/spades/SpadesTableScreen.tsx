@@ -4,14 +4,19 @@ import {
   type Seat as GameSeat,
   type SpadesAction,
 } from "@charbarg/engine";
+import type { GameMessage } from "@charbarg/protocol";
 import { useI18n } from "../../../i18n/I18n.tsx";
-import { startedBy, type GamePlayers } from "../bidding/players.ts";
 import { seatAt, weFirst, type Side } from "../common.ts";
 import { useSecondsLeft, useTableFrame } from "../FramePlayer.ts";
 import { LeftEnd } from "../moments/LeftEnd.tsx";
 import { MatchEnd } from "../moments/MatchEnd.tsx";
 import { useTableNotice, type TableNotice } from "../moments/Notice.tsx";
-import { tableSeatAt, useSeatFaces } from "../seats.ts";
+import {
+  tableSeatAt,
+  useGameFaces,
+  useSeatFaces,
+  type SeatFace,
+} from "../seats.ts";
 import { useTeamWords } from "../teams.ts";
 import type { TableScreenProps } from "../tableScreen.ts";
 import { TableShell } from "../TableShell.tsx";
@@ -93,7 +98,7 @@ export function SpadesTableView(
     /** `seatMap[gameSeat]` is the table seat. `null`: they are the same. */
     seatMap: readonly number[] | null;
     /** Who plays the game, per game seat. `null`: read it from the table. */
-    players: GamePlayers | null;
+    players: GameMessage["players"] | null;
     /** Seconds left of my turn, or `null` when the table has no timer. */
     secondsLeft: number | null;
     /** News about the people at the table, shown as a slip on the cloth. */
@@ -124,30 +129,35 @@ export function SpadesTableView(
     const seat = seatAt(side, viewerSeat(view), SPADES_SEATS);
     return seat === null ? null : tableSeatOf(seat);
   };
-  // The score sheet, the bids and a result name the player of a game
-  // seat: the person who started the game in it, also after they left
-  // and a bot plays on. With no word from the server about the players,
-  // the table says it: a bot that plays for them, or their empty seat.
-  const playerName = (seat: GameSeat) => {
-    const started = startedBy(props.players, seat);
-    if (started !== null) return started;
-    const face = faceAt(tableSeatOf(seat));
+  // Who plays a game seat: the player the cards belong to, whoever sits
+  // in that seat of the table now.
+  const playerOf = useGameFaces(
+    table,
+    props.seatMap && {
+      seatMap: props.seatMap,
+      players: props.players ?? undefined,
+    },
+  );
+  const faceAtSide = (side: Side) => {
+    if (!view) {
+      const seat = tableSeatAt(table, side);
+      return seat === null ? null : faceAt(seat);
+    }
+    const seat = seatAt(side, viewerSeat(view), SPADES_SEATS);
+    return seat === null ? null : playerOf(seat);
+  };
+  // The score sheet, the bids and a result name the player of a seat,
+  // also after they left: a bot plays for them, or the seat is empty
+  // because they left.
+  const sheetName = (face: SeatFace) => {
     if (face.kind === "bot") return face.standsInFor ?? face.name;
     return face.kind === "empty" ? (end?.leftBy ?? face.name) : face.name;
   };
+  const playerName = (seat: GameSeat) => sheetName(playerOf(seat));
   /** The player at a side of the cloth. `null`: nobody sits there. */
   const playerAt = (side: Side) => {
-    if (!view) {
-      const seat = tableSeatAt(table, side);
-      const face = seat === null ? null : faceAt(seat);
-      return face === null || face.kind === "empty" ? null : face.name;
-    }
-    const seat = seatAt(side, viewerSeat(view), SPADES_SEATS);
-    if (seat === null) return null;
-    const empty = faceAt(tableSeatOf(seat)).kind === "empty";
-    return empty && startedBy(props.players, seat) === null && !end?.leftBy
-      ? null
-      : playerName(seat);
+    const face = faceAtSide(side);
+    return !face || face.kind === "empty" ? null : sheetName(face);
   };
   const sheetNameAt = (side: Side) => playerAt(side) ?? t("emptySeat");
   // A person with no seat in the game is on no team.
@@ -218,12 +228,16 @@ export function SpadesTableView(
         ((parts) => (
           <SpadesCloth
             frame={frame}
-            faceOf={(seat) => parts.faceOf(tableSeatOf(seat))}
+            faceOf={playerOf}
             nameOf={playerName}
             words={words}
             watchBrief={parts.watchBrief}
             secondsLeft={props.secondsLeft}
-            voiceOf={(seat) => parts.voiceOf(tableSeatOf(seat))}
+            voiceOf={(seat) => {
+              // The speaker mark of the person who sits there now.
+              const { tableSeat } = playerOf(seat);
+              return tableSeat === null ? null : parts.voiceOf(tableSeat);
+            }}
             onAction={act}
             slip={parts.slip}
             layer={
