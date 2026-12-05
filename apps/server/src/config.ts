@@ -42,14 +42,26 @@ export interface Config {
   resetMinutes: number;
   /** How long a guest link to a table works. */
   tableInviteHours: number;
-  /** How long a seat waits for a player who lost the connection. */
+  /**
+   * How long a seat waits for a player who has no open connection. After
+   * that the player has left for good.
+   */
   seatGraceSeconds: number;
+  /**
+   * How often the server asks every WebSocket if the other end is still
+   * there. A socket that does not answer until the next time is closed.
+   */
+  heartbeatSeconds: number;
   /** How long a bot waits before it plays. */
   botDelayMs: number;
 }
 
 const number = (fallback: number, min: number) =>
   z.coerce.number().int().min(min).default(fallback);
+
+/** A length of time in seconds. It may be a part of a second. */
+const seconds = (fallback: number) =>
+  z.coerce.number().min(0.05).default(fallback);
 
 const Env = z.object({
   HOST: z.string().default("127.0.0.1"),
@@ -67,7 +79,8 @@ const Env = z.object({
   INVITE_DAYS: number(7, 1),
   RESET_MINUTES: number(60, 1),
   TABLE_INVITE_HOURS: number(24, 1),
-  SEAT_GRACE_SECONDS: number(120, 0),
+  SEAT_GRACE_SECONDS: seconds(120),
+  HEARTBEAT_SECONDS: seconds(30),
   BOT_DELAY_MS: number(900, 0),
 });
 
@@ -110,6 +123,7 @@ export function loadConfig(
     resetMinutes: e.RESET_MINUTES,
     tableInviteHours: e.TABLE_INVITE_HOURS,
     seatGraceSeconds: e.SEAT_GRACE_SECONDS,
+    heartbeatSeconds: e.HEARTBEAT_SECONDS,
     botDelayMs: e.BOT_DELAY_MS,
   };
 }

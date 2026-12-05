@@ -55,6 +55,8 @@ export type SeatState =
 export interface TableListener {
   /** Is this person seated at some table? */
   seatedAt(userId: string): string | undefined;
+  /** Does this person have the lobby open right now? */
+  inLobby(userId: string): boolean;
   /** A person took a seat at this table, or gave it up. */
   seatChanged(userId: string, tableId: string | null): void;
   /** Something that the lobby shows has changed. */
@@ -103,6 +105,13 @@ export class Table {
   readonly #chat: ChatMessage[] = [];
   /** Chat lines and reactions of one person: 8 in ten seconds. */
   readonly #talk: RateLimiter;
+  /**
+   * The clock of each seated person who is not here. When it runs out,
+   * the person has left for good.
+   */
+  readonly #grace = new Map<string, NodeJS.Timeout>();
+  /** The server is stopping: start no clock any more. */
+  #shutDown = false;
   #queue: Promise<unknown> = Promise.resolve();
 
   constructor(
@@ -183,7 +192,88 @@ export class Table {
         await setTableWaiting(this.#ctx.db, this.id);
         this.status = "waiting";
       }
+      // Nobody has a connection yet. Everyone gets the time to come back.
+      this.#checkPresence();
     });
+  }
+
+  /**
+   * Is this seated person here? At a table in play, "here" means an open
+   * socket to the table. While the table waits for players, having the
+   * lobby open counts too: a host may look for friends there.
+   */
+  #isHere(userId: string): boolean {
+    return (
+      this.#isConnected(userId) ||
+      (this.status === "waiting" && this.#listener.inLobby(userId))
+    );
+  }
+
+  /**
+   * Start the clock of every seated person who is not here, and stop the
+   * clock of everyone who is. A person whose clock runs out has left for
+   * good: see `leave` for what that means while a game is in play.
+   */
+  #checkPresence(): void {
+    if (this.status === "closed" || this.#shutDown) {
+      for (const timer of this.#grace.values()) clearTimeout(timer);
+      this.#grace.clear();
+      return;
+    }
+    const seated = new Set<string>();
+    for (const seat of this.seats) {
+      if (seat.kind !== "person") continue;
+      const userId = seat.user.id;
+      seated.add(userId);
+      const here = this.#isHere(userId);
+      const timer = this.#grace.get(userId);
+      if (here && timer) {
+        clearTimeout(timer);
+        this.#grace.delete(userId);
+      } else if (!here && !timer) {
+        const clock = setTimeout(() => {
+          void this.#run(async () => {
+            // The person may have come back, or left, in the meantime.
+            if (this.#grace.get(userId) !== clock) return;
+            this.#grace.delete(userId);
+            if (this.seatOf(userId) < 0 || this.#isHere(userId)) return;
+            await this.#leaveNow(userId);
+          }).catch((error: unknown) => {
+            this.#ctx.log.error(
+              `Could not free the seat of a player who is gone: ${String(error)}`,
+            );
+          });
+        }, this.#ctx.config.seatGraceSeconds * 1000);
+        // A clock must not keep the server from stopping.
+        clock.unref();
+        this.#grace.set(userId, clock);
+      }
+    }
+    // A person who has no seat any more needs no clock.
+    for (const [userId, timer] of this.#grace) {
+      if (seated.has(userId)) continue;
+      clearTimeout(timer);
+      this.#grace.delete(userId);
+    }
+  }
+
+  /**
+   * The server stops. Stop every clock of this table: of the game and of
+   * the seats. Nothing is saved or changed: the table and its game go on
+   * when the server starts again.
+   */
+  shutdown(): void {
+    // Sockets close while the server stops. That must not start the
+    // clock of anyone: the server is going away, not the players.
+    this.#shutDown = true;
+    this.game?.stop();
+    for (const timer of this.#grace.values()) clearTimeout(timer);
+    this.#grace.clear();
+  }
+
+  /** The lobby sockets of a person at this table changed. */
+  presenceChanged(): Promise<void> {
+    return this.#run(async () => this.#checkPresence());
   }
 
   /** Run one piece of work after all earlier work of this table. */
@@ -202,6 +292,7 @@ export class Table {
 
   /** The table changed: tell the lobby and everyone at the table. */
   #changed(): void {
+    this.#checkPresence();
     this.#listener.changed(this);
     for (const connection of this.#connections) {
       connection.send({ type: "table", table: this.info(connection.user) });
@@ -513,7 +604,12 @@ export class Table {
    *   action for that seat.
    */
   leave(userId: string): Promise<void> {
-    return this.#run(async () => {
+    return this.#run(() => this.#leaveNow(userId));
+  }
+
+  /** The work of `leave`. Call it inside the queue of the table. */
+  async #leaveNow(userId: string): Promise<void> {
+    {
       const seat = this.seatOf(userId);
       if (seat < 0) throw new ApiFailure("not_seated", "You have no seat here");
       const person = this.seats[seat] as SeatState & { kind: "person" };
@@ -561,7 +657,7 @@ export class Table {
       }
       this.#listener.seatChanged(userId, null);
       this.#changed();
-    });
+    }
   }
 
   /** A person who left during the game takes the seat back from the bot. */

@@ -47,6 +47,20 @@ export class Lobby implements TableListener {
     }
   }
 
+  inLobby(userId: string): boolean {
+    for (const connection of this.#watching) {
+      if (connection.user.id === userId) return true;
+    }
+    return false;
+  }
+
+  /** The lobby sockets of a person changed: their table may care. */
+  #presenceChanged(userId: string): void {
+    const tableId = this.#seatedAt.get(userId);
+    const table = tableId === undefined ? undefined : this.#tables.get(tableId);
+    void table?.presenceChanged();
+  }
+
   seatedAt(userId: string): string | undefined {
     return this.#seatedAt.get(userId);
   }
@@ -77,15 +91,22 @@ export class Lobby implements TableListener {
     });
   }
 
+  /** The server stops: stop the clocks of all tables. */
+  shutdown(): void {
+    for (const table of this.#tables.values()) table.shutdown();
+  }
+
   /** A person opened the lobby. They get their list at once. */
   watch(connection: LobbyConnection): void {
     this.#watching.add(connection);
     connection.send({ type: "tables", tables: this.list(connection.user) });
+    this.#presenceChanged(connection.user.id);
   }
 
   /** A lobby socket was closed. */
   unwatch(connection: LobbyConnection): void {
     this.#watching.delete(connection);
+    this.#presenceChanged(connection.user.id);
   }
 
   /** The tables a person may see, newest first. */
@@ -195,6 +216,9 @@ export class Lobby implements TableListener {
     });
     this.#tables.set(table.id, table);
     this.#tell();
+    // The host has a seat from now on. If they are not here, their
+    // clock starts, like for everyone who sits down.
+    await table.presenceChanged();
     return table;
   }
 }

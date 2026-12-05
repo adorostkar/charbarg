@@ -126,11 +126,13 @@ export async function createServer(options: ServerOptions): Promise<Server> {
   const lobby = new Lobby(ctx, games);
   // The tables that were open when the server stopped are open again.
   await lobby.load();
+  // No clock of a table may run on after the server has stopped.
+  app.addHook("onClose", async () => lobby.shutdown());
 
   siteRoutes(app, ctx, games);
   tableRoutes(app, ctx, lobby);
   inviteRoutes(app, ctx, lobby);
-  socketRoutes(app, lobby);
+  socketRoutes(app, ctx, lobby);
 
   return { app, ctx, lobby };
 }

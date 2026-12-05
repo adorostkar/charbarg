@@ -42,6 +42,8 @@ All settings come from the environment. For development, put them in
 | `RESET_MINUTES`      | `60`                            | How long a password reset link works.                                                                                                                                   |
 | `TABLE_INVITE_HOURS` | `24`                            | How long a guest link to a table works.                                                                                                                                 |
 | `BOT_DELAY_MS`       | `900`                           | How long a bot waits before it plays, in milliseconds.                                                                                                                  |
+| `SEAT_GRACE_SECONDS` | `120`                           | How long a seat waits for a person who has no open connection. See "A player who is not there".                                                                         |
+| `HEARTBEAT_SECONDS`  | `30`                            | How often the server asks every WebSocket if the other end is still there.                                                                                              |
 
 ## Move from SQLite to PostgreSQL
 
@@ -155,3 +157,22 @@ TEST_DATABASE_URL=postgres://user@localhost:5432/postgres npm test -w @charbarg/
   until the server stops.
 - A finished game stays in the database as the record: who sat where,
   the stake and the result.
+
+## A player who is not there
+
+- A seated person is "there" while they have an open socket to the
+  table. While the table waits for players, having the lobby open counts
+  too, so a host can look for friends in the lobby.
+- A person who is not there for `SEAT_GRACE_SECONDS` has left for good.
+  That is the same as leaving by hand: the seat is free; in a game a bot
+  takes over if bots are allowed, and the person can take the seat back;
+  without bots a match ends. When no person is left, the table closes.
+- A person who comes back in time keeps the seat and the game.
+- While the seat waits, the game does not pause. At a table with a turn
+  timer the server plays the default action when the time of that seat
+  is up.
+- After a restart of the server nobody has a connection. Everyone gets
+  the full time to come back.
+- A browser can vanish without closing its socket. The server asks every
+  socket every `HEARTBEAT_SECONDS` if the other end is there, and closes
+  one that has not answered by the next time.

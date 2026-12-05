@@ -7,6 +7,7 @@ import {
 } from "@charbarg/protocol";
 import type { FastifyInstance } from "fastify";
 import type { WebSocket } from "ws";
+import type { Context } from "../context.ts";
 import { ApiFailure } from "../errors.ts";
 import type { Connection } from "../tables/connection.ts";
 import type { Lobby } from "../tables/lobby.ts";
@@ -21,7 +22,35 @@ function sender<Message = TableServerMessage>(socket: WebSocket) {
   };
 }
 
-export function socketRoutes(app: FastifyInstance, lobby: Lobby): void {
+export function socketRoutes(
+  app: FastifyInstance,
+  ctx: Context,
+  lobby: Lobby,
+): void {
+  // A browser can vanish without a word: a closed laptop, a lost network.
+  // The server asks every socket now and then if the other end is there.
+  // A socket that has not answered by the next time is closed, so that
+  // its person does not count as present.
+  const alive = new Map<WebSocket, boolean>();
+  const heartbeat = setInterval(() => {
+    for (const [socket, answered] of alive) {
+      if (!answered) {
+        socket.terminate();
+        continue;
+      }
+      alive.set(socket, false);
+      socket.ping();
+    }
+  }, ctx.config.heartbeatSeconds * 1000);
+  heartbeat.unref();
+  app.addHook("onClose", async () => clearInterval(heartbeat));
+  /** Keep an eye on a socket from now until it closes. */
+  const watchOver = (socket: WebSocket) => {
+    alive.set(socket, true);
+    socket.on("pong", () => alive.set(socket, true));
+    socket.on("close", () => alive.delete(socket));
+  };
+
   /**
    * The socket of the lobby. The server sends the list of tables when it
    * opens and after every change. The client sends nothing.
@@ -32,6 +61,7 @@ export function socketRoutes(app: FastifyInstance, lobby: Lobby): void {
       socket.close(CLOSE_CODES.unauthorized);
       return;
     }
+    watchOver(socket);
     const connection = { user, send: sender<LobbyServerMessage>(socket) };
     // This socket is for listening. A client that talks on it is wrong.
     socket.on("message", () => socket.close(CLOSE_CODES.rateLimited));
@@ -66,6 +96,7 @@ export function socketRoutes(app: FastifyInstance, lobby: Lobby): void {
       return;
     }
 
+    watchOver(socket);
     const send = sender(socket);
     const connection: Connection = {
       user,

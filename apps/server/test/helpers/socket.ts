@@ -32,7 +32,12 @@ class RecordingSocket<Message extends { type: string }> {
     browser: Client | null,
     headers: Record<string, string> = {},
   ) {
+    // The header "x-test-no-pong" is not sent. It makes this client act
+    // like a browser that is gone: it does not answer the server's pings.
+    const { "x-test-no-pong": silent, ...sent } = headers;
+    headers = sent;
     this.#socket = new WebSocket(url.replace(/^http/, "ws"), {
+      autoPong: silent === undefined,
       headers: {
         ...(browser?.cookie ? { cookie: browser.cookie } : {}),
         ...headers,
@@ -92,6 +97,29 @@ class RecordingSocket<Message extends { type: string }> {
         });
       });
     }
+  }
+
+  /**
+   * Like `waitFor`, but only for messages that arrive from now on. Use it
+   * after doing something, when an older message would fit as well.
+   */
+  waitForNew<T extends Message>(
+    fits: (message: Message) => message is T,
+    timeoutMs?: number,
+  ): Promise<T>;
+  waitForNew(
+    fits: (message: Message) => boolean,
+    timeoutMs?: number,
+  ): Promise<Message>;
+  waitForNew(
+    fits: (message: Message) => boolean,
+    timeoutMs?: number,
+  ): Promise<Message> {
+    const from = this.messages.length;
+    return this.waitFor(
+      (message) => this.messages.indexOf(message) >= from && fits(message),
+      timeoutMs,
+    );
   }
 
   /** The newest message of one type, or `undefined`. */
