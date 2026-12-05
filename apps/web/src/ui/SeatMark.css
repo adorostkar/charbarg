@@ -1,0 +1,108 @@
+.seat-mark {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+}
+/* Gold marks the Hakem, wherever they sit. */
+.seat-mark.is-hakem .monogram {
+  background: var(--zaferan);
+  color: var(--lajvard-d);
+}
+/* Whose turn: a slow ivory outline around the star. It is still there when
+   motion is off. */
+.seat-mark__ring {
+  position: absolute;
+  top: -6px;
+  left: -6px;
+  width: calc(100% + 12px);
+  height: calc(100% + 12px);
+  fill: none;
+  stroke: var(--gach);
+  stroke-width: 1.6;
+  opacity: 0;
+  pointer-events: none;
+}
+.seat-mark.is-turn .seat-mark__ring {
+  opacity: 1;
+  animation: seat-ring 2.8s ease-in-out infinite;
+}
+@keyframes seat-ring {
+  0%,
+  100% {
+    opacity: 0.3;
+    transform: scale(0.96);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.05);
+  }
+}
+
+.hakem-tag {
+  display: inline-block;
+  padding: 1px 6px;
+  background: var(--zaferan);
+  color: var(--lajvard-d);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  line-height: 1.5;
+}
+html[lang="fa"] .hakem-tag {
+  letter-spacing: 0;
+  font-size: 11.5px;
+}
+
+/* Trump: one suit mark on the cloth, in the same star as the seats. */
+.trump {
+  position: absolute;
+  z-index: 2;
+  top: 9px;
+  left: 9px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+}
+.trump__star {
+  width: 50px;
+  height: 50px;
+  display: grid;
+  place-items: center;
+  background: var(--gach);
+  color: var(--lajvard);
+  clip-path: var(--star);
+}
+.trump--red .trump__star {
+  color: var(--lak);
+}
+.trump__star svg {
+  width: 24px;
+  height: 24px;
+}
+.trump .label {
+  color: var(--gach);
+  font-size: 10.5px;
+}
+html[lang="fa"] .trump .label {
+  font-size: 12px;
+}
+
+:where(.is-desktop) .trump {
+  top: 16px;
+  left: 18px;
+  gap: 2px;
+}
+:where(.is-desktop) .trump__star {
+  width: 70px;
+  height: 70px;
+}
+:where(.is-desktop) .trump__star svg {
+  width: 32px;
+  height: 32px;
+}
+:where(.is-desktop) .trump .label {
+  font-size: 11.5px;
+}

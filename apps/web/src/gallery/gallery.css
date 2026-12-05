@@ -161,3 +161,8 @@
   display: grid;
   place-items: center;
 }
+.trump-host {
+  position: relative;
+  width: 88px;
+  height: 104px;
+}
