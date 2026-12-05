@@ -375,17 +375,17 @@ test("in Persian: a person plays a hand against a bot and reads the count", asyn
   // She opens a Charbarg table for two with the form, in Persian.
   await golnar.getByRole("button", { name: "میز جدید" }).click();
   const form = golnar.getByRole("dialog", { name: "میز جدید" });
-  await form.getByRole("button", { name: "چاربرگ", exact: true }).click();
+  await form.getByRole("button", { name: "چهاربرگ", exact: true }).click();
   await form
     .getByRole("group", { name: "تعداد بازیکن‌ها" })
     .getByRole("button", { name: "۲", exact: true })
     .click();
-  await form.getByLabel("نام میز").fill("چاربرگِ گلنار");
+  await form.getByLabel("نام میز").fill("چهاربرگِ گلنار");
   await form.getByRole("button", { name: "ربات هم می‌تواند بنشیند" }).click();
   await form.getByRole("button", { name: "باز کردن میز" }).click();
   await expect(cloth(golnar).getByText("پیش از بازی")).toBeVisible();
   await expect(
-    cloth(golnar).getByText("چاربرگ ۲ بازیکن می‌خواهد."),
+    cloth(golnar).getByText("چهاربرگ ۲ بازیکن می‌خواهد."),
   ).toBeVisible();
   // The stake is in the currency of the site, which another story may
   // have changed: only the number is checked.

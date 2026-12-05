@@ -72,7 +72,7 @@ export function sampleTwoTable(lang: Lang): TableInfo {
   const p = samplePeople(lang);
   return tableOf(
     "cb2",
-    lang === "fa" ? "چاربرگِ دونفره" : "Charbarg for two",
+    lang === "fa" ? "چهاربرگِ دونفره" : "Charbarg for two",
     p.golnar,
     [person(p.ali), person(p.golnar)],
     [],
@@ -87,7 +87,7 @@ export function sampleFourTable(lang: Lang): TableInfo {
   const p = samplePeople(lang);
   return tableOf(
     "cb4",
-    lang === "fa" ? "چاربرگِ چهارنفره" : "Charbarg, two teams",
+    lang === "fa" ? "چهاربرگِ چهارنفره" : "Charbarg, two teams",
     p.leila,
     [person(p.ali), person(p.kaveh), person(p.leila), person(p.babak)],
     [p.saman],
@@ -99,7 +99,7 @@ export function sampleThreeTable(lang: Lang): TableInfo {
   const p = samplePeople(lang);
   return tableOf(
     "cb3",
-    lang === "fa" ? "چاربرگِ سه‌نفره" : "Charbarg for three",
+    lang === "fa" ? "چهاربرگِ سه‌نفره" : "Charbarg for three",
     p.mina,
     [person(p.ali), person(p.mina), person(p.omid)],
     [],
@@ -116,7 +116,7 @@ export function sampleWaitingTable(lang: Lang, seats: number): TableInfo {
   return {
     ...tableOf(
       "cb-new",
-      lang === "fa" ? "چاربرگِ علی" : "Ali’s Charbarg",
+      lang === "fa" ? "چهاربرگِ علی" : "Ali’s Charbarg",
       p.ali,
       [person(p.ali), ...Array<SeatInfo>(seats - 1).fill(empty)],
       [],

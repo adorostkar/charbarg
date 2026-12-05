@@ -245,7 +245,7 @@ export function sampleStats(
         kind: "match",
         id: "r4",
         game: "charbarg",
-        tableName: fa ? "چاربرگِ دونفره" : "Charbarg for two",
+        tableName: fa ? "چهاربرگِ دونفره" : "Charbarg for two",
         endedAt: now - 6 * DAY,
         outcome: "won",
         net: 500,

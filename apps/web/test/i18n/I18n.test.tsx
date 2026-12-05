@@ -40,7 +40,7 @@ describe("language switch", () => {
     await userEvent.click(screen.getByRole("button"));
     expect(html.lang).toBe("fa");
     expect(html.dir).toBe("rtl");
-    expect(document.title).toBe("چاربرگ");
+    expect(document.title).toBe("چهاربرگ");
     expect(screen.getByText("۲ از ۴ صندلی")).toBeTruthy();
     expect(screen.getByText("۲۰ یورو")).toBeTruthy();
 

@@ -161,7 +161,7 @@ export function sampleTables(lang: Lang): TableInfo[] {
       ...base,
       id: "t6",
       game: "charbarg",
-      name: fa ? "چاربرگِ دونفره" : "Charbarg for two",
+      name: fa ? "چهاربرگِ دونفره" : "Charbarg for two",
       host: p.golnar,
       visibility: "open",
       botsAllowed: true,
