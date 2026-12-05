@@ -135,6 +135,13 @@ export const TableInfo = z.object({
 });
 export type TableInfo = z.infer<typeof TableInfo>;
 
+/**
+ * The part of a table that is the same for everyone who may see it. It
+ * holds names, never an email address.
+ */
+export const TablePublic = TableInfo.omit({ you: true });
+export type TablePublic = z.infer<typeof TablePublic>;
+
 export const TablesResponse = z.object({ tables: z.array(TableInfo) });
 export type TablesResponse = z.infer<typeof TablesResponse>;
 

@@ -10,6 +10,7 @@ import {
   Token,
 } from "./common.ts";
 import { GameId } from "./games.ts";
+import { TablePublic } from "./tables.ts";
 
 /**
  * - `admin`: the first account. It changes the site settings.
@@ -95,7 +96,11 @@ export const GuestCheckResponse = z.object({
    * the guest wins or loses is kept under this address.
    */
   email: z.string(),
-  table: z.object({ id: Id, name: z.string(), game: GameId }),
+  /**
+   * The table as the guest will see it after joining: the game, the name,
+   * the host, the stake, voice, the seats.
+   */
+  table: TablePublic,
   /** The name of the person who sent the invite. */
   invitedBy: z.string(),
 });

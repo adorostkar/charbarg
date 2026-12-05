@@ -8,6 +8,7 @@ import {
   type Reaction,
   type SeatInfo,
   type TableInfo,
+  type TablePublic,
   type TableStatus,
 } from "@charbarg/protocol";
 import type { Context } from "../context.ts";
@@ -564,9 +565,8 @@ export class Table {
     }
   }
 
-  /** The table as one person sees it. */
-  info(user: UserRow): TableInfo {
-    const mySeat = this.seatOf(user.id);
+  /** The part of the table that is the same for everyone. */
+  publicInfo(): TablePublic {
     const seats: SeatInfo[] = this.seats.map((seat) =>
       seat.kind === "person"
         ? {
@@ -600,6 +600,14 @@ export class Table {
       seats,
       watchers: [...watchers.values()],
       createdAt: this.row.created_at,
+    };
+  }
+
+  /** The table as one person sees it. */
+  info(user: UserRow): TableInfo {
+    const mySeat = this.seatOf(user.id);
+    return {
+      ...this.publicInfo(),
       you: {
         seat: mySeat >= 0 ? mySeat : null,
         isHost: user.id === this.host.id,

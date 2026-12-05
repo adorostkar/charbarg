@@ -161,6 +161,55 @@ describe("table invites and guests", () => {
     ).toBe("rate_limited");
   });
 
+  it("shows a person with a guest link the table, with no address in it", async () => {
+    // Omid hosts a second table, with a stake, voice and a turn timer.
+    const stakeTable = await omid.ok(API.createTable, {
+      ...hokmTable,
+      name: "For money",
+      visibility: "private",
+      botsAllowed: false,
+      voice: true,
+      turnSeconds: 30,
+      stake: 2000,
+    });
+    const here = { tableId: stakeTable.table.id };
+    // Sara is a member with a seat. Nima was a guest here before.
+    await omid.ok(API.inviteToTable, { email: "sara@example.com" }, here);
+    await sara.ok(API.sitDown, {}, here);
+    await omid.ok(API.inviteToTable, { email: "nima@example.com" }, here);
+    const nima = server.client();
+    await nima.ok(API.joinAsGuest, {
+      token: linkToken(server.mailer.last("nima@example.com")!),
+      name: "Nima",
+      locale: "en",
+    });
+    await nima.ok(API.sitDown, {}, here);
+
+    await omid.ok(API.inviteToTable, { email: "mina@example.com" }, here);
+    const token = linkToken(server.mailer.last("mina@example.com")!);
+    const reply = await server.client().raw(API.checkGuestInvite, { token });
+    expect(reply.statusCode).toBe(200);
+    const { table } = reply.json();
+    expect(table).toMatchObject({
+      name: "For money",
+      host: { name: "Omid" },
+      stake: 2000,
+      voice: true,
+      turnSeconds: 30,
+      botsAllowed: false,
+      visibility: "private",
+      status: "waiting",
+    });
+    expect(
+      table.seats.map((seat: { user?: { name: string } }) => seat.user?.name),
+    ).toEqual(["Omid", "Sara", "Nima", undefined]);
+    // A person with no login is not told what "you" may do here.
+    expect(table.you).toBeUndefined();
+    // Names only. No address of anyone: not the host's, not a member's,
+    // not another guest's. The one address is the invited person's own.
+    expect(reply.body.match(/[^"\s]+@[^"\s]+/g)).toEqual(["mina@example.com"]);
+  });
+
   it("lets a person with no account in as a guest", async () => {
     await ali.ok(
       API.inviteToTable,
@@ -175,11 +224,14 @@ describe("table invites and guests", () => {
     const browser = server.client();
     // Looking at the link does not use it up.
     for (let i = 0; i < 2; i++) {
-      expect(await browser.ok(API.checkGuestInvite, { token })).toEqual({
-        // The address of the invite, for the guest page to show.
-        email: "mina@example.com",
-        table: { id: tableId, name: "Friday night", game: "hokm" },
-        invitedBy: "Ali",
+      const seen = await browser.ok(API.checkGuestInvite, { token });
+      // The address of the invite, for the guest page to show.
+      expect(seen.email).toBe("mina@example.com");
+      expect(seen.invitedBy).toBe("Ali");
+      expect(seen.table).toMatchObject({
+        id: tableId,
+        name: "Friday night",
+        game: "hokm",
       });
     }
     const { user } = await browser.ok(API.joinAsGuest, {

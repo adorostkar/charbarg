@@ -13,6 +13,7 @@ import { GuestJoinScreen } from "../../src/screens/auth/GuestJoinScreen.tsx";
 import { NewPasswordScreen } from "../../src/screens/auth/NewPasswordScreen.tsx";
 import { SignInScreen } from "../../src/screens/auth/SignInScreen.tsx";
 import { SignUpScreen } from "../../src/screens/auth/SignUpScreen.tsx";
+import { sampleTables } from "../../src/sample/lobby.ts";
 
 const euro = { code: "EUR", decimals: 2 };
 const show = (page: React.ReactNode, lang: Lang = "en") =>
@@ -168,7 +169,7 @@ describe("sign up from an invite", () => {
 describe("join a table as a guest", () => {
   const invite = {
     email: "sina@example.com",
-    table: { id: "t1", name: "Friday night Hokm", game: "hokm" as const },
+    table: sampleTables("en")[0]!,
     invitedBy: "Shirin",
   };
 

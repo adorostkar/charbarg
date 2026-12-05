@@ -513,7 +513,7 @@ describe("links from emails", () => {
       "GET /api/session": { user: null },
       "POST /api/auth/guest/check": {
         email: "sina@example.com",
-        table: { id: "t9", name: "Evening Hokm", game: "hokm" },
+        table: table(),
         invitedBy: "Omid",
       },
       "POST /api/auth/guest": { user: guest },

@@ -232,11 +232,7 @@ function SampleAuthRoutes() {
           <GuestJoinScreen
             invite={{
               email: "sina@example.com",
-              table: {
-                id: MY_TABLE_ID,
-                name: sampleTables(lang)[0]!.name,
-                game: "hokm",
-              },
+              table: sampleTables(lang)[0]!,
               invitedBy: p.shirin.name,
             }}
             onJoin={nothing}

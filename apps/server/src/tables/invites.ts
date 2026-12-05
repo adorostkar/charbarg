@@ -116,7 +116,7 @@ export async function checkGuestInvite(
     .executeTakeFirstOrThrow();
   return {
     email: invite.email,
-    table: { id: table.id, name: table.row.name, game: table.row.game },
+    table: table.publicInfo(),
     invitedBy: inviter.name,
   };
 }

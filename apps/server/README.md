@@ -128,6 +128,9 @@ TEST_DATABASE_URL=postgres://user@localhost:5432/postgres npm test -w @charbarg/
 - A person with no account gets a guest link. It holds a random secret
   of 256 bits, and the database keeps only a hash of it. It works once
   and for 24 hours. Tries of links are counted like the other links.
+- The guest page may look at the link first. It gets the invited address
+  and the table as a guest will see it (names, stake, voice, seats), with
+  no email address of anyone else. Looking does not use the link up.
 - A guest has no password and no login email, so there is no way in but
   the link. A guest can use only the table of the invite. Every other
   table answers "not found", and a guest cannot open a table or invite
