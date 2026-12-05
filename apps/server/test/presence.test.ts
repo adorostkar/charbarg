@@ -393,6 +393,74 @@ describe("a player who is not there", () => {
       ]);
     });
 
+    it("gives a person who was away too long what is left of the turn, not a new turn", async () => {
+      // Bots that wait a minute: the stand-in never gets to play here.
+      await server.close();
+      server = await startTestServer({
+        games: testGames(),
+        env: { ...env, BOT_DELAY_MS: "60000" },
+        listen: true,
+      });
+      ali = await server.admin();
+      sara = (await server.member("Sara")).browser;
+      // Both look at the lobby first. So both are "there" from the
+      // moment they sit, however slow the next steps are.
+      const lobbies = [inLobby(ali), inLobby(sara)];
+      await Promise.all(
+        lobbies.map((s) => s.waitFor((m) => m.type === "tables")),
+      );
+      const tableId = await open(ali, { botsAllowed: true, turnSeconds: 30 });
+      await sara.ok(API.sitDown, {}, { tableId });
+      const aliSocket = atTable(tableId, ali);
+      const saraSocket = atTable(tableId, sara);
+      await aliSocket.waitFor((m) => m.type === "table");
+      await saraSocket.waitFor((m) => m.type === "table");
+      await ali.ok(API.startGame, undefined, { tableId });
+      const start = await saraSocket.waitFor(
+        (m): m is Extract<typeof m, { type: "game" }> => m.type === "game",
+      );
+      // It is Ali's turn, with 30 seconds.
+      const [turn] = start.turn;
+      expect(turn).toMatchObject({ seat: 0, deadline: expect.any(Number) });
+
+      /** The first message that fits and came after another one. */
+      type Message = (typeof saraSocket.messages)[number];
+      const after = (earlier: Message, fits: (m: Message) => boolean) =>
+        saraSocket.waitFor(
+          (m) =>
+            saraSocket.messages.indexOf(m) >
+              saraSocket.messages.indexOf(earlier) && fits(m),
+        );
+      const botHasSeat = (m: Message) =>
+        m.type === "table" && m.table.seats[0]?.kind === "bot";
+
+      // His page is gone. The seat waits, then a bot stands in.
+      await aliSocket.close();
+      const gone = await after(start, botHasSeat);
+      expect(saraSocket.last("game")!.turn).toEqual([
+        { seat: 0, deadline: null },
+      ]);
+
+      // He comes back while the turn still has time: he gets the rest.
+      server.advance(10_000);
+      await ali.ok(API.sitDown, {}, { tableId });
+      const back = await after(
+        gone,
+        (m) => m.type === "game" && m.players[0]?.left === false,
+      );
+      expect(back).toMatchObject({ seq: 0, turn: [turn] });
+
+      // He has no page open, so the seat goes to the bot once more.
+      // This time he comes back after the end of the turn: the game
+      // plays for him at once.
+      const goneAgain = await after(back, botHasSeat);
+      server.advance(31_000);
+      await ali.ok(API.sitDown, {}, { tableId });
+      expect(
+        await after(goneAgain, (m) => m.type === "game" && m.seq === 1),
+      ).toMatchObject({ timedOut: [0] });
+    });
+
     it("lets a bot take over when bots are allowed, and gives the seat back", async () => {
       const table = await playing({ botsAllowed: true });
       await table.sara.close();

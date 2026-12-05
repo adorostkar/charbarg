@@ -255,6 +255,11 @@ the start.
   numbers are in the protocol package (`HAKEM_SEARCH`, `hakemSearchMs`),
   so the page and the server use the same. With a turn timer, the message of each step says when the time of the seat
   that must act is up.
+- A turn has one clock, from its start. A person who leaves the seat to
+  a bot and takes it back gets the time that is left of the turn, not a
+  new turn, also when a bot had the seat when the turn began. If the
+  time is up when they sit down, the game plays for them at once. So a
+  turn takes at most its own time and the short wait of the bot.
 - When the server acts for a person whose time ran out, the message of
   that step says so (`timedOut`, the game seats), so a page can tell
   the person truthfully. A step that the server plays for a player who

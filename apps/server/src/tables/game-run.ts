@@ -88,10 +88,15 @@ export class GameRun {
     { timer: NodeJS.Timeout; deadline: number | null }
   >();
   /**
-   * For each seat that must act: the step at which its turn began. The
-   * seat has not acted since then.
+   * The turn of each seat that must act. `since` is the step at which
+   * the turn began: the seat has not acted since then. `ends` is when
+   * the time of a person on that seat is up, or `null` with no limit.
+   *
+   * A turn has one clock, from its start to its end. A person who leaves
+   * the seat to a bot and takes it back does not get a new one: they get
+   * the time that is left.
    */
-  readonly #turnSince = new Map<number, number>();
+  readonly #turns = new Map<number, { since: number; ends: number | null }>();
   #stopped = false;
 
   constructor(
@@ -164,7 +169,7 @@ export class GameRun {
     if (seat < 0) {
       throw new ApiFailure("illegal_action", "You do not play in this game");
     }
-    const since = this.#turnSince.get(seat) ?? this.seq;
+    const since = this.#turns.get(seat)?.since ?? this.seq;
     if (seq < since || seq > this.seq) {
       throw new ApiFailure("stale_action", "The game moved on");
     }
@@ -192,7 +197,7 @@ export class GameRun {
     await this.#host.save(this);
     this.#clearTimer(seat);
     // If the seat must act again, that is a new turn.
-    this.#turnSince.delete(seat);
+    this.#turns.delete(seat);
     await this.advance(this.entry.pauseAfter?.(step.events) ?? 0, () =>
       this.#host.announce(this, {
         events: step.events,
@@ -233,36 +238,41 @@ export class GameRun {
     for (const seat of [...this.#timers.keys()]) {
       if (!toAct.has(seat)) this.#clearTimer(seat);
     }
-    for (const seat of [...this.#turnSince.keys()]) {
-      if (!toAct.has(seat)) this.#turnSince.delete(seat);
+    for (const seat of [...this.#turns.keys()]) {
+      if (!toAct.has(seat)) this.#turns.delete(seat);
     }
-    for (const seat of toAct) {
-      if (!this.#turnSince.has(seat)) this.#turnSince.set(seat, this.seq);
-    }
-    // Do several seats have to act at the same time?
+    // The turn timer of the table. With no timer, a person has all the
+    // time they want, but not when others must act at the same time:
+    // one person who walked away would hold up everyone.
     const together = toAct.size > 1;
+    const limit =
+      this.#host.turnMs ?? (together ? this.#host.actTogetherMs : null);
+    const ends = limit === null ? null : this.#host.now() + pauseMs + limit;
     for (const seat of toAct) {
-      if (!this.#timers.has(seat)) this.#startTimer(seat, pauseMs, together);
+      const turn = this.#turns.get(seat);
+      // A new turn gets its time here, whoever plays the seat now. A
+      // turn that had no limit gets one when others must act as well.
+      if (!turn) this.#turns.set(seat, { since: this.seq, ends });
+      else if (turn.ends === null) turn.ends = ends;
+    }
+    for (const seat of toAct) {
+      if (!this.#timers.has(seat)) this.#startTimer(seat, pauseMs);
     }
   }
 
   /** Start the clock of one seat, by who plays it. */
-  #startTimer(seat: number, pauseMs: number, together: boolean): void {
+  #startTimer(seat: number, pauseMs: number): void {
     const control = this.players[seat]?.control ?? "auto";
-    let wait: number | null;
+    let wait: number;
     let deadline: number | null = null;
     if (control === "person") {
-      // The turn timer of the table. With no timer, a person has all the
-      // time they want, but not when others must act at the same time:
-      // one person who walked away would hold up everyone.
-      const limit =
-        this.#host.turnMs ?? (together ? this.#host.actTogetherMs : null);
-      wait = limit === null ? null : pauseMs + limit;
-      deadline = wait === null ? null : this.#host.now() + wait;
+      // The time that is left of this turn.
+      deadline = this.#turns.get(seat)?.ends ?? null;
+      if (deadline === null) return;
+      wait = Math.max(0, deadline - this.#host.now());
     } else {
       wait = pauseMs + this.#host.botDelayMs;
     }
-    if (wait === null) return;
     const timer = setTimeout(() => {
       this.#host.enqueue(async () => {
         // The seat may have acted, or the game may be over, since the
@@ -305,13 +315,28 @@ export class GameRun {
     await this.#apply(seat, game.defaultAction(this.state, seat), timedOut);
   }
 
-  /** Change who plays a seat, and start its clock anew. */
+  /**
+   * Change who plays a seat, and start the clock of the new player. A
+   * person gets what is left of the turn, not a new turn: see `#turns`.
+   */
   async setControl(seat: number, control: SeatControl): Promise<void> {
     const player = this.players[seat];
     if (!player || player.control === control) return;
     player.control = control;
     this.#clearTimer(seat);
     await this.advance();
+  }
+
+  /**
+   * Play for a person whose time for this turn is up, now and not by a
+   * clock. Call it after a person took a seat back. A clock could be
+   * stopped again by the next leave, and so on without end.
+   */
+  async playIfLate(seat: number): Promise<void> {
+    if (this.#stopped || this.players[seat]?.control !== "person") return;
+    const ends = this.#turns.get(seat)?.ends ?? null;
+    if (ends === null || ends > this.#host.now()) return;
+    await this.#playFor(seat);
   }
 
   /** Stop all clocks. The game does not go on after this. */

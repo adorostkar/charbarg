@@ -1319,6 +1319,9 @@ export class Table {
       this.#playersChanged();
     }
     this.#changed();
+    // The turn kept its one clock while the bot had the seat. If that
+    // time is up, the game plays for the person at once.
+    if (run && gameSeat >= 0) await run.playIfLate(gameSeat);
   }
 
   /** Why this person cannot start a game now, or `null` if they can. */
