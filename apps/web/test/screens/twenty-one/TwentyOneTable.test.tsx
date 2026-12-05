@@ -637,6 +637,11 @@ describe("people who come and go", () => {
         "The round in play was finished for you: the game stood on your hands.",
       ),
     ).toBeTruthy();
+    expect(
+      layer.getByText(
+        "Your connection was lost for more than 2 minutes. Your seat is free again.",
+      ),
+    ).toBeTruthy();
     expect(layer.getByText("You left with 940 chips")).toBeTruthy();
     expect(
       layer.getByText(
@@ -650,8 +655,14 @@ describe("people who come and go", () => {
   });
 
   test("away between two rounds: the layer does not speak of a round that was finished for me", () => {
-    render(page(without("away", null)));
+    // This site keeps a seat for 90 seconds: the layer says that time.
+    render(page({ ...without("away", null), seatGraceSeconds: 90 }));
     const layer = within(document.querySelector<HTMLElement>(".result")!);
+    expect(
+      layer.getByText(
+        "Your connection was lost for more than 90 seconds. Your seat is free again.",
+      ),
+    ).toBeTruthy();
     expect(
       layer.getByRole("heading", { name: "You were away too long" }),
     ).toBeTruthy();

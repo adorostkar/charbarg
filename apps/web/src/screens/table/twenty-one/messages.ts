@@ -84,7 +84,7 @@ export const twentyOneEn = {
   t21_awLabel: "Connection lost",
   t21_awT: "You were away too long",
   t21_awFree:
-    "Your connection was lost for more than 2 minutes. Your seat is free again.",
+    "Your connection was lost for more than {0}. Your seat is free again.",
   t21_awRound:
     "The round in play was finished for you: the game stood on your hands.",
   t21_awChips: "You left with {0} chips",
@@ -168,7 +168,7 @@ export const twentyOneFa: Record<keyof typeof twentyOneEn, string> = {
   t21_toStandYou: "بازی به جای شما ایستاد.",
   t21_awLabel: "ارتباط قطع شد",
   t21_awT: "غیبت شما طولانی شد",
-  t21_awFree: "ارتباط شما بیشتر از ۲ دقیقه قطع بود. صندلی شما دوباره خالی است.",
+  t21_awFree: "ارتباط شما بیشتر از {0} قطع بود. صندلی شما دوباره خالی است.",
   t21_awRound: "دورِ در جریان به جای شما تمام شد: بازی روی دست‌های شما ایستاد.",
   t21_awChips: "با {0} چیپ بلند شدید",
   t21_awFun: "بیست‌ویک برای سرگرمی است و چیزی به حساب‌ها اضافه نمی‌شود.",

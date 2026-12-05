@@ -3,7 +3,11 @@ import { Link } from "react-router";
 import { useI18n } from "../../../i18n/I18n.tsx";
 import { Button, buttonClass } from "../../../ui/Button.tsx";
 import { useSecondsLeft, useTableFrame } from "../FramePlayer.ts";
-import { useTableNotice, type TableNotice } from "../moments/Notice.tsx";
+import {
+  seatKeptWords,
+  useTableNotice,
+  type TableNotice,
+} from "../moments/Notice.tsx";
 import { ResultLayer } from "../moments/Result.tsx";
 import { Slip } from "../moments/Slip.tsx";
 import { TimeoutSlip, useTimedOutStep } from "../moments/Timeout.tsx";
@@ -211,7 +215,9 @@ export function TwentyOneTableView(
           layer={
             freed && (
               <ResultLayer label={t("t21_awLabel")} title={t("t21_awT")}>
-                <p>{t("t21_awFree")}</p>
+                <p>
+                  {t("t21_awFree", seatKeptWords(t, props.seatGraceSeconds))}
+                </p>
                 {/* A round of mine was in play then. */}
                 {gone?.gameId != null && (
                   <p className="result__small">{t("t21_awRound")}</p>
