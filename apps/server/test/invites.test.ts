@@ -1,5 +1,8 @@
 import { API } from "@charbarg/protocol";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { createInvite } from "../src/accounts/invites.ts";
+import { databaseKind } from "../src/db/database.ts";
+import { holdReadsTogether } from "./helpers/gate.ts";
 import { type Client, linkToken, startTestServer } from "./helpers/server.ts";
 
 type TestServer = Awaited<ReturnType<typeof startTestServer>>;
@@ -220,16 +223,32 @@ describe("invites and sign-up", () => {
   });
 
   it("makes one open invite when several people invite one email at the same moment", async () => {
-    const members = [admin];
-    for (const name of ["Sara", "Omid", "Mina"]) {
-      members.push((await server.member(name)).browser);
-    }
-    const replies = await Promise.all(
-      members.map((member) =>
-        member.raw(API.createInvite, { email: "new@example.com" }),
+    for (const name of ["Sara", "Omid", "Mina"]) await server.member(name);
+    const inviters = await server.db.selectFrom("users").selectAll().execute();
+    expect(inviters).toHaveLength(4);
+
+    // On PostgreSQL, make the four calls overlap for sure: each one is held
+    // after its check ("no open invite for this email") until all four
+    // have done that check. Without the rule in createInvite all four then
+    // write. Through HTTP, or just called together, the calls do not
+    // overlap enough, and the test would pass with or without the rule.
+    // SQLite runs one transaction at a time: the calls cannot overlap
+    // there, so on SQLite this test cannot fail and only shows the result.
+    const db =
+      databaseKind(server.database.url) === "postgres"
+        ? server.db.withPlugin(holdReadsTogether("invites", inviters.length))
+        : server.db;
+    const outcomes = await Promise.allSettled(
+      inviters.map((inviter) =>
+        createInvite({ ...server.ctx, db }, inviter, "new@example.com", "en"),
       ),
     );
-    const codes = replies.map((r) => r.json().error?.code ?? "ok").sort();
+
+    const codes = outcomes
+      .map((o) =>
+        o.status === "fulfilled" ? "ok" : (o.reason as { code?: string }).code,
+      )
+      .sort();
     expect(codes).toEqual([
       "already_invited",
       "already_invited",
