@@ -31,6 +31,12 @@ const env = {
   // One run signs up more people from one address than a site allows in
   // ten minutes. This server is for the checks only.
   RATE_LIMITS: "off",
+  // Every game is dealt from this value, the same in every run, so a
+  // story can count on its cards. Do not change the value: the stories
+  // of every game are written for the cards it gives. A story that needs
+  // other cards gets them by the settings of its table, the seats that
+  // play, or the number of the game at its table.
+  TEST_DEAL_SEED: "charbarg-e2e",
 };
 const npm = (args: string[]) => [
   "run",

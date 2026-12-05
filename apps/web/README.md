@@ -471,6 +471,13 @@ in `apps/web/.e2e-data/`. `e2e/start-server.ts` makes the admin account
 with the server's own command. The server keeps its mails as files in
 that folder, and the checks read the links from them.
 
+That server deals every game from one fixed value
+(`TEST_DEAL_SEED=charbarg-e2e`), so the cards are the same in every run
+and a story can count on them. Do not change the value: it would change
+the cards of every story. See "Deals that repeat, for tests" in the
+README of the server for what else must stay the same, and for the
+command that shows the cards of a deal.
+
 The checks are in `e2e/`.
 
 ## The gallery
