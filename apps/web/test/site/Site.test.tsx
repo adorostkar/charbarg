@@ -681,6 +681,10 @@ describe("a game at the table", () => {
 
 describe("links from emails", () => {
   const TOKEN = "a-secret-of-the-server-0123456789";
+  const RESET_CHECK = {
+    email: "sara@example.com",
+    expiresAt: 1_800_000_000_000,
+  };
 
   test("a good invite link makes the account in the language of the page", async () => {
     const me = person({ name: "Sina", email: "sina@example.com" });
@@ -714,11 +718,11 @@ describe("links from emails", () => {
     open(`/join/${TOKEN}`);
     await heading("This link does not work");
     expect(
-      screen.getByText("This link is wrong, too old, or was used before."),
+      screen.getByText("It may be incomplete, too old, or used before."),
     ).toBeTruthy();
     expect(
       screen
-        .getByRole("link", { name: "Back to sign in" })
+        .getByRole("link", { name: "Have an account? Sign in" })
         .getAttribute("href"),
     ).toBe("/signin");
   });
@@ -755,25 +759,46 @@ describe("links from emails", () => {
   test("a new password leads to sign in, with the news that it is saved", async () => {
     const server = fakeServer({
       "GET /api/session": { user: null },
+      "POST /api/auth/password/reset/check": RESET_CHECK,
       "POST /api/auth/password/reset": {},
     });
     open(`/reset-password/${TOKEN}`);
     await heading("Set a new password");
+    expect(screen.getByText(/^For/).textContent).toBe("For sara@example.com");
     await type("New password", "long enough");
     await type("New password, once more", "long enough");
     await press("Save the new password");
     await heading("Sign in");
-    expect(
-      screen.getByText("Your new password is saved. Sign in with it."),
-    ).toBeTruthy();
+    expect(screen.getByText("Your new password is saved")).toBeTruthy();
+    expect(server.sent("POST /api/auth/password/reset/check")).toEqual([
+      { token: TOKEN },
+    ]);
     expect(server.sent("POST /api/auth/password/reset")).toEqual([
       { token: TOKEN, password: "long enough" },
     ]);
   });
 
-  test("a reset link that is too old shows that it does not work", async () => {
+  test("a reset link that is too old shows at once that it does not work", async () => {
     fakeServer({
       "GET /api/session": { user: null },
+      "POST /api/auth/password/reset/check": {
+        refuse: "invalid_token",
+        status: 400,
+      },
+    });
+    open(`/reset-password/${TOKEN}`);
+    await heading("This link does not work");
+    expect(screen.queryByLabelText("New password")).toBeNull();
+    await userEvent.click(
+      screen.getByRole("link", { name: "Send a new link" }),
+    );
+    await heading("Reset your password");
+  });
+
+  test("a reset link that stops working before the save shows the same page", async () => {
+    fakeServer({
+      "GET /api/session": { user: null },
+      "POST /api/auth/password/reset/check": RESET_CHECK,
       "POST /api/auth/password/reset": { refuse: "invalid_token", status: 400 },
     });
     open(`/reset-password/${TOKEN}`);

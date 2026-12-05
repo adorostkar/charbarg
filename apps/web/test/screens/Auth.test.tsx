@@ -9,8 +9,10 @@ import {
   ForgotPasswordScreen,
   LinkSentScreen,
 } from "../../src/screens/auth/ForgotPasswordScreen.tsx";
+import { BadLinkScreen } from "../../src/screens/auth/BadLinkScreen.tsx";
 import { GuestJoinScreen } from "../../src/screens/auth/GuestJoinScreen.tsx";
 import { NewPasswordScreen } from "../../src/screens/auth/NewPasswordScreen.tsx";
+import { ServerDownScreen } from "../../src/screens/auth/ServerDownScreen.tsx";
 import { SignInScreen } from "../../src/screens/auth/SignInScreen.tsx";
 import { SignUpScreen } from "../../src/screens/auth/SignUpScreen.tsx";
 import { sampleTables } from "../../src/sample/lobby.ts";
@@ -77,11 +79,14 @@ describe("sign in", () => {
     expect(button.hasAttribute("aria-disabled")).toBe(false);
   });
 
-  test("shows good news once, such as a saved password", async () => {
-    show(<SignInScreen notice="a_savedSignIn" onSignIn={async () => {}} />);
-    expect(result()).toBe("Your new password is saved. Sign in with it.");
-    await press("Sign in");
-    expect(result()).toBe("Please enter an email address.");
+  test("says in a box that a new password was just saved", () => {
+    show(<SignInScreen saved onSignIn={async () => {}} />);
+    const box = screen
+      .getByText("Your new password is saved")
+      .closest('[role="status"]');
+    expect(box?.textContent).toBe("Your new password is savedSign in with it.");
+    // The box stands where the line about invites is.
+    expect(screen.queryByText(/invite-only/)).toBeNull();
   });
 
   test("links to the page for a forgotten password", () => {
@@ -119,7 +124,8 @@ describe("forgot password", () => {
 describe("a new password", () => {
   test("must be long enough and typed the same twice", async () => {
     const onSave = vi.fn(async () => {});
-    show(<NewPasswordScreen onSave={onSave} />);
+    show(<NewPasswordScreen email="ali@example.com" onSave={onSave} />);
+    expect(screen.getByText(/^For/).textContent).toBe("For ali@example.com");
     await type("New password", "short");
     await press("Save the new password");
     expect(result()).toBe("The password needs at least 8 characters.");
@@ -166,6 +172,45 @@ describe("sign up from an invite", () => {
   });
 });
 
+describe("a link that does not work", () => {
+  test("a reset link offers a new one", () => {
+    show(<BadLinkScreen kind="reset" />);
+    expect(
+      screen.getByText("It may be incomplete, too old, or used before."),
+    ).toBeTruthy();
+    expect(
+      screen
+        .getByRole("link", { name: "Send a new link" })
+        .getAttribute("href"),
+    ).toBe("/forgot-password");
+  });
+
+  test("an invite and a guest link say whom to ask", () => {
+    const { unmount } = show(<BadLinkScreen kind="signup" />);
+    expect(
+      screen.getByText(/Ask the person who invited you to send a new invite/),
+    ).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Send a new link" })).toBeNull();
+    unmount();
+
+    show(<BadLinkScreen kind="guest" />);
+    expect(
+      screen.getByText("Ask the host of the table to invite you again."),
+    ).toBeTruthy();
+  });
+});
+
+describe("the site cannot be reached", () => {
+  test("says so, and says after a try that there is still no answer", async () => {
+    const onRetry = vi.fn();
+    show(<ServerDownScreen onRetry={onRetry} />);
+    expect(result()).toBe("");
+    await press("Try again");
+    expect(onRetry).toHaveBeenCalledTimes(1);
+    expect(result()).toBe("Still no answer. Wait a little and try again.");
+  });
+});
+
 describe("join a table as a guest", () => {
   const invite = {
     email: "sina@example.com",
@@ -179,7 +224,10 @@ describe("join a table as a guest", () => {
     expect(
       screen.getByText("Shirin invited you to a game of Hokm"),
     ).toBeTruthy();
-    expect(screen.getByText("Friday night Hokm")).toBeTruthy();
+    expect(screen.getByText("Friday night Hokm · Host: Shirin")).toBeTruthy();
+    expect(
+      screen.getByText("Match to 7 points · Stake €20 a player · Voice"),
+    ).toBeTruthy();
     expect(
       (screen.getByLabelText("Email address") as HTMLInputElement).readOnly,
     ).toBe(true);

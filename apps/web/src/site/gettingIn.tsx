@@ -2,6 +2,7 @@ import {
   API,
   type GuestCheckResponse,
   type InviteCheckResponse,
+  type ResetCheckResponse,
 } from "@charbarg/protocol";
 import { useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router";
@@ -9,7 +10,6 @@ import { call, failureCode } from "../api/client.ts";
 import { errorKey } from "../api/errorText.ts";
 import { useLoad, type Loaded } from "../api/useLoad.ts";
 import { useI18n } from "../i18n/I18n.tsx";
-import type { MessageKey } from "../i18n/messages.ts";
 import { SIGN_IN_PATH } from "../screens/auth/AuthLayout.tsx";
 import { BadLinkScreen } from "../screens/auth/BadLinkScreen.tsx";
 import {
@@ -30,17 +30,18 @@ import { homeOf } from "./guards.tsx";
  * Each one gives a screen of src/screens/auth its data and its callbacks.
  */
 
-/** Good news the sign-in page shows once, passed along with the move to it. */
+/** News the sign-in page shows once, passed along with the move to it. */
 interface SignInState {
-  notice?: MessageKey;
+  /** A new password was just saved. */
+  saved?: boolean;
 }
 
 export function SignInPage() {
   const { signIn } = useSession();
   const location = useLocation();
-  const notice = (location.state as SignInState | null)?.notice;
+  const saved = (location.state as SignInState | null)?.saved === true;
   // After the sign-in, the guard of this page sends the person on.
-  return <SignInScreen notice={notice} onSignIn={signIn} />;
+  return <SignInScreen saved={saved} onSignIn={signIn} />;
 }
 
 export function ForgotPasswordPage() {
@@ -59,16 +60,46 @@ export function ForgotPasswordPage() {
   );
 }
 
+/**
+ * What to show while a link from an email is checked, or when it does
+ * not work. `null` means: the link is good, show the form.
+ */
+function linkProblem(
+  kind: "signup" | "reset" | "guest",
+  check: Loaded<unknown>,
+  retry: () => void,
+): React.ReactNode | null {
+  if (check.status === "loading") return <></>;
+  if (check.status === "ok") return null;
+  if (check.code === "network") return <ServerDownScreen onRetry={retry} />;
+  // Too many tries has its own text. Every other refusal is a bad link.
+  return (
+    <BadLinkScreen
+      kind={kind}
+      reason={check.code === "rate_limited" ? errorKey(check.code) : undefined}
+    />
+  );
+}
+
+/** Set a new password from the link of a reset email. */
 export function ResetPasswordPage() {
   const { token = "" } = useParams();
   const { reload } = useSession();
   const navigate = useNavigate();
-  // The server has no call to check a reset link first. A bad link shows
-  // when the new password is sent.
+  const check = useLoad<ResetCheckResponse>(
+    () => call(API.checkPasswordReset, { token }),
+    token,
+  );
+  // The link can also stop working between the check and the save.
   const [badLink, setBadLink] = useState(false);
-  if (badLink) return <BadLinkScreen />;
+  if (badLink) return <BadLinkScreen kind="reset" />;
+  const problem = linkProblem("reset", check.state, check.reload);
+  if (problem) return problem;
+  if (check.state.status !== "ok") return null;
+
   return (
     <NewPasswordScreen
+      email={check.state.data.email}
       onSave={async (password) => {
         try {
           await call(API.resetPassword, { token, password });
@@ -81,28 +112,9 @@ export function ResetPasswordPage() {
         }
         // A new password ends every login of the account, this one too.
         await reload();
-        const state: SignInState = { notice: "a_savedSignIn" };
+        const state: SignInState = { saved: true };
         navigate(SIGN_IN_PATH, { replace: true, state });
       }}
-    />
-  );
-}
-
-/**
- * What to show while a link from an email is checked, or when it does
- * not work. `null` means: the link is good, show the form.
- */
-function linkProblem(
-  check: Loaded<unknown>,
-  retry: () => void,
-): React.ReactNode | null {
-  if (check.status === "loading") return <></>;
-  if (check.status === "ok") return null;
-  if (check.code === "network") return <ServerDownScreen onRetry={retry} />;
-  // Too many tries has its own text. Every other refusal is a bad link.
-  return (
-    <BadLinkScreen
-      reason={check.code === "rate_limited" ? errorKey(check.code) : undefined}
     />
   );
 }
@@ -120,7 +132,9 @@ export function JoinPage() {
   );
   // Once the account is made the link is used up. Do not check it again.
   const [done, setDone] = useState(false);
-  const problem = done ? null : linkProblem(check.state, check.reload);
+  const problem = done
+    ? null
+    : linkProblem("signup", check.state, check.reload);
   if (problem) return problem;
   if (check.state.status !== "ok") return null;
 
@@ -154,7 +168,7 @@ export function GuestPage() {
     token,
   );
   const [done, setDone] = useState(false);
-  const problem = done ? null : linkProblem(check.state, check.reload);
+  const problem = done ? null : linkProblem("guest", check.state, check.reload);
   if (problem) return problem;
   if (check.state.status !== "ok") return null;
 

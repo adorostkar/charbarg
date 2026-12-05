@@ -7,6 +7,7 @@ import type { ReactNode } from "react";
 const ICONS = {
   back: <path d="M15 5 8 12l7 7" />,
   plus: <path d="M12 5v14M5 12h14" />,
+  check: <path d="M5 12.5l4.5 4.5L19 7.5" />,
   lock: <path d="M7.5 11V8a4.5 4.5 0 0 1 9 0v3M5.5 11h13v9.5h-13z" />,
   eye: (
     <>

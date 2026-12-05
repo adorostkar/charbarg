@@ -9,10 +9,12 @@ import type { ReactNode } from "react";
 export function ContextBox(props: {
   mark: ReactNode;
   title: ReactNode;
+  /** `status` for news that a screen reader should say. */
+  role?: "status";
   children?: ReactNode;
 }) {
   return (
-    <div className="panel context-box">
+    <div className="panel context-box" role={props.role}>
       {props.mark}
       <div>
         <b>{props.title}</b>

@@ -26,6 +26,7 @@ import {
 } from "../screens/auth/ForgotPasswordScreen.tsx";
 import { GuestJoinScreen } from "../screens/auth/GuestJoinScreen.tsx";
 import { NewPasswordScreen } from "../screens/auth/NewPasswordScreen.tsx";
+import { ServerDownScreen } from "../screens/auth/ServerDownScreen.tsx";
 import { SignInScreen } from "../screens/auth/SignInScreen.tsx";
 import { SignUpScreen } from "../screens/auth/SignUpScreen.tsx";
 import { AdminScreen } from "../screens/admin/AdminScreen.tsx";
@@ -233,7 +234,7 @@ function SampleAuthRoutes() {
       />
       <Route
         path="/reset-password"
-        element={<NewPasswordScreen onSave={nothing} />}
+        element={<NewPasswordScreen email="ali@example.com" onSave={nothing} />}
       />
       <Route
         path="/join"
@@ -257,7 +258,17 @@ function SampleAuthRoutes() {
           />
         }
       />
-      <Route path="/bad-link" element={<BadLinkScreen />} />
+      <Route
+        path="/signin-saved"
+        element={<SignInScreen saved onSignIn={nothing} />}
+      />
+      <Route path="/bad-link" element={<BadLinkScreen kind="signup" />} />
+      <Route path="/bad-link-reset" element={<BadLinkScreen kind="reset" />} />
+      <Route path="/bad-link-guest" element={<BadLinkScreen kind="guest" />} />
+      <Route
+        path="/server-down"
+        element={<ServerDownScreen onRetry={() => {}} />}
+      />
     </>
   );
 }

@@ -3,17 +3,22 @@ import { useState, type FormEvent } from "react";
 import { useSubmit } from "../../api/useSubmit.ts";
 import { useI18n } from "../../i18n/I18n.tsx";
 import { Button } from "../../ui/Button.tsx";
+import { Ltr } from "../../ui/ContextBox.tsx";
 import { FormResult, TextField } from "../../ui/Field.tsx";
 import { AuthLayout } from "./AuthLayout.tsx";
 
 /** Set a new password, from the link in a reset email. */
 export function NewPasswordScreen(props: {
+  /** The address of the account the link is for. */
+  email: string;
   onSave: (password: string) => Promise<void>;
 }) {
   const { t } = useI18n();
   const [password, setPassword] = useState("");
   const [again, setAgain] = useState("");
   const { busy, error, setError, run } = useSubmit();
+  // The address stays left to right inside the Persian sentence.
+  const [before, after] = t("a_for", "\u0000").split("\u0000");
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -25,6 +30,11 @@ export function NewPasswordScreen(props: {
   return (
     <AuthLayout>
       <h1>{t("a_reset")}</h1>
+      <p className="panel__text">
+        {before}
+        <Ltr>{props.email}</Ltr>
+        {after}
+      </p>
       <form onSubmit={submit} noValidate>
         <TextField
           label={t("a_newPass")}

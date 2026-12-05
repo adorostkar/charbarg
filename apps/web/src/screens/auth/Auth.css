@@ -100,6 +100,11 @@ html[lang="fa"] .auth__brand {
   gap: 11px;
   margin-top: 18px;
 }
+/* A page that holds a message and one step, not a form. */
+.auth__acts {
+  display: grid;
+  margin: 4px 0 0;
+}
 /* A text box that cannot be changed, such as the email of an invite. */
 .textbox[readonly] {
   border-color: var(--khat);

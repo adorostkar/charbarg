@@ -62,6 +62,9 @@
   background: var(--lajvard);
   color: var(--gach);
 }
+.context-box .monogram .icon {
+  font-size: 18px;
+}
 .context-box .emblem {
   width: 36px;
   height: 36px;

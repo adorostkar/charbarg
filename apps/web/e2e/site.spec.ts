@@ -173,6 +173,10 @@ test("a guest joins from a guest link and cannot reach the lobby", async ({
   await expect(
     guest.getByText(`${SARA.name} invited you to a game of Hokm`),
   ).toBeVisible();
+  await expect(
+    guest.getByText(`Sara’s Hokm · Host: ${SARA.name}`),
+  ).toBeVisible();
+  await expect(guest.getByText(/^Match to 7 points · /)).toBeVisible();
   await expect(guest.getByLabel("Email address")).toHaveValue(GUEST.email);
   await guest.getByLabel("Your name").fill(GUEST.name);
   await guest.getByRole("button", { name: "Sit down at the table" }).click();
@@ -218,12 +222,11 @@ test("a forgotten password is set again from the mail", async ({ browser }) => {
   const link = await linkFromMail(SARA.email);
   expect(link).toContain("/reset-password/");
   await sara.goto(link);
+  await expect(sara.getByText(`For ${SARA.email}`)).toBeVisible();
   await sara.getByLabel("New password", { exact: true }).fill(SARA.newPassword);
   await sara.getByLabel("New password, once more").fill(SARA.newPassword);
   await sara.getByRole("button", { name: "Save the new password" }).click();
-  await expect(
-    sara.getByText("Your new password is saved. Sign in with it."),
-  ).toBeVisible();
+  await expect(sara.getByText("Your new password is saved")).toBeVisible();
 
   // The old password does not work any more. The new one does.
   await signIn(sara, SARA.email, SARA.password);
@@ -233,16 +236,16 @@ test("a forgotten password is set again from the mail", async ({ browser }) => {
   await signIn(sara, SARA.email, SARA.newPassword);
   await expect(lobby(sara)).toBeVisible();
 
-  // The link works once.
+  // The link works once: the page says so at once, and offers a new one.
   const late = await newPerson(browser);
   await late.goto(link);
-  await late
-    .getByLabel("New password", { exact: true })
-    .fill("another-password");
-  await late.getByLabel("New password, once more").fill("another-password");
-  await late.getByRole("button", { name: "Save the new password" }).click();
   await expect(
     late.getByRole("heading", { name: "This link does not work" }),
+  ).toBeVisible();
+  await expect(late.getByLabel("New password", { exact: true })).toHaveCount(0);
+  await late.getByRole("link", { name: "Send a new link" }).click();
+  await expect(
+    late.getByRole("heading", { name: "Reset your password" }),
   ).toBeVisible();
 });
 

@@ -1,4 +1,10 @@
-import { DisplayName, type GuestCheckResponse } from "@charbarg/protocol";
+import { HOKM_POINTS_TO_WIN } from "@charbarg/engine";
+import {
+  DisplayName,
+  GAME_RULES,
+  type GuestCheckResponse,
+  type TablePublic,
+} from "@charbarg/protocol";
 import { useState, type FormEvent } from "react";
 import { useSubmit } from "../../api/useSubmit.ts";
 import { useI18n } from "../../i18n/I18n.tsx";
@@ -18,6 +24,7 @@ export function GuestJoinScreen(props: {
   const { table, invitedBy } = props.invite;
   const [name, setName] = useState("");
   const { busy, error, setError, run } = useSubmit();
+  const terms = useTerms(table);
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -33,7 +40,10 @@ export function GuestJoinScreen(props: {
         mark={<Emblem game={table.game} />}
         title={t("a_gBy", invitedBy, t(`g_${table.game}`))}
       >
-        <span>{table.name}</span>
+        <span>
+          {table.name} · {t("host", table.host.name)}
+        </span>
+        {terms.length > 0 && <span>{terms.join(" · ")}</span>}
       </ContextBox>
       <form onSubmit={submit} noValidate>
         <TextField
@@ -65,4 +75,24 @@ export function GuestJoinScreen(props: {
       </AuthLinks>
     </AuthLayout>
   );
+}
+
+/**
+ * What is played for at the table, in short parts: the points that win
+ * the match, the stake, and voice.
+ */
+function useTerms(table: TablePublic): string[] {
+  const { t, money } = useI18n();
+  const terms: string[] = [];
+  // Only Hokm has a fixed number of points here.
+  if (table.game === "hokm") terms.push(t("a_gMatch", HOKM_POINTS_TO_WIN));
+  const { stake } = GAME_RULES[table.game];
+  if (stake === "buy-in") terms.push(t("buyin", money(table.stake)));
+  else if (stake === "match") {
+    terms.push(
+      table.stake > 0 ? t("a_gStake", money(table.stake)) : t("noStake"),
+    );
+  }
+  if (table.voice) terms.push(t("a_gVoice"));
+  return terms;
 }

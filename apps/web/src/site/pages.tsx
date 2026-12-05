@@ -163,7 +163,8 @@ export function TablePage() {
     if (refusal) toast(t(errorKey(refusal.code)));
   }, [refusal, toast, t]);
 
-  if (gone) return guest ? <BadLinkScreen reason="tb_gone" /> : null;
+  if (gone)
+    return guest ? <BadLinkScreen kind="guest" reason="tb_gone" /> : null;
   const { table } = live;
   const slip = accounts.state.status === "ok" ? accounts.state.data : null;
   if (!table) {

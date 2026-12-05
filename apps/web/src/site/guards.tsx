@@ -45,7 +45,8 @@ export function SignedIn() {
   const { me, site } = state;
   if (me.role === "guest") {
     // The table of a guest was closed: there is nothing left to see.
-    if (!me.guestTableId) return <BadLinkScreen reason="tb_gone" />;
+    if (!me.guestTableId)
+      return <BadLinkScreen kind="guest" reason="tb_gone" />;
     const home = homeOf(me);
     if (location.pathname !== home) return <Navigate to={home} replace />;
   }
