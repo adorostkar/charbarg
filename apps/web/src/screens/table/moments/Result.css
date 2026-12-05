@@ -1,0 +1,104 @@
+/* The result of a hand or of the match: a turquoise layer over the cloth. */
+.result {
+  position: absolute;
+  z-index: 6;
+  inset: 5px;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  overflow-y: auto;
+  background: rgba(10, 85, 87, 0.93);
+  text-align: center;
+}
+.result__box {
+  display: grid;
+  justify-items: center;
+  gap: 7px;
+  width: min(100%, 400px);
+  margin: auto;
+}
+.result__box > .label {
+  color: var(--zaferan);
+}
+.result__box h2 {
+  font: 800 22px/1.3 var(--f-body);
+}
+.result__box p {
+  font-size: 14px;
+  line-height: 1.45;
+}
+/* Two large numbers with the team names above them. */
+.result__numbers {
+  display: flex;
+  align-items: flex-end;
+  gap: 14px;
+  margin: 2px 0 4px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.result__numbers span {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+}
+.result__numbers i {
+  font-style: normal;
+  font-size: 12.5px;
+  opacity: 0.85;
+}
+.result__numbers b {
+  font-size: 44px;
+  font-weight: 800;
+}
+.result__numbers em {
+  padding-bottom: 6px;
+  font-style: normal;
+  font-size: 28px;
+  opacity: 0.7;
+}
+/* Kot and Hakem Koti: a saffron tag. */
+.result__worth {
+  padding: 3px 13px 4px;
+  background: var(--zaferan);
+  color: var(--lajvard-d);
+  clip-path: var(--shape);
+  font-size: 15px;
+  font-weight: 800;
+}
+.result__box .result__small {
+  font-size: 13px;
+  opacity: 0.9;
+}
+.result__match {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 10px;
+}
+.result__match .match-points {
+  font-size: 21px;
+}
+.result .match-points i {
+  color: inherit;
+  opacity: 0.7;
+}
+.result__box .result__next {
+  margin-top: 4px;
+  font-size: 12.5px;
+  opacity: 0.8;
+}
+
+:where(.is-desktop) .result {
+  inset: 7px;
+}
+:where(.is-desktop) .result__box {
+  width: min(100%, 440px);
+  gap: 9px;
+}
+:where(.is-desktop) .result__box h2 {
+  font-size: 26px;
+}
+:where(.is-desktop) .result__numbers b {
+  font-size: 54px;
+}

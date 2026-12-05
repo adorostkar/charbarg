@@ -101,6 +101,7 @@ are for review and for the comparison with the mockup. Their names:
 - `deal`: the first Hakem is found.
 - `trump`: I am the Hakem and choose the trump.
 - `trump-wait`: another player is the Hakem and chooses.
+- `hand-end`, `hand-end-kot`, `hand-end-hakem-koti`: the end of a hand.
 
 In the code, `src/screens/table/` has the table. `TableCloth.tsx` says
 where things lie on the cloth. Each moment has its parts and its look in

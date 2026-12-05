@@ -1,11 +1,29 @@
-import type { HokmDraw, HokmEvent, HokmState } from "@charbarg/engine";
+import {
+  hokm,
+  type Card,
+  type HokmDraw,
+  type HokmEvent,
+  type HokmHandSummary,
+  type HokmState,
+  type HokmView,
+  type Seat,
+} from "@charbarg/engine";
 import type { TableInfo } from "@charbarg/protocol";
 import { Navigate, useParams } from "react-router";
 import { useI18n } from "../i18n/I18n.tsx";
 import type { Lang } from "../i18n/format.ts";
 import { HokmTableView } from "../screens/table/HokmTableScreen.tsx";
-import { framesFor, type TableFrame } from "../screens/table/hokmTable.ts";
-import { sampleFirstHand, sampleMessage } from "./hokm.ts";
+import {
+  framesFor,
+  HAND_RESULT_MS,
+  type TableFrame,
+} from "../screens/table/hokmTable.ts";
+import {
+  sampleFirstHand,
+  sampleHistory,
+  sampleHokmState,
+  sampleMessage,
+} from "./hokm.ts";
 import { sampleMe } from "./people.ts";
 import {
   sampleTableInPlay,
@@ -40,6 +58,45 @@ const FIRST_DRAWS: HokmDraw[] = (
   ["9D", "4C", "KS", "7H", "JC", "TD", "3S", "6H", "QD", "AS"] as const
 ).map((card, index) => ({ seat: index % 4, card }));
 
+/**
+ * The picture of the end of a hand: the layer with the result, over the
+ * table of that hand. `mine` are the cards I still hold.
+ */
+function handEndFrame(
+  mine: Card[],
+  hand: Omit<HokmHandSummary, "points"> & { nextHakem: Seat },
+): TableFrame {
+  const { nextHakem, ...rest } = hand;
+  const summary: HokmHandSummary = {
+    ...rest,
+    points: hand.kot === "hakemKot" ? 3 : hand.kot === "kot" ? 2 : 1,
+  };
+  const view: HokmView = {
+    ...hokm.view(sampleHokmState(), 0),
+    handNumber: hand.handNumber,
+    hakem: hand.hakem,
+    trump: hand.trump,
+    turn: null,
+    hand: mine,
+    cardCounts: [0, 1, 2, 3].map(() => mine.length),
+    trick: [],
+    tricksWon: hand.tricksWon,
+    score: hand.score,
+    history: sampleHistory(hand.handNumber - 1),
+    legalActions: [],
+  };
+  return {
+    view,
+    deal: null,
+    wonBy: null,
+    fresh: false,
+    handEnded: summary,
+    nextHakem,
+    holdMs: HAND_RESULT_MS,
+    live: false,
+  };
+}
+
 /** Every moment by name. The name is the last part of the address. */
 const MOMENTS: Record<string, (lang: Lang) => Moment> = {
   /** Before the game: two seats are empty, the start button is dimmed. */
@@ -66,6 +123,48 @@ const MOMENTS: Record<string, (lang: Lang) => Moment> = {
   "trump-wait": (lang) => ({
     table: sampleTableInPlay(lang),
     frame: framesOf(sampleFirstHand(1, ["KS", "9S", "QH", "5H", "AC"]))[0]!,
+  }),
+  /** The end of a hand: we win 7 to 4, and the Hakem moves on. */
+  "hand-end": (lang) => ({
+    table: sampleTableInPlay(lang),
+    frame: handEndFrame(["JD", "6D"], {
+      handNumber: 10,
+      hakem: 1,
+      trump: "H",
+      tricksWon: [7, 4],
+      winner: 0,
+      kot: "none",
+      score: [5, 5],
+      nextHakem: 2,
+    }),
+  }),
+  /** Kot: I am the Hakem and we take all seven tricks. I stay the Hakem. */
+  "hand-end-kot": (lang) => ({
+    table: sampleTableInPlay(lang),
+    frame: handEndFrame(["QH", "5H", "7C", "JD", "6D", "3D"], {
+      handNumber: 8,
+      hakem: 0,
+      trump: "S",
+      tricksWon: [7, 0],
+      winner: 0,
+      kot: "kot",
+      score: [6, 3],
+      nextHakem: 0,
+    }),
+  }),
+  /** Hakem Koti: I am the Hakem and we take no trick. */
+  "hand-end-hakem-koti": (lang) => ({
+    table: sampleTableInPlay(lang),
+    frame: handEndFrame(["QH", "5H", "7C", "JD", "6D", "3D"], {
+      handNumber: 8,
+      hakem: 0,
+      trump: "S",
+      tricksWon: [0, 7],
+      winner: 1,
+      kot: "hakemKot",
+      score: [4, 6],
+      nextHakem: 1,
+    }),
   }),
 };
 

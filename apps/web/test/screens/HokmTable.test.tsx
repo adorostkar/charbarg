@@ -1,4 +1,4 @@
-import { hokm } from "@charbarg/engine";
+import { hokm, type HokmEvent } from "@charbarg/engine";
 import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
@@ -389,35 +389,104 @@ describe("the cloth", () => {
       screen.getByRole("link", { name: "Lobby" }).getAttribute("href"),
     ).toBe("/");
   });
+});
 
-  test("the end of a hand covers the cloth with the result, with no button", () => {
+describe("the end of a hand", () => {
+  type Ended = Extract<HokmEvent, { type: "handEnded" }>;
+  const plain: Ended = {
+    type: "handEnded",
+    handNumber: 10,
+    hakem: 1,
+    trump: "H",
+    tricksWon: [7, 4],
+    winner: 0,
+    kot: "none",
+    points: 1,
+    score: [5, 5],
+  };
+  /** The table after a hand ended. `nextHakem` is the Hakem that follows. */
+  function ended(event: Ended, nextHakem: number) {
     const game: HokmGameMessage = {
       ...startMessage(),
       seq: 1,
-      events: [
-        {
-          type: "handEnded",
-          handNumber: 10,
-          hakem: 1,
-          trump: "H",
-          tricksWon: [7, 4],
-          winner: 0,
-          kot: "none",
-          points: 1,
-          score: [5, 5],
-        },
-      ],
+      view: { ...startMessage().view, hakem: nextHakem },
+      events: [event],
     };
     const { rerender } = render(table());
     rerender(table({ game }));
-    const layer = within(document.querySelector<HTMLElement>(".hand-result")!);
+    return within(document.querySelector<HTMLElement>(".result")!);
+  }
+
+  test("says who won, the tricks, the points, where the Hakem goes, and counts down", () => {
+    vi.useFakeTimers();
+    const layer = ended(plain, 2);
+    expect(layer.getByText("Hand 10")).toBeTruthy();
     expect(
       layer.getByRole("heading", { name: "Your team wins the hand" }),
     ).toBeTruthy();
-    expect(layer.getByText("7 tricks to 4")).toBeTruthy();
+    expect(layer.getByRole("img", { name: "We 7, They 4" })).toBeTruthy();
+    expect(layer.getByText("1 point for your team")).toBeTruthy();
+    expect(
+      layer.getByRole("img", { name: "Points: We 5, They 5" }),
+    ).toBeTruthy();
+    expect(layer.getByText("The Hakem moves on to Shirin.")).toBeTruthy();
+    expect(layer.queryByText("Kot")).toBeNull();
     expect(layer.queryByRole("button")).toBeNull();
     // While the result shows, no card can be played.
     expect(document.querySelector(".hand .is-ok")).toBeNull();
+
+    expect(layer.getByText("Next hand in 4 seconds")).toBeTruthy();
+    for (let second = 0; second < 3; second++) {
+      act(() => vi.advanceTimersByTime(1000));
+    }
+    expect(layer.getByText("Next hand in 1 second")).toBeTruthy();
+    act(() => vi.advanceTimersByTime(1000));
+    expect(document.querySelector(".result")).toBeNull();
+  });
+
+  test("Kot: the team of the Hakem took all tricks, and the Hakem stays", () => {
+    const layer = ended(
+      {
+        ...plain,
+        hakem: 0,
+        tricksWon: [7, 0],
+        kot: "kot",
+        points: 2,
+        score: [6, 5],
+      },
+      0,
+    );
+    expect(layer.getByText("Kot")).toBeTruthy();
+    expect(layer.getByText("Kot: the other team took no trick.")).toBeTruthy();
+    expect(layer.getByText("2 points for your team")).toBeTruthy();
+    expect(layer.getByText("You stay the Hakem.")).toBeTruthy();
+  });
+
+  test("Hakem Koti: the team of the Hakem took no trick, and the Hakem moves on", () => {
+    const layer = ended(
+      {
+        ...plain,
+        hakem: 0,
+        tricksWon: [0, 7],
+        winner: 1,
+        kot: "hakemKot",
+        points: 3,
+        score: [4, 8],
+      },
+      1,
+    );
+    expect(
+      layer.getByRole("heading", { name: "They win the hand" }),
+    ).toBeTruthy();
+    expect(layer.getByText("Hakem Koti")).toBeTruthy();
+    expect(layer.getByText("3 points for them")).toBeTruthy();
+    expect(layer.getByText("The Hakem moves on to Babak.")).toBeTruthy();
+  });
+
+  test("another player who stays the Hakem is named", () => {
+    const layer = ended({ ...plain, winner: 1, tricksWon: [4, 7] }, 1);
+    expect(layer.getByText("Babak stays the Hakem.")).toBeTruthy();
+    expect(layer.getByText("1 point for them")).toBeTruthy();
   });
 });
 

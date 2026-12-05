@@ -1,9 +1,4 @@
-import {
-  otherTeam,
-  type Card,
-  type Seat as GameSeat,
-  type Suit,
-} from "@charbarg/engine";
+import { type Card, type Seat as GameSeat, type Suit } from "@charbarg/engine";
 import type { ReactNode } from "react";
 import { useI18n } from "../../i18n/I18n.tsx";
 import { cx } from "../../ui/cx.ts";
@@ -18,9 +13,11 @@ import {
   trumpChoices,
   turnLine,
   viewerSeat,
+  weFirst,
   type TableFrame,
 } from "./hokmTable.ts";
 import { FirstHakemBrief, FirstHakemCards } from "./moments/FirstHakem.tsx";
+import { HandEnd } from "./moments/HandEnd.tsx";
 import { TrumpPicker, TrumpWait } from "./moments/TrumpChoice.tsx";
 import { MySeat, Seat } from "./Seat.tsx";
 import type { SeatFace } from "./seats.ts";
@@ -44,7 +41,7 @@ export function HokmCloth(props: {
   onPlay: (card: Card) => void;
   onChooseTrump: (suit: Suit) => void;
 }) {
-  const { t, dir } = useI18n();
+  const { t } = useI18n();
   const { frame, faceOf } = props;
   const { view } = frame;
   const me = viewerSeat(view);
@@ -77,7 +74,7 @@ export function HokmCloth(props: {
   };
 
   const ended = frame.handEnded;
-  const weWon = ended ? ended.winner === ourTeam(view) : false;
+  const we = ourTeam(view);
 
   return (
     <TableCloth
@@ -150,19 +147,19 @@ export function HokmCloth(props: {
         )
       }
       layer={
-        ended && (
-          <div className="hand-result" dir={dir} role="status">
-            <div>
-              <h2>{t(weWon ? "weWin" : "theyWin")}</h2>
-              <p>
-                {t(
-                  "handScore",
-                  ended.tricksWon[ended.winner],
-                  ended.tricksWon[otherTeam(ended.winner)],
-                )}
-              </p>
-            </div>
-          </div>
+        ended &&
+        frame.nextHakem !== null && (
+          <HandEnd
+            hand={ended}
+            we={we}
+            tricks={weFirst(ended.tricksWon, we)}
+            points={weFirst(ended.score, we)}
+            nextHakem={{
+              name: faceOf(frame.nextHakem).name,
+              mine: !watching && frame.nextHakem === me,
+            }}
+            seconds={Math.ceil(frame.holdMs / 1000)}
+          />
         )
       }
     />

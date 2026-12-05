@@ -251,7 +251,11 @@ export function HokmTableView(
   const tricks = weFirst(view?.tricksWon ?? [0, 0], we);
   const points = weFirst(view?.score ?? [0, 0], we);
   const hands = view
-    ? sheetHands(view, (seat) => faceAt(tableSeatOf(seat)).name)
+    ? sheetHands(
+        view,
+        (seat) => faceAt(tableSeatOf(seat)).name,
+        frame?.handEnded,
+      )
     : [];
   const info = [
     t("g_hokm"),

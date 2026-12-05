@@ -140,6 +140,7 @@ describe("the pictures for a new message", () => {
         wonBy: null,
         fresh: false,
         handEnded: null,
+        nextHakem: null,
         holdMs: 0,
         live: true,
       },
@@ -197,12 +198,62 @@ describe("the pictures for a new message", () => {
     expect(trick!.holdMs).toBe(TRICK_HOLD_MS);
     expect(result).toMatchObject({ holdMs: HAND_RESULT_MS, live: false });
     expect(result!.handEnded).toMatchObject({ handNumber: 10, winner: 0 });
+    // The Hakem of the next hand is the Hakem of the view that follows.
+    expect(result!.nextHakem).toBe(ended.view.hakem);
     // Under the result: the table of that hand, cleared, with its numbers.
     expect(result!.view.trick).toEqual([]);
     expect(result!.view.tricksWon).toEqual([7, 2]);
     expect(result!.view.score).toEqual([5, 5]);
     expect(result!.view.legalActions).toEqual([]);
     expect(next).toMatchObject({ live: true, handEnded: null, holdMs: 0 });
+  });
+});
+
+describe("the end of a hand, from the real rules", () => {
+  /** Play a match with bots until `stop` says so. Gives every message. */
+  function playUntil(stop: (state: HokmState) => boolean): HokmGameMessage[] {
+    let step = hokm.create({ seatCount: 4, options: {}, seed: "ends" });
+    const messages: HokmGameMessage[] = [];
+    for (let seq = 0; ; seq++) {
+      messages.push(sampleMessage({ id: "g", ...step, seq, now: 0 }, null));
+      if (stop(step.state)) return messages;
+      const [seat] = hokm.seatsToAct(step.state);
+      step = hokm.apply(
+        step.state,
+        seat!,
+        hokm.defaultAction(step.state, seat!),
+      );
+    }
+  }
+
+  test("a person who connects between two hands sees the result of the last hand", () => {
+    const messages = playUntil((state) => state.history.length === 1);
+    const between = { ...messages.at(-1)!, events: [] };
+    const [result, live] = framesFor(null, between);
+    expect(result!.handEnded).toEqual(between.view.history[0]);
+    expect(result).toMatchObject({ holdMs: HAND_RESULT_MS, live: false });
+    expect(result!.nextHakem).toBe(between.view.hakem);
+    expect(live).toMatchObject({ live: true, handEnded: null });
+  });
+
+  test("the last hand of the match has no layer of its own", () => {
+    const messages = playUntil((state) => state.phase === "finished");
+    const last = messages.at(-1)!;
+    expect(last.events.some((event) => event.type === "handEnded")).toBe(true);
+    const frames = framesFor(messages.at(-2)!.view, last);
+    expect(frames.map((frame) => frame.handEnded)).toEqual([null, null]);
+    expect(frames[0]!.holdMs).toBe(TRICK_HOLD_MS);
+    expect(frames[1]!.view.result).not.toBeNull();
+  });
+
+  test("the score sheet shows the hand that ended as a finished row", () => {
+    const messages = playUntil((state) => state.history.length === 1);
+    const before = messages.at(-2)!.view;
+    const ended = messages.at(-1)!.view.history[0]!;
+    const rows = sheetHands(before, nameOf, ended);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ number: 1 });
+    expect(rows[0]!.current).toBeUndefined();
   });
 });
 

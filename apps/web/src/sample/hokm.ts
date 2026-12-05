@@ -49,9 +49,10 @@ const PAST: [hakem: Seat, trump: Suit, tricks: [number, number]][] = [
   [1, "S", [5, 7]],
 ];
 
-function sampleHistory(): HokmHandSummary[] {
+/** The lines of the first `count` hands of the sample match. */
+export function sampleHistory(count = PAST.length): HokmHandSummary[] {
   const score: [number, number] = [0, 0];
-  return PAST.map(([hakem, trump, tricksWon], index) => {
+  return PAST.slice(0, count).map(([hakem, trump, tricksWon], index) => {
     const winner = tricksWon[0] > tricksWon[1] ? 0 : 1;
     score[winner] += 1;
     return {

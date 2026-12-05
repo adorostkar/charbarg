@@ -15,6 +15,12 @@ const PAGES = [
   { name: "table-first-hakem", path: "/sample/moments/deal" },
   { name: "table-trump-i-choose", path: "/sample/moments/trump" },
   { name: "table-trump-i-wait", path: "/sample/moments/trump-wait" },
+  { name: "table-hand-end", path: "/sample/moments/hand-end" },
+  { name: "table-hand-end-kot", path: "/sample/moments/hand-end-kot" },
+  {
+    name: "table-hand-end-hakem-koti",
+    path: "/sample/moments/hand-end-hakem-koti",
+  },
   { name: "sign-in", path: "/sample/signin" },
   { name: "forgot-password", path: "/sample/forgot-password" },
   { name: "link-sent", path: "/sample/link-sent" },

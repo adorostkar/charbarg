@@ -119,6 +119,8 @@ export interface TableFrame {
   fresh: boolean;
   /** The hand that just ended. The result layer shows it. */
   handEnded: HokmHandSummary | null;
+  /** With `handEnded`: the Hakem of the hand that comes next. */
+  nextHakem: Seat | null;
   /**
    * How long this picture stays before the next one may show, in
    * milliseconds. 0 for the picture of the game as it is now.
@@ -131,9 +133,9 @@ export interface TableFrame {
 /** How long a finished trick stays on the table, in milliseconds. */
 export const TRICK_HOLD_MS = 1600;
 /**
- * How long the result of a hand stays, in milliseconds.
- * What comes after a hand is not designed yet. This keeps the result in
- * view long enough to read it.
+ * How long the result of a hand stays, in milliseconds. The server waits
+ * this long after a hand before the next turn counts, and the layer
+ * counts these seconds down. The design shows 5 seconds.
  */
 export const HAND_RESULT_MS = 4000;
 
@@ -223,6 +225,7 @@ export function framesFor(
         wonBy: null,
         fresh: shown > 0,
         handEnded: null,
+        nextHakem: null,
         holdMs:
           shown === 0 ? DEAL_START_MS : done ? DEAL_DONE_MS : dealCardMs(count),
         live: false,
@@ -237,13 +240,26 @@ export function framesFor(
       wonBy: won.seat,
       fresh: true,
       handEnded: null,
+      nextHakem: null,
       holdMs: TRICK_HOLD_MS,
       live: false,
     });
   }
-  if (handEnded) {
+  // A person who connects between two hands sees the result of the last
+  // hand first: it is the last line of the history.
+  const { view } = message;
+  if (
+    before === null &&
+    message.events.length === 0 &&
+    view.phase === "chooseTrump"
+  ) {
+    handEnded = view.history.at(-1) ?? null;
+  }
+  // The last hand of a match has no layer of its own: the end of the
+  // match shows at once.
+  if (handEnded && view.phase !== "finished") {
     // The table of the hand that ended, cleared, with its final numbers.
-    const table = still(held ?? message.view);
+    const table = still(held ?? view);
     frames.push({
       view: {
         ...table,
@@ -255,16 +271,18 @@ export function framesFor(
       wonBy: null,
       fresh: false,
       handEnded,
+      nextHakem: view.hakem,
       holdMs: HAND_RESULT_MS,
       live: false,
     });
   }
   frames.push({
-    view: message.view,
+    view,
     deal: null,
     wonBy: null,
     fresh: played.length > 0 && !won,
     handEnded: null,
+    nextHakem: null,
     holdMs: 0,
     live: true,
   });
@@ -324,21 +342,28 @@ export function turnLine(
 /**
  * The rows of the score sheet, newest first: the hand in play, then every
  * finished hand. Tricks are turned so that "we" comes first.
- * A hand gets its row when its trump is chosen.
+ * A hand gets its row when its trump is chosen. While the result of a
+ * hand shows (`ended`), that hand is the first of the finished rows.
  */
 export function sheetHands(
   view: HokmView,
   nameOf: (seat: Seat) => string,
+  ended: HokmHandSummary | null = null,
 ): SheetHand[] {
   const we = ourTeam(view);
-  const past: SheetHand[] = view.history.map((hand) => ({
-    number: hand.handNumber,
-    hakem: nameOf(hand.hakem),
-    trump: hand.trump,
-    tricks: weFirst(hand.tricksWon, we),
-  }));
-  const rows = past.reverse();
-  if (view.phase === "play") {
+  const known = view.history.some(
+    (hand) => hand.handNumber === ended?.handNumber,
+  );
+  const finished = ended && !known ? [...view.history, ended] : view.history;
+  const rows: SheetHand[] = finished
+    .map((hand) => ({
+      number: hand.handNumber,
+      hakem: nameOf(hand.hakem),
+      trump: hand.trump,
+      tricks: weFirst(hand.tricksWon, we),
+    }))
+    .reverse();
+  if (!ended && view.phase === "play") {
     rows.unshift({
       number: view.handNumber,
       hakem: nameOf(view.hakem),

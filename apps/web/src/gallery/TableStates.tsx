@@ -65,6 +65,8 @@ function useFrames(): Record<string, TableFrame> {
         points: 1,
         score: [5, 5],
       },
+      nextHakem: 2,
+      holdMs: 4000,
     };
     // The first hand: I choose the trump, or I wait for the Hakem.
     const five = ["AS", "KS", "9S", "QH", "7D"] as const;
