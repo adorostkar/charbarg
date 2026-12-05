@@ -356,6 +356,15 @@ const migrations: Record<string, Migration> = {
       await db.schema.alterTable("tables").addColumn("sheet", "text").execute();
     },
   },
+
+  "009_chip_value": {
+    async up(db: Kysely<unknown>) {
+      await db.schema
+        .alterTable("tables")
+        .addColumn("chip_value", "bigint")
+        .execute();
+    },
+  },
 };
 
 /**

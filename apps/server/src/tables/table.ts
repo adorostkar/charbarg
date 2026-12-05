@@ -404,6 +404,7 @@ export class Table {
       variant: this.row.variant,
       options: JSON.parse(this.row.options) as GameOptions,
       stake: this.row.stake,
+      chipValue: this.row.chip_value,
     };
   }
 
@@ -1003,8 +1004,8 @@ export class Table {
    * money. Empty at a table where chips are not money.
    */
   #visits(stays: StayOver[], now: number): PokerVisitRow[] {
-    const value = this.entry.chips?.moneyPerChip?.(this.#settings());
-    if (value === undefined) return [];
+    const value = this.row.chip_value;
+    if (value === null) return [];
     return stays.map((stay) => ({
       id: newId(),
       table_id: this.id,

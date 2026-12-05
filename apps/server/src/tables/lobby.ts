@@ -1,5 +1,6 @@
 import type { CreateTableRequest, TableInfo } from "@charbarg/protocol";
 import type { LobbyConnection } from "./connection.ts";
+import { currencyDecimals, getSettings } from "../accounts/settings.ts";
 import type { Context } from "../context.ts";
 import type { TableRow, UserRow } from "../db/schema.ts";
 import { ApiFailure } from "../errors.ts";
@@ -165,10 +166,18 @@ export class Lobby implements TableListener {
           : `A table of this game has ${range.min} to ${range.max} seats`,
       );
     }
+    // What a chip is worth is fixed now, with the currency of this
+    // moment. The table keeps it.
+    const { currency } = await getSettings(this.#ctx.db);
     const settings = {
       variant: request.variant,
       options: request.options,
       stake: request.stake,
+      chipValue:
+        entry.chips?.moneyPerChip?.(
+          { decimals: currencyDecimals(currency) },
+          request.stake,
+        ) ?? null,
     };
     // At a table with chips, sitting down is the first buy-in.
     let chips: number | null;
@@ -210,6 +219,7 @@ export class Lobby implements TableListener {
       options: JSON.stringify(request.options),
       carry: null,
       sheet: null,
+      chip_value: settings.chipValue,
       seat_count: seatCount,
       status: "waiting",
       created_at: now,

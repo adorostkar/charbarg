@@ -32,6 +32,12 @@ export interface TableSettings {
   options: GameOptions;
   /** The stake or the buy-in, in the smallest unit of the currency. */
   stake: number;
+  /**
+   * What one chip is worth at this table, in the smallest unit of the
+   * currency. 0 for play chips. `null` at a table where chips are not
+   * money. It is set once, when the table is opened.
+   */
+  chipValue: number | null;
 }
 
 /** What the end of a game leaves at its table. */
@@ -137,10 +143,12 @@ export interface HostedGame<T extends GameTypes = GameTypes, Carry = unknown> {
     /**
      * For a game where chips are money: what one chip is worth, in the
      * smallest unit of the site currency. It may be 0 for play chips.
-     * With it, every stay of a person at the table is written to
+     * The table asks once, when it is opened, and keeps the answer: a
+     * later change of the site currency does not change a table. With
+     * it, every stay of a person at the table is written to
      * `poker_visits` when it ends. Without it, the chips are only chips.
      */
-    moneyPerChip?(table: TableSettings): number;
+    moneyPerChip?(currency: { decimals: number }, stake: number): number;
   };
   /**
    * How long to wait after these events before the next turn starts, in

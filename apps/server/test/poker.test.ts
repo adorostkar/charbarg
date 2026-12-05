@@ -20,7 +20,10 @@ import { watched } from "./helpers/watched.ts";
 type TestServer = Awaited<ReturnType<typeof startTestServer>>;
 type Viewer = number | "spectator";
 
+/** The buy-in in chips. One chip is one euro: 100 cents. */
 const BUY_IN = 2000;
+const CHIP = 100;
+const STAKE = BUY_IN * CHIP;
 const env = {
   BOT_DELAY_MS: "0",
   SEAT_GRACE_SECONDS: "600",
@@ -37,7 +40,7 @@ const pokerTable = (
   botsAllowed: true,
   voice: false,
   turnSeconds: null,
-  stake: BUY_IN,
+  stake: STAKE,
   options: { smallBlind: 10, bigBlind: 20 },
   seats: 6,
   ...changes,
@@ -229,7 +232,7 @@ describe("poker at a table", () => {
           game: "poker",
           variant,
           end_reason: "finished",
-          stake: BUY_IN,
+          stake: STAKE,
           state: null,
         });
         const result = JSON.parse(row.result!) as PokerResult;
@@ -259,17 +262,18 @@ describe("poker at a table", () => {
         "Omid",
         "Sara",
       ]);
-      let total = sheet.bots.leftWith - sheet.bots.boughtIn;
+      let total = (sheet.bots.leftWith - sheet.bots.boughtIn) * CHIP;
       let allBuyIns = 0;
       for (const stay of stays) {
         const line = sheet.gone.find((one) => one.user.name === stay.name)!;
+        // The sheet counts chips. The row holds money.
         expect(stay).toMatchObject({
           table_id: tableId,
           buy_ins: line.buyIns,
-          bought_in: line.boughtIn,
-          left_with: line.leftWith,
+          bought_in: line.boughtIn * CHIP,
+          left_with: line.leftWith * CHIP,
         });
-        expect(stay.bought_in).toBe(BUY_IN * stay.buy_ins);
+        expect(stay.bought_in).toBe(STAKE * stay.buy_ins);
         total += stay.left_with - stay.bought_in;
         allBuyIns += stay.buy_ins;
       }
@@ -503,8 +507,12 @@ describe("poker at a table", () => {
       expect(
         await refused({ options: { smallBlind: 10, bigBlind: 20, ante: 5 } }),
       ).toContain("unknown poker option: ante");
-      expect(await refused({ stake: 19 })).toContain(
+      expect(await refused({ stake: 19 * CHIP })).toContain(
         "the buy-in must be at least the big blind",
+      );
+      // 20 euros and 50 cents is not a whole number of chips.
+      expect(await refused({ stake: 20 * CHIP + 50 })).toContain(
+        "the buy-in must be a whole number of chips",
       );
       await refused({ variant: "five-card-draw", seats: 7 });
       await refused({ seats: 10 });
@@ -513,7 +521,7 @@ describe("poker at a table", () => {
       ).toEqual([]);
 
       // The host buys in on opening the table. Nine seats at the most.
-      const table = await open({ seats: 9, stake: 20 });
+      const table = await open({ seats: 9, stake: 20 * CHIP });
       expect(await chipsOf(table)).toEqual([20, ...Array(8).fill(null)]);
       await ali.ok(API.leaveTable, undefined, at(table));
       const draw = await open({ variant: "five-card-draw" });
@@ -533,8 +541,8 @@ describe("poker at a table", () => {
         name: "Sara",
         table_id: table.id,
         buy_ins: 1,
-        bought_in: BUY_IN,
-        left_with: BUY_IN,
+        bought_in: STAKE,
+        left_with: STAKE,
       };
       expect(await visits()).toMatchObject([row]);
       // Leaving twice writes nothing new. A second stay is a second row.
@@ -577,7 +585,12 @@ describe("poker at a table", () => {
       const hers = result.seats[1]!;
       expect(hers.stack).toBe(BUY_IN + hers.net);
       expect(await visits()).toMatchObject([
-        { name: "Sara", buy_ins: 1, bought_in: BUY_IN, left_with: hers.stack },
+        {
+          name: "Sara",
+          buy_ins: 1,
+          bought_in: STAKE,
+          left_with: hers.stack * CHIP,
+        },
       ]);
       expect(await chipsOf(table)).toEqual([
         result.seats[0]!.stack,
@@ -613,11 +626,11 @@ describe("poker at a table", () => {
         expect.arrayContaining([
           expect.objectContaining({
             name: "Ali",
-            left_with: result.seats[0]!.stack,
+            left_with: result.seats[0]!.stack * CHIP,
           }),
           expect.objectContaining({
             name: "Omid",
-            left_with: result.seats[2]!.stack,
+            left_with: result.seats[2]!.stack * CHIP,
           }),
         ]),
       );
@@ -645,7 +658,7 @@ describe("poker at a table", () => {
       await sara.ok(API.sitDown, {}, at(table));
       await vi.waitFor(async () =>
         expect(await visits()).toMatchObject([
-          { name: "Sara", buy_ins: 1, bought_in: BUY_IN, left_with: BUY_IN },
+          { name: "Sara", buy_ins: 1, bought_in: STAKE, left_with: STAKE },
         ]),
       );
       expect(await chipsOf(table)).toEqual([BUY_IN, ...Array(5).fill(null)]);
@@ -655,8 +668,8 @@ describe("poker at a table", () => {
       expect((await visits())[1]).toMatchObject({
         name: "Ali",
         buy_ins: 1,
-        bought_in: BUY_IN,
-        left_with: BUY_IN,
+        bought_in: STAKE,
+        left_with: STAKE,
       });
       await new Promise((resolve) => setTimeout(resolve, 400));
       expect(await visits()).toHaveLength(2);
@@ -700,8 +713,66 @@ describe("poker at a table", () => {
       const stays = await visits();
       expect(stays.map((stay) => stay.name).sort()).toEqual(["Ali", "Sara"]);
       expect(stays.map((stay) => stay.left_with).sort()).toEqual(
-        [result.seats[0]!.stack, result.seats[1]!.stack].sort(),
+        [result.seats[0]!.stack * CHIP, result.seats[1]!.stack * CHIP].sort(),
       );
+    });
+
+    it("makes one chip one whole unit of the currency, and keeps that with the table", async () => {
+      await start();
+      // Euros: a buy-in of 50.00 is 50 chips, each worth 100 cents.
+      const euros = await open({
+        stake: 5000,
+        options: { smallBlind: 1, bigBlind: 2 },
+      });
+      expect(await chipsOf(euros)).toEqual([50, ...Array(5).fill(null)]);
+      const rowOf = (table: Table) =>
+        server.db
+          .selectFrom("tables")
+          .select(["stake", "chip_value"])
+          .where("id", "=", table.id)
+          .executeTakeFirstOrThrow();
+      expect(await rowOf(euros)).toEqual({ stake: 5000, chip_value: 100 });
+
+      // The admin changes the currency to one with no decimals. The open
+      // table goes on as it was: Sara gets 50 chips for the same money.
+      await ali.ok(API.updateAdminSettings, { currency: "JPY" });
+      await sara.ok(API.sitDown, {}, at(euros));
+      expect(await chipsOf(euros)).toEqual([50, 50, null, null, null, null]);
+      await sara.ok(API.leaveTable, undefined, at(euros));
+      expect(await visits()).toMatchObject([
+        { name: "Sara", buy_ins: 1, bought_in: 5000, left_with: 5000 },
+      ]);
+      await ali.ok(API.leaveTable, undefined, at(euros));
+
+      // A new table counts in yen: one chip is one yen.
+      const yen = await open({
+        stake: 5000,
+        options: { smallBlind: 25, bigBlind: 50 },
+      });
+      expect(await chipsOf(yen)).toEqual([5000, ...Array(5).fill(null)]);
+      expect(await rowOf(yen)).toEqual({ stake: 5000, chip_value: 1 });
+      await omid.ok(API.sitDown, {}, at(yen));
+      await omid.ok(API.leaveTable, undefined, at(yen));
+      expect((await visits()).at(-1)).toMatchObject({
+        name: "Omid",
+        bought_in: 5000,
+        left_with: 5000,
+      });
+      // A table of a game with no money has no chip value.
+      await ali.ok(API.leaveTable, undefined, at(yen));
+      const { table } = await ali.ok(API.createTable, {
+        ...pokerTable("holdem"),
+        game: "twenty-one",
+        variant: null,
+        botsAllowed: false,
+        stake: 0,
+        options: {},
+        seats: 5,
+      });
+      expect(await rowOf(server.lobby.get(table.id)!)).toEqual({
+        stake: 0,
+        chip_value: null,
+      });
     });
 
     it("plays for nothing at a table with no buy-in", async () => {
@@ -740,7 +811,8 @@ describe("poker at a table", () => {
     const table = {
       variant: "holdem",
       options: { smallBlind: 10, bigBlind: 20 },
-      stake: BUY_IN,
+      stake: STAKE,
+      chipValue: CHIP,
     };
     const seat = (userId: string, chips = BUY_IN) => ({ userId, chips });
     const posts = (events: PokerEvent[]) =>

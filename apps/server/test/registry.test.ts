@@ -23,6 +23,7 @@ function playWithBots(id: "hokm" | "shelem" | "spades" | "charbarg") {
     variant: null,
     options: {},
     stake: 0,
+    chipValue: null,
     carry: null,
     seed: "a match of a test",
   }).step;

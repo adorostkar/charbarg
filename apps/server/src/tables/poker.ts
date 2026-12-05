@@ -12,10 +12,20 @@ import {
 import type { HostedGame, SeatedPlayer, TableSettings } from "./registry.ts";
 
 /**
- * What one chip is worth, in the smallest unit of the site currency, at
- * a table with a buy-in. This is the one place that says so.
+ * What one chip is worth, in the smallest unit of the site currency.
+ * This is the one place that says so.
+ *
+ * One chip is one whole unit of the currency: one euro, one yen. With
+ * euros that is 100 of the smallest unit. So a table with a buy-in of
+ * 100 euros gives 100 chips, and blinds of 1 and 2 are one and two
+ * euros. At a table with no buy-in the chips are play chips, worth 0.
  */
-export const POKER_CHIP_VALUE = 1;
+export function pokerChipValue(
+  currency: { decimals: number },
+  stake: number,
+): number {
+  return stake === 0 ? 0 : 10 ** currency.decimals;
+}
 
 /**
  * At a table with no buy-in the chips are play chips, worth nothing.
@@ -66,15 +76,21 @@ export const hostedPoker: HostedGame<PokerTypes, PokerCarry> = {
   chips: {
     buyIn(table) {
       const { bigBlind } = tableOptions(table);
-      if (table.stake === 0) return POKER_PLAY_CHIPS_BIG_BLINDS * bigBlind;
-      const chips = table.stake / POKER_CHIP_VALUE;
-      if (!Number.isInteger(chips) || chips < bigBlind) {
+      // Play chips: no money moves.
+      if (!table.chipValue) return POKER_PLAY_CHIPS_BIG_BLINDS * bigBlind;
+      const chips = table.stake / table.chipValue;
+      if (!Number.isInteger(chips)) {
+        throw new Error(
+          "the buy-in must be a whole number of chips: " +
+            "one chip is one whole unit of the currency",
+        );
+      }
+      if (chips < bigBlind) {
         throw new Error("the buy-in must be at least the big blind");
       }
       return chips;
     },
-    // With no buy-in the chips are play chips: no money moves.
-    moneyPerChip: (table) => (table.stake === 0 ? 0 : POKER_CHIP_VALUE),
+    moneyPerChip: pokerChipValue,
   },
 
   start({ seats, carry, seed, ...table }) {

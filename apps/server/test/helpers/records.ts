@@ -60,6 +60,7 @@ export async function addTable(
     options: "{}",
     carry: null,
     sheet: null,
+    chip_value: null,
     seat_count: 4,
     status: "closed",
     created_at: 1,

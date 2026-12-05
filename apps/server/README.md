@@ -238,11 +238,20 @@ Five-Card Draw with 2 to 6. The host sets the blinds (`smallBlind` and
 `bigBlind` in the settings of the table) and the buy-in (the stake of
 the table).
 
+- One chip is one whole unit of the site currency: one euro, one yen.
+  `pokerChipValue` is the one place that says so. So a buy-in of 100
+  euros (a stake of 10000, in cents) gives 100 chips, and blinds of 1
+  and 2 are one and two euros. The worth of a chip is fixed when the
+  table is opened and kept with the table (`tables.chip_value`, in the
+  smallest unit): if the admin changes the currency later, an open
+  table goes on as it was.
 - A person buys in on sitting down, and again when they have no chips
-  left. The buy-in must be at least the big blind. One chip is one
-  smallest unit of the site currency: `POKER_CHIP_VALUE` is the one
-  place that says so. With a buy-in of 0 the table plays for nothing:
-  everyone gets 100 big blinds of play chips.
+  left. The buy-in must be a whole number of chips and at least the big
+  blind. With a buy-in of 0 the table plays for nothing: everyone gets
+  100 big blinds of play chips, worth 0.
+- Money stays in the smallest unit everywhere: the stake of the table,
+  and `bought_in` and `left_with` in `poker_visits`. The chips of the
+  seats and of the sheet are chips.
 - The server gives each hand its setup: the seats with chips get cards,
   the button moves to the next of them, and a player who was not in the
   hand before posts a big blind.

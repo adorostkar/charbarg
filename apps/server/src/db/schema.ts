@@ -104,6 +104,12 @@ export interface TableRow {
    * `null`. It holds no hidden cards.
    */
   sheet: string | null;
+  /**
+   * What one chip is worth at this table, in the smallest unit of the
+   * currency, as it was when the table was opened. 0 for play chips.
+   * `null` at a table where chips are not money.
+   */
+  chip_value: number | null;
   seat_count: number;
   status: TableStatus;
   created_at: number;
