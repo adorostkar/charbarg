@@ -30,14 +30,14 @@ import { InviteForm, type InviteDraft } from "../lobby/InviteForm.tsx";
 import { Chat, type ChatLine } from "./Chat.tsx";
 import { useSecondsLeft, useTableFrame } from "./FramePlayer.ts";
 import { HokmCloth } from "./HokmCloth.tsx";
+import { weFirst, type Side } from "./common.ts";
 import {
+  framesFor,
+  hokmSeat,
   ourTeam,
-  seatAt,
   sheetHands,
   viewerSeat,
-  weFirst,
   type HokmGameMessage,
-  type Side,
   type TableFrame,
 } from "./hokmTable.ts";
 import { BeforeGameCloth, viewerTableSeat } from "./moments/BeforeGame.tsx";
@@ -100,6 +100,10 @@ const HANDLE_UP = (
   </svg>
 );
 
+/** The pictures of a step of a Hokm game, from the step before it. */
+const hokmFrames = (before: HokmGameMessage | null, message: HokmGameMessage) =>
+  framesFor(before?.view ?? null, message);
+
 /** What the table screen shows and what it sends out. */
 export interface HokmTableProps {
   me: Me;
@@ -152,7 +156,7 @@ export function HokmTableScreen(
   },
 ) {
   const { game, connected, ...rest } = props;
-  const { frame, clockOffset } = useTableFrame(game);
+  const { frame, clockOffset } = useTableFrame(game, hokmFrames);
   // News about another player shows for a while. That my own connection
   // is lost shows as long as it is lost.
   const news = tableNews(
@@ -267,7 +271,7 @@ export function HokmTableView(
   const tableSeatOf = (seat: GameSeat) => props.seatMap?.[seat] ?? seat;
   const tableSeatAt = (side: Side) =>
     view
-      ? tableSeatOf(seatAt(side, viewerSeat(view)))
+      ? tableSeatOf(hokmSeat(side, viewerSeat(view)))
       : (viewerTableSeat(table) + ["s", "e", "n", "w"].indexOf(side)) %
         table.seats.length;
   const words = { bot: t("bot"), empty: t("emptySeat") };

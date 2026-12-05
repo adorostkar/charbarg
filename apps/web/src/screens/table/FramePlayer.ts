@@ -1,10 +1,30 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
-import {
-  framesFor,
-  secondsLeft,
-  type HokmGameMessage,
-  type TableFrame,
-} from "./hokmTable.ts";
+import { secondsLeft } from "./common.ts";
+
+/** What the player needs to know of a message of a game. */
+export interface GameStep {
+  gameId: string;
+  /** Counts the steps of the game. */
+  seq: number;
+  /** The clock of the server when the message was sent. */
+  now: number;
+}
+
+/** What the player needs to know of a picture of the table. */
+export interface HeldFrame {
+  /**
+   * How long this picture stays before the next one may show, in
+   * milliseconds. 0 for the picture of the game as it is now.
+   */
+  holdMs: number;
+}
+
+/**
+ * The pictures to show for a new message, in order. `before` is the
+ * message before it in the same game, or `null` for the first one.
+ * Each game has its own.
+ */
+export type FramesFor<M, F> = (before: M | null, message: M) => F[];
 
 /**
  * Turns the messages of a game into the pictures the table shows, one
@@ -12,26 +32,29 @@ import {
  * finished trick, the result of a hand. Messages that come in during
  * that moment wait for their turn, so nothing is skipped.
  *
+ * It works for every game: `framesFor` makes the pictures of that game.
  * With no game there is no picture.
  */
-export class FramePlayer {
-  private frame: TableFrame | null = null;
-  private waiting: TableFrame[] = [];
-  private lastMessage: HokmGameMessage | null = null;
+export class FramePlayer<M extends GameStep, F extends HeldFrame> {
+  private frame: F | null = null;
+  private waiting: F[] = [];
+  private lastMessage: M | null = null;
   private timer: ReturnType<typeof setTimeout> | undefined;
   private listeners = new Set<() => void>();
+  private readonly framesFor: FramesFor<M, F>;
   /** Add this to the local clock to get the clock of the server. */
   clockOffset = 0;
 
-  constructor(first: HokmGameMessage | null = null) {
+  constructor(framesFor: FramesFor<M, F>, first: M | null = null) {
+    this.framesFor = framesFor;
     if (first) this.take(null, first);
   }
 
   /** Queue the pictures of a message. The first message shows at once. */
-  private take(before: HokmGameMessage | null, message: HokmGameMessage): void {
+  private take(before: M | null, message: M): void {
     this.lastMessage = message;
     this.clockOffset = message.now - Date.now();
-    const frames = framesFor(before?.view ?? null, message);
+    const frames = this.framesFor(before, message);
     if (this.frame === null) this.frame = frames.shift() ?? null;
     this.waiting.push(...frames);
   }
@@ -40,7 +63,7 @@ export class FramePlayer {
    * Take in the next message. The same message twice counts once.
    * `null` means there is no game any more: the table is cleared.
    */
-  push(message: HokmGameMessage | null): void {
+  push(message: M | null): void {
     const last = this.lastMessage;
     if (message === null) {
       if (last === null) return;
@@ -108,15 +131,18 @@ export class FramePlayer {
     return () => this.listeners.delete(listener);
   };
 
-  current = (): TableFrame | null => this.frame;
+  current = (): F | null => this.frame;
 }
 
-/** The picture of the table to show now, for the newest message. */
-export function useTableFrame(message: HokmGameMessage | null): {
-  frame: TableFrame | null;
-  clockOffset: number;
-} {
-  const [player] = useState(() => new FramePlayer(message));
+/**
+ * The picture of the table to show now, for the newest message.
+ * `framesFor` must be the same function on every render.
+ */
+export function useTableFrame<M extends GameStep, F extends HeldFrame>(
+  message: M | null,
+  framesFor: FramesFor<M, F>,
+): { frame: F | null; clockOffset: number } {
+  const [player] = useState(() => new FramePlayer(framesFor, message));
   useEffect(() => {
     player.push(message);
     return () => player.pause();

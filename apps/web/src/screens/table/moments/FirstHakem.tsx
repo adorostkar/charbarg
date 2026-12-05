@@ -2,7 +2,7 @@ import type { Seat as GameSeat } from "@charbarg/engine";
 import { useI18n } from "../../../i18n/I18n.tsx";
 import { cx } from "../../../ui/cx.ts";
 import { PlayingCard } from "../../../ui/PlayingCard.tsx";
-import { sideOf, type DealStep } from "../hokmTable.ts";
+import { hokmSide, type DealStep } from "../hokmTable.ts";
 
 /**
  * Finding the first Hakem: the cards dealt face up, each in front of its
@@ -28,7 +28,7 @@ export function FirstHakemCards(props: { deal: DealStep; viewer: GameSeat }) {
           card={draw.card}
           className={cx(
             "trick__card",
-            `trick__card--${sideOf(draw.seat, props.viewer)}`,
+            `trick__card--${hokmSide(draw.seat, props.viewer)}`,
             index === last && "is-new",
             index === last && done && "is-first-ace",
           )}

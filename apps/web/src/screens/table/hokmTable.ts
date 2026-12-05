@@ -1,5 +1,4 @@
 import {
-  aceHighValue,
   HOKM_SEATS,
   suitOf,
   teamOf,
@@ -16,6 +15,7 @@ import {
 import type { GameMessage } from "@charbarg/protocol";
 import type { MessageKey } from "../../i18n/messages.ts";
 import type { SheetHand } from "../../ui/Score.tsx";
+import { seatAt, sideOf, weFirst, type Side } from "./common.ts";
 
 /**
  * The `game` message of the table socket, with the Hokm types in place of
@@ -26,54 +26,24 @@ export type HokmGameMessage = Omit<GameMessage, "view" | "events"> & {
   events: HokmEvent[];
 };
 
-/** Where a seat is drawn on the cloth: south is the bottom, the viewer. */
-export type Side = "s" | "e" | "n" | "w";
-const SIDES: readonly Side[] = ["s", "e", "n", "w"];
-
 /** The seat the cloth is drawn from. A person who watches sees it from seat 0. */
 export function viewerSeat(view: HokmView): Seat {
   return view.viewer === "spectator" ? 0 : view.viewer;
 }
 
-/**
- * The side of a game seat, seen from `viewer`. The engine does not know
- * left from right. Play goes counter-clockwise, so the next seat is drawn
- * to the right of each seat: viewer at the bottom, then right, top, left.
- */
-export function sideOf(seat: Seat, viewer: Seat): Side {
-  return SIDES[(seat - viewer + HOKM_SEATS) % HOKM_SEATS]!;
+/** The side of a Hokm seat, seen from the seat `viewer`. */
+export function hokmSide(seat: Seat, viewer: Seat): Side {
+  return sideOf(seat, viewer, HOKM_SEATS) ?? "s";
 }
 
-/** The game seat that is drawn at a side, seen from `viewer`. */
-export function seatAt(side: Side, viewer: Seat): Seat {
-  return (viewer + SIDES.indexOf(side)) % HOKM_SEATS;
+/** The Hokm seat that is drawn at a side, seen from the seat `viewer`. */
+export function hokmSeat(side: Side, viewer: Seat): Seat {
+  return seatAt(side, viewer, HOKM_SEATS) ?? viewer;
 }
 
 /** "We" is the team of the viewer. */
 export function ourTeam(view: HokmView): Team {
   return teamOf(viewerSeat(view));
-}
-
-/** A pair per team, turned so that "we" comes first. */
-export function weFirst(
-  pair: readonly [number, number],
-  we: Team,
-): [number, number] {
-  return we === 0 ? [pair[0], pair[1]] : [pair[1], pair[0]];
-}
-
-const SUIT_ORDER: readonly Suit[] = ["S", "H", "C", "D"];
-
-/**
- * The hand as it is shown: by suit, black and red in turn, high cards
- * first. The engine gives the cards in the order they were dealt.
- */
-export function sortHand(cards: readonly Card[]): Card[] {
-  return [...cards].sort(
-    (a, b) =>
-      SUIT_ORDER.indexOf(suitOf(a)) - SUIT_ORDER.indexOf(suitOf(b)) ||
-      aceHighValue(b) - aceHighValue(a),
-  );
 }
 
 /** The suits the viewer may choose as trump now, from the legal actions. */
@@ -287,14 +257,6 @@ export function framesFor(
     live: true,
   });
   return frames;
-}
-
-/** The countdown shows only in these last seconds of a turn. */
-export const COUNTDOWN_SECONDS = 8;
-
-/** Whole seconds until a deadline. Never below zero. */
-export function secondsLeft(deadline: number, now: number): number {
-  return Math.max(0, Math.ceil((deadline - now) / 1000));
 }
 
 /**

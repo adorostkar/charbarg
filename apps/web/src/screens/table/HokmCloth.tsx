@@ -3,17 +3,15 @@ import type { ReactNode } from "react";
 import { useI18n } from "../../i18n/I18n.tsx";
 import { cx } from "../../ui/cx.ts";
 import { Hand, PlayingCard } from "../../ui/PlayingCard.tsx";
+import { COUNTDOWN_SECONDS, sortHand, weFirst } from "./common.ts";
 import {
-  COUNTDOWN_SECONDS,
+  hokmSeat,
+  hokmSide,
   ourTeam,
   playableCards,
-  seatAt,
-  sideOf,
-  sortHand,
   trumpChoices,
   turnLine,
   viewerSeat,
-  weFirst,
   type TableFrame,
 } from "./hokmTable.ts";
 import { FirstHakemBrief, FirstHakemCards } from "./moments/FirstHakem.tsx";
@@ -63,7 +61,7 @@ export function HokmCloth(props: {
   const hakem = deal && !deal.done ? null : view.hakem;
 
   const seat = (side: "n" | "e" | "w") => {
-    const gameSeat = seatAt(side, me);
+    const gameSeat = hokmSeat(side, me);
     return (
       <Seat
         side={side}
@@ -106,7 +104,7 @@ export function HokmCloth(props: {
                 card={play.card}
                 className={cx(
                   "trick__card",
-                  `trick__card--${sideOf(play.seat, me)}`,
+                  `trick__card--${hokmSide(play.seat, me)}`,
                   frame.fresh && index === view.trick.length - 1 && "is-new",
                   frame.wonBy === play.seat && "is-won",
                 )}

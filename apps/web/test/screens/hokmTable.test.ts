@@ -1,6 +1,13 @@
 import { hokm, type HokmState } from "@charbarg/engine";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { sampleHokmState, sampleMessage } from "../../src/sample/hokm.ts";
+import {
+  secondsLeft,
+  seatAt,
+  sideOf,
+  sidesFor,
+  sortHand,
+} from "../../src/screens/table/common.ts";
 import { FramePlayer } from "../../src/screens/table/FramePlayer.ts";
 import {
   DEAL_CARD_MS,
@@ -10,16 +17,18 @@ import {
   framesFor,
   HAND_RESULT_MS,
   playableCards,
-  seatAt,
-  secondsLeft,
+  hokmSeat,
+  hokmSide,
   sheetHands,
-  sideOf,
-  sortHand,
   TRICK_HOLD_MS,
   turnLine,
   type HokmGameMessage,
   type TableFrame,
 } from "../../src/screens/table/hokmTable.ts";
+
+/** The pictures of a step of a Hokm game, as the screen makes them. */
+const hokmFrames = (before: HokmGameMessage | null, message: HokmGameMessage) =>
+  framesFor(before?.view ?? null, message);
 
 const NAMES = ["Ali", "Babak", "Shirin", "Mina"];
 const nameOf = (seat: number) => NAMES[seat]!;
@@ -49,21 +58,21 @@ const live = (message: HokmGameMessage): TableFrame =>
 
 describe("where the seats are drawn", () => {
   test("I am at the bottom, and the next seat is on my right", () => {
-    expect([0, 1, 2, 3].map((seat) => sideOf(seat, 0))).toEqual([
+    expect([0, 1, 2, 3].map((seat) => hokmSide(seat, 0))).toEqual([
       "s",
       "e",
       "n",
       "w",
     ]);
     // Seen from seat 2, seat 3 plays next and sits on the right.
-    expect([0, 1, 2, 3].map((seat) => sideOf(seat, 2))).toEqual([
+    expect([0, 1, 2, 3].map((seat) => hokmSide(seat, 2))).toEqual([
       "n",
       "w",
       "s",
       "e",
     ]);
-    expect(seatAt("n", 3)).toBe(1);
-    expect(seatAt("e", 3)).toBe(0);
+    expect(hokmSeat("n", 3)).toBe(1);
+    expect(hokmSeat("e", 3)).toBe(0);
   });
 });
 
@@ -313,6 +322,7 @@ describe("the player of pictures", () => {
   test("plays the pictures of the first message one after the other", () => {
     const start = hokm.create({ seatCount: 4, options: {}, seed: "first" });
     const player = new FramePlayer(
+      hokmFrames,
       sampleMessage(
         { id: "g", state: start.state, seq: 0, events: start.events, now: 0 },
         null,
@@ -326,7 +336,7 @@ describe("the player of pictures", () => {
 
   test("holds a finished trick, and makes later messages wait", () => {
     const [start, won, led] = messagesAfter([0, "AC"], [0, "KS"]);
-    const player = new FramePlayer(start!);
+    const player = new FramePlayer(hokmFrames, start!);
     const seen = vi.fn();
     player.subscribe(seen);
 
@@ -345,7 +355,7 @@ describe("the player of pictures", () => {
 
   test("with no game there is no picture, and the end of a game clears the table", () => {
     const [start] = messagesAfter();
-    const player = new FramePlayer();
+    const player = new FramePlayer(hokmFrames);
     expect(player.current()).toBeNull();
     const seen = vi.fn();
     player.subscribe(seen);
@@ -359,13 +369,40 @@ describe("the player of pictures", () => {
 
   test("the same message twice counts once", () => {
     const [start, won] = messagesAfter([0, "AC"]);
-    const player = new FramePlayer(start!);
+    const player = new FramePlayer(hokmFrames, start!);
     player.push(won!);
     player.push(won!);
     vi.advanceTimersByTime(TRICK_HOLD_MS);
     expect(player.current()!.view).toBe(won!.view);
     vi.advanceTimersByTime(TRICK_HOLD_MS);
     expect(player.current()!.wonBy).toBeNull();
+  });
+});
+
+describe("the sides of a table, for any number of seats", () => {
+  test("two seats sit across, three leave the top empty, four go around", () => {
+    expect(sidesFor(2)).toEqual(["s", "n"]);
+    expect(sidesFor(3)).toEqual(["s", "e", "w"]);
+    expect(sidesFor(4)).toEqual(["s", "e", "n", "w"]);
+    // A table of another size has its own layout.
+    expect(sidesFor(5)).toEqual([]);
+  });
+
+  test("the seat after the viewer is drawn to the right, or across with two seats", () => {
+    expect(sideOf(1, 0, 2)).toBe("n");
+    expect([0, 1, 2].map((seat) => sideOf(seat, 2, 3))).toEqual([
+      "e",
+      "w",
+      "s",
+    ]);
+    expect(sideOf(3, 0, 5)).toBeNull();
+  });
+
+  test("a side with no seat gives no seat", () => {
+    expect(seatAt("n", 0, 3)).toBeNull();
+    expect(seatAt("w", 1, 3)).toBe(0);
+    expect(seatAt("n", 1, 2)).toBe(0);
+    expect(seatAt("e", 0, 2)).toBeNull();
   });
 });
 
