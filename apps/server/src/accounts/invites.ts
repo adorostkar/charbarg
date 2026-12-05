@@ -6,6 +6,7 @@ import {
 } from "@charbarg/protocol";
 import type { Context } from "../context.ts";
 import type { InviteRow, UserRow } from "../db/schema.ts";
+import { checkThenWrite } from "../db/transaction.ts";
 import { ApiFailure } from "../errors.ts";
 import { renderMail } from "../mail/templates.ts";
 import { hashToken, newId, newToken } from "../util/secrets.ts";
@@ -74,7 +75,7 @@ export async function createInvite(
     revoked_at: null,
   };
 
-  await ctx.db.transaction().execute(async (trx) => {
+  await checkThenWrite(ctx.db, async (trx) => {
     if (await findUserByEmail(trx, email)) {
       throw new ApiFailure("already_member", "This email has an account");
     }
@@ -200,7 +201,7 @@ export async function signUp(
     invited_by: invite.invited_by,
     created_at: now,
   };
-  await ctx.db.transaction().execute(async (trx) => {
+  await checkThenWrite(ctx.db, async (trx) => {
     // Take the invite first. If two requests use one link at the same
     // time, only one of them changes the row.
     const taken = await trx

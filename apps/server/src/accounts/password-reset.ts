@@ -1,5 +1,6 @@
 import { fillPath, WEB_PATHS } from "@charbarg/protocol";
 import type { Context } from "../context.ts";
+import { checkThenWrite } from "../db/transaction.ts";
 import { ApiFailure } from "../errors.ts";
 import { renderMail } from "../mail/templates.ts";
 import { hashToken, newToken } from "../util/secrets.ts";
@@ -22,7 +23,7 @@ export async function requestPasswordReset(
   if (!user) return;
   const now = ctx.now();
   const token = newToken();
-  await ctx.db.transaction().execute(async (trx) => {
+  await checkThenWrite(ctx.db, async (trx) => {
     await trx
       .deleteFrom("password_resets")
       .where("user_id", "=", user.id)
@@ -67,7 +68,7 @@ export async function resetPassword(
 ): Promise<{ email: string | null }> {
   const passwordHash = await hashPassword(password);
   const now = ctx.now();
-  return ctx.db.transaction().execute(async (trx) => {
+  return checkThenWrite(ctx.db, async (trx) => {
     const tokenHash = hashToken(token);
     const reset = await trx
       .selectFrom("password_resets")

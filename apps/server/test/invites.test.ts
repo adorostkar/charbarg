@@ -202,6 +202,48 @@ describe("invites and sign-up", () => {
     await invite("four@example.com", sara);
   });
 
+  it("holds the limit when many invites are sent at the same moment", async () => {
+    await admin.ok(API.updateAdminSettings, { inviteLimit: 2 });
+    const { browser: sara } = await server.member("Sara");
+    const replies = await Promise.all(
+      [1, 2, 3, 4, 5, 6].map((n) =>
+        sara.raw(API.createInvite, { email: `friend${n}@example.com` }),
+      ),
+    );
+    const codes = replies.map((r) => r.json().error?.code ?? "ok").sort();
+    expect(codes).toEqual([
+      ...Array(4).fill("invite_limit_reached"),
+      "ok",
+      "ok",
+    ]);
+    expect(await sara.ok(API.listInvites)).toMatchObject({ limit: 2, used: 2 });
+  });
+
+  it("makes one open invite when several people invite one email at the same moment", async () => {
+    const members = [admin];
+    for (const name of ["Sara", "Omid", "Mina"]) {
+      members.push((await server.member(name)).browser);
+    }
+    const replies = await Promise.all(
+      members.map((member) =>
+        member.raw(API.createInvite, { email: "new@example.com" }),
+      ),
+    );
+    const codes = replies.map((r) => r.json().error?.code ?? "ok").sort();
+    expect(codes).toEqual([
+      "already_invited",
+      "already_invited",
+      "already_invited",
+      "ok",
+    ]);
+    const open = await server.db
+      .selectFrom("invites")
+      .select("id")
+      .where("email", "=", "new@example.com")
+      .execute();
+    expect(open).toHaveLength(1);
+  });
+
   it("gives the admin no limit", async () => {
     await admin.ok(API.updateAdminSettings, { inviteLimit: 1 });
     for (const name of ["a", "b", "c"]) await invite(`${name}@example.com`);

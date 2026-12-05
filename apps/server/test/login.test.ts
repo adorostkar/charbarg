@@ -326,6 +326,21 @@ describe("admin command", () => {
     expect(admins).toEqual([{ email: "boss@example.com" }]);
   });
 
+  it("makes one admin when the command runs twice at the same moment", async () => {
+    const both = await Promise.all([
+      run(create),
+      run(["create-admin", "--email", "other@example.com", "--name", "Other"]),
+    ]);
+    expect(both.map((r) => r.code).sort()).toEqual([0, 1]);
+    expect(both.find((r) => r.code === 1)!.text).toContain("already an admin");
+    const admins = await server.db
+      .selectFrom("users")
+      .select("id")
+      .where("role", "=", "admin")
+      .execute();
+    expect(admins).toHaveLength(1);
+  });
+
   it("refuses a weak password or a bad email", async () => {
     expect((await run(create, "short")).code).toBe(1);
     expect(

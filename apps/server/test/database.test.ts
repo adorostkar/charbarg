@@ -66,6 +66,23 @@ describe("database", () => {
       .execute();
   });
 
+  it("refuses a second admin", async () => {
+    await db.insertInto("users").values(user).execute();
+    await expect(
+      db
+        .insertInto("users")
+        .values({ ...user, id: "u2", email: "second@example.com" })
+        .execute(),
+    ).rejects.toThrow();
+    await db
+      .insertInto("users")
+      .values([
+        { ...user, id: "m1", email: "m1@example.com", role: "member" },
+        { ...user, id: "m2", email: "m2@example.com", role: "member" },
+      ])
+      .execute();
+  });
+
   it("removes the logins of a user that is removed", async () => {
     await db.insertInto("users").values(user).execute();
     await db

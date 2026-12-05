@@ -86,6 +86,16 @@ describe("password reset", () => {
       .ok(API.resetPassword, { token: newer, password: "a new password" });
   });
 
+  it("lets one link change the password once when used twice at the same moment", async () => {
+    const token = linkToken(await forgot());
+    const replies = await Promise.all(
+      ["first new password", "second new password"].map((password) =>
+        server.client().raw(API.resetPassword, { token, password }),
+      ),
+    );
+    expect(replies.map((r) => r.statusCode).sort()).toEqual([200, 400]);
+  });
+
   it("logs out every device when the password is reset", async () => {
     const phone = await server.admin();
     const laptop = await server.admin();

@@ -1,6 +1,7 @@
 import type { Locale, Me } from "@charbarg/protocol";
 import type { Context } from "../context.ts";
 import type { Db, UserRow } from "../db/schema.ts";
+import { checkThenWrite } from "../db/transaction.ts";
 import { ApiFailure } from "../errors.ts";
 import { newId } from "../util/secrets.ts";
 import { hashPassword, verifyDecoy, verifyPassword } from "./passwords.ts";
@@ -54,7 +55,7 @@ export async function createAdmin(
   input: { email: string; name: string; password: string; locale: Locale },
 ): Promise<UserRow> {
   const passwordHash = await hashPassword(input.password);
-  return ctx.db.transaction().execute(async (trx) => {
+  return checkThenWrite(ctx.db, async (trx) => {
     const admin = await trx
       .selectFrom("users")
       .select("email")

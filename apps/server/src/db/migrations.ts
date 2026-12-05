@@ -1,4 +1,4 @@
-import type { Kysely } from "kysely";
+import { type Kysely, sql } from "kysely";
 import { type Migration, Migrator } from "kysely/migration";
 import type { Db } from "./schema.ts";
 
@@ -78,6 +78,19 @@ const migrations: Record<string, Migration> = {
         .createTable("settings")
         .addColumn("key", "text", (c) => c.primaryKey())
         .addColumn("value", "text", (c) => c.notNull())
+        .execute();
+    },
+  },
+
+  "002_one_admin": {
+    async up(db: Kysely<unknown>) {
+      // The database itself refuses a second admin.
+      await db.schema
+        .createIndex("users_one_admin")
+        .unique()
+        .on("users")
+        .column("role")
+        .where(sql.ref("role"), "=", "admin")
         .execute();
     },
   },
