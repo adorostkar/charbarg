@@ -1,6 +1,7 @@
 import type { z } from "zod";
 import {
   AdminSettings,
+  AskHostResponse,
   CreateInviteRequest,
   ForgotPasswordRequest,
   GuestCheckResponse,
@@ -137,6 +138,19 @@ export const API = {
     path: "/api/auth/guest",
     request: GuestJoinRequest,
     response: UserResponse,
+  }),
+  /**
+   * A guest asks the host of their table for an invite. The host gets
+   * an email with the name and the address of the guest. Only a guest
+   * can call it, also from the goodbye page after the table closed and
+   * the login of the guest ended with it, for 24 hours: the browser
+   * still has the cookie, and the server knows it. See `AskHostResponse`.
+   */
+  askHostForInvite: endpoint({
+    method: "POST",
+    path: "/api/auth/guest/ask",
+    request: null,
+    response: AskHostResponse,
   }),
 
   // ---- For every logged-in person.
@@ -384,6 +398,19 @@ export const WEB_PATHS = {
   guest: "/guest/:token",
   table: "/tables/:tableId",
 } as const;
+
+/** The name of the query part of `inviteFormPath`. */
+export const INVITE_ADDRESS_PARAM = "invite";
+
+/**
+ * The page where a member invites a person, with the address filled
+ * in: the lobby, with its invite form open. There the member chooses:
+ * to the site, or to a table. The mail to a host whom a guest asked for
+ * an invite links to it: `/?invite=mina%40example.com`.
+ */
+export function inviteFormPath(email: string): string {
+  return `/?${INVITE_ADDRESS_PARAM}=${encodeURIComponent(email)}`;
+}
 
 /** Put real values in a path: `fillPath("/a/:id", { id: "7" })` is "/a/7". */
 export function fillPath(path: string, params: Record<string, string>): string {

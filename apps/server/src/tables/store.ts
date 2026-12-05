@@ -105,6 +105,52 @@ export async function deleteSeat(
 }
 
 /**
+ * How long a guest whose table closed can still ask its host for an
+ * invite, from the page that says goodbye.
+ */
+export const GOODBYE_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * The table closes and its guests are logged out. Before their logins
+ * are deleted, note each of them for a day: the hash of the cookie, the
+ * guest and the table. With that, the goodbye page of the guest can ask
+ * the host for an invite once more, and nothing else: a noted cookie is
+ * no login. Call it in the change that closes the table.
+ */
+export async function noteGoodbyes(
+  trx: Db,
+  tableId: string,
+  now: number,
+): Promise<void> {
+  // Old notes are of no use. Clear them out while we are here.
+  await trx
+    .deleteFrom("guest_goodbyes")
+    .where("expires_at", "<=", now)
+    .execute();
+  const logins = await trx
+    .selectFrom("sessions")
+    .innerJoin("users", "users.id", "sessions.user_id")
+    .select(["sessions.token_hash", "sessions.user_id"])
+    .where("users.role", "=", "guest")
+    .where("users.guest_table_id", "=", tableId)
+    .where("sessions.expires_at", ">", now)
+    .execute();
+  if (logins.length === 0) return;
+  await trx
+    .insertInto("guest_goodbyes")
+    .values(
+      logins.map((login) => ({
+        token_hash: login.token_hash,
+        user_id: login.user_id,
+        table_id: tableId,
+        expires_at: now + GOODBYE_MS,
+      })),
+    )
+    .onConflict((conflict) => conflict.column("token_hash").doNothing())
+    .execute();
+}
+
+/**
  * Close a table for good. Its seats become free. Its guests are logged
  * out: a guest has nothing to do on the site without the table.
  */
@@ -136,6 +182,8 @@ export async function closeTableIn(
     .where("id", "=", tableId)
     .execute();
   await trx.deleteFrom("table_seats").where("table_id", "=", tableId).execute();
+  // A guest who is logged out here can still ask the host for an invite.
+  await noteGoodbyes(trx, tableId, now);
   await trx
     .deleteFrom("sessions")
     .where("user_id", "in", (eb) =>

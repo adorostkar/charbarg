@@ -397,6 +397,37 @@ const migrations: Record<string, Migration> = {
         .execute();
     },
   },
+
+  "012_invite_asks": {
+    async up(db: Kysely<unknown>) {
+      // The ended logins of guests whose table closed, kept for a day.
+      await db.schema
+        .createTable("guest_goodbyes")
+        .addColumn("token_hash", "text", (c) => c.primaryKey())
+        .addColumn("user_id", "text", (c) =>
+          c.notNull().references("users.id").onDelete("cascade"),
+        )
+        .addColumn("table_id", "text", (c) => c.notNull())
+        .addColumn("expires_at", "bigint", (c) => c.notNull())
+        .execute();
+      // Who asked which host for an invite, and when. One row per pair.
+      await db.schema
+        .createTable("invite_asks")
+        .addColumn("guest_user_id", "text", (c) =>
+          c.notNull().references("users.id").onDelete("cascade"),
+        )
+        .addColumn("host_id", "text", (c) =>
+          c.notNull().references("users.id").onDelete("cascade"),
+        )
+        .addColumn("table_id", "text", (c) => c.notNull())
+        .addColumn("asked_at", "bigint", (c) => c.notNull())
+        .addPrimaryKeyConstraint("invite_asks_pair", [
+          "guest_user_id",
+          "host_id",
+        ])
+        .execute();
+    },
+  },
 };
 
 /**

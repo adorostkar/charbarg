@@ -249,6 +249,22 @@ the start.
   for the guest belongs to the member.
 - When a table closes, its guests are logged out and unused guest links
   stop working.
+- A guest can ask the host of their table for an invite
+  (`askHostForInvite`, no body). The host gets one mail in their
+  language, with the name and the address of the guest and a link to
+  the lobby with the invite form open and that address filled in
+  (`inviteFormPath`: `/?invite=<address>`). Nobody else is told, and
+  the answer says only if a mail went out (`sent`).
+- A guest is known by the login cookie. When the table closes and the
+  guest is logged out, the server notes the hash of that cookie for 24
+  hours (`guest_goodbyes`). Such a cookie is no login: it opens nothing
+  but this one call, so the page that says goodbye can still ask. The
+  server does not tell the browser to drop it until the note is gone.
+- A guest can ask the same host once in 24 hours (`invite_asks`). A
+  second ask sends no mail and answers `sent: false`. One address may
+  call 10 times an hour, and one host gets 10 of these mails an hour at
+  the most. An ask whose mail could not be sent does not count. Old
+  notes and old asks are deleted when the next one is written.
 
 ## Games at a table
 

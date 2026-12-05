@@ -81,6 +81,10 @@ export function createLimits(now: () => number, on = true) {
     tokenIp: limiter(20, 10 * MINUTE),
     /** Invite mails one person sends (site and table invites). */
     inviteUser: limiter(30, 60 * MINUTE),
+    /** Asks for an invite from one address. */
+    askIp: limiter(10, 60 * MINUTE),
+    /** Mails with an ask for an invite that one host gets. */
+    askHost: limiter(10, 60 * MINUTE),
   };
 }
 export type Limits = ReturnType<typeof createLimits>;

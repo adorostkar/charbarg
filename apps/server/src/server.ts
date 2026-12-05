@@ -19,6 +19,7 @@ import { tableRoutes } from "./http/table-routes.ts";
 import { voiceRoutes } from "./http/voice-routes.ts";
 import { webRoutes } from "./http/web-routes.ts";
 import { createMailer, type Mailer } from "./mail/mailer.ts";
+import { findGoodbye } from "./tables/asks.ts";
 import { Records } from "./records/record.ts";
 import { Lobby } from "./tables/lobby.ts";
 import { defaultGames, type GameRegistry } from "./tables/registry.ts";
@@ -94,7 +95,10 @@ export async function createServer(options: ServerOptions): Promise<Server> {
     if (!token) return;
     const session = await findSession(ctx, token);
     if (!session) {
-      clearSessionCookie(reply);
+      // The ended login of a guest whose table closed stays in the
+      // browser for a day: it is how that guest can still ask the host
+      // for an invite. It is no login.
+      if (!(await findGoodbye(ctx, token))) clearSessionCookie(reply);
       return;
     }
     request.user = session.user;

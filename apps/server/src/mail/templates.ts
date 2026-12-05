@@ -20,6 +20,20 @@ export type MailContent =
       game: GameId;
       link: string;
       hours: number;
+    }
+  | {
+      /** To the host of a table: a guest asks for an invite. */
+      kind: "inviteAsk";
+      /** The host. */
+      name: string;
+      guest: string;
+      guestEmail: string;
+      table: string;
+      game: GameId;
+      /** Did the guest play at the table, or only watch? */
+      played: boolean;
+      /** Opens the invite form with the address of the guest. */
+      link: string;
     };
 
 /** A mail before it is laid out as text and as HTML. */
@@ -112,6 +126,24 @@ function english(mail: MailContent): Parts {
         ],
       };
     }
+    case "inviteAsk": {
+      const game = GAME_NAMES.en[mail.game];
+      const who = `${mail.guest} (${mail.guestEmail})`;
+      return {
+        subject: `${mail.guest} asks for an invite`,
+        before: [
+          `Hello ${mail.name},`,
+          mail.played
+            ? `${who} played as a guest at your ${game} table "${mail.table}" and asks for an invite.`
+            : `${who} was a guest at your ${game} table "${mail.table}" and asks for an invite.`,
+          "Open this link to invite them, to the site or to a table:",
+        ],
+        action: "Send an invite",
+        after: [
+          "If you do not want to invite them, you can ignore this email. Nobody else was told.",
+        ],
+      };
+    }
   }
 }
 
@@ -170,6 +202,24 @@ function persian(mail: MailContent): Parts {
         ],
       };
     }
+    case "inviteAsk": {
+      const game = GAME_NAMES.fa[mail.game];
+      const who = `${mail.guest} (${mail.guestEmail})`;
+      return {
+        subject: `${mail.guest} از شما دعوت‌نامه می‌خواهد`,
+        before: [
+          `سلام ${mail.name}،`,
+          mail.played
+            ? `${who} به‌عنوان مهمان سر میز ${game} شما، «${mail.table}»، بازی کرد و از شما دعوت‌نامه می‌خواهد.`
+            : `${who} مهمان میز ${game} شما، «${mail.table}»، بود و از شما دعوت‌نامه می‌خواهد.`,
+          "برای دعوت کردن به سایت یا به یک میز، این پیوند را باز کنید:",
+        ],
+        action: "فرستادن دعوت‌نامه",
+        after: [
+          "اگر نمی‌خواهید دعوت کنید، این ایمیل را نادیده بگیرید. به کس دیگری چیزی گفته نشده است.",
+        ],
+      };
+    }
   }
 }
 
@@ -204,6 +254,14 @@ function cleaned(mail: MailContent): MailContent {
       return {
         ...mail,
         inviter: oneLine(mail.inviter),
+        table: oneLine(mail.table),
+      };
+    case "inviteAsk":
+      return {
+        ...mail,
+        name: oneLine(mail.name),
+        guest: oneLine(mail.guest),
+        guestEmail: oneLine(mail.guestEmail),
         table: oneLine(mail.table),
       };
   }

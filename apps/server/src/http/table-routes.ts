@@ -2,6 +2,7 @@ import { API } from "@charbarg/protocol";
 import type { FastifyInstance } from "fastify";
 import { toMe } from "../accounts/users.ts";
 import type { Context } from "../context.ts";
+import { askHostForInvite, guestWhoAsks } from "../tables/asks.ts";
 import {
   checkGuestInvite,
   inviteToTable,
@@ -75,6 +76,11 @@ export function tableRoutes(
   route(app, API.checkGuestInvite, "public", ({ body, request }) => {
     limit(ctx.limits.tokenIp, request.ip);
     return checkGuestInvite(ctx, lobby, body.token);
+  });
+
+  route(app, API.askHostForInvite, "public", async ({ request }) => {
+    limit(ctx.limits.askIp, request.ip);
+    return askHostForInvite(ctx, await guestWhoAsks(ctx, request));
   });
 
   route(app, API.joinAsGuest, "public", async ({ body, request, reply }) => {

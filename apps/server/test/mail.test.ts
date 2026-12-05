@@ -190,6 +190,16 @@ describe("mail texts", () => {
       link,
       hours: 24,
     },
+    {
+      kind: "inviteAsk",
+      name: "Ali",
+      guest: "Mina",
+      guestEmail: "mina@example.com",
+      table: "Friday",
+      game: "hokm",
+      played: true,
+      link,
+    },
   ];
 
   it("has every mail in English and in Persian, with the link", () => {

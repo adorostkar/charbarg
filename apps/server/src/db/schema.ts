@@ -165,6 +165,28 @@ export interface TableInviteRow {
   guest_user_id: string | null;
 }
 
+/**
+ * The ended login of a guest whose table closed. It is no login. For a
+ * day it lets the goodbye page of that guest ask the host for an invite.
+ */
+export interface GuestGoodbyeRow {
+  /** The hash of the cookie value of the login that ended. */
+  token_hash: string;
+  user_id: string;
+  /** The table that closed. */
+  table_id: string;
+  expires_at: number;
+}
+
+/** A guest asked a host for an invite. One row per guest and host. */
+export interface InviteAskRow {
+  guest_user_id: string;
+  host_id: string;
+  /** The table the guest was at. */
+  table_id: string;
+  asked_at: number;
+}
+
 /** Who plays a seat of a game right now. */
 export type SeatControl =
   /** The person who sits there. */
@@ -340,6 +362,8 @@ export interface Schema {
   account_lines: AccountLineRow;
   poker_visits: PokerVisitRow;
   table_records: TableRecordRow;
+  guest_goodbyes: GuestGoodbyeRow;
+  invite_asks: InviteAskRow;
 }
 
 /**
@@ -362,6 +386,8 @@ export const TABLES_IN_COPY_ORDER = [
   "account_lines",
   "poker_visits",
   "table_records",
+  "guest_goodbyes",
+  "invite_asks",
 ] as const satisfies readonly (keyof Schema)[];
 
 export type Db = Kysely<Schema>;

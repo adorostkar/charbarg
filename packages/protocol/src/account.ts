@@ -113,6 +113,16 @@ export const GuestJoinRequest = z.object({
 });
 export type GuestJoinRequest = z.infer<typeof GuestJoinRequest>;
 
+/** The answer to a guest who asked the host of their table for an invite. */
+export const AskHostResponse = z.object({
+  /**
+   * `true`: the host got an email now. `false`: this guest asked this
+   * host before in the last 24 hours, and no second email went out.
+   */
+  sent: z.boolean(),
+});
+export type AskHostResponse = z.infer<typeof AskHostResponse>;
+
 /** An invite to join the site, as its sender sees it. */
 export const SiteInvite = z.object({
   id: Id,
