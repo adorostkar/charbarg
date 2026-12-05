@@ -112,6 +112,21 @@ test("two people play a whole match of Charbarg against each other, and can star
     nasrin.locator(".score-box .score-sheet__hands tbody tr"),
   ).toHaveCount(hands);
 
+  // The table has a stake, so the end says who owes whom, as the
+  // server counted it: the two people settle with each other, and the
+  // bots owe nothing and are owed nothing.
+  await expect(result(nasrin).locator(".slip li")).toHaveCount(1);
+  await expect(
+    result(nasrin).getByText(
+      nasrinWon ? `${SAMAN.name} owes you` : `You owe ${SAMAN.name}`,
+    ),
+  ).toBeVisible();
+  await expect(
+    result(saman).getByText(
+      nasrinWon ? `You owe ${NASRIN.name}` : `${NASRIN.name} owes you`,
+    ),
+  ).toBeVisible();
+
   // Another match: back to the table before a game. The bots are gone.
   await nasrin.getByRole("button", { name: "Play another match" }).click();
   await expect(cloth(nasrin).getByText("Before the game")).toBeVisible();
