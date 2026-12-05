@@ -15,6 +15,7 @@ import {
 } from "../accounts/sessions.ts";
 import { checkLogin, toMe, updateUser } from "../accounts/users.ts";
 import type { Context } from "../context.ts";
+import type { Lobby } from "../tables/lobby.ts";
 import { loginKey } from "../util/rate-limit.ts";
 import { limit, route } from "./route.ts";
 
@@ -48,7 +49,11 @@ export async function logIn(
   setSessionCookie(ctx, reply, await createSession(ctx, userId));
 }
 
-export function authRoutes(app: FastifyInstance, ctx: Context): void {
+export function authRoutes(
+  app: FastifyInstance,
+  ctx: Context,
+  lobby: Lobby,
+): void {
   route(app, API.getSession, "public", async ({ user }) => ({
     user: user ? toMe(user) : null,
   }));
@@ -118,7 +123,10 @@ export function authRoutes(app: FastifyInstance, ctx: Context): void {
     return { others: await countOtherSessions(ctx, user.id, token) };
   });
 
-  route(app, API.updateMe, "user", async ({ body, user }) => ({
-    user: toMe(await updateUser(ctx.db, user, body)),
-  }));
+  route(app, API.updateMe, "user", async ({ body, user }) => {
+    const next = await updateUser(ctx.db, user, body);
+    // A new name shows at once at every table that knows the person.
+    if (next.name !== user.name) await lobby.renamed(next);
+    return { user: toMe(next) };
+  });
 }

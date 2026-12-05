@@ -92,6 +92,24 @@ export async function saveSheet(
     .execute();
 }
 
+/**
+ * A person has a new name: the game in play shows it too, also after a
+ * restart of the server. A game that is over keeps the name it had.
+ */
+export async function renameGameSeat(
+  db: Db,
+  gameId: string,
+  userId: string,
+  name: string,
+): Promise<void> {
+  await db
+    .updateTable("game_seats")
+    .set({ name })
+    .where("game_id", "=", gameId)
+    .where("user_id", "=", userId)
+    .execute();
+}
+
 export async function deleteSeat(
   db: Db,
   tableId: string,

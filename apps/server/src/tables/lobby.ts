@@ -172,6 +172,22 @@ export class Lobby implements TableListener {
       .map(({ table, info }) => table.info(user, info));
   }
 
+  /**
+   * A person has a new name. Every open table that knows the person
+   * shows the new name at once, and tells everyone at it: see
+   * `Table.rename`. The lists of the lobby follow from that.
+   */
+  async renamed(user: { id: string; name: string }): Promise<void> {
+    for (const connection of this.#watching) {
+      if (connection.user.id === user.id) connection.user.name = user.name;
+    }
+    await Promise.all(
+      [...this.#tables.values()].map((table) =>
+        table.rename({ id: user.id, name: user.name }),
+      ),
+    );
+  }
+
   /** Make a person leave the table they sit at, if they sit at one. */
   async giveUpSeat(userId: string): Promise<void> {
     const tableId = this.#seatedAt.get(userId);

@@ -52,6 +52,9 @@ export function inviteRoutes(
     // A guest who becomes a member is no longer a guest of a table. A
     // seat they held as a guest is given up.
     await lobby.giveUpSeat(user.id);
+    // The guest may have chosen a new name as a member. A table that
+    // still knows them, such as a score sheet, shows it.
+    await lobby.renamed(user);
     await logIn(ctx, reply, user.id);
     return { user: toMe(user) };
   });

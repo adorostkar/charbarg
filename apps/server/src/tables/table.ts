@@ -55,6 +55,7 @@ import {
   insertGame,
   insertSeat,
   insertVisits,
+  renameGameSeat,
   saveGameStep,
   saveLeavers,
   saveSeatChips,
@@ -145,7 +146,8 @@ export interface TableListener {
 export class Table {
   readonly id: string;
   readonly row: TableRow;
-  readonly host: PublicUser;
+  /** The person who opened the table. The name may change: see `rename`. */
+  host: PublicUser;
   readonly entry: HostedGame;
   readonly seats: SeatState[];
   status: TableStatus;
@@ -515,6 +517,82 @@ export class Table {
       this.#checkPresence();
       // A clock started or stopped: the table shows it at the seat.
       if ([...this.#grace.keys()].join() !== before) this.#changed();
+    });
+  }
+
+  /**
+   * A person has a new name. The table keeps the name of a person in
+   * several places, so that it need not ask the database at every step.
+   * All of them get the new name here, and everyone at the table is
+   * told: the seats, the host, a bot that stands in for the person, the
+   * players of the game in play, the score sheet with the people who
+   * left and the last hands, and the open connections of the person,
+   * which give the name to their chat lines and to the list of people
+   * who watch. Chat lines that were sent keep the name they had.
+   */
+  rename(user: PublicUser): Promise<void> {
+    return this.#run(async () => {
+      if (this.status === "closed") return;
+      // How many copies of the name were changed.
+      let count = 0;
+      const put = <T extends PublicUser | null>(other: T): T => {
+        if (other === null || other.id !== user.id) return other;
+        if (other.name === user.name) return other;
+        count += 1;
+        return { ...other, name: user.name } as T;
+      };
+
+      this.host = put(this.host);
+      this.seats.forEach((seat, index) => {
+        if (seat.kind === "person") {
+          this.seats[index] = { ...seat, user: put(seat.user) };
+        } else if (seat.kind === "bot") {
+          this.seats[index] = { ...seat, standsInFor: put(seat.standsInFor) };
+        }
+      });
+      for (const connection of this.#connections) {
+        if (connection.user.id !== user.id) continue;
+        if (connection.user.name !== user.name) count += 1;
+        connection.user.name = user.name;
+      }
+
+      // The score sheet is saved with the table.
+      const sheet = this.#sheet;
+      if (sheet) {
+        const before = count;
+        const next: StoredSheet = {
+          ...sheet,
+          gone: sheet.gone.map((line) => ({ ...line, user: put(line.user) })),
+          leaving: sheet.leaving.map((line) => ({
+            ...line,
+            user: put(line.user),
+          })),
+          hands: sheet.hands.map((hand) => ({
+            ...hand,
+            results: hand.results.map((result) => ({
+              ...result,
+              user: put(result.user),
+            })),
+          })),
+        };
+        if (count > before) {
+          await saveSheet(this.#ctx.db, this.id, next);
+          this.#sheet = next;
+        }
+      }
+
+      // The game in play, and its record for a restart.
+      const run = this.game;
+      const player = run?.players.find(
+        (one) => one?.userId === user.id && one.name !== user.name,
+      );
+      if (run && player) {
+        await renameGameSeat(this.#ctx.db, run.id, user.id, user.name);
+        player.name = user.name;
+        count += 1;
+        this.#playersChanged();
+      }
+      if (count > 0) this.#changed();
     });
   }
 

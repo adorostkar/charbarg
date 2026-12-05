@@ -131,9 +131,9 @@ export async function createServer(options: ServerOptions): Promise<Server> {
       .send({ error: { code: "not_found", message: "No such address" } }),
   );
 
-  authRoutes(app, ctx);
   const games = options.games ?? defaultGames();
   const lobby = new Lobby(ctx, games);
+  authRoutes(app, ctx, lobby);
   const voice = new Voice(ctx, lobby);
   app.addHook("onClose", async () => voice.stop());
   // The tables that were open when the server stopped are open again.

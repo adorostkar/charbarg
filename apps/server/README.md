@@ -198,6 +198,18 @@ the start.
 - Two people who had the same name before this rule keep it. Writing
   my own name another way (capitals, spaces) is not a new name and is
   not checked. Who takes another name cannot go back to the shared one.
+- A new name shows everywhere at once. An open table keeps copies of
+  the names it shows, and `Table.rename` changes all of them and tells
+  everyone at the table and in the lobby: the seats, the host, a bot
+  that stands in for the person, the players of the game in play (also
+  in `game_seats`, for a restart), the score sheet with the people who
+  left and the last hands, and the open sockets of the person, which
+  name their chat lines to come and the people who watch. Chat lines
+  that were sent keep the name they had, and so does the record of a
+  game that is over.
+- Who owes whom, the history and the stats read the name from the
+  person each time, so they need nothing. Voice goes by the id.
+- A guest may change their name like a member, by the same rule.
 - The check and the write are one step in the database, so two people
   who ask for one name at the same moment do not both get it. The names
   are compared in the server, not by a column: the site has few people.

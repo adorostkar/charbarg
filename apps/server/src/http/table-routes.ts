@@ -88,6 +88,9 @@ export function tableRoutes(
   route(app, API.joinAsGuest, "public", async ({ body, request, reply }) => {
     limit(ctx.limits.tokenIp, request.ip);
     const guest = await joinAsGuest(ctx, lobby, body);
+    // A guest who comes in again may have a new name, and may still
+    // have a seat at this table from the earlier visit.
+    await lobby.renamed(guest);
     await logIn(ctx, reply, guest.id);
     return { user: toMe(guest) };
   });
