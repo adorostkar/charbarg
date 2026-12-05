@@ -1,0 +1,257 @@
+/* The lobby. One column on the phone. */
+.lobby {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 22px 16px 96px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 36px;
+}
+.lobby__side {
+  display: none;
+}
+
+/* The heading of a page, in the plain font, with one grey line under it. */
+.page-hello h1 {
+  font: 700 21px/1.3 var(--f-body);
+}
+.page-hello p {
+  margin-top: 2px;
+  color: var(--ink-2);
+}
+
+/* "Your table": a turquoise banner with a thin gold line inside.
+   It stays square. */
+.your-table {
+  position: relative;
+  overflow: hidden;
+  margin: 18px 0 28px;
+  padding: 18px 18px 22px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px 20px;
+  background: var(--firuze);
+  color: var(--gach);
+  border: 1px solid var(--lajvard-d);
+}
+.your-table::before {
+  content: "";
+  position: absolute;
+  inset: 4px;
+  border: 1px solid rgba(224, 161, 31, 0.6);
+  pointer-events: none;
+}
+/* The ornament is half visible at the end side. It moves to the other
+   side in Persian. Pattern only frames content. */
+.your-table__ornament {
+  position: absolute;
+  top: 50%;
+  inset-inline-end: 0;
+  height: 250%;
+  max-height: 340px;
+  aspect-ratio: 0.5;
+  transform: translateY(-50%);
+  pointer-events: none;
+  color: #2f8f8b;
+}
+html[dir="rtl"] .your-table__ornament {
+  transform: translateY(-50%) scaleX(-1);
+}
+.your-table__text {
+  position: relative;
+  flex: 1 1 230px;
+}
+.your-table .label {
+  color: var(--zaferan);
+}
+.your-table h2 {
+  margin: 3px 0 2px;
+  font: 700 20px/1.3 var(--f-body);
+}
+.your-table p {
+  font-size: 14px;
+  opacity: 0.92;
+}
+
+/* The table list is a quiet panel. */
+.table-list {
+  padding: 2px 14px;
+}
+.table-list__empty {
+  padding: 22px 0;
+  color: var(--ink-2);
+}
+.table-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "id act" "meta meta";
+  gap: 8px 12px;
+  align-items: start;
+  padding: 14px 0 16px;
+  border-bottom: 1px solid var(--hair);
+}
+.table-row:last-child {
+  border-bottom: 0;
+}
+.table-row__id {
+  grid-area: id;
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  min-width: 0;
+}
+.table-row__id .emblem {
+  width: 38px;
+  height: 38px;
+  margin-top: 1px;
+}
+.table-row__meta {
+  grid-area: meta;
+}
+.table-row__action {
+  grid-area: act;
+}
+.table-row__game {
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--firuze);
+}
+html[lang="fa"] .table-row__game {
+  letter-spacing: 0;
+  font-size: 13px;
+}
+.table-row h3 {
+  margin: 1px 0;
+  font: 700 17px/1.35 var(--f-body);
+}
+.table-row__host {
+  font-size: 13px;
+  color: var(--ink-2);
+}
+.table-row__seats {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  font-size: 13.5px;
+}
+/* Seat pips: small diamonds. */
+.pips {
+  display: inline-flex;
+  gap: 6px;
+  padding: 0 3px;
+}
+.pip {
+  width: 8px;
+  height: 8px;
+  border: 1px solid var(--lajvard);
+  transform: rotate(45deg);
+}
+.pip.is-on {
+  background: var(--lajvard);
+}
+.pip.is-bot {
+  background: var(--firuze-l);
+  border-color: var(--firuze);
+}
+/* The terms of a table, divided by thin lines. */
+.terms {
+  margin-top: 4px;
+  font-size: 13px;
+  color: var(--ink-2);
+  overflow: hidden;
+}
+.terms__in {
+  display: flex;
+  flex-wrap: wrap;
+  row-gap: 1px;
+  margin-inline-start: -10px;
+}
+.terms__in > span {
+  white-space: nowrap;
+  padding-inline: 9px;
+  border-inline-start: 1px solid var(--khat);
+}
+.terms .icon {
+  display: inline-block;
+  vertical-align: -0.12em;
+  margin-inline-end: 3px;
+}
+.terms__state {
+  font-weight: 700;
+}
+.terms__state--wait {
+  color: var(--zaferan-d);
+}
+.terms__state--play {
+  color: var(--ink);
+}
+
+/* Who owes whom */
+.ledger__net {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 10px;
+}
+.ledger__net b {
+  font: 700 30px/1.2 var(--f-body);
+  color: var(--firuze);
+}
+.ledger__net span {
+  font-size: 13.5px;
+  color: var(--ink-2);
+}
+.ledger__lines {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.ledger__lines li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+  border-top: 1px solid var(--hair);
+  font-size: 14px;
+}
+.ledger__lines b {
+  white-space: nowrap;
+}
+.ledger__lines .is-plus {
+  color: var(--firuze);
+}
+.ledger__lines .is-minus {
+  color: var(--lak);
+}
+.ledger__sub {
+  margin: 18px 0 2px;
+}
+
+/* On desktop: two columns, the side column is 320 px. */
+:where(.is-desktop) .lobby {
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 56px;
+  padding: 34px 28px 60px;
+}
+:where(.is-desktop) .lobby__side {
+  display: block;
+  padding-top: 6px;
+}
+:where(.is-desktop) .page-hello h1 {
+  font-size: 25px;
+}
+:where(.is-desktop) .table-row {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.45fr) 124px;
+  grid-template-areas: "id meta act";
+  align-items: center;
+  padding: 16px 0 18px;
+}
+:where(.is-desktop) .table-row__action {
+  justify-self: end;
+}
+:where(.is-desktop) .table-list {
+  padding: 2px 18px;
+}

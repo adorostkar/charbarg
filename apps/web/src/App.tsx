@@ -1,25 +1,41 @@
-import { BrowserRouter, Route, Routes } from "react-router";
+import { useEffect } from "react";
+import { BrowserRouter, Route, Routes, useLocation } from "react-router";
 import { GalleryPage } from "./gallery/GalleryPage.tsx";
 import { I18nProvider } from "./i18n/I18n.tsx";
 import { LayoutProvider } from "./layout/LayoutMode.tsx";
+import { scrollPageToTop } from "./layout/scroll.ts";
 import {
   isPhonePreview,
   PHONE_PREVIEW_BASE,
   PhonePreview,
 } from "./preview/PhonePreview.tsx";
+import { SampleLobbyPage, SampleSiteProvider } from "./sample/SampleSite.tsx";
 import { SAMPLE_SITE } from "./sample/site.ts";
 import { ToastProvider } from "./ui/Toast.tsx";
+
+/** A new page starts at its top. */
+function ScrollToTop() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    scrollPageToTop();
+  }, [pathname]);
+  return null;
+}
 
 export function App() {
   // An address under /phone shows the same app in the phone preview.
   const preview = isPhonePreview(window.location.pathname);
   const pages = (
     <ToastProvider>
-      <BrowserRouter basename={preview ? PHONE_PREVIEW_BASE : undefined}>
-        <Routes>
-          <Route path="*" element={<GalleryPage />} />
-        </Routes>
-      </BrowserRouter>
+      <SampleSiteProvider>
+        <BrowserRouter basename={preview ? PHONE_PREVIEW_BASE : undefined}>
+          <ScrollToTop />
+          <Routes>
+            <Route path="/" element={<SampleLobbyPage />} />
+            <Route path="/gallery" element={<GalleryPage />} />
+          </Routes>
+        </BrowserRouter>
+      </SampleSiteProvider>
     </ToastProvider>
   );
   return (

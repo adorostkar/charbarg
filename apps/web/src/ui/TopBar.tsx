@@ -72,7 +72,7 @@ export function TabBar(props: { items: readonly TabItem[] }) {
               const link = event.currentTarget;
               if (link.getAttribute("aria-current") !== "page") return;
               event.preventDefault();
-              scrollPageToTop(link);
+              scrollPageToTop();
             }}
           >
             {item.label}

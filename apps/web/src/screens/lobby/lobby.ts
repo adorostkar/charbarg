@@ -1,0 +1,67 @@
+import {
+  GAME_RULES,
+  type GameId,
+  type PublicUser,
+  type TableInfo,
+} from "@charbarg/protocol";
+import type { MessageKey } from "../../i18n/messages.ts";
+
+/**
+ * One line of who owes whom: `from` owes `amount` to `to`.
+ * The amount is in the smallest unit of the site currency.
+ * This shape is not in the protocol yet.
+ */
+export interface Debt {
+  from: PublicUser;
+  to: PublicUser;
+  amount: number;
+}
+
+/** The filter of the table list: one game, or all of them. */
+export type GameFilter = "all" | GameId;
+
+/** The greeting follows the time of day. */
+export function greetingKey(now: Date): MessageKey {
+  const hour = now.getHours();
+  if (hour >= 5 && hour < 12) return "helloMorning";
+  if (hour >= 12 && hour < 18) return "helloAfternoon";
+  return "helloEvening";
+}
+
+/** The table where I sit, if any. A person sits at one table at most. */
+export function myTable(tables: readonly TableInfo[]): TableInfo | null {
+  return tables.find((table) => table.you.seat !== null) ?? null;
+}
+
+/** The tables of the list: all but the one where I sit. */
+export function otherTables(
+  tables: readonly TableInfo[],
+  filter: GameFilter,
+): TableInfo[] {
+  return tables.filter(
+    (table) =>
+      table.you.seat === null && (filter === "all" || table.game === filter),
+  );
+}
+
+export function freeSeats(table: TableInfo): number {
+  return table.seats.filter((seat) => seat.kind === "empty").length;
+}
+
+/**
+ * The one button of a table row. The server says what I may do:
+ * - `invite`: it is my own table.
+ * - `sit`: a seat is free for me. A 21 table lets people sit down while a
+ *   hand is in play, so the server allows it there too.
+ * - `watch`: everything else.
+ */
+export function rowAction(table: TableInfo): "invite" | "sit" | "watch" {
+  if (table.you.isHost && table.you.canInvite) return "invite";
+  if (table.you.canSit) return "sit";
+  return "watch";
+}
+
+/** What the money of a table means: a stake, a buy-in, or nothing. */
+export function stakeKind(game: GameId) {
+  return GAME_RULES[game].stake;
+}

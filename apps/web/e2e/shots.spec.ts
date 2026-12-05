@@ -6,7 +6,10 @@ import { DESKTOP, LANGS, SIZES } from "./sizes.ts";
  * in Persian, in `shots/`. Use them to compare with the mockup in
  * design/tilework. Nothing is checked here.
  */
-const PAGES = [{ name: "gallery", path: "/gallery" }];
+const PAGES = [
+  { name: "lobby", path: "/" },
+  { name: "gallery", path: "/gallery" },
+];
 
 for (const { name, path } of PAGES) {
   for (const lang of LANGS) {
@@ -28,7 +31,7 @@ for (const { name, path } of PAGES) {
     }) => {
       await page.setViewportSize(DESKTOP);
       await page.emulateMedia({ reducedMotion: "reduce" });
-      await page.goto(`/phone${path}?lang=${lang}`);
+      await page.goto(`/phone${path === "/" ? "" : path}?lang=${lang}`);
       await page.evaluate(() => document.fonts.ready);
       await page.screenshot({
         path: `shots/${name}-phone-preview-${lang}.png`,

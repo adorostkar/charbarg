@@ -1,0 +1,292 @@
+import type { TableInfo } from "@charbarg/protocol";
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router";
+import { describe, expect, test, vi } from "vitest";
+import { I18nProvider } from "../../src/i18n/I18n.tsx";
+import type { Lang } from "../../src/i18n/format.ts";
+import { sampleDebts, sampleTables } from "../../src/sample/lobby.ts";
+import { sampleMe } from "../../src/sample/people.ts";
+import { SAMPLE_SITE } from "../../src/sample/site.ts";
+import { LobbyScreen } from "../../src/screens/lobby/LobbyScreen.tsx";
+import {
+  greetingKey,
+  myTable,
+  otherTables,
+  rowAction,
+} from "../../src/screens/lobby/lobby.ts";
+import { SiteShell } from "../../src/screens/shell/SiteShell.tsx";
+
+const tables = sampleTables("en");
+const byId = (id: string) => tables.find((table) => table.id === id)!;
+
+function lobby(
+  over: Partial<Parameters<typeof LobbyScreen>[0]> = {},
+  lang: Lang = "en",
+) {
+  const me = sampleMe(lang);
+  const debts = sampleDebts(lang);
+  const all = over.tables ?? sampleTables(lang);
+  const onSendInvite = over.onSendInvite ?? (() => {});
+  return (
+    <I18nProvider currency={SAMPLE_SITE.currency} lang={lang}>
+      <MemoryRouter>
+        <SiteShell
+          me={me}
+          debts={debts}
+          inviteTable={all.find((table) => table.you.canInvite) ?? null}
+          onSendInvite={onSendInvite}
+        >
+          <LobbyScreen
+            me={me}
+            site={SAMPLE_SITE}
+            tables={all}
+            debts={debts}
+            now={new Date(2026, 11, 5, 20, 0)}
+            onSit={() => {}}
+            onWatch={() => {}}
+            onCreateTable={() => {}}
+            onSendInvite={onSendInvite}
+            {...over}
+          />
+        </SiteShell>
+      </MemoryRouter>
+    </I18nProvider>
+  );
+}
+
+const row = (name: string) =>
+  screen.getByRole("heading", { name }).closest("article")!;
+
+describe("the button of a table row", () => {
+  test("follows what the server allows", () => {
+    expect(rowAction(byId("t2"))).toBe("sit");
+    // In play, and the game does not let people join: watch.
+    expect(rowAction(byId("t4"))).toBe("watch");
+    // A 21 table in play with a free seat: the server lets me sit down.
+    expect(byId("t7").status).toBe("playing");
+    expect(rowAction(byId("t7"))).toBe("sit");
+    const own: TableInfo = {
+      ...byId("t2"),
+      you: { ...byId("t2").you, isHost: true, canInvite: true },
+    };
+    expect(rowAction(own)).toBe("invite");
+  });
+
+  test("a click reports the table", async () => {
+    const onSit = vi.fn();
+    const onWatch = vi.fn();
+    render(lobby({ onSit, onWatch }));
+    await userEvent.click(
+      within(row("Quick Hokm")).getByRole("button", { name: "Sit down" }),
+    );
+    expect(onSit.mock.lastCall![0].id).toBe("t2");
+    await userEvent.click(
+      within(row("Slow Hold’em")).getByRole("button", { name: "Watch" }),
+    );
+    expect(onWatch.mock.lastCall![0].id).toBe("t5");
+  });
+
+  test("there is no button to ask to join", () => {
+    render(lobby());
+    expect(screen.queryByRole("button", { name: /ask/i })).toBeNull();
+  });
+});
+
+describe("a table row", () => {
+  test("shows the terms of the table", () => {
+    render(lobby());
+    const poker = within(row("Slow Hold’em"));
+    expect(poker.getByText("Poker · No-Limit Hold’em")).toBeTruthy();
+    expect(poker.getByText("4 of 8 seats")).toBeTruthy();
+    expect(poker.getByText("Dariush, Neda, Hamid, Sara")).toBeTruthy();
+    for (const term of [
+      "In play",
+      "Private",
+      "No bots",
+      "Buy-in €100",
+      "Voice",
+      "1 watching",
+    ])
+      expect(poker.getByText(term), term).toBeTruthy();
+
+    const hokm = within(row("Quick Hokm"));
+    for (const term of [
+      "Waiting for 2 more",
+      "Open to all",
+      "Bots allowed",
+      "Stake €10",
+    ])
+      expect(hokm.getByText(term), term).toBeTruthy();
+    expect(hokm.queryByText(/watching/)).toBeNull();
+  });
+
+  test("a 21 table shows no stake and says nothing about bots", () => {
+    render(lobby());
+    const twentyOne = within(row("Late-night 21"));
+    expect(twentyOne.getByText("No stake")).toBeTruthy();
+    expect(twentyOne.queryByText(/bots/i)).toBeNull();
+  });
+
+  test("a bot takes a seat and is named", () => {
+    render(lobby());
+    const spades = row("Spades after dinner");
+    expect(within(spades).getByText("Saman, Nasrin, Bot, Bot")).toBeTruthy();
+    expect(spades.querySelectorAll(".pip.is-bot")).toHaveLength(2);
+    expect(spades.querySelectorAll(".pip.is-on")).toHaveLength(4);
+  });
+});
+
+describe("the table list", () => {
+  test("my own table is in the banner, not in the list", () => {
+    expect(myTable(tables)?.id).toBe("t1");
+    expect(otherTables(tables, "all").map((table) => table.id)).toEqual([
+      "t2",
+      "t3",
+      "t4",
+      "t5",
+      "t6",
+      "t7",
+    ]);
+    render(lobby({ myTurn: true }));
+    expect(
+      screen.getByText("You are seated at one table. 6 more are open."),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("heading", { name: "Friday night Hokm" }),
+    ).toBeTruthy();
+    expect(
+      screen.getByText("A hand is in play. It is your turn."),
+    ).toBeTruthy();
+    const back = screen.getByRole("link", { name: "Back to your seat" });
+    expect(back.getAttribute("href")).toBe("/tables/t1");
+  });
+
+  test("with no seat there is no banner", () => {
+    render(lobby({ tables: tables.filter((table) => table.id !== "t1") }));
+    expect(screen.queryByText("Your table")).toBeNull();
+    expect(screen.getByText("6 tables are open.")).toBeTruthy();
+  });
+
+  test("the filter shows one game, with a count on each chip", async () => {
+    render(lobby());
+    expect(screen.getByRole("button", { name: "All 6" })).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Poker 1" }));
+    expect(screen.getAllByRole("article")).toHaveLength(1);
+    expect(screen.getByRole("heading", { name: "Slow Hold’em" })).toBeTruthy();
+  });
+
+  test("a game with no table says so", async () => {
+    render(lobby({ tables: tables.filter((table) => table.game !== "poker") }));
+    await userEvent.click(screen.getByRole("button", { name: "Poker 0" }));
+    expect(screen.getByText("No open table for this game yet.")).toBeTruthy();
+  });
+});
+
+test("the greeting follows the time of day", () => {
+  const at = (hour: number) => greetingKey(new Date(2026, 0, 1, hour));
+  expect([at(5), at(11)]).toEqual(["helloMorning", "helloMorning"]);
+  expect([at(12), at(17)]).toEqual(["helloAfternoon", "helloAfternoon"]);
+  expect([at(18), at(23), at(4)]).toEqual([
+    "helloEvening",
+    "helloEvening",
+    "helloEvening",
+  ]);
+  render(lobby());
+  expect(
+    screen.getByRole("heading", { name: "Good evening, Ali" }),
+  ).toBeTruthy();
+});
+
+describe("who owes whom", () => {
+  test("shows my total and only the lines that involve me", () => {
+    render(lobby());
+    const panel = within(
+      screen
+        .getByRole("heading", { name: "Who owes whom" })
+        .closest("section")!,
+    );
+    // 40 + 45 owed to me, 20 owed by me.
+    expect(panel.getByText("€65")).toBeTruthy();
+    expect(panel.getByText("is owed to you in total")).toBeTruthy();
+    expect(panel.getByText("Kaveh owes you")).toBeTruthy();
+    expect(panel.getByText("You owe Mina")).toBeTruthy();
+    expect(panel.getByText("€20").classList.contains("is-minus")).toBe(true);
+    expect(panel.queryByText("Omid owes Leila")).toBeNull();
+  });
+
+  test("the link opens the full list in a sheet", async () => {
+    render(lobby());
+    await userEvent.click(
+      screen.getByRole("button", { name: "See all accounts" }),
+    );
+    const sheet = within(screen.getByRole("dialog", { name: "Who owes whom" }));
+    expect(sheet.getByText("Everyone else")).toBeTruthy();
+    expect(sheet.getByText("Omid owes Leila")).toBeTruthy();
+  });
+});
+
+describe("invite a friend", () => {
+  const panel = () =>
+    within(
+      screen
+        .getByRole("heading", { name: "Invite a friend" })
+        .closest("section")!,
+    );
+
+  test("an address that is not an email is refused and nothing is sent", async () => {
+    const onSendInvite = vi.fn();
+    render(lobby({ onSendInvite }));
+    await userEvent.type(
+      panel().getByLabelText("Email address"),
+      "not an email",
+    );
+    await userEvent.click(panel().getByRole("button", { name: "Send invite" }));
+    expect(panel().getByText("Please enter an email address.")).toBeTruthy();
+    expect(onSendInvite).not.toHaveBeenCalled();
+  });
+
+  test("a good address is sent, to the site or to my table", async () => {
+    const onSendInvite = vi.fn();
+    render(lobby({ onSendInvite }));
+    const box = panel().getByLabelText("Email address") as HTMLInputElement;
+    await userEvent.type(box, " Sara@Example.com ");
+    await userEvent.click(panel().getByRole("button", { name: "Send invite" }));
+    expect(onSendInvite).toHaveBeenLastCalledWith({
+      to: "site",
+      tableId: null,
+      email: "sara@example.com",
+    });
+    expect(
+      await panel().findByText("Invite sent to sara@example.com"),
+    ).toBeTruthy();
+    expect(box.value).toBe("");
+
+    await userEvent.click(
+      panel().getByRole("button", { name: "My Hokm table" }),
+    );
+    await userEvent.type(box, "kian@example.com");
+    await userEvent.click(panel().getByRole("button", { name: "Send invite" }));
+    expect(onSendInvite).toHaveBeenLastCalledWith({
+      to: "table",
+      tableId: "t1",
+      email: "kian@example.com",
+    });
+  });
+
+  test("with no table of my own, there is only the invite to the site", () => {
+    render(lobby({ tables: tables.filter((table) => table.id !== "t1") }));
+    expect(panel().queryByRole("group", { name: "Invite to" })).toBeNull();
+  });
+});
+
+test("Persian shows Persian names, digits and money", () => {
+  render(lobby({}, "fa"));
+  expect(
+    screen.getByRole("heading", { name: "سلام علی، خوش آمدی" }),
+  ).toBeTruthy();
+  const quick = within(row("حکمِ سرپایی"));
+  expect(quick.getByText("۲ از ۴ صندلی")).toBeTruthy();
+  expect(quick.getByText("شرط ۱۰ یورو")).toBeTruthy();
+  expect(quick.getByText("امید، لیلا")).toBeTruthy();
+});
