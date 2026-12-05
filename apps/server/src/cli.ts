@@ -4,6 +4,7 @@ import { z } from "zod";
 import { createAdmin } from "./accounts/users.ts";
 import { loadConfig } from "./config.ts";
 import type { Context } from "./context.ts";
+import { copyDatabase } from "./db/copy.ts";
 import { openDatabase } from "./db/database.ts";
 import { migrate } from "./db/migrations.ts";
 import { DevMailer } from "./mail/mailer.ts";
@@ -18,6 +19,10 @@ const HELP = `Charbarg server commands
 
   migrate
       Bring the database up to date. The server also does this at start.
+
+  copy-db --from <DATABASE_URL> --to <DATABASE_URL>
+      Copy all data to another, empty database. Use it to move from
+      SQLite to PostgreSQL. Stop the server first.
 `;
 
 export interface CliIo {
@@ -33,6 +38,27 @@ export async function runCli(args: string[], io: CliIo): Promise<number> {
   if (command === undefined || command === "help" || command === "--help") {
     io.out(HELP);
     return command === undefined ? 1 : 0;
+  }
+  if (command === "copy-db") {
+    const { values } = parseArgs({
+      args: rest,
+      options: { from: { type: "string" }, to: { type: "string" } },
+    });
+    if (!values.from || !values.to) {
+      io.out("copy-db needs --from and --to.");
+      return 1;
+    }
+    try {
+      const counts = await copyDatabase(values.from, values.to);
+      for (const [table, rows] of Object.entries(counts)) {
+        io.out(`${table}: ${rows} rows`);
+      }
+      io.out("Done. Now set DATABASE_URL to the new database.");
+      return 0;
+    } catch (error) {
+      io.out(`Nothing was copied. ${(error as Error).message}`);
+      return 1;
+    }
   }
   if (command !== "create-admin" && command !== "migrate") {
     io.out(`Unknown command: ${command}\n\n${HELP}`);

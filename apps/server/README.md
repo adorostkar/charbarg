@@ -40,6 +40,21 @@ All settings come from the environment. For development, put them in
 | `INVITE_DAYS`    | `7`                             | How long a sign-up link works.                                                                                                                                          |
 | `RESET_MINUTES`  | `60`                            | How long a password reset link works.                                                                                                                                   |
 
+## Move from SQLite to PostgreSQL
+
+1. Stop the server.
+2. Make an empty PostgreSQL database.
+3. Copy the data:
+
+   ```sh
+   npm run cli -w @charbarg/server -- copy-db --from sqlite:data/charbarg.db --to postgres://user:password@host:5432/charbarg
+   ```
+
+4. Set `DATABASE_URL` to the PostgreSQL address and start the server.
+
+The copy refuses a target that already has data. It changes nothing in
+the old database, so you can go back.
+
 ## Mail in development
 
 With no `RESEND_API_KEY` and no `SMTP_URL`, the server sends no mail.

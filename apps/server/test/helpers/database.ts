@@ -41,6 +41,11 @@ export async function createTestDatabase(): Promise<TestDatabase> {
       drop: () => run(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`),
     };
   }
+  return createSqliteTestDatabase();
+}
+
+/** A fresh, empty SQLite database in its own temporary folder. */
+export async function createSqliteTestDatabase(): Promise<TestDatabase> {
   const dir = await mkdtemp(join(tmpdir(), "charbarg-server-test-"));
   return {
     url: `sqlite:${join(dir, "test.db")}`,
