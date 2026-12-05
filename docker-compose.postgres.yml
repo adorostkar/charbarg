@@ -6,6 +6,9 @@
 #   COMPOSE_FILE=docker-compose.yml:docker-compose.postgres.yml
 #   POSTGRES_PASSWORD=<letters and digits>
 #
+# With voice too, COMPOSE_FILE names all three files in one line:
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.postgres.yml:docker-compose.voice.yml
+#
 # To bring the data of a site that runs on SQLite along, use
 # deploy/to-postgres.sh. See "Move to PostgreSQL" in docs/deploy.md.
 

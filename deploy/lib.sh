@@ -19,6 +19,10 @@ die() {
 
 [ -f .env ] || die "There is no .env file here. Make it first: cp .env.example .env"
 
+# Two COMPOSE_FILE lines do not add up: only the last one counts.
+[ "$(grep -c '^COMPOSE_FILE=' .env)" -le 1 ] ||
+  die "The file .env has more than one COMPOSE_FILE line, and only the last one counts. Keep one line that names all the files you want. See .env.example."
+
 # Which database the site uses: sqlite, postgres (the one that comes with
 # Charbarg) or other (a PostgreSQL of your own).
 config="$(docker compose config)" ||

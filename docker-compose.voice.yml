@@ -9,6 +9,9 @@
 #   VOICE_SECRET=<letters and digits, 32 or more>
 #   VOICE_PUBLIC_IP=<the address of this machine on the internet>
 #
+# With PostgreSQL too, COMPOSE_FILE names all three files in one line:
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.postgres.yml:docker-compose.voice.yml
+#
 # The sound does not go through nginx. Two ports of this machine must be
 # open to the world for it: 7882 for UDP and 7881 for TCP. See "Voice at
 # the tables" in docs/deploy.md.
