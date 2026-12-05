@@ -23,8 +23,13 @@ import type { Side } from "./common.ts";
 import { BeforeGameCloth } from "./moments/BeforeGame.tsx";
 import { leaveKind, LeaveQuestion } from "./moments/Leave.tsx";
 import { NoticeSlip, type TableNotice } from "./moments/Notice.tsx";
-import { WatchBrief } from "./moments/Watch.tsx";
-import { tableSeatAt, useSeatFaces, type SeatFace } from "./seats.ts";
+import { SeatBackBrief, WatchBrief } from "./moments/Watch.tsx";
+import {
+  standInSeat,
+  tableSeatAt,
+  useSeatFaces,
+  type SeatFace,
+} from "./seats.ts";
 import type { TableShellProps } from "./tableScreen.ts";
 
 /** What the shell gives to the cloth of a game. */
@@ -40,7 +45,8 @@ export interface ClothParts {
   slip: ReactNode;
   /**
    * What a person who watches gets in the place of a hand. `null` for a
-   * person with a seat at the table.
+   * person with a seat at the table. For a person whose seat a bot
+   * plays, it offers the seat back.
    */
   watchBrief: ReactNode;
   /** Open the sheet that invites someone to the table. */
@@ -139,6 +145,8 @@ export function TableShell(
 
   // A person with no seat at the table watches: no chat, no reactions.
   const watching = table.you.seat === null;
+  // A bot plays in my seat: I was away too long, or I left the match.
+  const standIn = watching && standInSeat(table, props.me.id) !== null;
   const stamp = useFor(props.reaction, STAMP_MS);
   const [inviteOpen, setInviteOpen] = useState(false);
   const [leaveOpen, setLeaveOpen] = useState(false);
@@ -275,14 +283,16 @@ export function TableShell(
     faceOf,
     voiceOf: (tableSeat) => voiceButton(tableSeat, false),
     slip: notice && <NoticeSlip notice={notice} bots={table.botsAllowed} />,
-    watchBrief: watching ? (
+    watchBrief: !watching ? null : standIn ? (
+      <SeatBackBrief onTake={props.onSit} otherTable={props.otherTable} />
+    ) : (
       <WatchBrief
         free={freeSeats(table)}
         // Only where voice works the watcher hears the table.
         voice={voice !== null && voice.usable !== false}
         onSit={props.onSit}
       />
-    ) : null,
+    ),
     openInvite: () => setInviteOpen(true),
     openLeave: () => setLeaveOpen(true),
   };

@@ -1,5 +1,6 @@
 import { useI18n } from "../../../i18n/I18n.tsx";
-import { Button } from "../../../ui/Button.tsx";
+import { Link } from "react-router";
+import { Button, buttonClass } from "../../../ui/Button.tsx";
 
 /**
  * What a person who watches gets in the place of a hand: that they
@@ -26,6 +27,45 @@ export function WatchBrief(props: {
           <Button kind="main" onClick={props.onSit}>
             {t("sit")}
           </Button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * What a person reads in the place of a hand when a bot plays in their
+ * seat: they were away too long, or they left the match. The result
+ * still counts for them, and they can take the seat back.
+ *
+ * A person who sits at another table now cannot take it back from
+ * here: the brief says so and leads to that table.
+ */
+export function SeatBackBrief(props: {
+  /** Take the seat back. `null`: the server does not let me now. */
+  onTake: (() => void) | null;
+  /** The table where I sit now, if that is why I cannot take it back. */
+  otherTable?: { id: string; name: string } | null;
+}) {
+  const { t, dir } = useI18n();
+  const { otherTable } = props;
+  return (
+    <div className="table-brief" dir={dir}>
+      <b>{t("sb_T")}</b>
+      <p>{otherTable ? t("ot_brief", otherTable.name) : t("sb_any")}</p>
+      {(otherTable || props.onTake) && (
+        <div className="table-brief__acts">
+          {otherTable ? (
+            <Link className={buttonClass()} to={`/tables/${otherTable.id}`}>
+              {t("ot_go", otherTable.name)}
+            </Link>
+          ) : (
+            props.onTake && (
+              <Button kind="main" onClick={props.onTake}>
+                {t("sb_take")}
+              </Button>
+            )
+          )}
         </div>
       )}
     </div>

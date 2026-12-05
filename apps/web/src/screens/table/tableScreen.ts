@@ -85,6 +85,11 @@ export interface TableShellProps {
   onFillBots: (() => void) | null;
   /** Take a seat. `null` when I sit already or may not sit. */
   onSit: (() => void) | null;
+  /**
+   * The table where I sit now, when a bot plays for me at this one and
+   * that is why I cannot take my seat back here.
+   */
+  otherTable?: { id: string; name: string } | null;
   /** Give up my seat, after I said yes to "Leave the table?". */
   onLeave: () => void;
 }

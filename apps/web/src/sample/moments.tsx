@@ -58,6 +58,8 @@ interface Moment {
   seconds?: number;
   /** I watch, and a seat is free for me. */
   canSit?: boolean;
+  /** The table where I sit now, when a bot holds my seat at this one. */
+  otherTable?: { id: string; name: string };
 }
 
 /** The pictures a step of the game gives, as the table screen makes them. */
@@ -190,6 +192,28 @@ function quickHokm(
   };
 }
 
+/** "Quick Hokm" in play, where a bot plays in my seat and I watch. */
+function seatBotMoment(lang: Lang, canSit: boolean): Moment {
+  const p = samplePeople(lang);
+  const table = quickHokm(lang, ["kaveh", "leila", "omid", "nasrin"], null);
+  const message = sampleMessage(
+    { id: "moment", state: sampleHokmState(), seq: 0, events: [], now: 0 },
+    null,
+  );
+  return {
+    table: {
+      ...withSeat(table, 0, { kind: "bot", standsInFor: p.ali, chips: null }),
+      status: "playing",
+      watchers: [p.ali, p.saman, p.roya],
+    },
+    frame: framesFor(null, {
+      ...message,
+      view: hokm.view(sampleHokmState(), "spectator"),
+    })[0]!,
+    canSit,
+  };
+}
+
 /** Every moment by name. The name is the last part of the address. */
 const MOMENTS: Record<string, (lang: Lang) => Moment> = {
   /** Before the game: two seats are empty, the start button is dimmed. */
@@ -230,6 +254,13 @@ const MOMENTS: Record<string, (lang: Lang) => Moment> = {
       })[0]!,
     };
   },
+  /** A bot plays in my seat: I was away too long. I can take it back. */
+  "seat-bot": (lang) => seatBotMoment(lang, true),
+  /** A bot plays in my seat, and I sit at another table now. */
+  "seat-busy": (lang) => ({
+    ...seatBotMoment(lang, false),
+    otherTable: sampleTableInPlay(lang),
+  }),
   /** The first Hakem is found: the ace lies in front of Babak. */
   deal: (lang) => ({
     table: sampleTableInPlay(lang),
@@ -418,6 +449,7 @@ function MomentView(props: { moment: Moment }) {
       onStart={() => {}}
       onFillBots={() => {}}
       onSit={props.moment.canSit ? () => {} : null}
+      otherTable={props.moment.otherTable}
       end={end ?? null}
       onPlayAgain={() => {}}
       onSeeAccounts={() => {}}

@@ -33,14 +33,40 @@ export function myTable(tables: readonly TableInfo[]): TableInfo | null {
   return tables.find((table) => table.you.seat !== null) ?? null;
 }
 
-/** The tables of the list: all but the one where I sit. */
+/**
+ * The table where a bot plays in my seat: I was away too long, or I
+ * left the match. The result there still counts for me.
+ */
+export function botTable(
+  tables: readonly TableInfo[],
+  meId: string,
+): TableInfo | null {
+  return (
+    tables.find(
+      (table) =>
+        table.you.seat === null &&
+        table.seats.some(
+          (seat) => seat.kind === "bot" && seat.standsInFor?.id === meId,
+        ),
+    ) ?? null
+  );
+}
+
+/**
+ * The tables of the list: all but the one where I sit, and the one
+ * where a bot plays for me (`meId` given). Those are my tables.
+ */
 export function otherTables(
   tables: readonly TableInfo[],
   filter: GameFilter,
+  meId?: string,
 ): TableInfo[] {
+  const held = meId === undefined ? null : botTable(tables, meId);
   return tables.filter(
     (table) =>
-      table.you.seat === null && (filter === "all" || table.game === filter),
+      table.you.seat === null &&
+      table !== held &&
+      (filter === "all" || table.game === filter),
   );
 }
 
@@ -70,7 +96,18 @@ export function stakeKind(game: GameId) {
  * The line under the greeting: how many tables are open, and whether I
  * sit at one. English needs its own text for none and for one.
  */
-export function openTablesKey(seated: boolean, others: number): MessageKey {
+export function openTablesKey(
+  seated: boolean,
+  others: number,
+  /** A bot plays for me at a table. */
+  bot = false,
+): MessageKey {
+  if (bot && seated) {
+    return others === 0 ? "ot_hello0" : others === 1 ? "ot_hello1" : "ot_hello";
+  }
+  if (bot) {
+    return others === 0 ? "sb_hello0" : others === 1 ? "sb_hello1" : "sb_hello";
+  }
   if (seated) {
     return others === 0 ? "helloSub0" : others === 1 ? "helloSub1" : "helloSub";
   }

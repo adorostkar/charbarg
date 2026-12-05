@@ -1,4 +1,9 @@
-import { type Card, type Seat as GameSeat, type Suit } from "@charbarg/engine";
+import {
+  teamOf,
+  type Card,
+  type Seat as GameSeat,
+  type Suit,
+} from "@charbarg/engine";
 import type { ReactNode } from "react";
 import { useI18n } from "../../i18n/I18n.tsx";
 import { cx } from "../../ui/cx.ts";
@@ -8,7 +13,6 @@ import { COUNTDOWN_SECONDS, sortHand, weFirst } from "./common.ts";
 import {
   hokmSeat,
   hokmSide,
-  ourTeam,
   playableCards,
   trumpChoices,
   turnLine,
@@ -46,14 +50,20 @@ export function HokmCloth(props: {
   watchBrief?: ReactNode;
   /** How the two teams are named on this page. */
   words: TeamWords;
+  /**
+   * A bot plays in my seat, and I watch: the game seat that was mine.
+   * The cloth is drawn from it, with the bot at the bottom, "for you".
+   */
+  standIn?: GameSeat | null;
   /** A layer over the cloth, such as the end of the match. */
   layer?: ReactNode;
 }) {
   const { t } = useI18n();
   const { frame, faceOf } = props;
   const { view } = frame;
-  const me = viewerSeat(view);
   const watching = view.viewer === "spectator";
+  const standIn = watching ? (props.standIn ?? null) : null;
+  const me = viewerSeat(view, standIn ?? 0);
   const myTurn = frame.live && !watching && view.turn === me;
   const counting =
     myTurn &&
@@ -75,14 +85,14 @@ export function HokmCloth(props: {
         cards={view.cardCounts[gameSeat] ?? 0}
         turn={view.turn === gameSeat}
         hakem={hakem === gameSeat}
-        partner={!watching && side === "n"}
+        partner={(!watching || standIn !== null) && side === "n"}
         voice={props.voiceOf?.(gameSeat)}
       />
     );
   };
 
   const ended = frame.handEnded;
-  const we = ourTeam(view);
+  const we = teamOf(me);
 
   return (
     <TableCloth
@@ -125,7 +135,7 @@ export function HokmCloth(props: {
       mine={
         <MySeat
           face={faceOf(me)}
-          tags={watching ? [] : [t("you")]}
+          tags={standIn !== null ? [t("botYou")] : watching ? [] : [t("you")]}
           hakem={hakem === me}
           // For a person who watches, this is the seat of another player.
           turn={watching ? frame.live && view.turn === me : myTurn}

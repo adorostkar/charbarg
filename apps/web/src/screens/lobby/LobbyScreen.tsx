@@ -21,6 +21,7 @@ import { useSiteSheets } from "../shell/SiteShell.tsx";
 import { InviteForm, type InviteDraft } from "./InviteForm.tsx";
 import { Ledger } from "./Ledger.tsx";
 import {
+  botTable,
   freeSeats,
   greetingKey,
   myTable,
@@ -64,8 +65,11 @@ export function LobbyScreen(props: {
 
   const games = orderGames(props.site.games);
   const mine = myTable(props.tables);
-  const list = otherTables(props.tables, filter);
-  const countOf = (game: GameFilter) => otherTables(props.tables, game).length;
+  // A table where a bot plays in my seat is mine too, not one of the list.
+  const held = botTable(props.tables, props.me.id);
+  const list = otherTables(props.tables, filter, props.me.id);
+  const countOf = (game: GameFilter) =>
+    otherTables(props.tables, game, props.me.id).length;
   const filters: GameFilter[] = ["all", ...games];
 
   return (
@@ -74,7 +78,10 @@ export function LobbyScreen(props: {
         <div className="page-hello">
           <h1>{t(greetingKey(now), props.me.name)}</h1>
           <p>
-            {t(openTablesKey(mine !== null, countOf("all")), countOf("all"))}
+            {t(
+              openTablesKey(mine !== null, countOf("all"), held !== null),
+              countOf("all"),
+            )}
           </p>
         </div>
 
@@ -93,6 +100,31 @@ export function LobbyScreen(props: {
             <Link className={buttonClass("main")} to={tablePath(mine)}>
               {t("backToSeat")}
             </Link>
+          </section>
+        )}
+        {!mine && held && (
+          // A bot plays in my seat there. I can take the seat back.
+          <section className="your-table">
+            <Medallion half className="your-table__ornament" />
+            <div className="your-table__text">
+              <div className="label">{t("yourTable")}</div>
+              <h2>{held.name}</h2>
+              <p>{t("sb_lobby")}</p>
+            </div>
+            <Button kind="main" onClick={() => props.onSit(held)}>
+              {t("sb_take")}
+            </Button>
+          </section>
+        )}
+        {mine && held && (
+          // I sit at another table now, so the seat cannot be taken back
+          // from here: the strip says why, and offers a look.
+          <section className="panel bot-strip">
+            <p>
+              <span className="label">{t("ot_lbl")}</span>
+              {t("ot_text", held.name, mine.name)}
+            </p>
+            <Button onClick={() => props.onWatch(held)}>{t("watch")}</Button>
           </section>
         )}
 

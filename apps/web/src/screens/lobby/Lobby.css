@@ -35,6 +35,25 @@
   color: var(--gach);
   border: 1px solid var(--lajvard-d);
 }
+/* A bot plays for me at one table while I sit at another: a quiet
+   strip under "Your table". */
+.bot-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  margin: -18px 0 28px;
+  padding: 11px 14px 12px;
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+.bot-strip p {
+  flex: 1 1 240px;
+  margin: 0;
+}
+.bot-strip .label {
+  display: block;
+}
 .your-table::before {
   content: "";
   position: absolute;

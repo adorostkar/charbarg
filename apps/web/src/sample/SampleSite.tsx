@@ -1,4 +1,4 @@
-import type { TableInfo } from "@charbarg/protocol";
+import type { Me, TableInfo } from "@charbarg/protocol";
 import {
   createContext,
   useContext,
@@ -118,12 +118,50 @@ export function useSampleShell(): SiteShellData {
   };
 }
 
-export function SampleLobbyPage() {
+/**
+ * The sample tables with a bot that plays in my seat at "Quick Hokm".
+ * `seated`: I sit at my own table too. Without it I sit nowhere.
+ */
+function withMyBot(
+  tables: readonly TableInfo[],
+  me: Me,
+  seated: boolean,
+): TableInfo[] {
+  return tables
+    .filter((table) => seated || table.you.seat === null)
+    .map((table) =>
+      table.id === "t2"
+        ? {
+            ...table,
+            status: "playing",
+            seats: table.seats.map((seat, at) =>
+              at === 3
+                ? {
+                    kind: "bot",
+                    standsInFor: { id: me.id, name: me.name },
+                    chips: null,
+                  }
+                : seat,
+            ),
+            you: { ...table.you, canSit: !seated },
+          }
+        : table,
+    );
+}
+
+/**
+ * The sample lobby. `bot` shows a table where a bot plays in my seat:
+ * `seat` when I sit nowhere, `busy` when I sit at another table.
+ */
+export function SampleLobbyPage(props: { bot?: "seat" | "busy" }) {
   const { t } = useI18n();
   const toast = useToast();
   const { added, addTable } = useSampleSite();
   const shell = useSampleShell();
-  const tables = useSampleTables();
+  const all = useSampleTables();
+  const tables = props.bot
+    ? withMyBot(all, shell.me, props.bot === "busy")
+    : all;
   return (
     <SiteShell {...shell}>
       <LobbyScreen
@@ -281,6 +319,8 @@ export function SampleRoutes() {
     <SampleSiteProvider>
       <Routes>
         <Route path="/" element={<SampleLobbyPage />} />
+        <Route path="/bot-seat" element={<SampleLobbyPage bot="seat" />} />
+        <Route path="/bot-busy" element={<SampleLobbyPage bot="busy" />} />
         <Route path="/stats" element={<SampleStatsPage />} />
         {/* The key gives each table its own game. */}
         <Route path="/tables/:tableId" element={<KeyedTablePage />} />

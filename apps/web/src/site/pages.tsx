@@ -19,6 +19,7 @@ import { TableRoomScreen } from "../screens/table/TableRoomScreen.tsx";
 import { useMe, useSession } from "../session/Session.tsx";
 import { useToast } from "../ui/Toast.tsx";
 import { TABLE_SCREENS } from "./tableScreens.tsx";
+import { standInSeat } from "../screens/table/seats.ts";
 import { useTableVoice } from "../voice/useTableVoice.ts";
 import { useTableSocket } from "./tableSocket.ts";
 
@@ -85,6 +86,8 @@ export function LobbyPage() {
           onSit={async (table) => {
             try {
               await call(API.sitDown, {}, { tableId: table.id });
+              // I took my seat back from the bot that played for me.
+              if (standInSeat(table, me.id) !== null) toast(t("sb_done"));
               navigate(tablePath(table));
             } catch (error) {
               toast(t(errorKeyOf(error)));
@@ -154,6 +157,22 @@ export function TablePage() {
     overId ?? "",
   );
 
+  // A bot plays in my seat here, and I cannot take it back: I sit at
+  // another table now. The page asks which one, to lead there.
+  const seatHeld =
+    live.table !== null &&
+    live.table.you.seat === null &&
+    standInSeat(live.table, me.id) !== null;
+  const busy = seatHeld && !live.table?.you.canSit;
+  const mine = useLoad(
+    async () => (busy ? call(API.listTables, null) : null),
+    busy ? "busy" : "",
+  );
+  const otherTable =
+    busy && mine.state.status === "ok"
+      ? (mine.state.data?.tables.find((one) => one.you.seat !== null) ?? null)
+      : null;
+
   // A table that is gone, or that I may not see: back to the lobby.
   const gone = live.status === "closed";
   useEffect(() => {
@@ -188,7 +207,12 @@ export function TablePage() {
   const sent = (ok: boolean) => {
     if (!ok) toast(t("err_network"));
   };
-  const sit = () => run(() => call(API.sitDown, {}, { tableId }));
+  const sit = () =>
+    run(async () => {
+      await call(API.sitDown, {}, { tableId });
+      // I took my seat back from the bot that played for me.
+      if (seatHeld) toast(t("sb_done"));
+    });
   const leave = async () => {
     try {
       await call(API.leaveTable, null, { tableId });
@@ -244,6 +268,7 @@ export function TablePage() {
       // The server puts bots in the empty seats when the game starts.
       onFillBots={null}
       onSit={table.you.canSit ? () => void sit() : null}
+      otherTable={otherTable}
       onPlayAgain={forgetGame}
       // The page of who owes whom is not built yet.
       onSeeAccounts={() => {}}

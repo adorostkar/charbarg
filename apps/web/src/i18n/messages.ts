@@ -356,6 +356,27 @@ export const en = {
   wt_sitHere: "Sit here",
   wt_chat: "Only players can write here.",
   wt_team: "Team {0}",
+  sb_T: "A bot plays in your seat",
+  sb_any: "The match goes on, and the result still counts for you.",
+  sb_take: "Take my seat back",
+  sb_done: "You have your seat back.",
+  sb_lobby: "A bot plays in your seat. The result still counts for you.",
+  sb_hello: "A bot plays for you at one table. {0} more are open.",
+  sb_hello0: "A bot plays for you at one table. No other table is open.",
+  sb_hello1: "A bot plays for you at one table. 1 more is open.",
+  ot_hello:
+    "You are seated at one table. A bot plays for you at another. {0} more are open.",
+  ot_hello0:
+    "You are seated at one table. A bot plays for you at another. No other table is open.",
+  ot_hello1:
+    "You are seated at one table. A bot plays for you at another. 1 more is open.",
+  ot_lbl: "A bot plays for you",
+  ot_text:
+    "A bot plays in your seat at {0}. The result still counts for you. To take that seat back, leave {1} first.",
+  botYou: "for you",
+  ot_brief:
+    "You sit at {0} now. To take this seat back, leave that table first. The result here still counts for you.",
+  ot_go: "Go to {0}",
   tu_out: "{0} ran out of time",
   tu_outYou: "You ran out of time",
   tu_played: "The game played {0} for {1}.",
@@ -803,6 +824,27 @@ export const fa: Record<MessageKey, string> = {
   wt_sitHere: "نشستن روی این صندلی",
   wt_chat: "فقط بازیکن‌ها می‌توانند این‌جا بنویسند.",
   wt_team: "تیم {0}",
+  sb_T: "ربات جای شما بازی می‌کند",
+  sb_any: "بازی ادامه دارد و نتیجه همچنان به حساب شماست.",
+  sb_take: "صندلی‌ام را پس می‌گیرم",
+  sb_done: "صندلی‌تان را پس گرفتید.",
+  sb_lobby: "ربات جای شما بازی می‌کند. نتیجه همچنان به حساب شماست.",
+  sb_hello: "سر یک میز، ربات به جای شما بازی می‌کند. {0} میز دیگر هم باز است.",
+  sb_hello0: "سر یک میز، ربات به جای شما بازی می‌کند. میز دیگری باز نیست.",
+  sb_hello1: "سر یک میز، ربات به جای شما بازی می‌کند. ۱ میز دیگر هم باز است.",
+  ot_hello:
+    "سر یک میز نشسته‌اید و سر میز دیگری ربات به جای شما بازی می‌کند. {0} میز دیگر هم باز است.",
+  ot_hello0:
+    "سر یک میز نشسته‌اید و سر میز دیگری ربات به جای شما بازی می‌کند. میز دیگری باز نیست.",
+  ot_hello1:
+    "سر یک میز نشسته‌اید و سر میز دیگری ربات به جای شما بازی می‌کند. ۱ میز دیگر هم باز است.",
+  ot_lbl: "ربات به جای شما",
+  ot_text:
+    "سر میز «{0}» ربات جای شما بازی می‌کند. نتیجه همچنان به حساب شماست. برای پس گرفتن آن صندلی، اول باید از سر میز «{1}» بلند شوید.",
+  botYou: "به جای شما",
+  ot_brief:
+    "شما الان سر میز «{0}» نشسته‌اید. برای پس گرفتن این صندلی، اول باید از سر آن میز بلند شوید. نتیجهٔ این بازی همچنان به حساب شماست.",
+  ot_go: "رفتن به «{0}»",
   tu_out: "وقت {0} تمام شد",
   tu_outYou: "وقت شما تمام شد",
   tu_played: "بازی به جای {1}، {0} را بازی کرد.",

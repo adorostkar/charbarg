@@ -184,14 +184,15 @@ test("a player who leaves a match with bots gives the seat to a bot, and takes i
     cloth(arash).getByRole("rowheader", { name: NEDA.name, exact: true }),
   ).toBeVisible();
 
-  // She comes back by the address of the table. She watches, and sees
-  // no card of a hand. Then she takes her seat back with the button.
+  // She comes back by the address of the table. She reads that a bot
+  // plays in her seat, and sees no card of a hand. Then she takes her
+  // seat back with the button.
   await neda.goto(arash.url());
-  await expect(cloth(neda).getByText("You are watching")).toBeVisible();
+  await expect(cloth(neda).getByText("A bot plays in your seat")).toBeVisible();
   await expect(
     cloth(neda).locator(".playing-card:not(.trick__card)"),
   ).toHaveCount(0);
-  await cloth(neda).getByRole("button", { name: "Sit down" }).click();
+  await cloth(neda).getByRole("button", { name: "Take my seat back" }).click();
   // Arash sees her in her seat again at once.
   await expect(
     cloth(arash).locator(".seat__name", { hasText: NEDA.name }),

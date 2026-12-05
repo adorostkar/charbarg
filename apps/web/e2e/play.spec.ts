@@ -221,7 +221,7 @@ test("they play a hand, with chat, a reaction, a new connection, and a watcher w
   expect(await takeTurn(admin)).toBe(false);
 });
 
-test("a player who leaves a match with bots gives the seat to a bot", async () => {
+test("a player who leaves a match with bots gives the seat to a bot, and takes it back", async () => {
   await leila.getByRole("button", { name: "Leave the table" }).click();
   const question = leila.getByRole("dialog", { name: "Leave the table?" });
   await expect(question.getByText("A bot takes your seat")).toBeVisible();
@@ -234,4 +234,18 @@ test("a player who leaves a match with bots gives the seat to a bot", async () =
   await expect(
     cloth(omid).getByText(`${LEILA.name} left the table`),
   ).toBeVisible();
+
+  // The table is still her table in the lobby: a bot plays in her seat.
+  // She takes the seat back, and plays on with her own cards.
+  await expect(
+    leila.getByText(
+      "A bot plays in your seat. The result still counts for you.",
+    ),
+  ).toBeVisible();
+  await leila.getByRole("button", { name: "Take my seat back" }).click();
+  await expect(leila.getByText("You have your seat back.")).toBeVisible();
+  await expect(handCards(leila).first()).toBeVisible();
+  await expect(
+    cloth(omid).getByText(`for ${LEILA.name}`, { exact: true }),
+  ).toHaveCount(0);
 });

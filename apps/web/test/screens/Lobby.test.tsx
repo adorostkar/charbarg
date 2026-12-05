@@ -186,6 +186,68 @@ describe("the table list", () => {
   });
 });
 
+describe("a table where a bot plays in my seat", () => {
+  /** "Quick Hokm" (t2), with a bot that plays for me in a seat. */
+  const withMyBot = (all: readonly TableInfo[]): TableInfo[] =>
+    all.map((table) =>
+      table.id === "t2"
+        ? {
+            ...table,
+            status: "playing",
+            seats: table.seats.map((seat, at) =>
+              at === 3
+                ? { kind: "bot", standsInFor: sampleMe("en"), chips: null }
+                : seat,
+            ),
+          }
+        : table,
+    );
+
+  test("it is my table: the banner offers the seat back, and the list leaves it out", async () => {
+    const onSit = vi.fn();
+    const free = withMyBot(tables.filter((table) => table.id !== "t1"));
+    render(lobby({ tables: free, onSit }));
+    expect(
+      screen.getByText("A bot plays for you at one table. 5 more are open."),
+    ).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Quick Hokm" })).toBeTruthy();
+    expect(
+      screen.getByText(
+        "A bot plays in your seat. The result still counts for you.",
+      ),
+    ).toBeTruthy();
+    expect(screen.getAllByRole("article")).toHaveLength(5);
+    await userEvent.click(
+      screen.getByRole("button", { name: "Take my seat back" }),
+    );
+    expect(onSit).toHaveBeenCalledTimes(1);
+    expect(onSit.mock.calls[0]![0].id).toBe("t2");
+  });
+
+  test("while I sit at another table, a strip says why the seat stays with the bot", async () => {
+    const onWatch = vi.fn();
+    render(lobby({ tables: withMyBot(tables), onWatch }));
+    expect(
+      screen.getByText(
+        "You are seated at one table. A bot plays for you at another. 5 more are open.",
+      ),
+    ).toBeTruthy();
+    // The banner is for the table where I sit.
+    expect(
+      screen.getByRole("link", { name: "Back to your seat" }),
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole("button", { name: "Take my seat back" }),
+    ).toBeNull();
+    const strip = document.querySelector<HTMLElement>(".bot-strip")!;
+    expect(strip.textContent).toContain(
+      "A bot plays in your seat at Quick Hokm. The result still counts for you. To take that seat back, leave Friday night Hokm first.",
+    );
+    await userEvent.click(within(strip).getByRole("button", { name: "Watch" }));
+    expect(onWatch.mock.calls[0]![0].id).toBe("t2");
+  });
+});
+
 test("the line under the greeting counts the open tables", () => {
   const line = (seated: boolean, others: number) =>
     en[openTablesKey(seated, others)].replace("{0}", String(others));

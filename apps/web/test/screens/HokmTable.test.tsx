@@ -171,6 +171,73 @@ describe("a seat that is taken back in a game", () => {
   });
 });
 
+describe("a bot plays in my seat", () => {
+  const base = sampleTables("en")[0]!;
+  const me = sampleMe("en");
+  // I was away too long: a bot holds my seat, and I watch.
+  const held = {
+    ...base,
+    botsAllowed: true,
+    seats: base.seats.map((seat, at) =>
+      at === 0
+        ? ({
+            kind: "bot",
+            standsInFor: { id: me.id, name: me.name },
+            chips: null,
+          } as const)
+        : seat,
+    ),
+    you: { ...base.you, seat: null, canSit: true },
+  };
+  const watched: HokmGameMessage = {
+    ...startMessage(),
+    view: hokm.view(sampleHokmState(), "spectator"),
+  };
+
+  test("the table is drawn from my seat, and the brief offers the seat back", async () => {
+    const onSit = vi.fn();
+    render(table({ table: held, game: watched, onSit }));
+    // My seat is at the bottom, with the bot in it.
+    const mine = document.querySelector(".my-seat")!;
+    expect(mine.textContent).toContain("Bot");
+    expect(mine.textContent).toContain("for you");
+    // The teams are still mine: "We", and my partner across.
+    expect(cloth().getByText("Partner")).toBeTruthy();
+    expect(screen.getAllByText("We").length).toBeGreaterThan(0);
+    expect(screen.queryByText("Team 1")).toBeNull();
+    expect(cloth().getByText("A bot plays in your seat")).toBeTruthy();
+    expect(cloth().queryByText("You are watching")).toBeNull();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Take my seat back" }),
+    );
+    expect(onSit).toHaveBeenCalledTimes(1);
+  });
+
+  test("while I sit at another table, the brief leads there in place of the seat", () => {
+    render(
+      table({
+        table: { ...held, you: { ...held.you, canSit: false } },
+        game: watched,
+        onSit: null,
+        otherTable: { id: "t7", name: "Late Spades" },
+      }),
+    );
+    expect(
+      cloth().getByText(
+        "You sit at Late Spades now. To take this seat back, leave that table first. The result here still counts for you.",
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole("button", { name: "Take my seat back" }),
+    ).toBeNull();
+    expect(
+      screen
+        .getByRole("link", { name: "Go to Late Spades" })
+        .getAttribute("href"),
+    ).toBe("/tables/t7");
+  });
+});
+
 describe("before the game", () => {
   const waiting = sampleTableWaiting("en");
   const button = (name: string) => screen.getByRole("button", { name });

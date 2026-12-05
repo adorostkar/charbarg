@@ -2,6 +2,7 @@ import {
   HOKM_POINTS_TO_WIN,
   type HokmAction,
   type HokmEvent,
+  type HokmView,
   type Seat as GameSeat,
 } from "@charbarg/engine";
 import { Filled } from "../../i18n/Filled.tsx";
@@ -25,6 +26,7 @@ import { MatchEnd } from "./moments/MatchEnd.tsx";
 import { useTableNotice, type TableNotice } from "./moments/Notice.tsx";
 import { TimeoutSlip, useTimedOutStep } from "./moments/Timeout.tsx";
 import {
+  standInGameSeat,
   tableSeatAt,
   useGameFaces,
   useSeatFaces,
@@ -135,6 +137,13 @@ export function HokmTableView(
       : props.frame;
 
   const view = frame?.view ?? null;
+  // A bot plays in my seat, and I watch: the cloth is drawn from the
+  // seat that was mine, and the teams are still "We" and "They".
+  const standIn =
+    view?.viewer === "spectator"
+      ? standInGameSeat(table, props.seatMap, props.me.id)
+      : null;
+  const from = (view: HokmView) => viewerSeat(view, standIn ?? 0);
   // I hold a seat in a game that is in play now.
   const playing =
     view !== null && view.viewer !== "spectator" && view.result === null;
@@ -143,9 +152,7 @@ export function HokmTableView(
   // drawn from my game seat, before it from my table seat.
   const tableSeatOf = (seat: GameSeat) => props.seatMap?.[seat] ?? seat;
   const seatAtSide = (side: Side) =>
-    view
-      ? tableSeatOf(hokmSeat(side, viewerSeat(view)))
-      : tableSeatAt(table, side);
+    view ? tableSeatOf(hokmSeat(side, from(view))) : tableSeatAt(table, side);
   // Who plays a game seat: the player the cards belong to, whoever sits
   // in that seat of the table now.
   const playerOf = useGameFaces(
@@ -153,7 +160,7 @@ export function HokmTableView(
     props.seatMap && { seatMap: props.seatMap, players: props.players },
   );
   const faceAtSide = (side: Side) => {
-    if (view) return playerOf(hokmSeat(side, viewerSeat(view)));
+    if (view) return playerOf(hokmSeat(side, from(view)));
     const seat = tableSeatAt(table, side);
     return seat === null ? null : faceAt(seat);
   };
@@ -179,7 +186,14 @@ export function HokmTableView(
   };
 
   // A person with no seat in the game is on no team.
-  const watching = view ? view.viewer === "spectator" : table.you.seat === null;
+  const spectator = view
+    ? view.viewer === "spectator"
+    : table.you.seat === null;
+  const watching = spectator && standIn === null;
+  const sheetNameAt = (side: Side) => {
+    const face = faceAtSide(side);
+    return face ? sheetName(face) : "";
+  };
   const playerAt = (side: Side) => {
     const face = faceAtSide(side);
     return !face || face.kind === "empty" ? null : sheetName(face);
@@ -191,8 +205,7 @@ export function HokmTableView(
 
   // The time of a player ran out: who, and what the game did for them.
   const late = props.timedOut ?? null;
-  const lateMine =
-    late !== null && !watching && late.seat === viewerSeat(view!);
+  const lateMine = late !== null && view?.viewer === late.seat;
   const lateName = late && !lateMine ? playerOf(late.seat).name : "";
   const lateCard = late?.events.find(
     (event) => event.type === "cardPlayed" && event.seat === late.seat,
@@ -218,11 +231,16 @@ export function HokmTableView(
     </TimeoutSlip>
   );
 
-  const we = view ? ourTeam(view) : 0;
+  const we = view ? ourTeam(view, standIn ?? 0) : 0;
   const tricks = weFirst(view?.tricksWon ?? [0, 0], we);
   const points = weFirst(view?.score ?? [0, 0], we);
   const hands = view
-    ? sheetHands(view, (seat) => sheetName(playerOf(seat)), frame?.handEnded)
+    ? sheetHands(
+        view,
+        (seat) => sheetName(playerOf(seat)),
+        frame?.handEnded,
+        standIn ?? 0,
+      )
     : [];
 
   return (
@@ -248,10 +266,12 @@ export function HokmTableView(
           labels={words.short}
           teams={
             // A person who watches reads who is in each team here too.
-            withTeams || watching
+            withTeams || spectator
               ? {
-                  we: [nameAt("s"), nameAt("n")],
-                  they: [nameAt("e"), nameAt("w")],
+                  // A seat keeps the name of its player on the sheet,
+                  // also while a bot plays for them.
+                  we: [sheetNameAt("s"), sheetNameAt("n")],
+                  they: [sheetNameAt("e"), sheetNameAt("w")],
                   tricks,
                   points,
                 }
@@ -276,6 +296,7 @@ export function HokmTableView(
             slip={lateSlip || parts.slip}
             watchBrief={parts.watchBrief}
             words={words}
+            standIn={standIn}
             layer={
               leftEnd ? (
                 <LeftEnd

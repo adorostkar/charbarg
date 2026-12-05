@@ -173,3 +173,30 @@ export function viewerTableSeat(table: TableInfo): number {
 export function tableSeatAt(table: TableInfo, side: Side): number | null {
   return seatAt(side, viewerTableSeat(table), table.seats.length);
 }
+
+/**
+ * The table seat where a bot plays for this person: they were away too
+ * long, or they left the match. `null` when no bot plays for them.
+ */
+export function standInSeat(table: TableInfo, userId: string): number | null {
+  const seat = table.seats.findIndex(
+    (one) => one.kind === "bot" && one.standsInFor?.id === userId,
+  );
+  return seat === -1 ? null : seat;
+}
+
+/**
+ * The game seat where a bot plays for this person. A game draws the
+ * cloth from this seat for them, as if they still sat there: their old
+ * seat is at the bottom, with the bot in it.
+ */
+export function standInGameSeat(
+  table: TableInfo,
+  seatMap: readonly number[] | null,
+  userId: string,
+): number | null {
+  const tableSeat = standInSeat(table, userId);
+  if (tableSeat === null || seatMap === null) return tableSeat;
+  const gameSeat = seatMap.indexOf(tableSeat);
+  return gameSeat === -1 ? null : gameSeat;
+}

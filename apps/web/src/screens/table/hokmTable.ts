@@ -26,9 +26,12 @@ export type HokmGameMessage = Omit<GameMessage, "view" | "events"> & {
   events: HokmEvent[];
 };
 
-/** The seat the cloth is drawn from. A person who watches sees it from seat 0. */
-export function viewerSeat(view: HokmView): Seat {
-  return view.viewer === "spectator" ? 0 : view.viewer;
+/**
+ * The seat the cloth is drawn from. A person who watches sees it from
+ * `from`: seat 0, or their old seat when a bot plays in it for them.
+ */
+export function viewerSeat(view: HokmView, from: Seat = 0): Seat {
+  return view.viewer === "spectator" ? from : view.viewer;
 }
 
 /** The side of a Hokm seat, seen from the seat `viewer`. */
@@ -42,8 +45,8 @@ export function hokmSeat(side: Side, viewer: Seat): Seat {
 }
 
 /** "We" is the team of the viewer. */
-export function ourTeam(view: HokmView): Team {
-  return teamOf(viewerSeat(view));
+export function ourTeam(view: HokmView, from: Seat = 0): Team {
+  return teamOf(viewerSeat(view, from));
 }
 
 /** The suits the viewer may choose as trump now, from the legal actions. */
@@ -293,8 +296,9 @@ export function sheetHands(
   view: HokmView,
   nameOf: (seat: Seat) => string,
   ended: HokmHandSummary | null = null,
+  from: Seat = 0,
 ): SheetHand[] {
-  const we = ourTeam(view);
+  const we = ourTeam(view, from);
   const known = view.history.some(
     (hand) => hand.handNumber === ended?.handNumber,
   );

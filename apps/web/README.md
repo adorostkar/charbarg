@@ -94,6 +94,8 @@ The Hokm table with sample data:
 | `/sample/tables/t1`      | The table in the middle of a hand.                  |
 | `/sample/tables/new`     | My own table before the game. The game starts here. |
 | `/sample/moments/<name>` | One moment of the table as a fixed picture.         |
+| `/sample/bot-seat`       | The lobby when a bot plays in my seat at a table.   |
+| `/sample/bot-busy`       | The same, while I sit at another table.             |
 
 `/sample/tables/new?seed=abc` deals the same cards each time. The moments
 are for review and for the comparison with the mockup. Their names:
@@ -103,6 +105,8 @@ are for review and for the comparison with the mockup. Their names:
 - `wait-seated`: before the game, I sat down at the table of another host.
 - `wait-watch`: before the game, I watch and can sit down.
 - `watch`: a game in play, I watch.
+- `seat-bot`: a bot plays in my seat, and I can take it back.
+- `seat-busy`: a bot plays in my seat, and I sit at another table.
 - `deal`: the first Hakem is found.
 - `trump`: I am the Hakem and choose the trump.
 - `trump-wait`: another player is the Hakem and chooses.
@@ -130,7 +134,9 @@ folder under `src/screens/table/`:
   sheets (chat, invite, "Leave the table?") and the stamp of a reaction.
   The game gives it the score line, the score sheet and the cloth.
   A person who watches has no hand: the cloth of a game shows
-  `parts.watchBrief` in that place.
+  `parts.watchBrief` in that place. For a person whose seat a bot plays
+  it offers the seat back; `standInGameSeat` in `seats.ts` gives the
+  game seat to draw the cloth from for them.
 - `TableCloth.tsx`: where things lie on a cloth with up to four sides.
   A game with another layout builds its cloth from `ui/Cloth.tsx`.
 - `Seat.tsx`: a seat at a side, and my own row at the bottom.

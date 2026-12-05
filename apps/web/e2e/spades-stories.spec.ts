@@ -136,9 +136,15 @@ test("a player who leaves a match with bots gives the seat to a bot, and takes i
     }),
   ).toBeVisible();
 
-  // She takes the seat back from the lobby. The cards are hers again at
-  // once: the same 13 cards, as no card is played in the bidding.
-  await sitDown(yasaman, table.name);
+  // She takes the seat back from the lobby: the table is her table
+  // there, with a button for it. The cards are hers again at once: the
+  // same 13 cards, as no card is played in the bidding.
+  await yasaman.goto("/");
+  await expect(
+    yasaman.getByRole("heading", { name: table.name }),
+  ).toBeVisible();
+  await yasaman.getByRole("button", { name: "Take my seat back" }).click();
+  await expect(cloth(yasaman)).toBeVisible();
   await expect(handCards(yasaman)).toHaveCount(13);
   expect((await cardNames(yasaman)).sort()).toEqual([...cards].sort());
   await expect(
