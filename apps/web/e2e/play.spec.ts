@@ -1,0 +1,167 @@
+import { expect, test, type Page } from "@playwright/test";
+import { adminPage, lobby, newMember, type Person } from "./people.ts";
+import {
+  cloth,
+  handCards,
+  playUntil,
+  result,
+  takeTurn,
+  turnLine,
+} from "./table.ts";
+
+/*
+ * Live play on the real server: two people in two browsers, two bots,
+ * and a third person who watches. Everything goes through the controls
+ * of the pages, at the pace of a person.
+ */
+test.describe.configure({ mode: "serial" });
+
+const OMID: Person = {
+  email: "omid@e2e.test",
+  name: "Omid",
+  password: "omid-password-1",
+};
+const LEILA: Person = {
+  email: "leila@e2e.test",
+  name: "Leila",
+  password: "leila-password-1",
+};
+const TABLE = "Play table";
+
+let admin: Page;
+let omid: Page;
+let leila: Page;
+
+test.beforeAll(async ({ browser }) => {
+  admin = await adminPage(browser);
+  omid = await newMember(browser, admin, OMID);
+  leila = await newMember(browser, admin, LEILA);
+});
+
+test("two people sit at a table, bots take the other seats, and the game starts", async () => {
+  test.setTimeout(60_000);
+  // Omid opens a table where bots may sit.
+  await omid.getByRole("button", { name: "New table" }).click();
+  const form = omid.getByRole("dialog", { name: "New table" });
+  await form.getByLabel("Table name").fill(TABLE);
+  await form.getByRole("button", { name: "Bots may fill them" }).click();
+  await form.getByRole("button", { name: "Open the table" }).click();
+  await expect(cloth(omid).getByText("Before the game")).toBeVisible();
+  await expect(cloth(omid).getByText("3 seats are free")).toBeVisible();
+
+  // Leila sits down from the lobby. Both see each other at once.
+  const row = leila.locator("article", { hasText: TABLE });
+  await row.getByRole("button", { name: "Sit down" }).click();
+  await expect(cloth(leila).getByText(OMID.name)).toBeVisible();
+  await expect(cloth(omid).getByText(LEILA.name)).toBeVisible();
+  // Only the host has the start button.
+  await expect(
+    leila.getByRole("button", { name: "Start the game" }),
+  ).toHaveCount(0);
+
+  // The admin comes to watch, by the address of the table. (The lobby
+  // offers a seat at a table that waits, not a place to watch.)
+  await admin.goto(omid.url());
+  await expect(cloth(admin).getByText(OMID.name)).toBeVisible();
+  await expect(omid.getByText("1 watching")).toBeVisible();
+
+  // Omid starts. Bots take the two empty seats, and the first Hakem is found.
+  await omid.getByRole("button", { name: "Start the game" }).click();
+  for (const page of [omid, leila, admin]) {
+    await expect(cloth(page).getByText("Bot")).toHaveCount(2);
+  }
+  await expect(cloth(leila).getByText("Finding the first Hakem")).toBeVisible();
+  // The search ends with the Hakem named, on every page.
+  for (const page of [omid, leila, admin]) {
+    await expect(cloth(page).locator(".hakem-tag")).toBeVisible({
+      timeout: 20_000,
+    });
+  }
+});
+
+test("they play a hand, with chat, a reaction, a new connection, and a watcher who never gets a hand", async () => {
+  test.setTimeout(150_000);
+  const players = [omid, leila];
+
+  // Up to the first trick: the Hakem chooses the trump, then cards go down.
+  await playUntil(players, () =>
+    cloth(omid)
+      .getByRole("img", { name: /^Trump:/ })
+      .isVisible(),
+  );
+  for (const page of players) await expect(handCards(page)).toHaveCount(13);
+  // The watcher sees the trump too, and holds no cards.
+  await expect(
+    cloth(admin).getByRole("img", { name: /^Trump:/ }),
+  ).toBeVisible();
+  await expect(handCards(admin)).toHaveCount(0);
+
+  // Chat: a player writes, everyone reads. The watcher cannot write.
+  await omid.getByPlaceholder("Write a message").fill("Good luck, Leila");
+  await omid.getByRole("button", { name: "Send" }).click();
+  for (const page of [omid, leila, admin]) {
+    await expect(page.getByText("Good luck, Leila")).toBeVisible();
+  }
+  await expect(admin.getByPlaceholder("Write a message")).toHaveCount(0);
+
+  // A reaction lands as a stamp on the other pages.
+  await leila.getByRole("button", { name: "Wow" }).click();
+  await expect(omid.locator(".stamp")).toHaveText(`${LEILA.name}Wow`);
+
+  // They play until two tricks are over.
+  const tricks = (page: Page) =>
+    page.locator(".score-line .tally path").count();
+  await playUntil(players, async () => (await tricks(omid)) >= 2);
+
+  // Leila loses her page in the middle of the hand. Omid sees that she is
+  // away. She comes back to the same hand and plays on.
+  const cardsBefore = await handCards(leila).count();
+  const address = leila.url();
+  await leila.goto("about:blank");
+  await expect(cloth(omid).getByText("Reconnecting")).toBeVisible();
+  await leila.goto(address);
+  await expect(cloth(omid).getByText("Reconnecting")).toHaveCount(0);
+  expect(await handCards(leila).count()).toBeLessThanOrEqual(cardsBefore);
+  await expect(handCards(leila).first()).toBeVisible();
+  await expect(leila.getByText("Good luck, Leila")).toBeVisible();
+
+  // The hand is played to its end: both see the result, from their side.
+  await playUntil(players, () => result(omid).isVisible());
+  await expect(result(omid).getByText("Hand 1")).toBeVisible();
+  await expect(result(leila).getByText("Hand 1")).toBeVisible();
+  const omidWon = await result(omid)
+    .getByRole("heading", { name: "Your team wins the hand" })
+    .isVisible();
+  await expect(
+    result(leila).getByRole("heading", {
+      name: omidWon ? "They win the hand" : "Your team wins the hand",
+    }),
+  ).toBeVisible();
+  await expect(result(omid).getByText(/Next hand in \d second/)).toBeVisible();
+
+  // Then the next hand starts: new cards, and the Hakem chooses the trump.
+  // A bot that is the Hakem chooses at once, so the trump may be there.
+  await expect(result(omid)).toBeHidden({ timeout: 10_000 });
+  await playUntil(players, () =>
+    cloth(leila)
+      .getByRole("img", { name: /^Trump:/ })
+      .isVisible(),
+  );
+  for (const page of players) {
+    expect(await handCards(page).count()).toBeGreaterThanOrEqual(12);
+  }
+  await expect(turnLine(omid)).not.toBeEmpty();
+  // The watcher still holds no cards, and the table asks nothing of them.
+  await expect(handCards(admin)).toHaveCount(0);
+  expect(await takeTurn(admin)).toBe(false);
+});
+
+test("a player who leaves a match with bots gives the seat to a bot", async () => {
+  await leila.getByRole("button", { name: "Leave the table" }).click();
+  const question = leila.getByRole("dialog", { name: "Leave the table?" });
+  await expect(question.getByText("A bot takes your seat")).toBeVisible();
+  await question.getByRole("button", { name: "Leave the table" }).click();
+  await expect(lobby(leila)).toBeVisible();
+  // Omid sees a bot in her seat, playing for her.
+  await expect(cloth(omid).getByText(`for ${LEILA.name}`)).toBeVisible();
+});

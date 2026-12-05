@@ -135,10 +135,11 @@ Then, in the repo root:
 
 ```sh
 npm run e2e -w @charbarg/web
+npm run e2e:match -w @charbarg/web
 npm run shots -w @charbarg/web
 ```
 
-- `e2e` runs two groups of checks.
+- `e2e` runs three groups of checks. It takes about a minute.
   - `checks` looks at the gallery and the sample pages: they open with no
     errors, the language switch, the phone and desktop layout, the phone
     preview, keyboard use and focus marks, reduced motion, and one card
@@ -147,6 +148,13 @@ npm run shots -w @charbarg/web
     member, sign up from the link in the mail, open a table, sit down from
     a second browser, leave, join as a guest, set a new password, the
     admin settings, the language of the account.
+  - `play` is live play on the real server: two people in two browsers,
+    two bots and a person who watches play a hand of Hokm. It has the
+    first Hakem, the trump choice, the chat, a reaction, a page that is
+    lost and comes back, the end of the hand, and leaving the table.
+- `e2e:match` lets two people play a whole match of Hokm against each
+  other, to the end, and start another. It takes about five minutes: a
+  trick stays on the table for a moment, as it does for people.
 - `shots` saves a picture of every sample page in `apps/web/shots/`, at
   phone and desktop size, in English and in Persian. Use them to compare
   with the mockup. The pictures are not compared with anything and are not

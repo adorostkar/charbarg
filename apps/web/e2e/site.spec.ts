@@ -1,11 +1,7 @@
-import {
-  expect,
-  test,
-  type Browser,
-  type BrowserContext,
-  type Page,
-} from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
+import { lobby, newPerson, signIn } from "./people.ts";
 import { ADMIN, linkFromMail, mailCount } from "./server.ts";
+import { cloth } from "./table.ts";
 
 /*
  * The real site against the real server, with a fresh database.
@@ -23,24 +19,6 @@ const SARA = {
 };
 const GUEST = { email: "sina@e2e.test", name: "Sina" };
 
-/** A browser of its own for one person, with the page in English. */
-async function newPerson(browser: Browser): Promise<Page> {
-  const context: BrowserContext = await browser.newContext();
-  const page = await context.newPage();
-  await page.goto("/?lang=en");
-  return page;
-}
-
-async function signIn(page: Page, email: string, password: string) {
-  await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
-  await page.getByLabel("Email address").fill(email);
-  await page.getByLabel("Password").fill(password);
-  await page.getByRole("button", { name: "Sign in" }).click();
-}
-
-const lobby = (page: Page) => page.getByRole("heading", { name: "Tables" });
-/** The cloth of the table screen. */
-const cloth = (page: Page) => page.locator(".cloth");
 const invitePanel = (page: Page) =>
   page.locator("section", {
     has: page.getByRole("heading", { name: "Invite a friend" }),

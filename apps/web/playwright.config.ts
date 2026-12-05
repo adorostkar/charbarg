@@ -6,7 +6,10 @@ import { API_URL, WEB_PORT, WEB_URL } from "./e2e/server.ts";
  *
  * - `npm run e2e`: the checks. `checks` looks at the gallery and the
  *   sample pages. `site` plays the real site against the real server
- *   with a fresh database.
+ *   with a fresh database. `play` is live play: two people, two bots and
+ *   a watcher play a hand of Hokm.
+ * - `npm run e2e:match`: two people play a whole match of Hokm. It takes
+ *   some minutes.
  * - `npm run shots`: saves pictures of every sample page in `shots/`, for
  *   review. The pictures are not compared with anything.
  *
@@ -23,6 +26,15 @@ export default defineConfig({
     { name: "checks", testMatch: "checks.spec.ts" },
     // One story after the other: they share the database of the run.
     { name: "site", testMatch: "site.spec.ts", fullyParallel: false },
+    // Live play. It runs after `site`: both use the one server of the run.
+    {
+      name: "play",
+      testMatch: "play.spec.ts",
+      fullyParallel: false,
+      dependencies: ["site"],
+    },
+    // A whole match. It takes minutes, so it has its own command.
+    { name: "match", testMatch: "match.spec.ts", dependencies: ["play"] },
     { name: "shots", testMatch: "shots.spec.ts" },
   ],
   webServer: [

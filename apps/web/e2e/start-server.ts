@@ -26,6 +26,8 @@ const env = {
   PUBLIC_URL: WEB_URL,
   LOG_LEVEL: "warn",
   ADMIN_PASSWORD: ADMIN.password,
+  // Bots play fast, so the stories of live play do not wait for them.
+  BOT_DELAY_MS: "150",
 };
 const npm = (args: string[]) => [
   "run",

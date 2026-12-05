@@ -1,0 +1,60 @@
+import { expect, type Page } from "@playwright/test";
+
+/*
+ * What the stories know about the table screen, and how a person plays
+ * at it: with the controls of the page, one step at a time.
+ */
+
+/** The cloth of the table screen. */
+export const cloth = (page: Page) => page.locator(".cloth");
+/** The line beside my name: whose turn it is and what I must do. */
+export const turnLine = (page: Page) => page.locator(".my-seat__now");
+/** The layer over the cloth with the result of a hand or of the match. */
+export const result = (page: Page) => page.locator(".result");
+/** The cards of my hand. */
+export const handCards = (page: Page) => page.locator(".hand button");
+/** The cards I may play now. */
+const playable = (page: Page) =>
+  page.locator('.hand button[aria-disabled="false"]');
+
+/**
+ * Do what the table asks of this person now, if it asks anything: choose
+ * the trump, or play the first card the rules allow. It waits until the
+ * server took the step. Returns `true` when the person acted.
+ */
+export async function takeTurn(page: Page): Promise<boolean> {
+  const suits = page.getByRole("group", { name: "Choose the trump" });
+  if (await suits.isVisible()) {
+    await suits.getByRole("button", { name: "Spades" }).click();
+    await page.getByRole("button", { name: "Spades is trump" }).click();
+    await expect(suits).toBeHidden();
+    return true;
+  }
+  const card = playable(page).first();
+  if (await card.isVisible()) {
+    const name = await card.getAttribute("aria-label");
+    await card.click();
+    // The card leaves my hand when the server has played it.
+    await expect(
+      page.locator(`.hand button[aria-label="${name}"]`),
+    ).toHaveCount(0);
+    return true;
+  }
+  return false;
+}
+
+/**
+ * The people at these pages play, each when it is their turn, until
+ * `done` says so. Nobody plays faster than a person would.
+ */
+export async function playUntil(
+  pages: readonly Page[],
+  done: () => Promise<boolean>,
+): Promise<void> {
+  while (!(await done())) {
+    let acted = false;
+    for (const page of pages) acted = (await takeTurn(page)) || acted;
+    // Nothing to do: a bot plays, or a trick or a result is shown.
+    if (!acted) await pages[0]!.waitForTimeout(200);
+  }
+}

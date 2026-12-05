@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "test": "vitest run",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.node.json",
-    "e2e": "playwright test --project=checks --project=site",
+    "e2e": "playwright test --project=checks --project=play",
+    "e2e:match": "playwright test --project=match",
     "shots": "playwright test --project=shots"
   },
   "dependencies": {
