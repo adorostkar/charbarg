@@ -397,6 +397,91 @@ describe("a table of hands", () => {
     ]);
   });
 
+  it("tells every page who the cards of a hand belong to, also when the seat has a new person", async () => {
+    const table = await open(ali);
+    await sara.ok(API.sitDown, { seat: 1 }, at(table));
+    await omid.ok(API.sitDown, { seat: 2 }, at(table));
+    const aliSocket = connect(table, ali);
+    await aliSocket.waitFor((m) => m.type === "table");
+    await ali.ok(API.startGame, undefined, at(table));
+    const person = (name: string) => ({ id: users[name]!.id, name });
+    const playing = (name: string) => ({ user: person(name), left: false });
+    const first = await aliSocket.waitFor((m) => m.type === "game");
+    expect(first).toMatchObject({
+      players: [playing("Ali"), playing("Sara"), playing("Omid"), null, null],
+    });
+
+    // Sara leaves in the hand. Mina takes her seat at once.
+    await sara.ok(API.leaveTable, undefined, at(table));
+    const mina = await server.member("Mina");
+    await mina.browser.ok(API.sitDown, { seat: 1 }, at(table));
+    const expected = [
+      playing("Ali"),
+      // The cards at game seat 1 are still Sara's, and she has left.
+      { user: person("Sara"), left: true },
+      playing("Omid"),
+      null,
+      null,
+    ];
+    // The page of Ali is told, without any step of the game.
+    const told = await aliSocket.waitFor(
+      (m) => m.type === "game" && m.players[1]?.left === true,
+    );
+    expect(told).toMatchObject({
+      gameId: table.game!.id,
+      seq: 0,
+      events: [],
+      players: expected,
+    });
+    // The seat of the table has Mina. She has no cards in this hand.
+    const seats = (await ali.ok(API.getTable, undefined, at(table))).table
+      .seats;
+    expect(seats[1]).toMatchObject({
+      kind: "person",
+      user: { id: mina.user.id, name: "Mina" },
+    });
+
+    // Every page that is loaded now reads the same: Ali again, Mina, a
+    // watcher, and Sara herself.
+    const reza = await server.member("Reza");
+    for (const [browser, viewer] of [
+      [ali, 0],
+      [mina.browser, "spectator"],
+      [reza.browser, "spectator"],
+      [sara, "spectator"],
+    ] as const) {
+      const socket = connect(table, browser);
+      const picture = await socket.waitFor((m) => m.type === "game");
+      expect(picture).toMatchObject({
+        players: expected,
+        view: { viewer },
+      });
+    }
+
+    // In the next hand Mina plays that seat.
+    const firstId = table.game!.id;
+    await act(table, "Ali", { type: "bet", amount: 1 });
+    await act(table, "Omid", { type: "bet", amount: 1 });
+    await act(table, "Ali", { type: "show" });
+    await vi.waitFor(() =>
+      expect(view(table, "Omid").legalActions).toEqual([{ type: "show" }]),
+    );
+    await act(table, "Omid", { type: "show" });
+    await nextHand(table, firstId);
+    const next = await aliSocket.waitFor(
+      (m) => m.type === "game" && m.gameId !== firstId,
+    );
+    expect(next).toMatchObject({
+      players: [
+        playing("Ali"),
+        { user: { id: mina.user.id, name: "Mina" }, left: false },
+        playing("Omid"),
+        null,
+        null,
+      ],
+    });
+  });
+
   it("goes on with one person when one person is enough for a hand", async () => {
     const table = await open(ali);
     await sara.ok(API.sitDown, {}, at(table));

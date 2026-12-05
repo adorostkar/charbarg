@@ -313,6 +313,7 @@ function messageOf(
     seq: hand.seq,
     // One game seat for each table seat, in the same order.
     seatMap: Array.from({ length: SEATS }, (_, index) => index),
+    players: [],
     view: poker.view(hand.state, hand.players[ME] === null ? "spectator" : ME),
     events: hand.events,
     turn: poker.seatsToAct(hand.state).map((seat) => ({

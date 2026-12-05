@@ -58,6 +58,7 @@ function hand(
     gameId: "g",
     seq,
     seatMap: stacks.map((_, index) => index),
+    players: [],
     view: poker.view(state, viewer),
     events,
     turn: poker.seatsToAct(state).map((seat) => ({ seat, deadline: null })),

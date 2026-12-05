@@ -221,6 +221,12 @@ describe("table socket", () => {
       gameId: "g1",
       seq: 0,
       seatMap: [0, 1, 2, 3],
+      players: [
+        { user: { id: "u1", name: "Ali" }, left: false },
+        { user: null, left: false },
+        null,
+        { user: { id: "u2", name: "Sara" }, left: true },
+      ],
       view: { viewer: 0, legalActions: [] },
       events: [],
       turn: [{ seat: 0, deadline: null }],

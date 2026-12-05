@@ -69,6 +69,27 @@ export const GameMessage = z.object({
   /** `seatMap[gameSeat]` is the table seat of that game seat. */
   seatMap: z.array(z.int().nonnegative()),
   /**
+   * Who plays this game: one entry per game seat, like `seatMap`. `null`
+   * for a game seat with nobody. The cards of a game seat belong to this
+   * player, whoever sits at that seat of the table now: a person who
+   * leaves in a hand frees the seat of the table at once, and another
+   * person may take it and play from the next hand.
+   */
+  players: z.array(
+    z
+      .object({
+        /** The person who started the game in this seat. `null`: a bot. */
+        user: PublicUser.nullable(),
+        /**
+         * `true` once this player has left the game. The server, or a
+         * bot that stands in, plays the seat. It is `false` again if the
+         * person takes the seat back.
+         */
+        left: z.boolean(),
+      })
+      .nullable(),
+  ),
+  /**
    * What this connection may see: the view of its own seat, or the
    * spectator view. Its type comes from the game in `@charbarg/engine`.
    */

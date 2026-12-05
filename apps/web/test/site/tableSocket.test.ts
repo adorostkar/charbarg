@@ -12,6 +12,7 @@ const game = (gameId: string, seq: number): GameMessage => ({
   gameId,
   seq,
   seatMap: [0, 1, 2, 3],
+  players: [],
   view: {},
   events: [],
   turn: [],

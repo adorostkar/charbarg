@@ -477,6 +477,17 @@ export class Table {
   }
 
   /**
+   * Who plays a seat of the game changed: a player left, or came back.
+   * Everyone gets a new picture of the game, with no events.
+   */
+  #playersChanged(): void {
+    for (const connection of this.#connections) {
+      const message = this.#gameMessage(connection, []);
+      if (message) connection.send(message);
+    }
+  }
+
+  /**
    * The game as one connection may see it: the view of the person's own
    * seat, or the spectator view. The events hold only public facts.
    */
@@ -488,6 +499,21 @@ export class Table {
       gameId: run.id,
       seq: run.seq,
       seatMap: run.seatMap,
+      players: run.players.map(
+        (player) =>
+          player && {
+            user:
+              player.userId === null
+                ? null
+                : { id: player.userId, name: player.name },
+            // A person left if someone else plays the seat now. A bot
+            // left if the host took it off its seat.
+            left:
+              player.userId === null
+                ? player.control === "auto"
+                : player.control !== "person",
+          },
+      ),
       view: run.view(connection.user.id),
       events,
       turn: run.turn(),
@@ -954,7 +980,10 @@ export class Table {
     });
     this.#sheet = sheet;
     this.seats[seat] = { kind: "empty" };
-    if (run && gameSeat >= 0) await run.setControl(gameSeat, "auto");
+    if (run && gameSeat >= 0) {
+      await run.setControl(gameSeat, "auto");
+      this.#playersChanged();
+    }
   }
 
   /**
@@ -1106,6 +1135,7 @@ export class Table {
           chips: null,
         };
         await run.setControl(gameSeat, "bot");
+        this.#playersChanged();
       } else if (run && gameSeat >= 0 && this.entry.mode === "match") {
         // The seat is freed and the game ends in one change.
         await this.#endGame(run, "player_left", null, false, left);
@@ -1132,7 +1162,10 @@ export class Table {
         });
         this.#sheet = sheet;
         this.seats[seat] = { kind: "empty" };
-        if (run && gameSeat >= 0) await run.setControl(gameSeat, "auto");
+        if (run && gameSeat >= 0) {
+          await run.setControl(gameSeat, "auto");
+          this.#playersChanged();
+        }
       }
       this.#listener.seatChanged(userId, null);
       this.#changed();
@@ -1178,7 +1211,10 @@ export class Table {
       buyIns: 0,
       boughtIn: 0,
     };
-    if (run && gameSeat >= 0) await run.setControl(gameSeat, "person");
+    if (run && gameSeat >= 0) {
+      await run.setControl(gameSeat, "person");
+      this.#playersChanged();
+    }
     this.#changed();
   }
 

@@ -219,6 +219,10 @@ game goes on from hand to hand.
   chips they had before it.
 - A person who leaves in a hand: the seat is free at once, and the
   server plays the default action for it until the hand is over.
+  Another person may take the seat at once and plays from the next
+  hand. So the message of a game says who each of its seats belongs to
+  (`players`), and if that player has left. A page shows the cards of a
+  hand under that name, not under the name at the seat of the table.
 - Bots do not sit down by themselves at such a table. If the table
   allows bots, the host puts a bot on an empty seat and takes it off
   again. An empty seat can stay empty. A bot gives up its seat to a

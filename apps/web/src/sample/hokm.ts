@@ -224,6 +224,7 @@ export function sampleMessage(
     seq: game.seq,
     // The game seats are the table seats, in the same order.
     seatMap: [0, 1, 2, 3],
+    players: [],
     view: hokm.view(game.state, ME),
     events: game.events,
     turn: hokm.seatsToAct(game.state).map((seat) => ({

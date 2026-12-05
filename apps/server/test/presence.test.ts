@@ -326,12 +326,32 @@ describe("a player who is not there", () => {
         });
       }
       expect(table.ali.messages.some((m) => m.type === "gameOver")).toBe(false);
+      // The game says that the seat is still Sara's, and that she left.
+      const left = await table.ali.waitFor(
+        (m) => m.type === "game" && m.players[1]?.left === true,
+      );
+      expect(left).toMatchObject({
+        players: [
+          { user: { name: "Ali" }, left: false },
+          { user: { name: "Sara" }, left: true },
+          { user: { name: "Omid" }, left: false },
+        ],
+      });
 
       // Sara comes back, takes her seat, and is a player again.
       await sara.ok(API.sitDown, {}, { tableId: table.tableId });
       const back = atTable(table.tableId, sara);
       expect(await back.waitFor((m) => m.type === "game")).toMatchObject({
         view: { viewer: 1 },
+        players: [{ left: false }, { left: false }, { left: false }],
+      });
+      // The others are told that she plays again.
+      await table.ali
+        .waitForNew((m) => m.type === "game" && m.players[1]?.left === false)
+        .catch(() => {});
+      expect(table.ali.last("game")!.players[1]).toMatchObject({
+        user: { name: "Sara" },
+        left: false,
       });
       await sleep(GRACE_MS * 2);
       expect(await kinds(ali, table.tableId)).toEqual([
