@@ -581,6 +581,22 @@ describe("a game at the table", () => {
     );
   });
 
+  test("a match that ended because a player left leads back to the table before a game", async () => {
+    const server = await openTable();
+    act(() => server.tell(SOCKET, step(4)));
+    expect(screen.getByRole("button", { name: "A Clubs" })).toBeTruthy();
+    act(() =>
+      server.tell(SOCKET, {
+        type: "gameOver",
+        gameId: "g1",
+        reason: "player_left",
+        result: null,
+      }),
+    );
+    expect(screen.queryByRole("button", { name: "A Clubs" })).toBeNull();
+    expect(screen.getByText("Before the game")).toBeTruthy();
+  });
+
   test("after the match, another match leads back to the table before a game", async () => {
     const server = await openTable();
     const done = {

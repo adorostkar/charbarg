@@ -185,7 +185,9 @@ export function TablePage() {
     navigate("/", { replace: true });
   };
 
-  // The site hosts Hokm. A table of another game has no screen yet.
+  const endedEarly = live.over !== null && live.over.reason !== "finished";
+
+  // A table of a game other than Hokm has no table screen yet.
   if (table.game !== "hokm") {
     return (
       <TableRoomScreen
@@ -204,7 +206,9 @@ export function TablePage() {
       me={me}
       table={table}
       // The view of a Hokm table is the Hokm view of the engine.
-      game={live.game as HokmGameMessage | null}
+      // A game that ended early has no end to show yet: the table is
+      // back before a game.
+      game={endedEarly ? null : (live.game as HokmGameMessage | null)}
       end={
         live.over && {
           reason: live.over.reason,
