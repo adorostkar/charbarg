@@ -59,6 +59,8 @@ function table(
     end: null,
     onPlayAgain: () => {},
     onSeeAccounts: () => {},
+    accounts: true,
+    onLeave: () => {},
     ...over,
   };
   return (
@@ -113,8 +115,13 @@ describe("my hand follows the legal actions", () => {
       ...startMessage(),
       view: hokm.view(state, "spectator"),
     };
-    render(table({ game }));
+    const base = sampleTables("en")[0]!;
+    const watched = { ...base, you: { ...base.you, seat: null } };
+    render(table({ game, table: watched }));
     expect(document.querySelectorAll(".hand button")).toHaveLength(0);
+    expect(
+      screen.queryByRole("button", { name: "Leave the table" }),
+    ).toBeNull();
     expect(screen.queryByPlaceholderText("Write a message")).toBeNull();
     expect(screen.queryByRole("button", { name: "Nice one" })).toBeNull();
     expect(screen.queryByRole("button", { name: /Microphone/ })).toBeNull();
@@ -328,6 +335,63 @@ describe("the trump choice", () => {
     render(table({ game: firstHand(1, "spectator") }));
     expect(cloth().getByText("Babak is choosing the trump")).toBeTruthy();
     expect(cloth().queryByText(/first 5 cards/)).toBeNull();
+  });
+});
+
+describe("leaving the table", () => {
+  const leaveButton = () =>
+    screen.getByRole("button", { name: "Leave the table" });
+  const sheet = () =>
+    within(screen.getByRole("dialog", { name: "Leave the table?" }));
+
+  test("before the game the seat becomes free, and only a yes leaves", async () => {
+    const onLeave = vi.fn();
+    const waiting = sampleTableWaiting("en");
+    render(table({ table: waiting, game: null, onLeave }));
+    await userEvent.click(leaveButton());
+    expect(sheet().getByText("Your seat becomes free")).toBeTruthy();
+    expect(sheet().getByText(/You are the host/)).toBeTruthy();
+    await userEvent.click(
+      sheet().getByRole("button", { name: "Stay at the table" }),
+    );
+    expect(onLeave).not.toHaveBeenCalled();
+
+    await userEvent.click(leaveButton());
+    await userEvent.click(
+      sheet().getByRole("button", { name: "Leave the table" }),
+    );
+    expect(onLeave).toHaveBeenCalledTimes(1);
+  });
+
+  test("in a match with no bots the match ends, and it says what I will owe", async () => {
+    render(table());
+    await userEvent.click(leaveButton());
+    expect(sheet().getByText("The match ends for everyone")).toBeTruthy();
+    expect(sheet().getByText("You owe Babak")).toBeTruthy();
+    expect(sheet().getByText("You owe Mina")).toBeTruthy();
+    expect(sheet().getAllByText("€20")).toHaveLength(2);
+    expect(sheet().getByText(/Shirin owes nothing/)).toBeTruthy();
+  });
+
+  test("with no accounts on the site it says nothing about owing", async () => {
+    render(table({ accounts: false }));
+    await userEvent.click(leaveButton());
+    expect(sheet().getByText("The match ends for everyone")).toBeTruthy();
+    expect(sheet().queryByText(/owe/)).toBeNull();
+  });
+
+  test("in a match with bots a bot takes the seat", async () => {
+    const base = sampleTables("en")[0]!;
+    render(table({ table: { ...base, botsAllowed: true } }));
+    await userEvent.click(leaveButton());
+    expect(sheet().getByText("A bot takes your seat")).toBeTruthy();
+    expect(sheet().getByText(/The stake is €20 a player/)).toBeTruthy();
+  });
+
+  test("on the phone the button is in the panel behind the handle", () => {
+    render(table({}, "phone"));
+    expect(leaveButton().closest(".table-panel")).toBeTruthy();
+    expect(leaveButton().closest(".table-bar")).toBeNull();
   });
 });
 

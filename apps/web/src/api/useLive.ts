@@ -1,8 +1,6 @@
 import {
-  fillPath,
   LobbyServerMessage,
   SOCKETS,
-  TableServerMessage,
   type TableInfo,
 } from "@charbarg/protocol";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -106,17 +104,5 @@ export function useLobbyTables() {
     SOCKETS.lobby,
     (json) => LobbyServerMessage.safeParse(json).data ?? null,
     (_old, message) => message.tables,
-  );
-}
-
-/**
- * One table, kept fresh by its socket.
- * While this socket is open, the server knows that I am at the table.
- */
-export function useLiveTable(tableId: string) {
-  return useLive<TableServerMessage, TableInfo>(
-    fillPath(SOCKETS.table, { tableId }),
-    (json) => TableServerMessage.safeParse(json).data ?? null,
-    (old, message) => (message.type === "table" ? message.table : old),
   );
 }

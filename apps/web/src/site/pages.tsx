@@ -2,8 +2,8 @@ import { API, type TableInfo } from "@charbarg/protocol";
 import { useEffect } from "react";
 import { useNavigate, useParams } from "react-router";
 import { call, failureCode } from "../api/client.ts";
-import { errorKeyOf } from "../api/errorText.ts";
-import { useLiveTable, useLobbyTables } from "../api/useLive.ts";
+import { errorKey, errorKeyOf } from "../api/errorText.ts";
+import { useLobbyTables } from "../api/useLive.ts";
 import { useLoad } from "../api/useLoad.ts";
 import { useI18n } from "../i18n/I18n.tsx";
 import { AdminScreen } from "../screens/admin/AdminScreen.tsx";
@@ -15,9 +15,12 @@ import { LobbyScreen, tablePath } from "../screens/lobby/LobbyScreen.tsx";
 import { SiteShell } from "../screens/shell/SiteShell.tsx";
 import { StatsScreen } from "../screens/stats/StatsScreen.tsx";
 import { NO_STATS } from "../screens/stats/stats.ts";
+import { HokmTableScreen } from "../screens/table/HokmTableScreen.tsx";
+import type { HokmGameMessage } from "../screens/table/hokmTable.ts";
 import { TableRoomScreen } from "../screens/table/TableRoomScreen.tsx";
 import { useMe, useSession } from "../session/Session.tsx";
 import { useToast } from "../ui/Toast.tsx";
+import { useTableSocket } from "./tableSocket.ts";
 
 /*
  * The pages behind the sign-in, wired to the server.
@@ -121,7 +124,11 @@ export function StatsPage() {
   );
 }
 
-/** One table, before live play is wired. */
+/**
+ * One table, live over its socket: before the game, the game, its end.
+ * Sit down, leave, start and invite are calls. Playing, chat and
+ * reactions go over the socket.
+ */
 export function TablePage() {
   const { tableId = "" } = useParams();
   const { me } = useMe();
@@ -129,44 +136,102 @@ export function TablePage() {
   const navigate = useNavigate();
   const toast = useToast();
   const sendInvite = useSendInvite();
-  const table = useLiveTable(tableId);
+  const { live, act, sendChat, react, forgetGame, retry } =
+    useTableSocket(tableId);
   const guest = me.role === "guest";
 
   // A table that is gone, or that I may not see: back to the lobby.
-  const gone =
-    table.state.status === "failed" && table.state.code !== "network";
+  const gone = live.status === "closed";
   useEffect(() => {
     if (!gone || guest) return;
     toast(t("tb_gone"));
     navigate("/", { replace: true });
   }, [gone, guest, navigate, toast, t]);
 
-  if (table.state.status === "loading") return null;
-  if (table.state.status === "failed") {
-    if (table.state.code === "network") {
-      return <ServerDownScreen onRetry={table.retry} />;
+  // The server refused something I sent over the socket.
+  const { refusal } = live;
+  useEffect(() => {
+    if (refusal) toast(t(errorKey(refusal.code)));
+  }, [refusal, toast, t]);
+
+  if (gone) return guest ? <BadLinkScreen reason="tb_gone" /> : null;
+  const { table } = live;
+  if (!table) {
+    return live.status === "lost" ? <ServerDownScreen onRetry={retry} /> : null;
+  }
+
+  /** Make a call. A refusal shows as a short note. */
+  const run = async (work: () => Promise<unknown>) => {
+    try {
+      await work();
+    } catch (error) {
+      toast(t(errorKeyOf(error)));
     }
-    return guest ? <BadLinkScreen reason="tb_gone" /> : null;
+  };
+  /** What I send over the socket is lost when there is no connection. */
+  const sent = (ok: boolean) => {
+    if (!ok) toast(t("err_network"));
+  };
+  const sit = () => run(() => call(API.sitDown, {}, { tableId }));
+  const leave = async () => {
+    try {
+      await call(API.leaveTable, null, { tableId });
+    } catch (error) {
+      // No seat any more counts as left.
+      if (failureCode(error) !== "not_seated") throw error;
+    }
+    if (guest) return;
+    toast(t("tb_left"));
+    navigate("/", { replace: true });
+  };
+
+  // The site hosts Hokm. A table of another game has no screen yet.
+  if (table.game !== "hokm") {
+    return (
+      <TableRoomScreen
+        me={me}
+        table={table}
+        onSit={async () => {
+          await call(API.sitDown, {}, { tableId });
+        }}
+        onLeave={leave}
+        onSendInvite={sendInvite}
+      />
+    );
   }
   return (
-    <TableRoomScreen
+    <HokmTableScreen
       me={me}
-      table={table.state.data}
-      onSit={async () => {
-        await call(API.sitDown, {}, { tableId });
-      }}
-      onLeave={async () => {
-        try {
-          await call(API.leaveTable, null, { tableId });
-        } catch (error) {
-          // No seat any more counts as left.
-          if (failureCode(error) !== "not_seated") throw error;
+      table={table}
+      // The view of a Hokm table is the Hokm view of the engine.
+      game={live.game as HokmGameMessage | null}
+      end={
+        live.over && {
+          reason: live.over.reason,
+          // The server does not say these two yet.
+          debts: null,
+          leftBy: null,
         }
-        if (guest) return;
-        toast(t("tb_left"));
-        navigate("/", { replace: true });
-      }}
+      }
+      chat={live.chat.map((message) => ({ kind: "message", message }))}
+      reaction={live.reaction}
+      // Voice is not built yet.
+      voice={null}
+      onToggleMic={() => {}}
+      onToggleMute={() => {}}
+      onAction={(action) => sent(act(action))}
+      onSendChat={(text) => sent(sendChat(text))}
+      onReact={(reaction) => sent(react(reaction))}
       onSendInvite={sendInvite}
+      onStart={() => void run(() => call(API.startGame, null, { tableId }))}
+      // The server puts bots in the empty seats when the game starts.
+      onFillBots={null}
+      onSit={table.you.canSit ? () => void sit() : null}
+      onPlayAgain={forgetGame}
+      // The server keeps no accounts yet, and there is no page for them.
+      accounts={false}
+      onSeeAccounts={() => {}}
+      onLeave={() => void run(leave)}
     />
   );
 }

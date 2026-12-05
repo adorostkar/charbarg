@@ -254,6 +254,8 @@ function MomentView(props: { moment: Moment }) {
       end={end ?? null}
       onPlayAgain={() => {}}
       onSeeAccounts={() => {}}
+      accounts
+      onLeave={() => {}}
     />
   );
 }

@@ -1,0 +1,51 @@
+/* Leaving a table. On the phone the button is a row under the score
+   sheet, in the panel behind the handle. On desktop it sits in the navy
+   bar. */
+.leave-row {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 10px 16px 2px;
+}
+.leave-row .btn {
+  min-height: 38px;
+  padding: 6px 14px;
+  font-size: 14px;
+}
+/* The answer to "Leave the table?", in its sheet. */
+.leave h3 {
+  margin-bottom: 6px;
+  font: 700 18px/1.3 var(--f-body);
+}
+.leave > p:not(.note) {
+  margin-bottom: 10px;
+  font-size: 14px;
+}
+.leave .label {
+  display: block;
+  margin-top: 14px;
+}
+.leave__debts ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.leave__debts li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+  border-top: 1px solid var(--hair);
+  font-size: 14px;
+}
+.leave__debts b {
+  white-space: nowrap;
+}
+.leave__debts .is-minus {
+  color: var(--lak);
+}
+.leave .form-actions {
+  margin-top: 18px;
+}

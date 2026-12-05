@@ -2,6 +2,7 @@ import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { App } from "../../src/App.tsx";
+import { sampleHokmState, sampleMessage } from "../../src/sample/hokm.ts";
 import {
   fakeServer,
   person,
@@ -412,6 +413,14 @@ describe("a table", () => {
     await heading("Evening Hokm");
     expect(screen.getByText("Waiting for 3 more players")).toBeTruthy();
     await press("Leave the table");
+    // The question says what leaving means. Only the yes leaves.
+    const question = within(
+      screen.getByRole("dialog", { name: "Leave the table?" }),
+    );
+    expect(question.getByText("Your seat becomes free")).toBeTruthy();
+    await userEvent.click(
+      question.getByRole("button", { name: "Leave the table" }),
+    );
     await heading("Tables");
     expect(server.sent("POST /api/tables/t9/leave")).toHaveLength(1);
     expect(screen.getByText("You left the table.")).toBeTruthy();
@@ -455,6 +464,148 @@ describe("a table", () => {
     open("/tables/t9");
     await heading("Tables");
     expect(screen.getByText("This table is not there any more.")).toBeTruthy();
+  });
+});
+
+describe("a game at the table", () => {
+  // I sit at seat 0 of a full table. The sample game is seen from seat 0.
+  const seat = (name: string) =>
+    ({
+      kind: "person",
+      user: { id: `u-${name}`, name },
+      guest: false,
+      connected: true,
+    }) as const;
+  const full = table({
+    status: "playing",
+    seats: [seat("Sara"), seat("Babak"), seat("Shirin"), seat("Mina")],
+    you: { ...table().you, seat: 0, canSit: false },
+  });
+  const step = (seq: number, state = sampleHokmState()) =>
+    sampleMessage({ id: "g1", state, seq, events: [], now: Date.now() }, null);
+  const SOCKET = "/api/tables/t9/ws";
+
+  async function openTable(tableInfo = full) {
+    const server = fakeServer({
+      ...signedIn(person(), []),
+      "GET /api/tables/t9": { table: tableInfo },
+    });
+    open("/tables/t9");
+    await heading("Evening Hokm");
+    return server;
+  }
+
+  test("a card I play goes out as an action that answers the newest step", async () => {
+    const server = await openTable();
+    act(() => server.tell(SOCKET, step(4)));
+    await userEvent.click(screen.getByRole("button", { name: "A Clubs" }));
+    expect(FakeSocket.to(SOCKET)!.sent).toEqual([
+      {
+        type: "action",
+        id: "a1",
+        gameId: "g1",
+        seq: 4,
+        action: { type: "playCard", card: "AC" },
+      },
+    ]);
+  });
+
+  test("a refusal of the server is told, a late action is not", async () => {
+    const server = await openTable();
+    act(() => server.tell(SOCKET, step(4)));
+    const refuse = (code: string) =>
+      act(() =>
+        server.tell(SOCKET, {
+          type: "error",
+          code,
+          message: "",
+          replyTo: "a1",
+        }),
+      );
+    refuse("stale_action");
+    expect(screen.queryByText("The game moved on. Try again.")).toBeNull();
+    refuse("illegal_action");
+    expect(screen.getByText("The rules do not allow this now.")).toBeTruthy();
+  });
+
+  test("with no connection a card is not lost in silence", async () => {
+    const server = await openTable();
+    act(() => server.tell(SOCKET, step(4)));
+    act(() => FakeSocket.to(SOCKET)!.drop());
+    await userEvent.click(screen.getByRole("button", { name: "A Clubs" }));
+    expect(
+      screen.getByText(
+        "No connection to the site. Check your internet and try again.",
+      ),
+    ).toBeTruthy();
+  });
+
+  test("chat and reactions go over the socket, and what comes in shows", async () => {
+    const server = await openTable();
+    await userEvent.type(
+      screen.getByPlaceholderText("Write a message"),
+      "Good luck{Enter}",
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Wow" }));
+    expect(FakeSocket.to(SOCKET)!.sent).toEqual([
+      { type: "chat", text: "Good luck" },
+      { type: "reaction", reaction: "wow" },
+    ]);
+    act(() =>
+      server.tell(SOCKET, {
+        type: "chat",
+        message: {
+          id: "c1",
+          from: { id: "u-Babak", name: "Babak" },
+          text: "You too",
+          at: 1,
+        },
+      }),
+    );
+    expect(screen.getByText("You too")).toBeTruthy();
+  });
+
+  test("the host starts the game with a call", async () => {
+    const waiting = table({
+      seats: full.seats,
+      you: { ...full.you, isHost: true, canStart: true },
+    });
+    const server = await openTable(waiting);
+    server.set("POST /api/tables/t9/start", {});
+    await press("Start the game");
+    await waitFor(() =>
+      expect(server.sent("POST /api/tables/t9/start")).toHaveLength(1),
+    );
+  });
+
+  test("after the match, another match leads back to the table before a game", async () => {
+    const server = await openTable();
+    const done = {
+      ...step(30),
+      view: {
+        ...step(30).view,
+        phase: "finished" as const,
+        turn: null,
+        legalActions: [],
+        result: { winner: 0 as const, score: [7, 5] as [number, number] },
+      },
+    };
+    act(() => server.tell(SOCKET, done));
+    act(() =>
+      server.tell(SOCKET, {
+        type: "gameOver",
+        gameId: "g1",
+        reason: "finished",
+        result: done.view.result,
+      }),
+    );
+    expect(
+      screen.getByRole("heading", { name: "Your team won the match" }),
+    ).toBeTruthy();
+    // The server keeps no accounts yet: the page claims nothing.
+    expect(screen.queryByText(/Added to the accounts/)).toBeNull();
+    await press("Play another match");
+    expect(screen.getByText("Before the game")).toBeTruthy();
   });
 });
 

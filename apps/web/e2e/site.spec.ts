@@ -39,6 +39,8 @@ async function signIn(page: Page, email: string, password: string) {
 }
 
 const lobby = (page: Page) => page.getByRole("heading", { name: "Tables" });
+/** The cloth of the table screen. */
+const cloth = (page: Page) => page.locator(".cloth");
 const invitePanel = (page: Page) =>
   page.locator("section", {
     has: page.getByRole("heading", { name: "Invite a friend" }),
@@ -122,7 +124,10 @@ test("the member signs out and in, opens a table, and the admin sits down and le
   await expect(
     sara.getByRole("heading", { name: "Sara’s Hokm" }),
   ).toBeVisible();
-  await expect(sara.getByText("1 of 4 seats")).toBeVisible();
+  await expect(
+    cloth(sara).getByText("Waiting for 3 more players"),
+  ).toBeVisible();
+  await expect(cloth(sara).getByText("You · Host")).toBeVisible();
 
   // The admin, in a second browser, sees the table and sits down.
   const admin = await newPerson(browser);
@@ -131,15 +136,22 @@ test("the member signs out and in, opens a table, and the admin sits down and le
   await expect(row.getByText(`Host: ${SARA.name}`)).toBeVisible();
   await row.getByRole("button", { name: "Sit down" }).click();
   await expect(admin).toHaveURL(/\/tables\/[^/]+$/);
-  await expect(admin.getByText("2 of 4 seats")).toBeVisible();
-  await expect(admin.getByText(`${SARA.name}, ${ADMIN.name}`)).toBeVisible();
+  await expect(
+    cloth(admin).getByText("Waiting for 2 more players"),
+  ).toBeVisible();
+  await expect(cloth(admin).getByText(SARA.name)).toBeVisible();
 
-  // Sara sees the admin at her table.
-  await sara.reload();
-  await expect(sara.getByText("Waiting for 2 more players")).toBeVisible();
+  // Sara sees the admin at her table at once: the table is live.
+  await expect(
+    cloth(sara).getByText("Waiting for 2 more players"),
+  ).toBeVisible();
+  await expect(cloth(sara).getByText(ADMIN.name)).toBeVisible();
 
   // The admin leaves, and is back in the lobby with no seat.
   await admin.getByRole("button", { name: "Leave the table" }).click();
+  const question = admin.getByRole("dialog", { name: "Leave the table?" });
+  await expect(question.getByText("Your seat becomes free")).toBeVisible();
+  await question.getByRole("button", { name: "Leave the table" }).click();
   await expect(lobby(admin)).toBeVisible();
   await expect(admin.getByText("You left the table.")).toBeVisible();
   await expect(
@@ -148,8 +160,9 @@ test("the member signs out and in, opens a table, and the admin sits down and le
       .getByRole("button", { name: "Sit down" }),
   ).toBeVisible();
 
-  await sara.reload();
-  await expect(sara.getByText("1 of 4 seats")).toBeVisible();
+  await expect(
+    cloth(sara).getByText("Waiting for 3 more players"),
+  ).toBeVisible();
 
   // In the lobby, Sara has the banner of her table.
   await sara.getByRole("link", { name: "Lobby" }).click();
@@ -193,7 +206,10 @@ test("a guest joins from a guest link and cannot reach the lobby", async ({
     guest.getByRole("heading", { name: "Sara’s Hokm" }),
   ).toBeVisible();
   await guest.getByRole("button", { name: "Sit down" }).click();
-  await expect(guest.getByText(`${SARA.name}, ${GUEST.name}`)).toBeVisible();
+  await expect(
+    cloth(guest).getByText("Waiting for 2 more players"),
+  ).toBeVisible();
+  await expect(cloth(guest).getByText(SARA.name)).toBeVisible();
 
   // The guest has no way to the lobby: no link, and the address leads back.
   await expect(guest.getByRole("link", { name: "Lobby" })).toHaveCount(0);

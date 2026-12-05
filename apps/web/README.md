@@ -81,9 +81,14 @@ Not wired yet:
   people and money show only under `/sample`.
   Their shapes are in `src/screens/lobby/lobby.ts` and
   `src/screens/stats/stats.ts`.
-- Live play. A table page shows who sits at the table, and lets a person
-  sit down, invite and leave. The Hokm table of the design is under
-  `/sample`. It runs the real rules of the engine in the browser.
+- Voice at the table.
+- The tables of the games other than Hokm. Such a table shows a plain
+  page with its people and its terms.
+
+Live play: `src/site/tableSocket.ts` keeps what the socket of a table
+sends (the table, the newest step of the game, its end, the chat, the
+last reaction) and sends what the person does. The table page gives it
+to the Hokm table screen. Sit down, leave, start and invite are calls.
 
 The Hokm table with sample data:
 

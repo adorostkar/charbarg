@@ -13,7 +13,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router";
 import { useI18n } from "../../i18n/I18n.tsx";
 import { useLayoutMode } from "../../layout/LayoutMode.tsx";
-import { Button, LangButton } from "../../ui/Button.tsx";
+import { BarButton, Button, LangButton } from "../../ui/Button.tsx";
 import { cx } from "../../ui/cx.ts";
 import { Icon } from "../../ui/Icon.tsx";
 import {
@@ -41,6 +41,7 @@ import {
   type TableFrame,
 } from "./hokmTable.ts";
 import { BeforeGameCloth, viewerTableSeat } from "./moments/BeforeGame.tsx";
+import { leaveKind, LeaveQuestion } from "./moments/Leave.tsx";
 import { MatchEnd, type GameEnd } from "./moments/MatchEnd.tsx";
 import { seatFace } from "./seats.ts";
 
@@ -112,6 +113,13 @@ export interface HokmTableProps {
   onPlayAgain: () => void;
   /** Open the page of who owes whom. */
   onSeeAccounts: () => void;
+  /**
+   * The site keeps who owes whom. The server does not yet: then the
+   * table says nothing about what a player owes.
+   */
+  accounts: boolean;
+  /** Give up my seat, after I said yes to "Leave the table?". */
+  onLeave: () => void;
 }
 
 /**
@@ -164,9 +172,14 @@ export function HokmTableView(
   const { table, frame, voice } = props;
 
   const view = frame?.view ?? null;
-  const watching = view ? view.viewer === "spectator" : table.you.seat === null;
+  // A person with no seat at the table watches: no chat, no reactions.
+  const watching = table.you.seat === null;
+  // I hold a seat in a game that is in play now.
+  const playing =
+    view !== null && view.viewer !== "spectator" && view.result === null;
   const stamp = useFor(props.reaction, STAMP_MS);
   const [inviteOpen, setInviteOpen] = useState(false);
+  const [leaveOpen, setLeaveOpen] = useState(false);
 
   // The panel with the top bar: open at the start on desktop, closed on
   // the phone. After that the person decides.
@@ -221,6 +234,10 @@ export function HokmTableView(
   const words = { bot: t("bot"), empty: t("emptySeat") };
   const faceAt = (tableSeat: number) => seatFace(table, tableSeat, words);
   const nameAt = (side: Side) => faceAt(tableSeatAt(side)).name;
+  const personAt = (side: Side) => {
+    const seat = table.seats[tableSeatAt(side)];
+    return seat?.kind === "person" ? seat.user : null;
+  };
   const others = (["n", "e", "w"] as const).map(tableSeatAt);
   const watchers = table.watchers.map((person) => person.name);
 
@@ -296,6 +313,15 @@ export function HokmTableView(
             <h1>{table.name}</h1>
             <p>{info}</p>
           </div>
+          {!watching && desktop && (
+            <BarButton
+              kind="lang"
+              className="table-bar__leave"
+              onClick={() => setLeaveOpen(true)}
+            >
+              {t("tb_leave")}
+            </BarButton>
+          )}
           <LangButton />
         </header>
         <div className="table-panel__score">
@@ -311,6 +337,11 @@ export function HokmTableView(
             }}
           />
         </div>
+        {!watching && !desktop && (
+          <div className="leave-row">
+            <Button onClick={() => setLeaveOpen(true)}>{t("tb_leave")}</Button>
+          </div>
+        )}
         <button
           type="button"
           ref={closeHandle}
@@ -460,6 +491,28 @@ export function HokmTableView(
         title={t("invite")}
       >
         <InviteForm table={table} startTo="table" onSend={props.onSendInvite} />
+      </Sheet>
+      <Sheet
+        open={leaveOpen}
+        onClose={() => setLeaveOpen(false)}
+        title={t("lv_q")}
+      >
+        <LeaveQuestion
+          table={table}
+          kind={leaveKind(table, playing)}
+          meId={props.me.id}
+          guest={props.me.role === "guest"}
+          accounts={props.accounts}
+          partner={personAt("n")?.name ?? null}
+          opponents={[personAt("e"), personAt("w")].filter(
+            (person) => person !== null,
+          )}
+          onStay={() => setLeaveOpen(false)}
+          onLeave={() => {
+            setLeaveOpen(false);
+            props.onLeave();
+          }}
+        />
       </Sheet>
     </div>
   );

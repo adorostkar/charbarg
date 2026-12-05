@@ -312,6 +312,24 @@ export const en = {
   p_waitFive: "These are your first 5 cards. The other 8 come after.",
   tb_leave: "Leave the table",
   tb_left: "You left the table.",
+  lv_q: "Leave the table?",
+  lv_stay: "Stay at the table",
+  lv_freeT: "Your seat becomes free",
+  lv_pre: "No game is in play, so leaving costs nothing.",
+  lv_preHost:
+    "You are the host. When you are gone, anyone at the table can start the game.",
+  lv_preLast: "You are the only person here. The table closes when you leave.",
+  lv_botT: "A bot takes your seat",
+  lv_bot:
+    "The match goes on and the bot plays your cards. You can take your seat back as long as this match goes on.",
+  lv_botStake:
+    "The result still counts for you. The stake is {0} a player: if your team wins, you are owed {0}. If it loses, you owe {0}.",
+  lv_endT: "The match ends for everyone",
+  lv_end: "This table has no bots, so the match cannot go on without you.",
+  lv_endRule:
+    "A player who leaves owes the stake to each player of the other team. {0} owes nothing.",
+  lv_endRule1: "A player who leaves owes the stake to the other player.",
+  lv_guest: "You are a guest here. To play again, ask {0} for a new invite.",
   tb_gone: "This table is not there any more.",
   a_gDebt: "What you win or lose is kept under this address.",
   helloSub0: "You are seated at one table. No other table is open.",
@@ -663,8 +681,27 @@ export const fa: Record<MessageKey, string> = {
   p_waitSub: "دارد حکم را انتخاب می‌کند",
   p_wait: "{0} دارد حکم را انتخاب می‌کند",
   p_waitFive: "این ۵ برگ اول شماست. ۸ برگ دیگر بعد از تعیین حکم می‌آید.",
-  tb_leave: "بلند شدن از سر میز",
-  tb_left: "از سر میز بلند شدید.",
+  tb_leave: "بلند شدن از میز",
+  tb_left: "از میز بلند شدید.",
+  lv_q: "از میز بلند می‌شوید؟",
+  lv_stay: "می‌مانم",
+  lv_freeT: "صندلی شما خالی می‌شود",
+  lv_pre: "الان بازی‌ای در جریان نیست و رفتن شما هزینه‌ای ندارد.",
+  lv_preHost:
+    "شما میزبان هستید. وقتی بروید، هر کسی که سر میز نشسته می‌تواند بازی را شروع کند.",
+  lv_preLast: "فقط شما سر این میز هستید. با رفتن شما میز بسته می‌شود.",
+  lv_botT: "ربات جای شما می‌نشیند",
+  lv_bot:
+    "بازی ادامه پیدا می‌کند و ربات با برگ‌های شما بازی می‌کند. تا وقتی این بازی تمام نشده، می‌توانید برگردید و صندلی‌تان را پس بگیرید.",
+  lv_botStake:
+    "نتیجهٔ بازی همچنان به حساب شماست. شرط نفری {0} است: اگر تیم شما ببرد، {0} طلبکار می‌شوید و اگر ببازد، {0} بدهکار.",
+  lv_endT: "بازی برای همه تمام می‌شود",
+  lv_end: "این میز ربات ندارد و بازی بدون شما نمی‌تواند ادامه پیدا کند.",
+  lv_endRule:
+    "کسی که وسط بازی می‌رود، به هر بازیکن تیم مقابل یک شرط بدهکار می‌شود. {0} چیزی بدهکار نیست.",
+  lv_endRule1: "کسی که وسط بازی می‌رود، یک شرط به بازیکن مقابل بدهکار می‌شود.",
+  lv_guest:
+    "شما مهمان این میز هستید. برای بازی دوباره، از {0} بخواهید دوباره دعوتتان کند.",
   tb_gone: "این میز دیگر وجود ندارد.",
   a_gDebt: "برد و باخت شما با همین نشانی ثبت می‌شود.",
   helloSub0: "سر یک میز نشسته‌اید. میز دیگری باز نیست.",

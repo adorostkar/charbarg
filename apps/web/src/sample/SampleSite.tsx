@@ -10,6 +10,7 @@ import {
   Navigate,
   Route,
   Routes,
+  useNavigate,
   useParams,
   useSearchParams,
 } from "react-router";
@@ -162,11 +163,13 @@ export function SampleStatsPage() {
  * hand (`t1`), or my own table before the game (`new`).
  */
 export function SampleTablePage() {
-  const { lang } = useI18n();
+  const { t, lang } = useI18n();
   const { tableId = MY_TABLE_ID } = useParams();
   const [search] = useSearchParams();
   const table = useSampleTable(lang, tableId, search.get("seed"));
   const talk = useSampleTalk(lang, table.table);
+  const toast = useToast();
+  const navigate = useNavigate();
   return (
     <HokmTableScreen
       me={sampleMe(lang)}
@@ -174,6 +177,10 @@ export function SampleTablePage() {
       {...talk}
       // The page of who owes whom is not built yet.
       onSeeAccounts={() => {}}
+      onLeave={() => {
+        toast(t("tb_left"));
+        void navigate("/");
+      }}
     />
   );
 }
