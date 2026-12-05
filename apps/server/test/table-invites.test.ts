@@ -720,7 +720,8 @@ describe("table invites and guests", () => {
     expect((await browser.ok(API.listInvites)).invites).toEqual([]);
     expect((await ali.ok(API.listInvites)).invites[0]).toMatchObject({
       email: "mina@example.com",
-      status: "accepted",
+      kind: "site",
+      status: "joined",
     });
   });
 

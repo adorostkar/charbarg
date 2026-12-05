@@ -66,7 +66,9 @@ describe("invites and sign-up", () => {
     });
     expect((await admin.ok(API.listInvites)).invites[0]).toMatchObject({
       email: "sara@example.com",
-      status: "accepted",
+      kind: "site",
+      table: null,
+      status: "joined",
     });
   });
 
@@ -193,7 +195,7 @@ describe("invites and sign-up", () => {
 
     // Taking one back frees a place. The used one stays counted.
     const pending = (await sara.ok(API.listInvites)).invites.find(
-      (i) => i.status === "pending",
+      (i) => i.status === "waiting",
     )!;
     await sara.ok(API.revokeInvite, undefined, { inviteId: pending.id });
     expect((await sara.ok(API.listInvites)).used).toBe(1);

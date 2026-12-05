@@ -1,5 +1,6 @@
 import { API } from "@charbarg/protocol";
 import type { FastifyInstance } from "fastify";
+import { sweepInvites } from "../accounts/sent-invites.ts";
 import { toMe } from "../accounts/users.ts";
 import type { Context } from "../context.ts";
 import { askHostForInvite, guestWhoAsks } from "../tables/asks.ts";
@@ -69,6 +70,7 @@ export function tableRoutes(
   route(app, API.inviteToTable, "member", async ({ body, user, params }) => {
     const table = lobby.find(user, params.tableId!);
     limit(ctx.limits.inviteUser, user.id);
+    await sweepInvites(ctx);
     await inviteToTable(ctx, table, user, body.email, body.locale);
     return {};
   });

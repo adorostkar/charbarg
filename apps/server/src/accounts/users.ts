@@ -129,16 +129,23 @@ export async function listMembers(ctx: Context): Promise<Member[]> {
     .orderBy("created_at")
     .orderBy("id")
     .execute();
-  const used = await ctx.db
+  // What counts against the limit: the invites that wait, and the
+  // members who joined from one. See `invitesUsed`.
+  const waiting = await ctx.db
     .selectFrom("invites")
-    .select((eb) => ["invited_by", eb.fn.countAll<number>().as("used")])
+    .select((eb) => ["invited_by", eb.fn.countAll<number>().as("count")])
+    .where("accepted_at", "is", null)
     .where("revoked_at", "is", null)
-    .where((eb) =>
-      eb.or([eb("accepted_at", "is not", null), eb("expires_at", ">", now)]),
-    )
+    .where("expires_at", ">", now)
     .groupBy("invited_by")
     .execute();
-  const usedBy = new Map(used.map((row) => [row.invited_by, row.used]));
+  const usedBy = new Map(
+    waiting.map((row) => [row.invited_by, Number(row.count)]),
+  );
+  for (const user of users) {
+    if (user.invited_by === null) continue;
+    usedBy.set(user.invited_by, (usedBy.get(user.invited_by) ?? 0) + 1);
+  }
   const names = new Map(users.map((user) => [user.id, user.name]));
   return users.map((user) => ({
     id: user.id,

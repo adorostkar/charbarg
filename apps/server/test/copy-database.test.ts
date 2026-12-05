@@ -78,7 +78,7 @@ describe("copy to another database", () => {
       expect(await adminAgain.ok(API.getAccounts)).toEqual(accounts);
       expect(
         (await adminAgain.ok(API.listInvites)).invites.map((i) => i.status),
-      ).toEqual(["pending", "accepted"]);
+      ).toEqual(["waiting", "played"]);
       const { user } = await moved.client().ok(API.login, {
         email: "sara@example.com",
         password: "Sara password",

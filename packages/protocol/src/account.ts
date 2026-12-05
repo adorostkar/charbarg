@@ -123,22 +123,78 @@ export const AskHostResponse = z.object({
 });
 export type AskHostResponse = z.infer<typeof AskHostResponse>;
 
-/** An invite to join the site, as its sender sees it. */
-export const SiteInvite = z.object({
+/** How many invites the list of `listInvites` holds at the most. */
+export const INVITES_LIST_LENGTH = 20;
+
+/**
+ * An invite that ended leaves the list this many days after it ended,
+ * and the server deletes it then.
+ */
+export const INVITE_KEPT_DAYS = 30;
+
+/**
+ * What became of an invite.
+ * - `waiting`: sent, and not used yet. The link works.
+ * - `joined`: the person came in: made an account, or came in as a
+ *   guest.
+ * - `played`: the person joined and also had a seat in a game. For an
+ *   invite to the site: in any game. For a guest: in a game at the
+ *   table of the invite.
+ * - `expired`: the link ran out unused, or its table closed first.
+ * - `revoked`: the sender took it back.
+ */
+export const SENT_INVITE_STATES = [
+  "waiting",
+  "joined",
+  "played",
+  "expired",
+  "revoked",
+] as const;
+
+/** An invite as its sender sees it. */
+export const SentInvite = z.object({
   id: Id,
+  /**
+   * - `site`: an invite to join the site.
+   * - `guest`: an invite to one table, for a person with no account.
+   */
+  kind: z.enum(["site", "guest"]),
   email: z.string(),
-  status: z.enum(["pending", "accepted", "expired", "revoked"]),
-  createdAt: Timestamp,
+  /** The name of the table of a guest invite. `null` for `site`. */
+  table: z.string().nullable(),
+  status: z.enum(SENT_INVITE_STATES),
+  sentAt: Timestamp,
+  /** When the link stops working, or stopped. */
   expiresAt: Timestamp,
 });
-export type SiteInvite = z.infer<typeof SiteInvite>;
+export type SentInvite = z.infer<typeof SentInvite>;
 
+/**
+ * The invites I sent, and how many I have left.
+ *
+ * The list is short on purpose. It holds the invites to the site and
+ * the guest invites to tables, and no invite that ended more than
+ * `INVITE_KEPT_DAYS` days ago: when the person joined, when it was taken
+ * back, when its link ran out or its table closed. An invite of a
+ * member to a table is not in it.
+ */
 export const InvitesResponse = z.object({
-  /** Newest first. */
-  invites: z.array(SiteInvite),
-  /** How many invites this person may have. `null` means no limit. */
+  /** Newest first, `INVITES_LIST_LENGTH` at the most. */
+  invites: z.array(SentInvite),
+  /** How many invites the whole list has. `invites` may hold fewer. */
+  total: z.int().nonnegative(),
+  /** The same, by kind: for a line like "4 site invites sent". */
+  counts: z.object({
+    site: z.int().nonnegative(),
+    guest: z.int().nonnegative(),
+  }),
+  /** How many invites to the site this person may have. `null`: no limit. */
   limit: z.int().nonnegative().nullable(),
-  /** Pending and accepted invites. Expired and revoked ones are free again. */
+  /**
+   * What counts against the limit: the site invites that wait, and the
+   * members who joined from one, however long ago. Expired and revoked
+   * ones are free again.
+   */
   used: z.int().nonnegative(),
 });
 export type InvitesResponse = z.infer<typeof InvitesResponse>;
@@ -150,7 +206,7 @@ export const CreateInviteRequest = z.object({
 });
 export type CreateInviteRequest = z.infer<typeof CreateInviteRequest>;
 
-export const InviteResponse = z.object({ invite: SiteInvite });
+export const InviteResponse = z.object({ invite: SentInvite });
 export type InviteResponse = z.infer<typeof InviteResponse>;
 
 /** A currency code of three capital letters, such as EUR. */

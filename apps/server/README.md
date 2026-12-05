@@ -223,6 +223,36 @@ the start.
   4401, the same as for a socket with no login.
 - Members can invite up to the limit the admin sets (5 at the start).
   An invite that ran out or was taken back does not count.
+  What counts: the invites that wait, and the members who joined from
+  one. The members are counted from `users.invited_by`, which is also
+  where the admin reads who invited whom. So that stays known when the
+  invite itself is deleted.
+
+## The invites I sent
+
+- `listInvites` gives one short list: my invites to the site and my
+  guest invites to tables, newest first, 20 at the most
+  (`INVITES_LIST_LENGTH`). With it come the number of all of them
+  (`total`), the number of each kind (`counts`), and what counts
+  against my limit (`limit`, `used`).
+- Each invite says what became of it: `waiting`, `joined`, `played`,
+  `expired` (the link ran out, or its table closed first) or `revoked`.
+  `played` is read from the record of the games: the person had a seat
+  in a game (`game_seats`). For an invite to the site that is any game,
+  for a guest a game at the table of the invite.
+- An invite of a member to a table is not in the list. It is a note to
+  a person who is on the site already.
+- Invites are not kept for ever. An invite that ended leaves the list
+  30 days after it ended (`INVITE_KEPT_DAYS`): after the person joined,
+  after it was taken back, after its link ran out. A waiting invite
+  goes the same way once it has run out.
+- Its row is deleted then. Nothing else needs it. An invite of a member
+  to a private table is what lets them see the table, so its row stays
+  while the table is open and goes 30 days after the table closed.
+- No job outside the server is needed. The server deletes old invites
+  when it starts, once a day by a timer, and at most once a day when
+  someone sends an invite or reads their list. The list hides an old
+  invite by itself, also before its row is gone.
 
 ## Table invites and guests
 

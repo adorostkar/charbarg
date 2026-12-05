@@ -3,10 +3,10 @@ import type { FastifyInstance } from "fastify";
 import {
   checkInvite,
   createInvite,
-  listInvites,
   revokeInvite,
   signUp,
 } from "../accounts/invites.ts";
+import { listSentInvites, sweepInvites } from "../accounts/sent-invites.ts";
 import { toMe } from "../accounts/users.ts";
 import type { Context } from "../context.ts";
 import type { Lobby } from "../tables/lobby.ts";
@@ -18,10 +18,14 @@ export function inviteRoutes(
   ctx: Context,
   lobby: Lobby,
 ): void {
-  route(app, API.listInvites, "member", ({ user }) => listInvites(ctx, user));
+  route(app, API.listInvites, "member", async ({ user }) => {
+    await sweepInvites(ctx);
+    return listSentInvites(ctx, user);
+  });
 
   route(app, API.createInvite, "member", async ({ body, user }) => {
     limit(ctx.limits.inviteUser, user.id);
+    await sweepInvites(ctx);
     return {
       invite: await createInvite(
         ctx,

@@ -1,7 +1,7 @@
 import {
   fillPath,
   type Locale,
-  type SiteInvite,
+  type SentInvite,
   WEB_PATHS,
 } from "@charbarg/protocol";
 import type { Context } from "../context.ts";
@@ -12,48 +12,11 @@ import { renderMail } from "../mail/templates.ts";
 import { hashToken, newId, newToken } from "../util/secrets.ts";
 import { refuseTakenName } from "./names.ts";
 import { hashPassword } from "./passwords.ts";
+import { invitesUsed, sentSiteInvite } from "./sent-invites.ts";
 import { getSettings } from "./settings.ts";
 import { findUserByEmail } from "./users.ts";
 
 const DAY = 24 * 60 * 60 * 1000;
-
-function status(invite: InviteRow, now: number): SiteInvite["status"] {
-  if (invite.accepted_at !== null) return "accepted";
-  if (invite.revoked_at !== null) return "revoked";
-  return invite.expires_at > now ? "pending" : "expired";
-}
-
-export function toSiteInvite(invite: InviteRow, now: number): SiteInvite {
-  return {
-    id: invite.id,
-    email: invite.email,
-    status: status(invite, now),
-    createdAt: invite.created_at,
-    expiresAt: invite.expires_at,
-  };
-}
-
-/** The invites one person sent, newest first, and how many count. */
-export async function listInvites(ctx: Context, user: UserRow) {
-  const now = ctx.now();
-  const rows = await ctx.db
-    .selectFrom("invites")
-    .selectAll()
-    .where("invited_by", "=", user.id)
-    .orderBy("created_at", "desc")
-    .execute();
-  const invites = rows.map((row) => toSiteInvite(row, now));
-  const { inviteLimit } = await getSettings(ctx.db);
-  return {
-    invites,
-    // The admin has no limit.
-    limit: user.role === "admin" ? null : inviteLimit,
-    // An invite that ran out or was taken back is free again.
-    used: invites.filter(
-      (invite) => invite.status === "pending" || invite.status === "accepted",
-    ).length,
-  };
-}
 
 /** Invite a new person to the site and send them the link. */
 export async function createInvite(
@@ -61,7 +24,7 @@ export async function createInvite(
   inviter: UserRow,
   email: string,
   locale: Locale,
-): Promise<SiteInvite> {
+): Promise<SentInvite> {
   const now = ctx.now();
   const token = newToken();
   const invite: InviteRow = {
@@ -93,19 +56,7 @@ export async function createInvite(
     }
     if (inviter.role !== "admin") {
       const { inviteLimit } = await getSettings(trx);
-      const { used } = await trx
-        .selectFrom("invites")
-        .select((eb) => eb.fn.countAll<number>().as("used"))
-        .where("invited_by", "=", inviter.id)
-        .where("revoked_at", "is", null)
-        .where((eb) =>
-          eb.or([
-            eb("accepted_at", "is not", null),
-            eb("expires_at", ">", now),
-          ]),
-        )
-        .executeTakeFirstOrThrow();
-      if (used >= inviteLimit) {
+      if ((await invitesUsed(trx, inviter.id, now)) >= inviteLimit) {
         throw new ApiFailure("invite_limit_reached", "No invites left");
       }
     }
@@ -127,7 +78,7 @@ export async function createInvite(
     ctx.log.error(`Could not send an invite mail: ${String(error)}`);
     throw new ApiFailure("mail_failed", "The email could not be sent");
   }
-  return toSiteInvite(invite, now);
+  return sentSiteInvite(invite, now);
 }
 
 /** Take back an invite of mine that was not used. */

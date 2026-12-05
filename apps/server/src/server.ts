@@ -1,6 +1,7 @@
 import cookie from "@fastify/cookie";
 import websocket from "@fastify/websocket";
 import Fastify, { type FastifyInstance } from "fastify";
+import { sweepInvites } from "./accounts/sent-invites.ts";
 import { findSession, SESSION_COOKIE } from "./accounts/sessions.ts";
 import type { Config } from "./config.ts";
 import { type Context, createContext } from "./context.ts";
@@ -148,6 +149,14 @@ export async function createServer(options: ServerOptions): Promise<Server> {
   voiceRoutes(app, ctx, lobby, voice);
   recordRoutes(app, ctx, new Records(ctx));
   webRoutes(app, config.webDir);
+
+  // Invites that ended long ago are deleted: now, and once a day while
+  // the server runs. So no job outside the server is needed for it.
+  await sweepInvites(ctx);
+  const sweep = setInterval(() => void sweepInvites(ctx), 24 * 60 * 60 * 1000);
+  // A clock must not keep the server from stopping.
+  sweep.unref();
+  app.addHook("onClose", async () => clearInterval(sweep));
 
   return { app, ctx, lobby };
 }
