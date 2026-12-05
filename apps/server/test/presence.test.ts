@@ -132,7 +132,24 @@ describe("a player who is not there", () => {
       expect(Date.now() - closedAt).toBeGreaterThanOrEqual(GRACE_MS);
     });
 
-    it("tells when the seat of a person who is away is given up", async () => {
+    /** Start the server anew, with another wait for a person who is away. */
+    const withGrace = async (seconds: number) => {
+      await server.close();
+      server = await startTestServer({
+        games: testGames(),
+        env: { ...env, SEAT_GRACE_SECONDS: String(seconds) },
+        listen: true,
+      });
+      ali = await server.admin();
+      sara = (await server.member("Sara")).browser;
+    };
+    type Kept = { connected: boolean; keptUntil: number | null };
+
+    it("tells until when the seat of a person who is away is kept, and takes that back", async () => {
+      // The wait is ten minutes: no seat is given up in this test, however
+      // slow the machine is. Only the times that are told count here.
+      const WAIT_MS = 600_000;
+      await withGrace(WAIT_MS / 1000);
       const tableId = await open(ali);
       await sara.ok(API.sitDown, {}, { tableId });
       const [aliSocket, saraSocket] = [ali, sara].map((who) =>
@@ -142,10 +159,19 @@ describe("a player who is not there", () => {
       await saraSocket!.waitFor((m) => m.type === "table");
       const seat = async (index: number) => {
         const { table } = await ali.ok(API.getTable, undefined, { tableId });
-        return table.seats[index] as {
-          connected: boolean;
-          keptUntil: number | null;
-        };
+        return table.seats[index] as Kept;
+      };
+      /** The next time Ali is told that the seat of Sara is kept, or not. */
+      const toldOfSara = async (kept: boolean) => {
+        const message = await aliSocket!.waitForNew(
+          (m) =>
+            m.type === "table" &&
+            m.table.seats[1]?.kind === "person" &&
+            (m.table.seats[1].keptUntil !== null) === kept &&
+            m.table.seats[1].connected !== kept,
+        );
+        return (message as { table: { seats: unknown[] } }).table
+          .seats[1] as Kept;
       };
       // Both are here: no seat is about to be given up.
       expect(await seat(0)).toMatchObject({ connected: true, keptUntil: null });
@@ -154,52 +180,76 @@ describe("a player who is not there", () => {
       // Sara's page closes. Everyone is told until when her seat is kept:
       // a time on the clock of the server, not a number of seconds.
       const closedAt = Date.now();
+      const first = toldOfSara(true);
       await saraSocket!.close();
-      const told = await aliSocket!.waitForNew(
-        (m) =>
-          m.type === "table" &&
-          m.table.seats[1]?.kind === "person" &&
-          m.table.seats[1].keptUntil !== null,
-      );
-      const hers = (told as { table: { seats: unknown[] } }).table.seats[1] as {
-        connected: boolean;
-        keptUntil: number;
-      };
+      const hers = await first;
       expect(hers.connected).toBe(false);
-      expect(hers.keptUntil).toBeGreaterThanOrEqual(closedAt + GRACE_MS - 5);
-      expect(hers.keptUntil).toBeLessThan(Date.now() + GRACE_MS + 5);
-      // Sara reads the same on her own page, for example in the lobby.
+      expect(hers.keptUntil).toBeGreaterThanOrEqual(closedAt + WAIT_MS - 5);
+      expect(hers.keptUntil).toBeLessThanOrEqual(Date.now() + WAIT_MS);
+      // Everyone reads the same, also Sara on her own page in the lobby.
+      expect(await seat(1)).toEqual(hers);
       expect((await sara.ok(API.listTables)).tables[0]!.seats[1]).toEqual(hers);
 
       // She comes back: the time is taken away again, for everyone.
+      const returned = toldOfSara(false);
       const back = atTable(tableId, sara);
       await back.waitFor((m) => m.type === "table");
-      await aliSocket!.waitForNew(
-        (m) =>
-          m.type === "table" &&
-          m.table.seats[1]?.kind === "person" &&
-          m.table.seats[1].connected &&
-          m.table.seats[1].keptUntil === null,
-      );
-      // She goes again and stays away: the seat is free at that time, not
-      // before.
+      expect(await returned).toMatchObject({
+        connected: true,
+        keptUntil: null,
+      });
+      expect(await seat(1)).toMatchObject({ connected: true, keptUntil: null });
+
+      // She goes again: a new wait begins, so the time is a later one.
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      const second = toldOfSara(true);
+      const closedAgain = Date.now();
       await back.close();
-      const again = await aliSocket!.waitForNew(
+      const later = await second;
+      expect(later.keptUntil).toBeGreaterThanOrEqual(closedAgain + WAIT_MS - 5);
+      expect(later.keptUntil).toBeGreaterThan(hers.keptUntil!);
+    });
+
+    it("gives the seat up at the time it told, not before", async () => {
+      const WAIT_MS = 300;
+      await withGrace(WAIT_MS / 1000);
+      // Ali has the lobby open before he opens the table, so he is there
+      // from the first moment. Nothing in this test must be done in time.
+      const lobby = inLobby(ali);
+      await lobby.waitFor((m) => m.type === "tables");
+      const tableId = await open(ali);
+      // Only lists that come from now on count: in the first list of the
+      // table her seat is empty too.
+      const seatOfSara = (kind: string) =>
+        lobby.waitForNew(
+          (m) => m.type === "tables" && m.tables[0]?.seats[1]?.kind === kind,
+        );
+      // Sara sits down and never opens the table or the lobby: the wait
+      // for her begins when she sits down.
+      const before = Date.now();
+      const sat = seatOfSara("person");
+      await sara.ok(API.sitDown, {}, { tableId });
+      const seated = await sat;
+      const hers = seated.tables[0]!.seats[1] as Kept;
+      expect(hers.connected).toBe(false);
+      expect(hers.keptUntil).toBeGreaterThanOrEqual(before + WAIT_MS - 5);
+      // Ali is there: his seat is not about to be given up.
+      expect(seated.tables[0]!.seats[0]).toMatchObject({ keptUntil: null });
+
+      // The seat is given up, and not before the time that was told. The
+      // clock of the test is read after the message came, so it can only
+      // be later than the moment the seat was freed.
+      const freed = await lobby.waitFor(
         (m) =>
-          m.type === "table" &&
-          m.table.seats[1]?.kind === "person" &&
-          m.table.seats[1].keptUntil !== null,
+          m.type === "tables" &&
+          lobby.messages.indexOf(m) > lobby.messages.indexOf(seated) &&
+          m.tables[0]?.seats[1]?.kind === "empty",
       );
-      const until = (
-        (again as { table: { seats: unknown[] } }).table.seats[1] as {
-          keptUntil: number;
-        }
-      ).keptUntil;
-      expect(until).toBeGreaterThan(hers.keptUntil);
-      await aliSocket!.waitForNew(
-        (m) => m.type === "table" && m.table.seats[1]?.kind === "empty",
-      );
-      expect(Date.now()).toBeGreaterThanOrEqual(until - 20);
+      expect(Date.now()).toBeGreaterThanOrEqual(hers.keptUntil! - 20);
+      expect(freed.tables[0]!.seats[0]).toMatchObject({
+        kind: "person",
+        keptUntil: null,
+      });
     });
 
     it("stops the clock when the person comes back in time", async () => {
