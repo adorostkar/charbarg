@@ -520,4 +520,23 @@ describe("links from emails", () => {
       { email: "sara@example.com" },
     ]);
   });
+
+  test("the email typed on the sign-in page goes along to the forgot page", async () => {
+    const server = fakeServer({
+      "GET /api/session": { user: null },
+      "POST /api/auth/password/forgot": {},
+    });
+    open("/signin");
+    await heading("Sign in");
+    await type("Email address", "sara@example.com");
+    await userEvent.click(
+      screen.getByRole("link", { name: "Forgot your password?" }),
+    );
+    await heading("Reset your password");
+    await press("Send the link");
+    await heading("Check your email");
+    expect(server.sent("POST /api/auth/password/forgot")).toEqual([
+      { email: "sara@example.com" },
+    ]);
+  });
 });

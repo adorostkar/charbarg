@@ -9,11 +9,13 @@ import { AuthLayout, AuthLinks, BackToSignIn } from "./AuthLayout.tsx";
 
 /** Ask for a link to set a new password. */
 export function ForgotPasswordScreen(props: {
+  /** The address to start with: what was typed on the sign-in page. */
+  email?: string;
   /** Ask the server for the link. The reply is the same for every email. */
   onSend: (email: string) => Promise<void>;
 }) {
   const { t } = useI18n();
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(props.email ?? "");
   const { busy, error, setError, run } = useSubmit();
 
   const submit = (event: FormEvent) => {

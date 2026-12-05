@@ -44,10 +44,13 @@ export function SignInPage() {
 }
 
 export function ForgotPasswordPage() {
+  const location = useLocation();
+  const typed = (location.state as { email?: unknown } | null)?.email;
   const [sentTo, setSentTo] = useState<string | null>(null);
   if (sentTo !== null) return <LinkSentScreen email={sentTo} />;
   return (
     <ForgotPasswordScreen
+      email={typeof typed === "string" ? typed : undefined}
       onSend={async (email) => {
         await call(API.forgotPassword, { email });
         setSentTo(email);

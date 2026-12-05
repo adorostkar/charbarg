@@ -61,7 +61,8 @@ export function SignInScreen(props: {
         </FormResult>
       </form>
       <AuthLinks>
-        <Link className="linkbtn" to={FORGOT_PASSWORD_PATH}>
+        {/* The address typed here goes along, so it is not typed twice. */}
+        <Link className="linkbtn" to={FORGOT_PASSWORD_PATH} state={{ email }}>
           {t("a_forgotQ")}
         </Link>
       </AuthLinks>
