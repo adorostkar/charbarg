@@ -52,7 +52,11 @@ export default defineConfig({
     // A whole match takes minutes, so it has its own command.
     {
       name: "shelem",
-      testMatch: ["shelem.spec.ts", "shelem-sample.spec.ts"],
+      testMatch: [
+        "shelem.spec.ts",
+        "shelem-sample.spec.ts",
+        "shelem-stories.spec.ts",
+      ],
       fullyParallel: false,
       dependencies: ["site"],
     },

@@ -296,7 +296,7 @@ npm run e2e:charbarg-match -w @charbarg/web
 npm run shots -w @charbarg/web
 ```
 
-- `e2e` runs these groups of checks. It takes two to three minutes.
+- `e2e` runs these groups of checks. It takes three to five minutes.
   - `checks` looks at the gallery and the sample pages: they open with no
     errors, the language switch, the phone and desktop layout, the phone
     preview, keyboard use and focus marks, reduced motion, and one card
@@ -315,6 +315,11 @@ npm run shots -w @charbarg/web
     back while the 4 cards are chosen and again in the middle of the
     hand, the end of the hand, and a watcher who never sees a card that
     is not on the table.
+    Four short stories at tables of their own: a turn timer runs out and
+    the game passes, puts 4 cards down and leads for the person; a player
+    leaves a match with bots and takes the seat back; a player leaves a
+    match with no bots and it ends for everyone; a person bids Shelem,
+    then Blind Shelem, and the match ends by the gap of 1165 points.
   - `spades` is live play of Spades on the real server: two people, two
     bots and a person who watches. One person bids a number, the other
     bids Nil. It has the spade mark, a page that is lost and comes back
