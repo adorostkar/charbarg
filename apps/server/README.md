@@ -371,6 +371,13 @@ the table).
   chips is 10 000 000 at the most. A seat can hold a thousand times
   that and no more, and a table that could fill a seat is refused when
   it is opened.
+- A table of hands that cannot start its next hand does not stay "in
+  play" with no hand. It goes back to waiting, as when too few players
+  have chips, and says why where the seats do not show it (`stopped` in
+  the info of the table): `stack_limit` when a seat holds more chips
+  than a hand can take (nobody can start until those players have left
+  with their chips), and `failed` when the start broke for a fault of
+  the server (the host can start again).
 - The table tells what a chip is worth (`chipValue`), so a page can show
   the chips of the sheet as money.
 - Money stays in the smallest unit everywhere: the stake of the table,

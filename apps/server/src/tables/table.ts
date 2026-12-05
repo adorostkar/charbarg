@@ -191,6 +191,8 @@ export class Table {
   #nextHand: NodeJS.Timeout | null = null;
   /** When that clock runs out, on the clock of the server. */
   #nextHandAt: number | null = null;
+  /** Did the last try to start a game fail for a fault of the server? */
+  #startFailed = false;
   #queue: Promise<unknown> = Promise.resolve();
 
   constructor(
@@ -392,9 +394,22 @@ export class Table {
         ).length;
         // The bots that the host put on seats play too.
         const players = this.seats.filter((seat) => this.#plays(seat)).length;
-        if (people > 0 && players >= this.entry.game.minSeats) {
-          await this.#begin();
-          return;
+        if (
+          people > 0 &&
+          players >= this.entry.game.minSeats &&
+          this.#overTheLimit().length === 0
+        ) {
+          try {
+            await this.#begin();
+            return;
+          } catch (error) {
+            // The table must not stay "in play" with no hand. It waits,
+            // and the people at it are told that the start failed.
+            this.#startFailed = true;
+            this.#ctx.log.error(
+              `Could not start the next hand at table ${this.id}: ${String(error)}`,
+            );
+          }
         }
         await this.#backToWaiting();
       }).catch((error: unknown) => {
@@ -424,6 +439,26 @@ export class Table {
     await setTableWaiting(this.#ctx.db, this.id);
     this.status = "waiting";
     this.#changed();
+  }
+
+  /**
+   * The table seats that hold more chips than a game can take: see
+   * `maxStack` of the game. Empty at nearly every table.
+   */
+  #overTheLimit(): number[] {
+    const most = this.entry.chips?.maxStack;
+    if (most === undefined || this.#sheet === null) return [];
+    return this.seats.flatMap((seat, index) =>
+      seat.kind !== "empty" && (seat.chips ?? 0) > most ? [index] : [],
+    );
+  }
+
+  /** Why the table waits, when the seats do not show it. See the protocol. */
+  #stopped(): TablePublic["stopped"] {
+    if (this.status !== "waiting") return null;
+    const seats = this.#overTheLimit();
+    if (seats.length > 0) return { why: "stack_limit", seats };
+    return this.#startFailed ? { why: "failed", seats: [] } : null;
   }
 
   /**
@@ -814,6 +849,7 @@ export class Table {
       sheet: this.#sheet ? sheetFor(this.#sheet, this.seats) : null,
       chipValue: this.row.chip_value,
       nextHandAt: this.#nextHandAt,
+      stopped: this.#stopped(),
       watchers: [...watchers.values()],
       createdAt: this.row.created_at,
     };
@@ -1370,6 +1406,12 @@ export class Table {
     if (people < 1 || players < needed) {
       return new ApiFailure("not_enough_players", "Not enough players yet");
     }
+    if (this.#overTheLimit().length > 0) {
+      return new ApiFailure(
+        "illegal_action",
+        "A seat holds more chips than a hand can take",
+      );
+    }
     return null;
   }
 
@@ -1410,7 +1452,14 @@ export class Table {
     return this.#run(async () => {
       const problem = this.#startProblem(user);
       if (problem) throw problem;
-      await this.#begin();
+      try {
+        await this.#begin();
+      } catch (error) {
+        // The people at the table are told, not only the one who asked.
+        this.#startFailed = true;
+        this.#changed();
+        throw error;
+      }
     });
   }
 
@@ -1512,6 +1561,7 @@ export class Table {
           : [],
       );
       await insertGame(this.#ctx.db, game, gameSeats, botSeats);
+      this.#startFailed = false;
 
       for (const bot of botSeats) {
         this.seats[bot.seat] = { kind: "bot", standsInFor: null, chips: null };

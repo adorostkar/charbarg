@@ -153,6 +153,12 @@ export interface HostedGame<T extends GameTypes = GameTypes, Carry = unknown> {
      */
     buyIn(table: TableSettings): number;
     /**
+     * The most chips a seat may bring into a game, if the game has such
+     * a limit. A table with a seat over it starts no game: it waits,
+     * and says why (`stopped` in the info of the table).
+     */
+    maxStack?: number;
+    /**
      * For a game where chips are money: what one chip is worth, in the
      * smallest unit of the site currency. It may be 0 for play chips.
      * The table asks once, when it is opened, and keeps the answer: a

@@ -446,6 +446,7 @@ export function useSamplePoker(
     turnSeconds,
     stake: BUY_IN_MONEY,
     chipValue: BUY_IN_MONEY / BUY_IN,
+    stopped: null,
     nextHandAt:
       hand && running && poker.result(hand.state) ? nextHandAt(hand) : null,
     options: { smallBlind: SMALL_BLIND, bigBlind: BIG_BLIND },

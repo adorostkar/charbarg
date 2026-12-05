@@ -212,6 +212,7 @@ function table(
     turnSeconds: 20,
     stake: BUY_IN * CENTS,
     chipValue: CENTS,
+    stopped: null,
     nextHandAt: null,
     options: { smallBlind: 1, bigBlind: 2 },
     status: "playing",

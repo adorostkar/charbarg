@@ -237,6 +237,24 @@ export const TableInfo = z.object({
    * `now` of the newest message.
    */
   nextHandAt: Timestamp.nullable(),
+  /**
+   * Why the table waits though it could not go on by itself, when the
+   * seats do not show the reason. `null` in every other case, also
+   * when too few players have chips: the page sees that at the seats.
+   *
+   * - `stack_limit`: a seat holds more chips than a hand can take.
+   *   `seats` says which table seats. No hand can start until those
+   *   players have left the table; they take their chips with them.
+   *   Nobody can start the table until then (`canStart` is false).
+   * - `failed`: the next hand could not be started for a fault of the
+   *   server. `seats` is empty. The host can start again.
+   */
+  stopped: z
+    .object({
+      why: z.enum(["stack_limit", "failed"]),
+      seats: z.array(z.int().nonnegative()),
+    })
+    .nullable(),
   /** People with an open connection to the table who are not seated. */
   watchers: z.array(PublicUser),
   createdAt: Timestamp,

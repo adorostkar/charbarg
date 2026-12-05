@@ -126,6 +126,7 @@ export function sampleTwentyOneTable(
     ],
     sheet: sheetBefore(lang, round, chips),
     chipValue: null,
+    stopped: null,
     nextHandAt: null,
     watchers: [p.arash],
     createdAt: 1_796_000_000_000,

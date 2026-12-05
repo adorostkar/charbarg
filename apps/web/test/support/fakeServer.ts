@@ -141,6 +141,7 @@ export function table(over: Partial<TableInfo> = {}): TableInfo {
     ],
     sheet: null,
     chipValue: null,
+    stopped: null,
     nextHandAt: null,
     watchers: [],
     createdAt: 1,

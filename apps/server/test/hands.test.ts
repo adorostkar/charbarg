@@ -532,15 +532,73 @@ describe("a table of hands", () => {
       .select("status")
       .execute();
     expect(stored).toEqual({ status: "waiting" });
-    expect(
-      (await ali.ok(API.getTable, undefined, at(table))).table.you.canStart,
-    ).toBe(false);
+    // The page sees at the seats why: one player. No other reason.
+    const waiting = (await ali.ok(API.getTable, undefined, at(table))).table;
+    expect(waiting.you.canStart).toBe(false);
+    expect(waiting.stopped).toBeNull();
+    expect(waiting.nextHandAt).toBeNull();
 
     // Omid sits down. Now the host can start again, and keeps his chips.
     await omid.ok(API.sitDown, {}, at(table));
     await ali.ok(API.startGame, undefined, at(table));
     expect(table.game!.id).not.toBe(first.id);
     expect(view(table, "Ali").stacks).toEqual([9, 10, null, null, null]);
+  });
+
+  it("goes back to waiting when the next hand cannot be started, and says so", async () => {
+    const table = await open(ali);
+    await sara.ok(API.sitDown, {}, at(table));
+    await ali.ok(API.startGame, undefined, at(table));
+    const errors: string[] = [];
+    server.ctx.log.error = (message) => errors.push(message);
+    const info = async (who: Client) =>
+      (await who.ok(API.getTable, undefined, at(table))).table;
+    const tableRow = () =>
+      server.db.selectFrom("tables").select("status").executeTakeFirstOrThrow();
+
+    // The start of the second hand breaks, for a fault of the server.
+    const start = vi.spyOn(table.entry, "start");
+    start.mockImplementationOnce(() => {
+      throw new Error("no cards today");
+    });
+    await round(table, { Ali: 1, Sara: 1 });
+    await vi.waitFor(() => expect(table.status).toBe("waiting"));
+    // Not stuck "in play" with no hand: the table waits, and says why.
+    expect(table.game).toBeNull();
+    expect(await tableRow()).toEqual({ status: "waiting" });
+    expect(await info(sara)).toMatchObject({
+      status: "waiting",
+      nextHandAt: null,
+      stopped: { why: "failed", seats: [] },
+      you: { canStart: false },
+    });
+    expect((await info(ali)).you.canStart).toBe(true);
+    expect(errors).toEqual([
+      expect.stringMatching(/Could not start the next hand.*no cards today/),
+    ]);
+
+    // The host tries, and it breaks once more: the reason stays.
+    start.mockImplementationOnce(() => {
+      throw new Error("still no cards");
+    });
+    const reply = await ali.fail(API.startGame, undefined, at(table));
+    expect(reply).toEqual({ status: 500, code: "internal" });
+    expect((await info(sara)).stopped).toEqual({ why: "failed", seats: [] });
+    expect(await tableRow()).toEqual({ status: "waiting" });
+
+    // The next try works. The reason is gone, and the hands go on.
+    await ali.ok(API.startGame, undefined, at(table));
+    expect(await info(sara)).toMatchObject({
+      status: "playing",
+      stopped: null,
+    });
+    const second = await round(table, { Ali: 1, Sara: 1 });
+    await nextHand(table, second);
+    expect((await gameRows()).map((row) => row.status)).toEqual([
+      "finished",
+      "finished",
+      "active",
+    ]);
   });
 
   describe("seats that must act at the same time", () => {

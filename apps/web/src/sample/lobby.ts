@@ -57,6 +57,7 @@ export function sampleTables(lang: Lang): TableInfo[] {
     createdAt: 1_796_000_000_000,
     sheet: null,
     chipValue: null,
+    stopped: null,
     nextHandAt: null,
   };
   return [
@@ -210,6 +211,7 @@ export function sampleNewTable(
     seats: free(request.seats ?? SEATS[request.game]),
     sheet: null,
     chipValue: null,
+    stopped: null,
     nextHandAt: null,
     watchers: [],
     createdAt: Date.now(),

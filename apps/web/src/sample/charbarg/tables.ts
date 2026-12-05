@@ -52,6 +52,7 @@ function tableOf(
     seats,
     sheet: null,
     chipValue: null,
+    stopped: null,
     nextHandAt: null,
     watchers,
     createdAt: 1_796_000_000_000,

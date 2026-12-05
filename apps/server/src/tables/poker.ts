@@ -139,6 +139,7 @@ const hostedHand: Omit<Poker, "finish"> = {
       return chips;
     },
     moneyPerChip: pokerChipValue,
+    maxStack: POKER_MAX_STACK,
   },
 
   start({ seats, carry, seed, ...table }) {

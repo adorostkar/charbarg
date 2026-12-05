@@ -48,6 +48,7 @@ function tableOf(
     ],
     sheet: null,
     chipValue: null,
+    stopped: null,
     nextHandAt: null,
     watchers: mine === "watch" ? [{ id: "me", name: "me" }] : [],
     createdAt: 0,

@@ -1,6 +1,7 @@
 import {
   type Card,
   poker,
+  POKER_MAX_STACK,
   type PokerEvent,
   type PokerLegal,
   type PokerResult,
@@ -875,6 +876,66 @@ describe("poker at a table", () => {
       const chips = (await chipsOf(table)).slice(0, 2) as number[];
       expect(chips[0]! + chips[1]!).toBe(2 * POKER_MAX_BUY_IN);
       expect(table.status).toBe("playing");
+    });
+
+    it("goes back to waiting when a seat holds more chips than a hand can take, and says why", async () => {
+      await start();
+      const table = await open({ stake: 0 });
+      await sara.ok(API.sitDown, {}, at(table));
+      // The first hand leaves Ali with more chips than a seat may bring
+      // into a hand. No table can be opened that gets there by play, so
+      // the end of the hand is changed here.
+      const finish = table.entry.finish!;
+      vi.spyOn(table.entry, "finish").mockImplementationOnce((input) => {
+        const end = finish(input);
+        return {
+          ...end,
+          chips: end.chips!.map((chips, seat) =>
+            seat === 0 ? POKER_MAX_STACK + 1 : chips,
+          ),
+        };
+      });
+      const errors: string[] = [];
+      server.ctx.log.error = (message) => errors.push(message);
+      await ali.ok(API.startGame, undefined, at(table));
+      await finishHand(table);
+
+      // The next hand cannot start. Before, the table stayed "in play"
+      // with no hand, and people could only leave.
+      await vi.waitFor(() => expect(table.status).toBe("waiting"));
+      expect(table.game).toBeNull();
+      const stuck = (await sara.ok(API.getTable, undefined, at(table))).table;
+      expect(stuck).toMatchObject({
+        status: "waiting",
+        nextHandAt: null,
+        stopped: { why: "stack_limit", seats: [0] },
+        you: { canStart: false },
+      });
+      expect((await chipsOf(table))[0]).toBe(POKER_MAX_STACK + 1);
+      const [stored] = await server.db
+        .selectFrom("tables")
+        .select("status")
+        .execute();
+      expect(stored).toEqual({ status: "waiting" });
+      // Nobody can start it, and the host is told that it is not a fault.
+      expect(await ali.fail(API.startGame, undefined, at(table))).toEqual({
+        status: 409,
+        code: "illegal_action",
+      });
+      expect(errors).toEqual([]);
+
+      // The player with the chips leaves and takes them. The reason is
+      // gone, and the others play on.
+      await ali.ok(API.leaveTable, undefined, at(table));
+      const seen = (await omid.ok(API.sitDown, {}, at(table))).table;
+      expect(seen.stopped).toBeNull();
+      await sara.ok(API.startGame, undefined, at(table));
+      expect(table.status).toBe("playing");
+      await finishHand(table);
+      await vi.waitFor(() => expect(table.game).not.toBeNull());
+      expect(
+        (await sara.ok(API.getTable, undefined, at(table))).table.stopped,
+      ).toBeNull();
     });
 
     it("takes the largest buy-in in money that the site allows", async () => {
