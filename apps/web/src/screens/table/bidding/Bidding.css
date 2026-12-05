@@ -1,0 +1,165 @@
+/* Parts that the tables of Shelem and Spades share. */
+
+/* An ivory pad in the middle of the cloth: a small table the players
+   must read. */
+.cloth-pad {
+  padding: 8px 10px 9px;
+  background: var(--card);
+  color: var(--ink);
+  clip-path: var(--shape);
+  font-size: 13px;
+  line-height: 1.35;
+}
+.cloth-pad > .label {
+  display: block;
+  margin-bottom: 4px;
+}
+
+/* The calls of a bidding: one row for each seat. The row of the seat
+   that must call now is marked like the current hand of a score sheet. */
+.calls {
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.calls th {
+  padding: 3px 12px 3px 0;
+  text-align: start;
+  font-weight: 600;
+  white-space: nowrap;
+}
+html[dir="rtl"] .calls th {
+  padding: 3px 0 3px 12px;
+}
+.calls td {
+  min-width: 2.9em;
+  padding: 3px 5px;
+  text-align: center;
+  white-space: nowrap;
+  color: var(--ink);
+}
+.calls .calls__pass {
+  color: var(--ink-2);
+}
+.calls .is-highest {
+  font-weight: 800;
+  background: rgba(224, 161, 31, 0.32);
+}
+.calls tr.is-current th {
+  box-shadow: inset 3px 0 0 var(--zaferan);
+  padding-inline-start: 7px;
+}
+html[dir="rtl"] .calls tr.is-current th {
+  box-shadow: inset -3px 0 0 var(--zaferan);
+}
+.calls tr.is-current th,
+.calls tr.is-current td {
+  background: rgba(224, 161, 31, 0.2);
+}
+.calls tr.is-out th {
+  color: var(--ink-2);
+  font-weight: 400;
+}
+
+/* Controls on the cloth, between my name and my cards. */
+.cloth-controls {
+  display: grid;
+  gap: 8px;
+  padding: 10px 2px 0;
+}
+.cloth-controls__row {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+}
+.cloth-controls__row > .btn {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 42px;
+  padding-inline: 8px;
+  white-space: normal;
+  line-height: 1.2;
+}
+.cloth-controls p {
+  font-size: 12.5px;
+  line-height: 1.45;
+  opacity: 0.92;
+  text-align: center;
+}
+.cloth-controls .stepper {
+  flex: none;
+}
+.cloth-controls .stepper .icon-btn {
+  width: 42px;
+  height: 42px;
+}
+.cloth-controls .stepper output {
+  min-width: 2.3em;
+  color: var(--gach);
+  font-size: 26px;
+}
+
+/* Points beside a team name in the score line, where Hokm has its tally. */
+.hand-points {
+  display: flex;
+  align-items: baseline;
+  gap: 1px;
+  white-space: nowrap;
+  font-size: 15px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.hand-points i {
+  font-style: normal;
+  font-weight: 400;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+/* A score below zero is red where there is room for colour. */
+.match-points .points.is-neg,
+.score-sheet .points.is-neg {
+  color: var(--lak);
+}
+.score-sheet__hands .points.is-neg {
+  font-weight: 700;
+}
+.result .points.is-neg {
+  color: inherit;
+}
+
+/* A line of small words under the trick. */
+.trick-col {
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+}
+.trick-note {
+  font-size: 12.5px;
+  line-height: 1.3;
+  opacity: 0.92;
+  white-space: nowrap;
+}
+
+/* The result layer: one more small line under each large number, and a
+   line that says who bid what. */
+.result__numbers u {
+  text-decoration: none;
+  font-size: 15px;
+  font-weight: 700;
+}
+.result__box .result__by {
+  font-size: 13.5px;
+  opacity: 0.95;
+}
+
+:where(.is-desktop) .cloth-pad {
+  padding: 10px 14px 11px;
+  font-size: 14.5px;
+}
+:where(.is-desktop) .cloth-controls {
+  max-width: 560px;
+  width: 100%;
+  justify-self: center;
+}
+:where(.is-desktop) .trick-note {
+  font-size: 14px;
+}

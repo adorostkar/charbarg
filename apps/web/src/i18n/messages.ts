@@ -1,4 +1,5 @@
 import { charbargEn, charbargFa } from "../screens/table/charbarg/messages.ts";
+import { shelemEn, shelemFa } from "../screens/table/shelem/messages.ts";
 
 /**
  * All text of the site, in English and in Persian.
@@ -389,6 +390,7 @@ export const en = {
   ad_nolimit: "no limit",
   ad_all: "See all {0} members",
   ...charbargEn,
+  ...shelemEn,
 };
 
 export type MessageKey = keyof typeof en;
@@ -776,4 +778,5 @@ export const fa: Record<MessageKey, string> = {
   ad_nolimit: "بدون سقف",
   ad_all: "دیدن هر {0} عضو",
   ...charbargFa,
+  ...shelemFa,
 };

@@ -1,0 +1,162 @@
+import { SHELEM_GOAL, type Seat } from "@charbarg/engine";
+import { useI18n } from "../../../i18n/I18n.tsx";
+import { cx } from "../../../ui/cx.ts";
+import { isRedSuit, SuitIcon } from "../../../ui/Icon.tsx";
+import type { Pair } from "../../../ui/Score.tsx";
+import { HandPoints, MatchScore, Points } from "../bidding/Points.tsx";
+import { useBidText } from "./ShelemBidding.tsx";
+import type { ShelemSheetHand } from "./shelemTable.ts";
+
+/**
+ * The slim score line above the cloth: "We" with its points in this
+ * hand, the score of the match, the points of "They" with "They".
+ * The team of the declarer shows its points beside its bid: "60/120".
+ * Before the first card of a hand there are no hand points.
+ */
+export function ShelemScoreLine(props: {
+  /** The points each team has in this hand, or `null` before play. */
+  handPoints: Pair | null;
+  /** The bid in points, and the team that made it. `null` if there is none. */
+  bid: { ours: boolean; points: number } | null;
+  /** The score of the match. */
+  score: Pair;
+}) {
+  const { t } = useI18n();
+  const { handPoints, bid } = props;
+  const side = (kind: "we" | "they", index: 0 | 1) => {
+    const points = handPoints?.[index];
+    const bidder = bid !== null && bid.ours === (kind === "we");
+    return (
+      <div
+        className={`score-line__team score-line__team--${kind}`}
+        role={points === undefined ? undefined : "img"}
+        aria-label={
+          points === undefined ? undefined : t("sh_handPts", t(kind), points)
+        }
+      >
+        <b className="score-line__name">{t(kind)}</b>
+        {points !== undefined && (
+          <HandPoints value={points} of={bidder ? bid.points : undefined} />
+        )}
+      </div>
+    );
+  };
+  return (
+    <div className="panel score-line">
+      {side("we", 0)}
+      <div className="score-line__points">
+        <MatchScore score={props.score} />
+      </div>
+      {side("they", 1)}
+    </div>
+  );
+}
+
+/**
+ * The score sheet of a Shelem match: the title, one line with the terms,
+ * and the list of hands as given (newest first): who declared, the bid
+ * with the trump, and what each team scored. A loss is red.
+ *
+ * With `teams` it also shows both teams by name and the score of the
+ * match in large numbers. The phone panel uses that.
+ */
+export function ShelemScoreSheet(props: {
+  /** The stake of the match, in the smallest unit of the site currency. */
+  stake: number;
+  hands: readonly ShelemSheetHand[];
+  /** The name to show for a game seat. */
+  nameOf: (seat: Seat) => string;
+  teams?: {
+    we: readonly [string, string];
+    they: readonly [string, string];
+    score: Pair;
+  };
+}) {
+  const { t, num, money } = useI18n();
+  const bidText = useBidText();
+  const { teams, hands } = props;
+  const team = (kind: "we" | "they", names: readonly [string, string]) => (
+    <div
+      className={`score-sheet__team score-sheet__team--${kind === "we" ? "start" : "end"}`}
+    >
+      <span className="label">{t(kind)}</span>
+      <b>{t("and", names[0], names[1])}</b>
+    </div>
+  );
+  return (
+    <div className="score-sheet">
+      <h2 className="heading score-sheet__title">{t("scoreTitle")}</h2>
+      <p className="score-sheet__sub">
+        {props.stake > 0
+          ? t("scoreSub", SHELEM_GOAL, money(props.stake))
+          : t("scoreSub0", SHELEM_GOAL)}
+      </p>
+      {hands.length === 0 && <p className="note">{t("ss_none")}</p>}
+      {hands.length > 0 && teams && (
+        <div className="score-sheet__teams">
+          {team("we", teams.we)}
+          <MatchScore score={teams.score} />
+          {team("they", teams.they)}
+        </div>
+      )}
+      {hands.length > 0 && (
+        <table className="score-sheet__hands">
+          <thead>
+            <tr>
+              <th className="label" scope="col">
+                {t("colHand")}
+              </th>
+              <th className="label" scope="col">
+                {t("sh_decl")}
+              </th>
+              <th className="label" scope="col">
+                {t("sh_bidCol")}
+              </th>
+              <th className="label is-num" scope="col">
+                {t("we")}
+              </th>
+              <th className="label is-num" scope="col">
+                {t("they")}
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {hands.map((hand) => (
+              <tr
+                key={hand.number}
+                className={cx(hand.points === null && "is-current")}
+              >
+                <td>{num(hand.number)}</td>
+                <td>{props.nameOf(hand.declarer)}</td>
+                <td>
+                  {bidText(hand.bid)}
+                  {hand.trump && (
+                    <>
+                      {" "}
+                      <span
+                        className={cx(
+                          "score-sheet__suit",
+                          isRedSuit(hand.trump) && "score-sheet__suit--red",
+                        )}
+                        role="img"
+                        aria-label={t(`s_${hand.trump}`)}
+                      >
+                        <SuitIcon suit={hand.trump} />
+                      </span>
+                    </>
+                  )}
+                </td>
+                <td className="is-num">
+                  {hand.points && <Points value={hand.points[0]} />}
+                </td>
+                <td className="is-num">
+                  {hand.points && <Points value={hand.points[1]} />}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </div>
+  );
+}

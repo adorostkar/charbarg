@@ -1,0 +1,50 @@
+/* The Shelem table: my cards while I put 4 down. */
+
+/* A card I can choose. The button is the size of its card. */
+.hand__pick {
+  display: block;
+  padding: 0;
+  border: 0;
+  border-radius: calc(var(--hw) * 0.07);
+  background: none;
+  cursor: pointer;
+  transition: transform 0.12s ease-out;
+}
+.hand__pick .playing-card {
+  cursor: pointer;
+}
+/* A chosen card is lifted and has a saffron outline. */
+.hand__pick.is-chosen {
+  transform: translateY(-10px);
+}
+.hand__pick.is-chosen .playing-card {
+  outline: 2px solid var(--zaferan);
+  outline-offset: 1px;
+}
+/* A card that came from the 4 cards has a saffron bar at its foot. */
+.hand__pick.is-widow .playing-card {
+  box-shadow:
+    inset 0 -6px 0 var(--zaferan),
+    1px 2px 0 rgba(6, 40, 44, 0.45);
+}
+/* The same saffron bar, in the line that says what it means. */
+.widow-key {
+  display: inline-block;
+  width: 14px;
+  height: 6px;
+  margin-inline-end: 6px;
+  background: var(--zaferan);
+  vertical-align: 1px;
+}
+/* 16 cards do not fit in one row on the phone: two rows of eight. */
+.hand--two-rows {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr)) var(--hw);
+  row-gap: 8px;
+  padding-top: 14px;
+}
+
+:where(.is-desktop) .hand--two-rows {
+  display: flex;
+  padding-top: 12px;
+}
