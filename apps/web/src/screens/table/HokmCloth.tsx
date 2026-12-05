@@ -14,6 +14,7 @@ import {
   viewerSeat,
   type TableFrame,
 } from "./hokmTable.ts";
+import { FirstHakemBrief, FirstHakemCards } from "./moments/FirstHakem.tsx";
 import { MySeat, Seat } from "./Seat.tsx";
 import type { SeatFace } from "./seats.ts";
 import { TableCloth } from "./TableCloth.tsx";
@@ -46,6 +47,9 @@ export function HokmCloth(props: {
     props.secondsLeft !== null &&
     props.secondsLeft <= COUNTDOWN_SECONDS;
   const line = turnLine(frame, (seat) => faceOf(seat).name);
+  const { deal } = frame;
+  // While the first Hakem is searched, nobody has the mark yet.
+  const hakem = deal && !deal.done ? null : view.hakem;
 
   const seat = (side: "n" | "e" | "w") => {
     const gameSeat = seatAt(side, me);
@@ -55,7 +59,7 @@ export function HokmCloth(props: {
         face={faceOf(gameSeat)}
         cards={view.cardCounts[gameSeat] ?? 0}
         turn={view.turn === gameSeat}
-        hakem={view.hakem === gameSeat}
+        hakem={hakem === gameSeat}
         partner={!watching && side === "n"}
         voice={props.voiceOf?.(gameSeat)}
       />
@@ -72,27 +76,31 @@ export function HokmCloth(props: {
       west={seat("w")}
       east={seat("e")}
       middle={
-        <div className="trick">
-          {view.trick.map((play, index) => (
-            <PlayingCard
-              key={play.card}
-              card={play.card}
-              className={cx(
-                "trick__card",
-                `trick__card--${sideOf(play.seat, me)}`,
-                frame.fresh && index === view.trick.length - 1 && "is-new",
-                frame.wonBy === play.seat && "is-won",
-              )}
-              style={{ zIndex: index + 1 }}
-            />
-          ))}
-        </div>
+        deal ? (
+          <FirstHakemCards deal={deal} viewer={me} />
+        ) : (
+          <div className="trick">
+            {view.trick.map((play, index) => (
+              <PlayingCard
+                key={play.card}
+                card={play.card}
+                className={cx(
+                  "trick__card",
+                  `trick__card--${sideOf(play.seat, me)}`,
+                  frame.fresh && index === view.trick.length - 1 && "is-new",
+                  frame.wonBy === play.seat && "is-won",
+                )}
+                style={{ zIndex: index + 1 }}
+              />
+            ))}
+          </div>
+        )
       }
       mine={
         <MySeat
           face={faceOf(me)}
           tags={watching ? [] : [t("you")]}
-          hakem={view.hakem === me}
+          hakem={hakem === me}
           turn={myTurn}
           countdown={counting ? props.secondsLeft : null}
           now={line.main ? t(...line.main) : ""}
@@ -106,13 +114,21 @@ export function HokmCloth(props: {
         />
       }
       bottom={
-        <Hand
-          cards={sortHand(view.hand)}
-          playable={
-            myTurn && view.phase === "play" ? playableCards(view) : null
-          }
-          onPlay={props.onPlay}
-        />
+        deal ? (
+          <FirstHakemBrief
+            deal={deal}
+            hakem={faceOf(view.hakem).name}
+            mine={!watching && view.hakem === me}
+          />
+        ) : (
+          <Hand
+            cards={sortHand(view.hand)}
+            playable={
+              myTurn && view.phase === "play" ? playableCards(view) : null
+            }
+            onPlay={props.onPlay}
+          />
+        )
       }
       layer={
         ended && (

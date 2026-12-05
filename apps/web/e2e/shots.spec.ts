@@ -12,6 +12,7 @@ const PAGES = [
   { name: "table", path: "/sample/tables/t1" },
   { name: "table-before-the-game", path: "/sample/moments/wait" },
   { name: "table-before-the-game-bots", path: "/sample/moments/wait-bots" },
+  { name: "table-first-hakem", path: "/sample/moments/deal" },
   { name: "sign-in", path: "/sample/signin" },
   { name: "forgot-password", path: "/sample/forgot-password" },
   { name: "link-sent", path: "/sample/link-sent" },

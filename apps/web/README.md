@@ -94,6 +94,7 @@ are for review and for the comparison with the mockup. Their names:
 
 - `wait`: before the game, two seats are empty.
 - `wait-bots`: before the game, bots took the empty seats.
+- `deal`: the first Hakem is found.
 
 In the code, `src/screens/table/` has the table. `TableCloth.tsx` says
 where things lie on the cloth. Each moment has its parts and its look in

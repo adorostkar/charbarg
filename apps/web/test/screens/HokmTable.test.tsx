@@ -20,7 +20,10 @@ import { sampleMe, samplePeople } from "../../src/sample/people.ts";
 import { SAMPLE_SITE } from "../../src/sample/site.ts";
 import { sampleTableWaiting, withBots } from "../../src/sample/table.tsx";
 import { HokmTableScreen } from "../../src/screens/table/HokmTableScreen.tsx";
-import type { HokmGameMessage } from "../../src/screens/table/hokmTable.ts";
+import {
+  dealCardMs,
+  type HokmGameMessage,
+} from "../../src/screens/table/hokmTable.ts";
 import { ToastProvider } from "../../src/ui/Toast.tsx";
 
 type Props = Parameters<typeof HokmTableScreen>[0];
@@ -210,6 +213,46 @@ describe("before the game", () => {
     expect(
       screen.queryByRole("button", { name: "Empty seat. Invite someone" }),
     ).toBeNull();
+  });
+});
+
+describe("finding the first Hakem", () => {
+  test("the cards come one by one, and the ace names the Hakem", () => {
+    vi.useFakeTimers();
+    const start = hokm.create({ seatCount: 4, options: {}, seed: "first" });
+    const chosen = start.events.find((event) => event.type === "hakemChosen")!;
+    const game = sampleMessage(
+      { id: "g", state: start.state, seq: 0, events: start.events, now: 0 },
+      null,
+    );
+    render(table({ game }));
+    const cards = () => document.querySelectorAll(".trick .playing-card");
+    expect(cloth().getByText("Finding the first Hakem")).toBeTruthy();
+    expect(cloth().getByText("Dealing")).toBeTruthy();
+    expect(cards()).toHaveLength(0);
+    expect(document.querySelector(".hand")).toBeNull();
+    expect(cloth().queryByText("Hakem")).toBeNull();
+
+    act(() => vi.advanceTimersByTime(800));
+    expect(cards()).toHaveLength(1);
+
+    // Up to the ace: its card is marked, and its seat is the Hakem.
+    const count = chosen.draws.length;
+    act(() => vi.advanceTimersByTime(dealCardMs(count) * (count - 1)));
+    const ace = document.querySelector(".trick .is-first-ace")!;
+    expect(ace.getAttribute("aria-label")).toMatch(/^A /);
+    const name = ["Ali", "Babak", "Shirin", "Mina"][chosen.hakem]!;
+    expect(
+      cloth().getByText(
+        chosen.hakem === 0 ? "You are the Hakem" : `${name} is the Hakem`,
+      ),
+    ).toBeTruthy();
+    expect(cloth().getByText("Hakem")).toBeTruthy();
+
+    // Then the hand starts: every seat has its first five cards.
+    act(() => vi.advanceTimersByTime(3600));
+    expect(document.querySelectorAll(".hand button")).toHaveLength(5);
+    expect(cards()).toHaveLength(0);
   });
 });
 

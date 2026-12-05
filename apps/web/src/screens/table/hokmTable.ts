@@ -4,6 +4,7 @@ import {
   suitOf,
   teamOf,
   type Card,
+  type HokmDraw,
   type HokmEvent,
   type HokmHandSummary,
   type HokmView,
@@ -83,13 +84,28 @@ export function playableCards(view: HokmView): Card[] {
 }
 
 /**
+ * The search for the first Hakem: cards are dealt face up, one to each
+ * seat in turn, until the first ace.
+ */
+export interface DealStep {
+  /** The cards dealt so far, oldest first. */
+  draws: readonly HokmDraw[];
+  /** The last card is the ace: its seat is the Hakem. */
+  done: boolean;
+}
+
+/**
  * One picture of the table. Most of the time it is the view of the last
- * message. When a trick ends, the table first holds the full trick for a
- * moment, with the winning card marked. When a hand ends, it then holds
- * the result of the hand, before it moves on to the next hand.
+ * message. Some moments get pictures of their own, held for a while:
+ * - At the start of a match, the cards that find the first Hakem, one
+ *   more in each picture.
+ * - When a trick ends, the full trick, with the winning card marked.
+ * - When a hand ends, the result of the hand, before the next hand.
  */
 export interface TableFrame {
   view: HokmView;
+  /** The search for the first Hakem, while it is shown. */
+  deal: DealStep | null;
   /** The winner of the trick that is held on the table. `null` if none is. */
   wonBy: Seat | null;
   /** The last card on the table was just played: it slides in. */
@@ -113,6 +129,23 @@ export const TRICK_HOLD_MS = 1600;
  * view long enough to read it.
  */
 export const HAND_RESULT_MS = 4000;
+
+/** Before the first card of the search for the Hakem, in milliseconds. */
+export const DEAL_START_MS = 800;
+/** From one card of the search to the next, in milliseconds. */
+export const DEAL_CARD_MS = 620;
+/** How long the ace and the name of the Hakem stay, in milliseconds. */
+export const DEAL_DONE_MS = 3600;
+/** A long search is dealt faster, so that it stays under this time. */
+const DEAL_LONGEST_MS = 9000;
+
+/** The time between two cards of a search with `count` cards. */
+export function dealCardMs(count: number): number {
+  return Math.max(
+    200,
+    Math.min(DEAL_CARD_MS, Math.round(DEAL_LONGEST_MS / count)),
+  );
+}
 
 /** A view that nobody can act on. */
 function still(view: HokmView): HokmView {
@@ -166,10 +199,34 @@ export function framesFor(
   }
 
   const frames: TableFrame[] = [];
+  const chosen = message.events.find((event) => event.type === "hakemChosen");
+  if (chosen) {
+    // The table before any card of the hand is dealt.
+    const empty = still({
+      ...message.view,
+      hand: [],
+      cardCounts: message.view.cardCounts.map(() => 0),
+    });
+    const count = chosen.draws.length;
+    for (let shown = 0; shown <= count; shown++) {
+      const done = shown === count;
+      frames.push({
+        view: empty,
+        deal: { draws: chosen.draws.slice(0, shown), done },
+        wonBy: null,
+        fresh: shown > 0,
+        handEnded: null,
+        holdMs:
+          shown === 0 ? DEAL_START_MS : done ? DEAL_DONE_MS : dealCardMs(count),
+        live: false,
+      });
+    }
+  }
   const held = won && before ? withTrickHeld(before, played, won.plays) : null;
   if (won && held) {
     frames.push({
       view: held,
+      deal: null,
       wonBy: won.seat,
       fresh: true,
       handEnded: null,
@@ -187,6 +244,7 @@ export function framesFor(
         tricksWon: handEnded.tricksWon,
         score: handEnded.score,
       },
+      deal: null,
       wonBy: null,
       fresh: false,
       handEnded,
@@ -196,6 +254,7 @@ export function framesFor(
   }
   frames.push({
     view: message.view,
+    deal: null,
     wonBy: null,
     fresh: played.length > 0 && !won,
     handEnded: null,
@@ -227,6 +286,9 @@ export function turnLine(
   const { view } = frame;
   const me = viewerSeat(view);
   const watching = view.viewer === "spectator";
+  if (frame.deal) {
+    return { main: frame.deal.done ? null : ["d_now"], hint: null };
+  }
   if (frame.wonBy !== null) {
     const mine = !watching && frame.wonBy === me;
     return {

@@ -1,11 +1,18 @@
+import type { HokmDraw, HokmEvent, HokmState } from "@charbarg/engine";
 import type { TableInfo } from "@charbarg/protocol";
 import { Navigate, useParams } from "react-router";
 import { useI18n } from "../i18n/I18n.tsx";
 import type { Lang } from "../i18n/format.ts";
 import { HokmTableView } from "../screens/table/HokmTableScreen.tsx";
-import type { TableFrame } from "../screens/table/hokmTable.ts";
+import { framesFor, type TableFrame } from "../screens/table/hokmTable.ts";
+import { sampleFirstHand, sampleMessage } from "./hokm.ts";
 import { sampleMe } from "./people.ts";
-import { sampleTableWaiting, useSampleTalk, withBots } from "./table.tsx";
+import {
+  sampleTableInPlay,
+  sampleTableWaiting,
+  useSampleTalk,
+  withBots,
+} from "./table.tsx";
 
 /*
  * Fixed pictures of the Hokm table, one for each moment of the design,
@@ -20,6 +27,19 @@ interface Moment {
   frame: TableFrame | null;
 }
 
+/** The pictures a step of the game gives, as the table screen makes them. */
+function framesOf(state: HokmState, events: HokmEvent[] = []): TableFrame[] {
+  return framesFor(
+    null,
+    sampleMessage({ id: "moment", state, seq: 0, events, now: 0 }, null),
+  );
+}
+
+/** The cards that find the first Hakem in the design: Babak gets the ace. */
+const FIRST_DRAWS: HokmDraw[] = (
+  ["9D", "4C", "KS", "7H", "JC", "TD", "3S", "6H", "QD", "AS"] as const
+).map((card, index) => ({ seat: index % 4, card }));
+
 /** Every moment by name. The name is the last part of the address. */
 const MOMENTS: Record<string, (lang: Lang) => Moment> = {
   /** Before the game: two seats are empty, the start button is dimmed. */
@@ -28,6 +48,14 @@ const MOMENTS: Record<string, (lang: Lang) => Moment> = {
   "wait-bots": (lang) => ({
     table: withBots(sampleTableWaiting(lang)),
     frame: null,
+  }),
+  /** The first Hakem is found: the ace lies in front of Babak. */
+  deal: (lang) => ({
+    table: sampleTableInPlay(lang),
+    // The last picture of the search: all cards, with the ace.
+    frame: framesOf(sampleFirstHand(1, ["KS", "9S", "QH", "5H", "AC"]), [
+      { type: "hakemChosen", hakem: 1, draws: FIRST_DRAWS },
+    ])[FIRST_DRAWS.length]!,
   }),
 };
 

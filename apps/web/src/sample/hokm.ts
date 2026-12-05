@@ -3,6 +3,8 @@ import {
   hokm,
   hokmBot,
   seedRng,
+  standardDeck,
+  type Card,
   type HokmAction,
   type HokmEvent,
   type HokmHandSummary,
@@ -137,6 +139,30 @@ export function sampleHokmState(): HokmState {
     tricksWon: [3, 2],
     score: [4, 5],
     history: sampleHistory(),
+  };
+}
+
+/**
+ * The first hand of a match, right after the first Hakem is found: every
+ * seat has 5 cards and the Hakem must choose the trump. `mine` are my
+ * five cards.
+ */
+export function sampleFirstHand(hakem: Seat, mine: readonly Card[]): HokmState {
+  const rest = standardDeck().filter((card) => !mine.includes(card));
+  return {
+    rng: seedRng("charbarg sample table"),
+    phase: "chooseTrump",
+    handNumber: 1,
+    hakem,
+    trump: null,
+    turn: hakem,
+    hands: [[...mine], rest.slice(0, 5), rest.slice(5, 10), rest.slice(10, 15)],
+    stock: rest.slice(15),
+    trick: [],
+    completedTricks: [],
+    tricksWon: [0, 0],
+    score: [0, 0],
+    history: [],
   };
 }
 

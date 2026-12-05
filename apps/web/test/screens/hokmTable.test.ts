@@ -3,6 +3,10 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { sampleHokmState, sampleMessage } from "../../src/sample/hokm.ts";
 import { FramePlayer } from "../../src/screens/table/FramePlayer.ts";
 import {
+  DEAL_CARD_MS,
+  DEAL_DONE_MS,
+  DEAL_START_MS,
+  dealCardMs,
   framesFor,
   HAND_RESULT_MS,
   playableCards,
@@ -132,6 +136,7 @@ describe("the pictures for a new message", () => {
     expect(framesFor(null, start!)).toEqual([
       {
         view: start!.view,
+        deal: null,
         wonBy: null,
         fresh: false,
         handEnded: null,
@@ -201,9 +206,72 @@ describe("the pictures for a new message", () => {
   });
 });
 
+describe("the search for the first Hakem", () => {
+  const start = hokm.create({ seatCount: 4, options: {}, seed: "first" });
+  const message = sampleMessage(
+    { id: "g", state: start.state, seq: 0, events: start.events, now: 0 },
+    null,
+  );
+  const chosen = start.events.find((event) => event.type === "hakemChosen")!;
+  const frames = framesFor(null, message);
+
+  test("shows one more card in each picture, then the ace, then the hand", () => {
+    const count = chosen.draws.length;
+    // An empty table, one picture for each card, and the game as it is.
+    expect(frames).toHaveLength(count + 2);
+    expect(frames[0]!.deal).toEqual({ draws: [], done: false });
+    expect(frames[0]!.holdMs).toBe(DEAL_START_MS);
+    expect(frames[1]!.deal!.draws).toEqual(chosen.draws.slice(0, 1));
+
+    const ace = frames[count]!;
+    expect(ace.deal).toEqual({ draws: chosen.draws, done: true });
+    expect(ace.deal!.draws.at(-1)!.seat).toBe(chosen.hakem);
+    expect(ace.holdMs).toBe(DEAL_DONE_MS);
+
+    // During the search nobody holds cards and nobody can act.
+    for (const frame of frames.slice(0, -1)) {
+      expect(frame.live).toBe(false);
+      expect(frame.view.hand).toEqual([]);
+      expect(frame.view.cardCounts).toEqual([0, 0, 0, 0]);
+    }
+    expect(frames.at(-1)).toMatchObject({ deal: null, live: true });
+    expect(frames.at(-1)!.view.hand).toHaveLength(5);
+  });
+
+  test("the line beside my name says that cards are dealt, until the ace", () => {
+    expect(turnLine(frames[1]!, nameOf).main).toEqual(["d_now"]);
+    expect(turnLine(frames.at(-2)!, nameOf).main).toBeNull();
+  });
+
+  test("a long search is dealt faster", () => {
+    expect(dealCardMs(8)).toBe(DEAL_CARD_MS);
+    expect(dealCardMs(40) * 40).toBeLessThanOrEqual(9000);
+    expect(dealCardMs(49)).toBe(200);
+  });
+
+  test("a person who connects later does not see the search again", () => {
+    const later = { ...message, events: [] };
+    expect(framesFor(null, later)).toHaveLength(1);
+  });
+});
+
 describe("the player of pictures", () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
+
+  test("plays the pictures of the first message one after the other", () => {
+    const start = hokm.create({ seatCount: 4, options: {}, seed: "first" });
+    const player = new FramePlayer(
+      sampleMessage(
+        { id: "g", state: start.state, seq: 0, events: start.events, now: 0 },
+        null,
+      ),
+    );
+    expect(player.current()!.deal).toEqual({ draws: [], done: false });
+    // The clock of a held picture starts with the first push.
+    player.push(null);
+    expect(player.current()).toBeNull();
+  });
 
   test("holds a finished trick, and makes later messages wait", () => {
     const [start, won, led] = messagesAfter([0, "AC"], [0, "KS"]);

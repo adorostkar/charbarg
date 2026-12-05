@@ -1,0 +1,5 @@
+/* Finding the first Hakem: the card that decides, the first ace. */
+.trick__card.is-first-ace {
+  outline: 2px solid var(--zaferan);
+  outline-offset: 2px;
+}
