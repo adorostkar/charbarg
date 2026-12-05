@@ -40,6 +40,14 @@ export default defineConfig({
       fullyParallel: false,
       dependencies: ["play"],
     },
+    // 21, live: one person alone, a second who sits down in a round,
+    // and a watcher.
+    {
+      name: "twenty-one",
+      testMatch: "twenty-one.spec.ts",
+      fullyParallel: false,
+      dependencies: ["site"],
+    },
     // A whole match of Charbarg. It takes minutes: its own command.
     {
       name: "charbarg-match",

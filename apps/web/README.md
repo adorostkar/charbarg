@@ -192,6 +192,8 @@ The real rules run in the browser. The other players follow a simple
 plan: a table of 21 has no bots. The moments: `bet`, `insurance`, `play`,
 `split` (four hands after splits), `end`, `refill` (out of chips), `next`
 (I sat down in a round), `watch`, `away` (my seat was lost), `wait`.
+`/sample/twenty-one/table?from=insurance` or `?from=play` starts the
+table at that moment of the round.
 
 ### The Shelem table
 
@@ -378,6 +380,13 @@ npm run shots -w @charbarg/web
     of the hand, leaving, and a table of three with a bot. One person
     plays a hand against a bot with the site in Persian. It also plays a
     card on the sample page.
+  - `twenty-one` is 21 on the real server. One person opens a table
+    and plays a round alone against the dealer. A second person sits
+    down in the middle of a round and plays from the next one. A third
+    person watches and never gets the dealer's hidden card or the cards
+    still to come. It has a page that is lost and comes back, the table
+    in Persian, and leaving with the chips. It also plays a round on the
+    sample page and opens the phone preview.
   - `poker` is poker on the real server. Two people and a bot play
     hands of Hold'em at a table opened with the form: a fold, a page
     that is lost and comes back in the middle of a hand, a person who
