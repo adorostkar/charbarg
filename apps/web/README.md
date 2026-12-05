@@ -188,6 +188,38 @@ moments: `wait`, `bid` (my call), `bid-wait` (another player calls),
 the trump), `play`, `watch` (a person who watches), `made` and `fail`
 (the end of a hand), `match-end`, `match-end-lost`.
 
+### The poker table
+
+`src/screens/table/poker/` has the table of poker: No-Limit Hold'em,
+Pot-Limit Omaha and Five-Card Draw, with 2 to 9 seats. One game of the
+engine is one hand. `pokerTable.ts` makes the pictures of a hand from
+the messages of the server, and reads the score sheet of the table.
+What a person may bet comes from the legal actions of the view. The
+chips, the pots and the sheet are the server's. The text of the game is
+in `messages.ts` there.
+
+`src/site/pokerTable.tsx` makes the calls that only a table of hands
+has: sit down at a chosen seat, buy in again, seat a bot, remove a bot.
+
+Two stand-ins wait for the server. Each is marked in the code:
+`useDealtTo` (who plays the hand in play) and `NEXT_HAND_MS` (when the
+next hand starts).
+
+| Address                        | What it shows                               |
+| ------------------------------ | ------------------------------------------- |
+| `/sample/poker/holdem`         | My own table of No-Limit Hold'em.           |
+| `/sample/poker/omaha`          | My own table of Pot-Limit Omaha.            |
+| `/sample/poker/five-card-draw` | My own table of Five-Card Draw.             |
+| `/sample/poker/moments/<name>` | One moment of the table as a fixed picture. |
+
+The real rules run in the browser and bots play the other seats. The
+first hand starts with "Start the first hand". `?seed=abc` deals the
+same cards each time. The moments: `play` (call or raise), `nine` (nine
+seats, check or bet), `allin`, `show` (a showdown with a side pot),
+`rebuy` (out of chips), `sit` (watching), `away` (away too long),
+`omaha`, `draw`, `before` (my own table before the first hand),
+`offline`.
+
 ## Check it
 
 ```sh

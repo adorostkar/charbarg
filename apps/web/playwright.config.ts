@@ -61,6 +61,13 @@ export default defineConfig({
       testMatch: "shelem-match.spec.ts",
       dependencies: ["site"],
     },
+    // Poker: its sample pages, and live play on the server.
+    {
+      name: "poker",
+      testMatch: ["poker.spec.ts", "poker-sample.spec.ts"],
+      fullyParallel: false,
+      dependencies: ["site"],
+    },
     { name: "shots", testMatch: "shots.spec.ts" },
   ],
   webServer: [
