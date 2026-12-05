@@ -52,6 +52,9 @@ export const CAST = {
   Kaveh: "charbarg.spec.ts",
   Maryam: "charbarg-match.spec.ts",
   Soroush: "charbarg-match.spec.ts",
+  Elham: "charbarg-per-shodam.spec.ts",
+  Farzad: "charbarg-per-shodam.spec.ts",
+  Azadeh: "charbarg-per-shodam.spec.ts",
   // 21.
   Yasaman: "twenty-one.spec.ts",
   Kian: "twenty-one.spec.ts",

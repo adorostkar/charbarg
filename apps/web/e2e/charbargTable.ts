@@ -36,17 +36,43 @@ export function cardCode(name: string): string {
 
 /**
  * Play a card, if it is the turn of this person: choose the first card
- * of the hand, then press the button that takes cards with it or puts
- * it on the table. It waits until the server took the step. Returns
+ * of the hand (or the last), then press the button that takes cards
+ * with it or puts it on the table. It waits until the server took the step. Returns
  * `true` when the person played.
  */
-export async function takeTurn(page: Page): Promise<boolean> {
-  const card = choosable(page).first();
+export async function takeTurn(
+  page: Page,
+  how: {
+    /** Play the last card of the hand, not the first. */
+    last?: boolean;
+    /** Say "per shodam" with the card, if the page offers it for it. */
+    sayPerShodam?: boolean;
+  } = {},
+): Promise<boolean> {
+  const cards = choosable(page);
+  const card = how.last ? cards.last() : cards.first();
   if (!(await card.isVisible())) return false;
   const name = await card.getAttribute("aria-label");
   // A tap on a card that is chosen already would put it back.
   if ((await card.getAttribute("aria-pressed")) !== "true") await card.click();
-  await page.locator(".cb-ctl__row button").click();
+  const main = page.locator(".cb-ctl__row .btn--main");
+  await expect(main).toBeVisible();
+  const say = page.getByRole("button", {
+    name: "Say per shodam",
+    exact: true,
+  });
+  if (how.sayPerShodam && (await say.isVisible())) {
+    // One tap on the switch stops nothing. It says what it does.
+    await say.click();
+    await expect(say).toHaveAttribute("aria-pressed", "true");
+    await expect(
+      page.getByText(
+        "The hand stops and the points are counted. The side with the most points wins the match.",
+      ),
+    ).toBeVisible();
+    await expect(main).toHaveText(/ and say per shodam$/);
+  }
+  await main.click();
   // The card leaves my hand when the server has played it.
   await expect(page.locator(`.hand button[aria-label="${name}"]`)).toHaveCount(
     0,

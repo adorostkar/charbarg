@@ -513,8 +513,12 @@ npm run shots -w @charbarg/web
 - `e2e:charbarg-match` lets two people play a whole match of Charbarg
   against each other, at a table of four with two bots, to 62 points,
   and start another. The cards are the same in every run, so the story
-  knows the winner and the points after each hand. It takes about four
-  minutes.
+  knows the winner and the points after each hand. Two more stories
+  are about "per shodam", which needs a side close to 62 points: at a
+  table for two people, one says it in the fifth hand with the switch
+  of the page, and both read the count, the end of the match and the
+  score sheet; at a table with a bot, the bot says it and wins. The
+  three run side by side. It takes about four minutes.
 - The groups of `e2e` do not depend on whether the site has voice. They
   start the server without it. To run them on a site with voice, start
   the voice service of `e2e:voice` (see below) and give the server its

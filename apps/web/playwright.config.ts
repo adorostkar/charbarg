@@ -52,7 +52,7 @@ export default defineConfig({
     // A whole match of Charbarg. It takes minutes: its own command.
     {
       name: "charbarg-match",
-      testMatch: "charbarg-match.spec.ts",
+      testMatch: ["charbarg-match.spec.ts", "charbarg-per-shodam.spec.ts"],
       dependencies: ["site"],
     },
     // A whole match. It takes minutes, so it has its own command.
