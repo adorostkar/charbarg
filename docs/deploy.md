@@ -381,6 +381,9 @@ few MB more for each table that talks.
    sudo ufw allow 7881/tcp
    ```
 
+   Docker opens the ports of its containers by itself, also past
+   `ufw`. The two lines keep the list of `ufw` true.
+
    If your provider has a firewall of its own (often called a security
    group), open the two ports there too. If the machine is at home
    behind a router, pass the two ports on to the machine in the router.
