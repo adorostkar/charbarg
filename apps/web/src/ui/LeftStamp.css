@@ -1,0 +1,46 @@
+/* The stamp on a player who left: an ivory plate with red ink, a double
+   line like the stamp of a shout, a little turned. It lies across the
+   star of the seat. The star under it is dim. */
+.left-stamp {
+  position: absolute;
+  z-index: 2;
+  top: 50%;
+  left: 50%;
+  padding: 1px 5px 2px;
+  border: 1.5px solid var(--lak);
+  background: var(--gach);
+  color: var(--lak);
+  box-shadow:
+    0 0 0 2px var(--gach),
+    0 0 0 3px var(--lak);
+  font: 900 10px/1.2 var(--f-body);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  transform: translate(-50%, -50%) rotate(-8deg);
+}
+html[lang="fa"] .left-stamp {
+  padding: 0 5px 1px;
+  font-size: 10.5px;
+  line-height: 1.5;
+  letter-spacing: 0;
+}
+/* The stamp is wider than a small star. A little room on both sides
+   keeps it off the name. */
+.seat-mark.is-left {
+  margin-inline: 8px;
+}
+.seat-mark.is-left .monogram {
+  opacity: 0.45;
+}
+/* A poker player who folded is dim as a whole. With the stamp, the star
+   and the words are dim and the stamp is not: it must stay readable. */
+.pk-seat.is-dim:has(.left-stamp) {
+  opacity: 1;
+}
+.pk-seat.is-dim:has(.left-stamp) .pk-seat__who {
+  opacity: 0.5;
+}
+:where(.is-desktop) .left-stamp {
+  font-size: 11.5px;
+}

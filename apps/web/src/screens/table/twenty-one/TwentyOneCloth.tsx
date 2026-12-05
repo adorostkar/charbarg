@@ -13,6 +13,7 @@ import { Button } from "../../../ui/Button.tsx";
 import { Cloth, ClothArt } from "../../../ui/Cloth.tsx";
 import { cx } from "../../../ui/cx.ts";
 import { CardBack, PlayingCard } from "../../../ui/PlayingCard.tsx";
+import { useLeftStamp } from "../../../ui/LeftStamp.tsx";
 import { EmptySeatMark, SeatMark } from "../../../ui/SeatMark.tsx";
 import { freeSeats } from "../../lobby/lobby.ts";
 import { personFace, type SeatFace } from "../seats.ts";
@@ -191,6 +192,7 @@ export function TwentyOneCloth(props: {
   layer?: ReactNode;
 }) {
   const { t, num, dir } = useI18n();
+  const stamp = useLeftStamp();
   // With no turn timer the countdown starts later: see `tableTimes.tsx`.
   const countFrom = useCountdownFrom();
   const { table, step, fresh } = props;
@@ -229,7 +231,9 @@ export function TwentyOneCloth(props: {
     // A player with no connection says so, with or without cards.
     // So does a player who left: the game plays their hands to the end.
     const left = row.playedBy !== null;
-    const said = left ? t("leftTag") : face.away ? t("r_tag") : status(row);
+    // With the stamp on the star, the line says how the hands stand.
+    const said =
+      left && !stamp ? t("leftTag") : face.away ? t("r_tag") : status(row);
     const idle =
       face.kind === "empty" ||
       row.state?.kind === "out" ||
@@ -251,7 +255,7 @@ export function TwentyOneCloth(props: {
               onInvite={sitHere ?? (you.canInvite ? props.onInvite : undefined)}
             />
           ) : (
-            <SeatMark name={face.name} turn={row.thinking} />
+            <SeatMark name={face.name} turn={row.thinking} left={left} />
           )}
           <span className="t21-name">
             <b>

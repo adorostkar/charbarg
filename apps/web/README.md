@@ -227,6 +227,16 @@ are for review and for the comparison with the mockup. Their names:
 - `away-end`: I was away too long at a table with no bots, and the
   match ended.
 
+`/sample/left-stamp` shows a new look that waits for a yes: a stamp on
+the player who left the table. The real tables do not show it; they say
+"Left the table" in words. The stamp is on only inside
+`LeftStampPreview` (`src/ui/LeftStamp.tsx`), which these sample pages
+use. The page has the seat of a trick game; the seats of poker and 21
+are at `/sample/left-stamp/poker/moments/left` and
+`/sample/left-stamp/twenty-one/moments/left`. The same two tables as
+they are today: `/sample/poker/moments/left` and
+`/sample/twenty-one/moments/left`.
+
 In the code, `src/screens/table/` has the table. Each moment has its
 parts and its look in its own files in `src/screens/table/moments/`.
 

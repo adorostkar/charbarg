@@ -18,9 +18,11 @@ import type {
 import type { Lang } from "../../i18n/format.ts";
 import type { ChatLine } from "../../screens/table/Chat.tsx";
 import type { TableNotice } from "../../screens/table/moments/Notice.tsx";
-import type {
-  PokerFrame,
-  TimedOutMove,
+import {
+  playersAt,
+  type HandPlayers,
+  type PokerFrame,
+  type TimedOutMove,
 } from "../../screens/table/poker/pokerTable.ts";
 import { samplePeople, type SampleId } from "../people.ts";
 
@@ -42,6 +44,11 @@ export interface PokerMoment {
   notice?: TableNotice;
   /** The time of a player ran out: what the game did for them. */
   timedOut?: TimedOutMove;
+  /**
+   * Who plays the hand, when that is not who sits at the table now: a
+   * player who left during the hand is in it, and no longer at a seat.
+   */
+  players?: HandPlayers;
 }
 
 /** The id of the hand on the cloth of every moment. */
@@ -510,6 +517,28 @@ export const POKER_MOMENTS: Record<string, (lang: Lang) => PokerMoment> = {
       ),
       secondsLeft: 6,
       nextHandIn: null,
+    };
+  },
+
+  /**
+   * The table of nine, where two people left during the hand: Sara, who
+   * is still in it, and Hamid, who folded. Their cards play on, and
+   * their seats are free again.
+   */
+  left: (lang) => {
+    const nine = POKER_MOMENTS.nine!(lang);
+    const gone = [3, 4];
+    return {
+      ...nine,
+      table: {
+        ...nine.table,
+        seats: nine.table.seats.map((seat, index) =>
+          gone.includes(index) ? { kind: "empty" } : seat,
+        ),
+      },
+      players: playersAt(nine.table).map(
+        (player, index) => player && { ...player, left: gone.includes(index) },
+      ),
     };
   },
 

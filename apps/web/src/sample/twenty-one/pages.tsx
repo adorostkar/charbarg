@@ -325,6 +325,25 @@ const MOMENTS: Record<string, (lang: Lang) => Moment> = {
   "full-insurance": (lang) => full(lang, 9, "insurance", { secondsLeft: 6 }),
   /** A full table: my turn, after the four others played. */
   "full-play": (lang) => full(lang, 14, "play", { secondsLeft: 6 }),
+  /**
+   * A full table, where Leila left during the round: the game plays her
+   * hand to the end, and her seat is free again.
+   */
+  left: (lang) => {
+    const moment = full(lang, 14, "play", { secondsLeft: 6 });
+    const leila = samplePeople(lang).leila.id;
+    return {
+      ...moment,
+      table: {
+        ...moment.table,
+        seats: moment.table.seats.map((seat) =>
+          seat.kind === "person" && seat.user.id === leila
+            ? { kind: "empty" }
+            : seat,
+        ),
+      },
+    };
+  },
   /** A full table: the round is over, every hand with its outcome. */
   "full-end": (lang) => full(lang, 8, "end", { nextIn: 5 }),
   /** My own table before the first round. */

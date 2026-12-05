@@ -2,6 +2,7 @@ import type { Suit } from "@charbarg/engine";
 import { useI18n } from "../i18n/I18n.tsx";
 import { cx } from "./cx.ts";
 import { Icon, isRedSuit, STAR_OUTLINE, SuitIcon } from "./Icon.tsx";
+import { LeftStamp, useLeftStamp } from "./LeftStamp.tsx";
 import { Monogram } from "./Monogram.tsx";
 
 /**
@@ -12,19 +13,24 @@ import { Monogram } from "./Monogram.tsx";
  *   it is a steady line.
  * - `bot`: a bot sits here. The star is turquoise with a diamond, the same
  *   diamond as a bot in the lobby.
+ * - `left`: the player left the table. Where the stamp is on (see
+ *   `LeftStamp.tsx`), it lies across the star.
  */
 export function SeatMark(props: {
   name: string;
   turn?: boolean;
   hakem?: boolean;
   bot?: boolean;
+  left?: boolean;
 }) {
+  const stamped = useLeftStamp() && props.left === true;
   return (
     <span
       className={cx(
         "seat-mark",
         props.turn && "is-turn",
         props.hakem && "is-hakem",
+        stamped && "is-left",
       )}
     >
       <svg
@@ -43,6 +49,7 @@ export function SeatMark(props: {
       ) : (
         <Monogram name={props.name} />
       )}
+      {stamped && <LeftStamp />}
     </span>
   );
 }

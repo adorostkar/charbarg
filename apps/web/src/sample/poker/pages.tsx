@@ -74,7 +74,9 @@ function MomentView(props: { moment: PokerMoment }) {
       frame={moment.frame}
       handKey={moment.frame ? MOMENT_HAND : null}
       seatMap={null}
-      players={moment.frame ? playersAt(moment.table) : null}
+      players={
+        moment.frame ? (moment.players ?? playersAt(moment.table)) : null
+      }
       secondsLeft={moment.secondsLeft}
       nextHandIn={moment.nextHandIn}
       notice={moment.notice ?? null}
