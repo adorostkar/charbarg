@@ -381,6 +381,42 @@ describe("who plays, from the message of the server", () => {
     expect(cloth().getByRole("rowheader", { name: "Farhad" })).toBeTruthy();
   });
 
+  test("two bots at the table are numbered, also in the bidding and on the sheet", () => {
+    const bot = { kind: "bot", standsInFor: null, chips: null } as const;
+    const withBots = {
+      ...base,
+      seats: base.seats.map((seat, at) => (at % 2 === 1 ? bot : seat)),
+    };
+    const game = {
+      ...message(sampleShelemBidding()),
+      players: people.map((user, seat) => ({
+        user: seat % 2 === 1 ? null : user,
+        left: false,
+      })),
+    };
+    const view = render(table({ table: withBots, game }));
+    expect(document.querySelector(".seat--e .seat__who")!.textContent).toBe(
+      "Bot 1",
+    );
+    expect(document.querySelector(".seat--w .seat__who")!.textContent).toBe(
+      "Bot 2",
+    );
+    expect(
+      cloth()
+        .getAllByRole("rowheader")
+        .map((head) => head.textContent),
+    ).toEqual(["Bot 1", "Kaveh", "Bot 2", "You"]);
+    // Hand 2 of the score sheet was declared by the second bot.
+    const second = document.querySelectorAll(".score-box tbody tr")[3]!;
+    expect(second.textContent).toContain("Bot 2");
+    view.unmount();
+
+    // On the phone the sheet in the panel names both teams.
+    render(table({ table: withBots, game }, "phone"));
+    const sheet = document.querySelector<HTMLElement>(".table-panel__score")!;
+    expect(within(sheet).getByText("Bot 1 & Bot 2")).toBeTruthy();
+  });
+
   test("with no word about the players the table says who sits where", () => {
     const game = { ...message(sampleShelemBidding()), players: [] };
     render(table({ game }));

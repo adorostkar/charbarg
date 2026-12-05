@@ -71,6 +71,15 @@ test("two people sit at a Spades table, bots take the other seats, and the biddi
       cloth(page).locator(".seat__name", { hasText: "Bot" }),
     ).toHaveCount(2);
     await expect(cloth(page).getByText("Bids", { exact: true })).toBeVisible();
+    // The two bots are numbered, also in the pad with the bids.
+    for (const bot of ["Bot 1", "Bot 2"]) {
+      await expect(
+        cloth(page).locator(".seat__name", { hasText: bot }),
+      ).toHaveCount(1);
+      await expect(
+        cloth(page).getByRole("rowheader", { name: bot, exact: true }),
+      ).toBeVisible();
+    }
   }
   // Each player holds 13 cards, face up: nobody is far behind in the
   // first hand. The watcher holds none.
@@ -162,10 +171,22 @@ test("they play the hand to its end, with a new connection, and a watcher who ne
   await expect(
     nasrin.locator(".score-box .score-sheet__hands tbody tr"),
   ).toHaveCount(1);
+  // The teams of the sheet name the two bots by their numbers.
+  for (const bot of ["Bot 1", "Bot 2"]) {
+    await expect(
+      nasrin.locator(".score-box .score-sheet__teams"),
+    ).toContainText(bot);
+  }
 
-  // Then the next hand starts: new cards and new bids.
+  // Then the next hand starts: new cards and new bids. A team that is
+  // 100 points or more behind starts with its cards face down, and the
+  // person who bids first reads that in the place of the bids.
   await expect(result(nasrin)).toBeHidden({ timeout: 10_000 });
-  await expect(cloth(nasrin).getByText("Bids", { exact: true })).toBeVisible();
+  await expect(
+    cloth(nasrin)
+      .getByText("Bids", { exact: true })
+      .or(nasrin.getByRole("button", { name: "Look at my cards" })),
+  ).toBeVisible();
   await expect(turnLine(nasrin)).not.toBeEmpty();
   await expect(cardsNotInTrick(admin)).toHaveCount(0);
   expect(await takeSpadesTurn(admin)).toBeNull();

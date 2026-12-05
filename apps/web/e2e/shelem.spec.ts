@@ -81,6 +81,15 @@ test("two people sit at a Shelem table, bots take the other seats, and the biddi
       cloth(page).locator(".seat__name", { hasText: "Bot" }),
     ).toHaveCount(2);
     await expect(cloth(page).getByText("Bidding")).toBeVisible();
+    // The two bots are numbered, also in the pad with the calls.
+    for (const bot of ["Bot 1", "Bot 2"]) {
+      await expect(
+        cloth(page).locator(".seat__name", { hasText: bot }),
+      ).toHaveCount(1);
+      await expect(
+        cloth(page).getByRole("rowheader", { name: bot, exact: true }),
+      ).toBeVisible();
+    }
   }
   // Each player holds 12 cards. The watcher holds none.
   await expect(handCards(roya)).toHaveCount(12);
