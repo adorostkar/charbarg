@@ -822,7 +822,7 @@ describe("Persian and the phone", () => {
     render(page(roundOf(sampleEndState(), 8, ME, "fa"), "phone", "fa"));
     expect(words(dealer())).toBe("دیلر۱۷");
     expect(seats()[1]).toBe("کیان۴۲۰سوخت −۴۰");
-    expect(me()).toBe("علی۱۰۴۰ چیپاین دور: +۱۰۰");
+    expect(me()).toBe("علی۱۰۴۰ ژتوناین دور: +۱۰۰");
     expect(cards(dealer())).toEqual(["7 گشنیز", "10 خشت"]);
     // The cloth and the cards do not mirror.
     expect(document.querySelector(".cloth")!.getAttribute("dir")).toBe("ltr");

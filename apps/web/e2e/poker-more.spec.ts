@@ -157,7 +157,7 @@ test("in Persian: a person plays a hand of Hold'em and reads the result", async 
   await nahid.getByRole("button", { name: "بلند شدن از میز" }).first().click();
   const question = nahid.getByRole("dialog");
   await expect(
-    question.getByText("چیپ‌هایتان را با خودتان می‌برید"),
+    question.getByText("ژتون‌هایتان را با خودتان می‌برید"),
   ).toBeVisible();
   await expect(
     question.getByText(/با ۵۰ نشستید و با [۰-۹]+ بلند می‌شوید\./),
