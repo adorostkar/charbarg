@@ -35,8 +35,8 @@ function canBeCleared(table: readonly Card[]): boolean {
   return sum <= 10;
 }
 
-/** How good an action looks. Higher is better. */
-function valueOf(
+/** How good a play looks when the hand goes on. Higher is better. */
+function playValue(
   view: CharbargView,
   seat: Seat,
   { card, capture }: CharbargAction,
@@ -75,16 +75,45 @@ function valueOf(
 }
 
 /**
+ * The points a play adds to the pile of the side, for a play with "per
+ * shodam". The hand stops after it, so only these points matter.
+ */
+function pointsOf(
+  view: CharbargView,
+  seat: Seat,
+  { card, capture }: CharbargAction,
+): number {
+  if (capture.length === 0) return 0;
+  const side = view.sides[seat]!;
+  const isSur =
+    capture.length === view.table.length &&
+    rankOf(card) !== "J" &&
+    view.stockCount > 0 &&
+    view.score[side]! < CHARBARG_SUR_LIMIT &&
+    view.surs.every((n, other) => other === side || n === 0);
+  return (
+    [card, ...capture].reduce((sum, c) => sum + charbargCardPoints(c), 0) +
+    (isSur ? CHARBARG_SUR_POINTS : 0)
+  );
+}
+
+/**
  * A simple Charbarg bot. It takes the capture that is worth the most, and
  * a sur when it can. It keeps a jack for a table with points on it. When
  * it cannot capture, it puts down a card with no points. It tries not to
- * leave a table that the next player can clear.
+ * leave a table that the next player can clear. It says "per shodam" as
+ * soon as it may, with the play that gives it the most points.
  */
 export const charbargBot: Bot<CharbargTypes> = (view) => {
   if (view.viewer === "spectator") throw new Error("a spectator cannot act");
-  const [first, ...rest] = view.legalActions;
-  if (!first) throw new Error(`seat ${view.viewer} has nothing to do`);
+  if (view.legalActions.length === 0) {
+    throw new Error(`seat ${view.viewer} has nothing to do`);
+  }
   const seat = view.viewer;
+  const stops = view.legalActions.filter((action) => action.perShodam);
+  const [first, ...rest] = stops.length > 0 ? stops : view.legalActions;
+  if (!first) throw new Error(`seat ${seat} has nothing to do`);
+  const valueOf = stops.length > 0 ? pointsOf : playValue;
   let best = first;
   let bestValue = valueOf(view, seat, first);
   for (const action of rest) {

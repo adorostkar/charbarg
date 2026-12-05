@@ -92,6 +92,65 @@ describe("Charbarg bot", () => {
     expect(botMove(["3S", "9C"], ["4D"])).toEqual(["9C"]);
   });
 
+  it("says per shodam as soon as it may", () => {
+    // 55 points and 7 clubs: 62 for sure, with any play.
+    const full: Partial<CharbargState> = {
+      score: [55, 40],
+      captured: [["3C", "4C", "5C", "6C", "7C", "8C", "9C"], []],
+    };
+    const view = charbarg.view(
+      handState({ hands: [["9H", "KS"], ["5D"]], table: ["4D"], ...full }),
+      0,
+    );
+    expect(charbargBot(view, rng)).toMatchObject({ perShodam: true });
+    // With one point less it just plays.
+    const notYet = handState({
+      hands: [["9H", "KS"], ["5D"]],
+      table: ["4D"],
+      ...full,
+      score: [54, 40],
+    });
+    expect(charbargBot(charbarg.view(notYet, 0), rng)).not.toHaveProperty(
+      "perShodam",
+    );
+  });
+
+  it("says per shodam with the play that gives it the most points", () => {
+    const full: Partial<CharbargState> = {
+      score: [55, 40],
+      captured: [["3C", "4C", "5C", "6C", "7C", "8C", "9C"], []],
+    };
+    // The ten takes an ace. The four would take a seven with no points.
+    expect(botMove(["4S", "TS"], ["7D", "AH", "KD"], full)).toEqual([
+      "TS",
+      "AH",
+    ]);
+    // It does not keep a jack for later: the jack and the ace are 2.
+    expect(botMove(["TS", "JS"], ["AH", "KD", "QD"], full)).toEqual([
+      "JS",
+      "AH",
+    ]);
+    // 49 points: the six clears the table for a sur and takes the ace
+    // too. The ten would take only the ace.
+    const view = charbarg.view(
+      handState({
+        hands: [["TS", "6S"], ["5D"]],
+        table: ["AH", "4D"],
+        score: [49, 40],
+        captured: [["3C", "4C", "5C", "6C", "7C", "8C", "9C"], []],
+        surs: [1, 0],
+      }),
+      0,
+    );
+    expect(view.legalActions.filter((a) => a.perShodam)).toHaveLength(2);
+    expect(charbargBot(view, rng)).toEqual({
+      type: "play",
+      card: "6S",
+      capture: ["AH", "4D"],
+      perShodam: true,
+    });
+  });
+
   it("refuses to act for a spectator or a seat with nothing to do", () => {
     const state = handState({ hands: [["7C"], ["8C"]] });
     expect(() => charbargBot(charbarg.view(state, "spectator"), rng)).toThrow();

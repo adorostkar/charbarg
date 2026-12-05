@@ -25,6 +25,14 @@ type Player = (view: CharbargView, rng: Rng) => CharbargAction;
 const randomPlayer: Player = (view, rng) =>
   view.legalActions[rng.int(view.legalActions.length)]!;
 
+/** The same player, but it never says "per shodam". */
+const quiet =
+  (player: Player): Player =>
+  (view, rng) => {
+    const { type, card, capture } = player(view, rng);
+    return { type, card, capture };
+  };
+
 interface Table {
   name: string;
   matches: number;
@@ -38,16 +46,31 @@ interface Table {
 
 // The kinds of table. Each kind plays this many matches with 2, with 3
 // and with 4 players. The "late" matches start close to 62 points, so
-// that "per shodam" and level sides come up often.
+// that "per shodam" and level sides come up often. The quiet players
+// make hands that are played to the end with 62 points on the sheet.
 const TABLES: Table[] = [
-  { name: "bots", matches: 40, players: [charbargBot] },
+  { name: "bots", matches: 30, players: [charbargBot] },
+  { name: "quiet", matches: 15, players: [quiet(charbargBot)] },
   { name: "random", matches: 15, players: [randomPlayer] },
   { name: "mixed", matches: 15, players: [charbargBot, randomPlayer] },
   {
     name: "late",
-    matches: 30,
-    players: [randomPlayer, charbargBot, randomPlayer],
+    matches: 40,
+    players: [
+      randomPlayer,
+      quiet(charbargBot),
+      randomPlayer,
+      quiet(randomPlayer),
+    ],
     lead: (match) => 48 + (match % 6) * 2,
+  },
+  {
+    // Every side starts with 60 to 64 points. With 62 or more they are
+    // level, so the first hand must be played out.
+    name: "level",
+    matches: 30,
+    players: [quiet(charbargBot), randomPlayer],
+    lead: (match) => 60 + (match % 5),
   },
 ];
 const SEAT_COUNTS = [2, 3, 4];
@@ -652,6 +675,8 @@ function withLead(state: CharbargState, lead: number): CharbargState {
   return {
     ...state,
     handNumber: 2,
+    // Sides that are level at 62 or more play the hand to its last card.
+    mustPlayOut: lead >= 62,
     score,
     history: [{ handNumber: 1, dealer, points, score }],
   };
@@ -923,6 +948,17 @@ describe("Charbarg simulation", () => {
       const winners = played.map((match) => match.result.winner);
       expect(new Set(winners).size).toBe(sideCount(seatCount));
     }
+  });
+
+  it("lets the bots stop a match with per shodam, and the quiet ones not", () => {
+    const stopped = (name: string) =>
+      matches.filter(
+        (match) =>
+          match.seed.startsWith(`${name}-`) &&
+          match.result.stoppedBy !== undefined,
+      ).length;
+    expect(stopped("bots")).toBeGreaterThan(30);
+    expect(stopped("quiet")).toBe(0);
   });
 
   it("covers the rare cases of the rules", () => {
