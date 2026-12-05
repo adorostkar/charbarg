@@ -60,6 +60,13 @@ export interface CharbargState {
   surs: number[];
   /** The seat that made the last capture of this hand, or `null`. */
   lastCapturer: Seat | null;
+  /**
+   * True if this hand must be played to its last card: nobody may say
+   * "per shodam" in it. That is so after a count in which the best sides
+   * were level at 62 points or more. A game that was saved before this
+   * rule came does not have the field. That means `false`.
+   */
+  mustPlayOut?: boolean;
   /** Match points per side, counted at the end of each hand. */
   score: number[];
   /** Every finished hand of the match, oldest first. */
@@ -69,11 +76,19 @@ export interface CharbargState {
 /**
  * Play one card. `capture` names the table cards it takes, in any order.
  * It is empty when the card captures nothing and stays on the table.
+ *
+ * With `perShodam`, the player also says "per shodam" ("I am full"): the
+ * hand stops right after this card and the points are counted. A player
+ * may say it only if their side then has 62 points or more for sure:
+ * the match points, the cards the side has won in this hand, and the surs
+ * it holds. The legal actions list a play a second time, with
+ * `perShodam`, when the player may say it with that play.
  */
 export interface CharbargAction {
   type: "play";
   card: Card;
   capture: Card[];
+  perShodam?: true;
 }
 
 /** One finished hand, as a line on the score sheet. It holds no cards. */
@@ -84,6 +99,13 @@ export interface CharbargHandSummary {
   points: CharbargHandScore[];
   /** Match points per side after this hand. */
   score: number[];
+  /**
+   * The seat that stopped this hand with "per shodam". The field is there
+   * only for such a hand. A hand that was stopped counts only the cards
+   * won up to then, and the clubs only for a side with 7 of them or more.
+   * It is always the last hand of the match.
+   */
+  stoppedBy?: Seat;
 }
 
 export type CharbargEvent =
@@ -102,6 +124,21 @@ export type CharbargEvent =
       captured: Card[];
       sur: CharbargSur;
       surs: number[];
+    }
+  /**
+   * A seat said "per shodam" with the card it just played, and the points
+   * were counted. `points` are the points each side has for sure in this
+   * hand, and `score` the match points with them added. `winner` is the
+   * side with the most. It may be another side than the one that said it.
+   * If the best sides are level, `winner` is `null`: nothing is added to
+   * the match points and the hand goes on.
+   */
+  | {
+      type: "perShodam";
+      seat: Seat;
+      points: CharbargHandScore[];
+      score: number[];
+      winner: number | null;
     }
   /** At the end of a hand, the last seat that captured takes the table. */
   | { type: "tableTaken"; seat: Seat; cards: Card[] }
@@ -127,6 +164,11 @@ export interface CharbargView extends BaseView<CharbargAction> {
   /** The surs each side has in this hand. */
   surs: number[];
   lastCapturer: Seat | null;
+  /**
+   * There, and `true`, only if nobody may say "per shodam" in this hand:
+   * it must be played to its last card.
+   */
+  mustPlayOut?: true;
   /** Match points per side, counted at the end of each hand. */
   score: number[];
   history: CharbargHandSummary[];
@@ -140,6 +182,11 @@ export interface CharbargResult {
   winnerSeats: Seat[];
   /** The final match points per side. */
   score: number[];
+  /**
+   * The seat that ended the match with "per shodam". The field is there
+   * only if the match ended that way.
+   */
+  stoppedBy?: Seat;
 }
 
 export interface CharbargTypes extends GameTypes {

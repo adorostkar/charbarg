@@ -29,6 +29,7 @@ export function handState(
     captured: Array.from({ length: sides }, () => []),
     surs: Array.from({ length: sides }, () => 0),
     lastCapturer: null,
+    mustPlayOut: false,
     score: Array.from({ length: sides }, () => 0),
     history: [],
     ...overrides,

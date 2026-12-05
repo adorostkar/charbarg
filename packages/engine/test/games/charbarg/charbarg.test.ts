@@ -795,6 +795,328 @@ describe("Charbarg: end of the match", () => {
   });
 });
 
+describe("Charbarg: per shodam", () => {
+  const plain = (card: Card, ...capture: Card[]): CharbargAction => ({
+    type: "play",
+    card,
+    capture,
+  });
+  const stop = (card: Card, ...capture: Card[]): CharbargAction => ({
+    ...plain(card, ...capture),
+    perShodam: true,
+  });
+  /** The plays with which the seat in turn may say "per shodam". */
+  const stops = (state: CharbargState) =>
+    charbarg.legalActions(state, state.turn!).filter((a) => a.perShodam);
+
+  /** Seat 0 has 55 points and 7 clubs: 62 for sure. Seat 1 has 40. */
+  const full = (overrides: Partial<CharbargState> = {}) =>
+    handState({
+      hands: [
+        ["9H", "4S"],
+        ["5D", "8D"],
+      ],
+      table: ["7D", "AH"],
+      score: [55, 40],
+      captured: [SEVEN_CLUBS, ["AS", "JD"]],
+      ...overrides,
+    });
+
+  it("is offered with every play once the side has 62 points for sure", () => {
+    expect(charbarg.legalActions(full(), 0)).toEqual([
+      plain("9H"),
+      plain("4S", "7D"),
+      stop("9H"),
+      stop("4S", "7D"),
+    ]);
+  });
+
+  it("is not offered to a side with 61 points", () => {
+    const state = full({ score: [54, 40] });
+    expect(charbarg.legalActions(state, 0)).toEqual([
+      plain("9H"),
+      plain("4S", "7D"),
+    ]);
+    expect(() => charbarg.apply(state, 0, stop("9H"))).toThrow(
+      IllegalActionError,
+    );
+    expect(() => charbarg.apply(state, 0, stop("4S", "7D"))).toThrow(
+      IllegalActionError,
+    );
+  });
+
+  it("counts the cards that the play itself takes", () => {
+    // 58 points. The ace takes the ten of diamonds: 1 + 3 more.
+    const state = handState({
+      hands: [["AS", "9H"], ["5D"]],
+      table: ["TD", "KD"],
+      score: [58, 40],
+    });
+    expect(stops(state)).toEqual([stop("AS", "TD")]);
+  });
+
+  it("counts a sur that the play makes, and the surs the side holds", () => {
+    // 49 points and 7 clubs: 56. The ten clears the table with the ace:
+    // 1 point and a sur.
+    const withSur = handState({
+      hands: [["TS", "9H"], ["5D"]],
+      table: ["AD"],
+      score: [49, 40],
+      captured: [SEVEN_CLUBS, []],
+    });
+    expect(stops(withSur)).toEqual([stop("TS", "AD")]);
+    // In the last round of a hand a clear table is no sur.
+    expect(stops({ ...withSur, stock: [] })).toEqual([]);
+    // A sur of another player is taken away first. That gives no points.
+    expect(stops({ ...withSur, surs: [0, 1] })).toEqual([]);
+
+    const held = full({ score: [50, 40], surs: [1, 0] });
+    expect(stops(held)).toEqual([stop("9H"), stop("4S", "7D")]);
+    expect(stops({ ...held, surs: [0, 0] })).toEqual([]);
+  });
+
+  it("counts the clubs only for a side with 7 clubs or more", () => {
+    // 55 points and 6 clubs. The four takes the seventh club.
+    const state = handState({
+      hands: [["4S", "9H"], ["5D"]],
+      table: ["7C", "KD"],
+      score: [55, 40],
+      captured: [SEVEN_CLUBS.filter((card) => card !== "7C"), []],
+    });
+    expect(stops(state)).toEqual([stop("4S", "7C")]);
+  });
+
+  it("stops the hand and counts what every side has for sure", () => {
+    const start = full();
+    const { state, events } = charbarg.apply(start, 0, stop("4S", "7D"));
+    const points = [
+      {
+        clubs: 7,
+        clubsPoints: 7,
+        aces: 0,
+        jacks: 0,
+        tenOfDiamonds: 0,
+        twoOfClubs: 0,
+        surs: 0,
+        surPoints: 0,
+        total: 7,
+      },
+      {
+        clubs: 0,
+        clubsPoints: 0,
+        aces: 1,
+        jacks: 1,
+        tenOfDiamonds: 0,
+        twoOfClubs: 0,
+        surs: 0,
+        surPoints: 0,
+        total: 2,
+      },
+    ];
+    const line = {
+      handNumber: 1,
+      dealer: 1,
+      points,
+      score: [62, 42],
+      stoppedBy: 0,
+    };
+    expect(events).toEqual([
+      {
+        type: "cardPlayed",
+        seat: 0,
+        card: "4S",
+        captured: ["7D"],
+        sur: "none",
+        surs: [0, 0],
+      },
+      { type: "perShodam", seat: 0, points, score: [62, 42], winner: 0 },
+      { type: "handEnded", ...line },
+      { type: "matchEnded", winner: 0, score: [62, 42] },
+    ]);
+    expect(state.phase).toBe("finished");
+    expect(state.turn).toBeNull();
+    expect(state.score).toEqual([62, 42]);
+    expect(state.history).toEqual([line]);
+    expect(charbarg.result(state)).toEqual({
+      winner: 0,
+      winnerSeats: [0],
+      score: [62, 42],
+      stoppedBy: 0,
+    });
+    expect(charbarg.seatsToAct(state)).toEqual([]);
+    expect(charbarg.view(state, 1).result).toEqual(charbarg.result(state));
+  });
+
+  it("gives the cards that are left to nobody", () => {
+    const start = full();
+    const { state } = charbarg.apply(start, 0, stop("4S", "7D"));
+    // The ace on the table, the cards in the hands and the stock stay.
+    expect(state.table).toEqual(["AH"]);
+    expect(state.hands).toEqual([["9H"], ["5D", "8D"]]);
+    expect(state.stock).toEqual(start.stock);
+    expect(state.captured).toEqual([
+      [...SEVEN_CLUBS, "4S", "7D"],
+      ["AS", "JD"],
+    ]);
+    expect(allCards(state)).toHaveLength(allCards(start).length);
+  });
+
+  it("lets another side win when it has more points", () => {
+    // Seat 0 has 62. Seat 1 has 60 and the ten of diamonds: 63.
+    const start = full({ score: [55, 60], captured: [SEVEN_CLUBS, ["TD"]] });
+    const { state, events } = charbarg.apply(start, 0, stop("9H"));
+    expect(events[1]).toMatchObject({
+      type: "perShodam",
+      seat: 0,
+      score: [62, 63],
+      winner: 1,
+    });
+    expect(charbarg.result(state)).toEqual({
+      winner: 1,
+      winnerSeats: [1],
+      score: [62, 63],
+      stoppedBy: 0,
+    });
+  });
+
+  it("goes on with the hand when the best sides are level", () => {
+    // Seat 0 has 62. Seat 1 has 59 and the ten of diamonds: 62 too.
+    const start = full({ score: [55, 59], captured: [SEVEN_CLUBS, ["TD"]] });
+    expect(charbarg.view(start, 0)).not.toHaveProperty("mustPlayOut");
+    const { state, events } = charbarg.apply(start, 0, stop("9H"));
+    expect(events.map((event) => event.type)).toEqual([
+      "cardPlayed",
+      "perShodam",
+    ]);
+    expect(events[1]).toMatchObject({ score: [62, 62], winner: null });
+    // Nothing is counted yet, and the card is played.
+    expect(state.phase).toBe("play");
+    expect(state.score).toEqual([55, 59]);
+    expect(state.history).toEqual([]);
+    expect(state.table).toEqual(["7D", "AH", "9H"]);
+    expect(state.turn).toBe(1);
+    // Nobody may say it again in this hand.
+    expect(state.mustPlayOut).toBe(true);
+    expect(charbarg.view(state, 1).mustPlayOut).toBe(true);
+    expect(stops(state)).toEqual([]);
+    expect(() => charbarg.apply(state, 1, stop("5D"))).toThrow(
+      IllegalActionError,
+    );
+    const next = play(state, "5D", ["4S", "7D"]);
+    expect(stops(next.state)).toEqual([]);
+  });
+
+  it("is not offered with the last card of a hand", () => {
+    const start = full({
+      hands: [["9H"], ["8D"]],
+      stock: [],
+      lastCapturer: 0,
+    });
+    // Seat 1 still has a card after this one.
+    expect(stops(start)).toEqual([stop("9H")]);
+    const last = play(start, "9H").state;
+    expect(charbarg.legalActions(last, 1)).toEqual([plain("8D")]);
+    // The last card ends the hand with the full count.
+    const { state, events } = play(last, "8D");
+    expect(eventsOf(events, "perShodam")).toEqual([]);
+    expect(eventsOf(events, "tableTaken")).toHaveLength(1);
+    expect(state.history[0]).not.toHaveProperty("stoppedBy");
+    expect(charbarg.result(state)).not.toHaveProperty("stoppedBy");
+  });
+
+  it("is not offered in a hand that follows a tie at 62 or more", () => {
+    const tied = endOfHand({
+      score: [58, 61],
+      captured: [SEVEN_CLUBS, ["AS", "AD", "AH", "JS"]],
+    }).state;
+    expect(tied.score).toEqual([65, 65]);
+    expect(tied.handNumber).toBe(2);
+    expect(tied.mustPlayOut).toBe(true);
+    expect(charbarg.view(tied, "spectator").mustPlayOut).toBe(true);
+    expect(stops(tied)).toEqual([]);
+
+    // After a hand with no tie, the next hand can be stopped again.
+    const open = endOfHand({
+      mustPlayOut: true,
+      score: [20, 30],
+      captured: [SEVEN_CLUBS, ["AS"]],
+    }).state;
+    expect(open.handNumber).toBe(2);
+    expect(open.mustPlayOut).toBe(false);
+    expect(charbarg.view(open, 0)).not.toHaveProperty("mustPlayOut");
+  });
+
+  it("counts the pile and the score of the team when four play", () => {
+    const start = handState({
+      hands: [["9H"], ["5D"], ["4S", "6S"], ["8D"]],
+      turn: 2,
+      table: ["KD"],
+      score: [55, 30],
+      // Seat 0 won the clubs. Seat 2 is its partner.
+      captured: [SEVEN_CLUBS, ["AS"]],
+    });
+    expect(stops(start)).toEqual([stop("4S"), stop("6S")]);
+    const { state } = charbarg.apply(start, 2, stop("6S"));
+    expect(charbarg.result(state)).toEqual({
+      winner: 0,
+      winnerSeats: [0, 2],
+      score: [62, 31],
+      stoppedBy: 2,
+    });
+    // The other team has 30 points: it may not say it.
+    expect(stops({ ...start, turn: 3 })).toEqual([]);
+  });
+
+  it("lets each of three players count their own pile", () => {
+    const start = handState({
+      hands: [["9H"], ["5D", "6S"], ["8D"]],
+      dealer: 0,
+      turn: 1,
+      table: ["KD"],
+      score: [61, 55, 20],
+      captured: [["QS"], SEVEN_CLUBS, ["AS"]],
+    });
+    expect(stops(start)).toEqual([stop("5D"), stop("6S")]);
+    const { state } = charbarg.apply(start, 1, stop("5D"));
+    expect(charbarg.result(state)).toEqual({
+      winner: 1,
+      winnerSeats: [1],
+      score: [61, 62, 21],
+      stoppedBy: 1,
+    });
+  });
+
+  it("is said with `true` and nothing else", () => {
+    const state = full();
+    for (const perShodam of ["yes", 1, null, {}]) {
+      expect(() =>
+        charbarg.apply(state, 0, { ...plain("9H"), perShodam } as never),
+      ).toThrow(IllegalActionError);
+    }
+    // `false` is a plain play.
+    const step = charbarg.apply(state, 0, {
+      ...plain("9H"),
+      perShodam: false,
+    } as never);
+    expect(step.state.phase).toBe("play");
+    expect(eventsOf(step.events, "perShodam")).toEqual([]);
+  });
+
+  it("is not said for a seat that ran out of time", () => {
+    expect(charbarg.defaultAction(full(), 0)).toEqual(plain("4S", "7D"));
+  });
+
+  it("works on a game that was saved before this rule came", () => {
+    const saved = full();
+    delete saved.mustPlayOut;
+    expect(stops(saved)).toEqual([stop("9H"), stop("4S", "7D")]);
+    expect(charbarg.view(saved, 0)).not.toHaveProperty("mustPlayOut");
+    const { state } = play(full({ score: [10, 10] }), "9H");
+    delete state.mustPlayOut;
+    expect(play(state, "5D").state.turn).toBe(0);
+  });
+});
+
 describe("Charbarg: views", () => {
   const state = handState({
     hands: [

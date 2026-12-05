@@ -25,12 +25,30 @@ type Player = (view: CharbargView, rng: Rng) => CharbargAction;
 const randomPlayer: Player = (view, rng) =>
   view.legalActions[rng.int(view.legalActions.length)]!;
 
-// The kinds of table. Each kind plays this many full matches with 2, with
-// 3 and with 4 players.
-const TABLES: { name: string; matches: number; players: Player[] }[] = [
+interface Table {
+  name: string;
+  matches: number;
+  players: Player[];
+  /**
+   * The match points of every side at the start, for a match that is
+   * close to its end. Left out for a match that starts at 0.
+   */
+  lead?: (match: number) => number;
+}
+
+// The kinds of table. Each kind plays this many matches with 2, with 3
+// and with 4 players. The "late" matches start close to 62 points, so
+// that "per shodam" and level sides come up often.
+const TABLES: Table[] = [
   { name: "bots", matches: 40, players: [charbargBot] },
   { name: "random", matches: 15, players: [randomPlayer] },
   { name: "mixed", matches: 15, players: [charbargBot, randomPlayer] },
+  {
+    name: "late",
+    matches: 30,
+    players: [randomPlayer, charbargBot, randomPlayer],
+    lead: (match) => 48 + (match % 6) * 2,
+  },
 ];
 const SEAT_COUNTS = [2, 3, 4];
 const MATCHES =
@@ -149,6 +167,22 @@ function countPoints(piles: readonly Card[][], surs: readonly number[]) {
   });
 }
 
+/** The points a side has for sure before a hand is over. */
+function countSoFar(pile: readonly Card[], surs: number) {
+  const clubs = pile.filter((card) => card[1] === "C").length;
+  let total = clubs >= 7 ? 7 : 0;
+  for (const card of pile) {
+    if (card === "TD") total += 3;
+    if (card === "2C") total += 2;
+    if (card[0] === "A" || card[0] === "J") total += 1;
+  }
+  return { clubs, total: total + 5 * surs };
+}
+
+/** True if the play ends the hand: it is the last card, and no stock is left. */
+const isLastCard = (state: CharbargState) =>
+  state.stock.length === 0 && state.hands.flat().length === 1;
+
 /**
  * The score sheet of someone who only watches the events. It must always
  * agree with the state. The names in `seen` say which rare cases came up.
@@ -159,7 +193,38 @@ interface Sheet {
   surs: number[];
   score: number[];
   lastCapturer: Seat | null;
+  /** True if nobody may say "per shodam" in this hand. */
+  mustPlayOut: boolean;
+  /** The seat that just stopped the hand, until the hand is counted. */
+  stoppedBy: Seat | null;
   seen: Set<string>;
+}
+
+/**
+ * True if the seat in turn may say "per shodam" with this play, worked
+ * out from the sheet.
+ */
+function mayStop(
+  sheet: Sheet,
+  state: CharbargState,
+  card: Card,
+  captured: readonly Card[],
+) {
+  if (sheet.mustPlayOut || isLastCard(state)) return false;
+  const side = sideOf(state.turn!, state.hands.length);
+  let pile = sheet.piles[side]!;
+  let surs = sheet.surs[side]!;
+  if (captured.length > 0) {
+    pile = [...pile, card, ...captured];
+    const isSur =
+      captured.length === sheet.table.length &&
+      card[0] !== "J" &&
+      state.stock.length > 0 &&
+      sheet.score[side]! < 50 &&
+      sheet.surs.every((n, other) => other === side || n === 0);
+    if (isSur) surs += 1;
+  }
+  return sheet.score[side]! + countSoFar(pile, surs).total >= 62;
 }
 
 function followEvents(
@@ -175,6 +240,9 @@ function followEvents(
       sheet.piles = Array.from({ length: sides }, () => []);
       sheet.surs = Array.from({ length: sides }, () => 0);
       sheet.lastCapturer = null;
+      // The match goes on with 62 points or more: the best are level.
+      sheet.mustPlayOut = Math.max(...sheet.score) >= 62;
+      if (sheet.mustPlayOut) sheet.seen.add("a hand that must be played out");
     } else if (event.type === "cardPlayed") {
       check(before !== null, "a card was played before the match began");
       const { seat, card, captured } = event;
@@ -212,6 +280,41 @@ function followEvents(
         sheet.surs.filter((n) => n > 0).length <= 1,
         "two sides have surs at the same time",
       );
+    } else if (event.type === "perShodam") {
+      check(before !== null, "per shodam before the match began");
+      const side = sideOf(event.seat, seatCount);
+      check(event.seat === before.turn, "the wrong seat said per shodam");
+      check(!sheet.mustPlayOut, "per shodam in a hand that must be played out");
+      check(!isLastCard(before), "per shodam with the last card of a hand");
+      const points = sheet.piles.map((pile, index) =>
+        countSoFar(pile, sheet.surs[index]!),
+      );
+      const score = sheet.score.map((n, index) => n + points[index]!.total);
+      points.forEach((counted, index) => {
+        const given = event.points[index]!;
+        check(
+          given.total === counted.total && given.clubs === counted.clubs,
+          `side ${index} has ${given.total} points so far, not ${counted.total}`,
+        );
+      });
+      check(same(event.score, score), "per shodam with a wrong score");
+      check(score[side]! >= 62, `per shodam with ${score[side]} points`);
+      const best = Math.max(...score);
+      const leaders = score.flatMap((n, index) => (n === best ? [index] : []));
+      const winner = leaders.length === 1 ? leaders[0]! : null;
+      check(event.winner === winner, `per shodam: winner ${event.winner}`);
+      if (winner === null) {
+        // Nothing is counted, and the hand goes on to its last card.
+        sheet.mustPlayOut = true;
+        sheet.seen.add("per shodam with level sides");
+      } else {
+        sheet.stoppedBy = event.seat;
+        sheet.seen.add(
+          winner === side
+            ? "per shodam won by the side that said it"
+            : "per shodam won by another side",
+        );
+      }
     } else if (event.type === "tableTaken") {
       check(before !== null, "the table was taken before the match began");
       check(sheet.table.length > 0, "an empty table was taken");
@@ -223,7 +326,22 @@ function followEvents(
       sheet.piles[sideOf(event.seat, seatCount)]!.push(...sheet.table);
       sheet.table = [];
       sheet.seen.add("table taken");
+    } else if (event.type === "handEnded" && sheet.stoppedBy !== null) {
+      // A hand that was stopped: the points so far, and no more.
+      check(event.stoppedBy === sheet.stoppedBy, "a wrong seat stopped it");
+      sheet.piles.forEach((pile, index) => {
+        const counted = countSoFar(pile, sheet.surs[index]!);
+        const given = event.points[index]!;
+        check(
+          given.total === counted.total && given.clubs === counted.clubs,
+          `side ${index} got ${given.total} points, not ${counted.total}`,
+        );
+        sheet.score[index]! += counted.total;
+      });
+      check(same(event.score, sheet.score), "the event has a wrong score");
+      sheet.stoppedBy = null;
     } else if (event.type === "handEnded") {
+      check(!("stoppedBy" in event), "a full hand says it was stopped");
       check(sheet.table.length === 0, "a hand ended with cards on the table");
       check(
         sorted(sheet.piles.flat()) === sorted(DECK),
@@ -265,16 +383,19 @@ function followEvents(
   }
 }
 
-/** Cards the viewer must not see: all but its own hand and the table. */
+/** Cards that no one but their owner has seen: the stock and other hands. */
 function hiddenCards(state: CharbargState, viewer: Viewer): Card[] {
   return [
     ...state.stock,
     ...state.hands.flatMap((hand, seat) => (seat === viewer ? [] : hand)),
-    ...state.captured.flat(),
   ];
 }
 
-/** The same state, but with the hidden cards dealt in another way. */
+/**
+ * The same state, but with the hidden cards dealt in another way. The
+ * piles stay as they are: everyone saw each card when it was won, and
+ * the points in a pile decide who may say "per shodam".
+ */
 function withOtherHiddenCards(state: CharbargState, viewer: Viewer, rng: Rng) {
   const other = cloneData(state);
   const pool = shuffle(hiddenCards(state, viewer), rng);
@@ -283,7 +404,6 @@ function withOtherHiddenCards(state: CharbargState, viewer: Viewer, rng: Rng) {
   other.hands = other.hands.map((hand, seat) =>
     seat === viewer ? hand : pool.splice(0, hand.length),
   );
-  other.captured = other.captured.map((pile) => pool.splice(0, pile.length));
   return other;
 }
 
@@ -361,6 +481,7 @@ function checkViews(state: CharbargState, probeViewer: Viewer, rng: Rng) {
       check(allowed.has(card), `view of ${viewer} shows hidden card ${card}`);
     }
     const expected = {
+      mustPlayOut: state.mustPlayOut ? true : undefined,
       hand: own,
       table: state.table,
       cardCounts: state.hands.map((hand) => hand.length),
@@ -418,17 +539,26 @@ function isAccepted(state: CharbargState, seat: Seat, action: unknown) {
  * Check who may act and what they may do. With `probe`, also try a lot of
  * plays that may or may not be legal, for every seat.
  */
-function checkTurn(state: CharbargState, probe: boolean) {
+function checkTurn(state: CharbargState, sheet: Sheet, probe: boolean) {
   const toAct = charbarg.seatsToAct(state);
   check(toAct.length === 1 && toAct[0] === state.turn, "wrong seats to act");
   const turn = toAct[0]!;
   const { table } = state;
 
   for (const [seat, hand] of state.hands.entries()) {
-    const legal = charbarg.legalActions(state, seat);
+    const all = charbarg.legalActions(state, seat);
+    // The plain plays come first, then the plays with "per shodam".
+    const legal = all.filter((action) => !action.perShodam);
     if (seat !== turn) {
-      check(legal.length === 0, `seat ${seat} may act out of turn`);
+      check(all.length === 0, `seat ${seat} may act out of turn`);
     } else {
+      const stops = legal
+        .filter(({ card, capture }) => mayStop(sheet, state, card, capture))
+        .map((action) => ({ ...action, perShodam: true }));
+      check(
+        same(all, [...legal, ...stops]),
+        `the plays with per shodam are ${JSON.stringify(all.slice(legal.length))}`,
+      );
       // Every card of the hand is there with each capture it can make,
       // or once with no capture if it can make none.
       for (const card of hand) {
@@ -477,21 +607,68 @@ function checkTurn(state: CharbargState, probe: boolean) {
         );
       }
     }
-    // The cards of a capture may come in any order.
+    // The cards of a capture may come in any order. "Per shodam" is
+    // taken with a play only where the seat may say it.
     for (const { card, capture } of legal) {
-      const reversed = [...capture].reverse();
+      const play = { type: "play", card, capture: [...capture].reverse() };
       check(
-        isAccepted(state, seat, { type: "play", card, capture: reversed }),
-        `${card} taking ${reversed} was refused`,
+        isAccepted(state, seat, play),
+        `${card} taking ${play.capture} was refused`,
+      );
+      const stop = mayStop(sheet, state, card, capture);
+      check(
+        isAccepted(state, seat, { ...play, perShodam: true }) === stop,
+        `${card} taking ${capture} with per shodam should have legal=${stop}`,
+      );
+      check(
+        !isAccepted(state, seat, { ...play, perShodam: "yes" }),
+        `${card} was taken with a per shodam that is not true`,
       );
     }
   }
   return turn;
 }
 
+/**
+ * The same state, but as if a hand was played before it: every side
+ * already has `lead` match points. The line of that hand holds only the
+ * total.
+ */
+function withLead(state: CharbargState, lead: number): CharbargState {
+  const seatCount = state.hands.length;
+  const score = state.score.map(() => lead);
+  const points = score.map((total) => ({
+    clubs: 0,
+    clubsPoints: 0,
+    aces: 0,
+    jacks: 0,
+    tenOfDiamonds: 0,
+    twoOfClubs: 0,
+    surs: 0,
+    surPoints: 0,
+    total,
+  }));
+  const dealer = (state.dealer + seatCount - 1) % seatCount;
+  return {
+    ...state,
+    handNumber: 2,
+    score,
+    history: [{ handNumber: 1, dealer, points, score }],
+  };
+}
+
+/** The first state of a match, and what happened on the way to it. */
+function startOf(seed: string, seatCount: number, lead: number | null) {
+  const start = charbarg.create({ seatCount, options: {}, seed });
+  if (lead === null) return start;
+  return { state: withLead(start.state, lead), events: start.events };
+}
+
 interface MatchRecord {
   seed: string;
   seatCount: number;
+  /** The match points of every side at the start, or `null` for 0. */
+  lead: number | null;
   actions: { seat: Seat; action: CharbargAction }[];
   events: CharbargEvent[];
   state: CharbargState;
@@ -505,9 +682,10 @@ function playChecked(
   seatCount: number,
   players: Player[],
   probe: boolean,
+  lead: number | null,
 ): MatchRecord {
   const rng = createRng(seedRng(`players-${seed}`));
-  const start = charbarg.create({ seatCount, options: {}, seed });
+  const start = startOf(seed, seatCount, lead);
   const actions: MatchRecord["actions"] = [];
   const events = [...start.events];
   let state = deepFreeze(start.state);
@@ -515,8 +693,10 @@ function playChecked(
     table: [],
     piles: [],
     surs: [],
-    score: state.score.map(() => 0),
+    score: [...state.score],
     lastCapturer: null,
+    mustPlayOut: false,
+    stoppedBy: null,
     seen: new Set(),
   };
   const viewers: Viewer[] = [...state.hands.keys(), "spectator"];
@@ -538,7 +718,7 @@ function playChecked(
     while (charbarg.result(state) === null) {
       check(actions.length < MAX_STEPS, "the match does not end");
       const before = state;
-      const seat = checkTurn(before, probe);
+      const seat = checkTurn(before, sheet, probe);
       const view = deepFreeze(charbarg.view(before, seat));
       const action = players[seat % players.length]!(view, rng);
       check(
@@ -568,10 +748,32 @@ function playChecked(
         "the events give other piles",
       );
       check(sheet.lastCapturer === after.lastCapturer, "another last capturer");
+      check(
+        sheet.mustPlayOut === (after.mustPlayOut === true),
+        "the events and the state do not agree on per shodam",
+      );
+      check(sheet.stoppedBy === null, "a stopped hand was not counted");
 
       const handsWereEmpty =
         before.hands.flat().length === 1 && after.phase === "play";
-      if (after.handNumber > before.handNumber) {
+      if (action.perShodam && after.phase === "play") {
+        // The best sides are level: the hand goes on like after any play.
+        check(after.mustPlayOut === true, "per shodam may be said again");
+        check(same(after.score, before.score), "level sides got points");
+      }
+      if (action.perShodam && after.phase === "finished") {
+        // The hand stops with its cards where they are.
+        check(
+          after.history.at(-1)?.stoppedBy === seat,
+          "the last hand does not say who stopped it",
+        );
+        check(after.handNumber === before.handNumber, "a new hand was dealt");
+        check(same(after.stock, before.stock), "the stock changed");
+        check(
+          after.hands.flat().length === before.hands.flat().length - 1,
+          "the hands changed",
+        );
+      } else if (after.handNumber > before.handNumber) {
         check(
           handsWereEmpty && before.stock.length === 0,
           "a hand ended early",
@@ -627,6 +829,10 @@ function playChecked(
       }),
       "the last event is not the end of the match",
     );
+    check(
+      result.stoppedBy === state.history.at(-1)?.stoppedBy,
+      "the result and the last hand do not agree on per shodam",
+    );
     check(charbarg.seatsToAct(state).length === 0, "a seat can still act");
     for (const seat of state.hands.keys()) {
       check(charbarg.legalActions(state, seat).length === 0, "a legal action");
@@ -634,6 +840,7 @@ function playChecked(
     return {
       seed,
       seatCount,
+      lead,
       actions,
       events,
       state,
@@ -648,8 +855,8 @@ function playChecked(
 }
 
 /** Play a match again from its seed and its list of actions. */
-function replay({ seed, seatCount, actions }: MatchRecord) {
-  let { state, events } = charbarg.create({ seatCount, options: {}, seed });
+function replay({ seed, seatCount, lead, actions }: MatchRecord) {
+  let { state, events } = startOf(seed, seatCount, lead);
   for (const { seat, action } of actions) {
     const step = charbarg.apply(state, seat, action);
     state = step.state;
@@ -663,13 +870,14 @@ describe("Charbarg simulation", () => {
 
   beforeAll(() => {
     matches = SEAT_COUNTS.flatMap((seatCount) =>
-      TABLES.flatMap(({ name, matches: count, players }) =>
+      TABLES.flatMap(({ name, matches: count, players, lead }) =>
         Array.from({ length: count }, (_, i) =>
           playChecked(
             `${name}-${seatCount}-${i}`,
             seatCount,
             players,
             i < PROBED_MATCHES,
+            lead ? lead(i) : null,
           ),
         ),
       ),
@@ -678,12 +886,14 @@ describe("Charbarg simulation", () => {
 
   it("plays every match to a valid end, with all checks on every step", () => {
     expect(matches).toHaveLength(MATCHES);
-    for (const { result, state, events } of matches) {
+    for (const { result, state, events, lead } of matches) {
       expect(state.phase).toBe("finished");
       expect(Math.max(...result.score)).toBeGreaterThanOrEqual(62);
       const ended = events.filter((event) => event.type === "handEnded");
+      // A match with a lead has one line with no event: the hand before.
+      const played = state.history.slice(lead === null ? 0 : 1);
       expect(ended).toEqual(
-        state.history.map((hand) => ({ type: "handEnded", ...hand })),
+        played.map((hand) => ({ type: "handEnded", ...hand })),
       );
     }
   });
@@ -728,6 +938,10 @@ describe("Charbarg simulation", () => {
         "level for the most clubs",
         "two sides with 62 or more",
         "level at 62 or more",
+        "a hand that must be played out",
+        "per shodam won by the side that said it",
+        "per shodam won by another side",
+        "per shodam with level sides",
       ].sort(),
     );
   });

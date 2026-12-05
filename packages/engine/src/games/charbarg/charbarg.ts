@@ -9,7 +9,7 @@ import {
 import { createRng, seedRng, type Rng } from "../../core/rng.ts";
 import { shuffle } from "../../core/shuffle.ts";
 import { charbargCaptures, charbargNumber } from "./capture.ts";
-import { scoreCharbargHand } from "./scoring.ts";
+import { charbargPointsSoFar, scoreCharbargHand } from "./scoring.ts";
 import {
   CHARBARG_MAX_SEATS,
   CHARBARG_MIN_SEATS,
@@ -102,6 +102,7 @@ function dealRound(state: CharbargState, events: CharbargEvent[]): void {
 function startHand(
   state: CharbargState,
   dealer: Seat,
+  mustPlayOut: boolean,
   rng: Rng,
   events: CharbargEvent[],
 ): void {
@@ -120,6 +121,7 @@ function startHand(
   state.captured = Array.from({ length: sides }, () => []);
   state.surs = Array.from({ length: sides }, () => 0);
   state.lastCapturer = null;
+  state.mustPlayOut = mustPlayOut;
   events.push({
     type: "handStarted",
     handNumber: state.handNumber,
@@ -165,10 +167,57 @@ function endHand(state: CharbargState, events: CharbargEvent[]): void {
     return;
   }
 
-  // The deal goes to the next seat.
+  // The deal goes to the next seat. If the best sides are level at 62 or
+  // more, the next hand is played to its last card.
+  const level = Math.max(...state.score) >= CHARBARG_POINTS_TO_WIN;
   const rng = createRng(state.rng);
-  startHand(state, nextSeat(state, state.dealer), rng, events);
+  startHand(state, nextSeat(state, state.dealer), level, rng, events);
   state.rng = rng.state();
+}
+
+/**
+ * A seat said "per shodam": count what every side has for sure. The side
+ * with the most points wins the match. If the best sides are level, the
+ * count is dropped and the hand goes on. True if the match is over.
+ */
+function countNow(
+  state: CharbargState,
+  seat: Seat,
+  events: CharbargEvent[],
+): boolean {
+  const points = state.captured.map((cards, side) =>
+    charbargPointsSoFar(cards, state.surs[side]!),
+  );
+  const score = state.score.map((n, side) => n + points[side]!.total);
+  const winner = matchWinner(score);
+  events.push({
+    type: "perShodam",
+    seat,
+    points: cloneData(points),
+    score: [...score],
+    winner,
+  });
+  if (winner === null) {
+    state.mustPlayOut = true;
+    return false;
+  }
+
+  // The cards in the hands, on the table and in the stock stay where they
+  // are. They count for nobody.
+  state.score = score;
+  const summary: CharbargHandSummary = {
+    handNumber: state.handNumber,
+    dealer: state.dealer,
+    points,
+    score: [...score],
+    stoppedBy: seat,
+  };
+  state.history.push(summary);
+  events.push({ type: "handEnded", ...cloneData(summary) });
+  state.phase = "finished";
+  state.turn = null;
+  events.push({ type: "matchEnded", winner, score: [...score] });
+  return true;
 }
 
 /**
@@ -185,10 +234,32 @@ function matchWinner(score: readonly number[]): number | null {
   return leaders.length === 1 ? leaders[0]! : null;
 }
 
+/**
+ * What a capture does to the surs. A sur is a capture that clears the
+ * table: not with a jack, not in the last round of the hand, and not by a
+ * side that has 50 points or more. It first takes away a sur of another
+ * side, if there is one.
+ */
+function surOf(
+  state: CharbargState,
+  side: number,
+  card: Card,
+  cleared: boolean,
+): CharbargSur {
+  const isSur =
+    cleared &&
+    rankOf(card) !== "J" &&
+    state.stock.length > 0 &&
+    state.score[side]! < CHARBARG_SUR_LIMIT;
+  if (!isSur) return "none";
+  const othersHave = state.surs.some((n, index) => index !== side && n > 0);
+  return othersHave ? "cancelled" : "scored";
+}
+
 function playCard(
   state: CharbargState,
   seat: Seat,
-  { card, capture }: CharbargAction,
+  { card, capture, perShodam }: CharbargAction,
   events: CharbargEvent[],
 ): void {
   const hand = handOf(state, seat);
@@ -202,23 +273,11 @@ function playCard(
     state.table = state.table.filter((other) => !capture.includes(other));
     state.captured[side]!.push(card, ...capture);
     state.lastCapturer = seat;
-    // A sur: the table is cleared, not with a jack, not in the last round
-    // of the hand, and not by a side that has 50 points or more.
-    const isSur =
-      state.table.length === 0 &&
-      rankOf(card) !== "J" &&
-      state.stock.length > 0 &&
-      state.score[side]! < CHARBARG_SUR_LIMIT;
-    if (isSur) {
-      // A sur first takes away a sur of another side, if there is one.
+    sur = surOf(state, side, card, state.table.length === 0);
+    if (sur === "scored") state.surs[side]! += 1;
+    if (sur === "cancelled") {
       const other = state.surs.findIndex((n, index) => index !== side && n > 0);
-      if (other >= 0) {
-        state.surs[other]! -= 1;
-        sur = "cancelled";
-      } else {
-        state.surs[side]! += 1;
-        sur = "scored";
-      }
+      state.surs[other]! -= 1;
     }
   }
   events.push({
@@ -229,6 +288,7 @@ function playCard(
     sur,
     surs: [...state.surs],
   });
+  if (perShodam && countNow(state, seat, events)) return;
 
   // The dealer plays last. When all hands are empty, the round is over.
   state.turn = nextSeat(state, seat);
@@ -237,14 +297,51 @@ function playCard(
   else endHand(state, events);
 }
 
+/**
+ * True if the seat may say "per shodam" with this play: its side then has
+ * 62 points or more for sure. The points of the play itself count.
+ */
+function mayStopWith(
+  state: CharbargState,
+  seat: Seat,
+  { card, capture }: CharbargAction,
+): boolean {
+  const side = sideOf(state, seat);
+  let cards = state.captured[side]!;
+  let surs = state.surs[side]!;
+  if (capture.length > 0) {
+    cards = [...cards, card, ...capture];
+    const cleared = capture.length === state.table.length;
+    if (surOf(state, side, card, cleared) === "scored") surs += 1;
+  }
+  const { total } = charbargPointsSoFar(cards, surs);
+  return state.score[side]! + total >= CHARBARG_POINTS_TO_WIN;
+}
+
+/** True if a seat that plays now may say "per shodam" at all. */
+function isStopOpen(state: CharbargState): boolean {
+  // The last card of a hand ends it anyway, with the full count.
+  const lastCard =
+    state.stock.length === 0 &&
+    state.hands.reduce((sum, cards) => sum + cards.length, 0) === 1;
+  return state.mustPlayOut !== true && !lastCard;
+}
+
 function legalActions(state: CharbargState, seat: Seat): CharbargAction[] {
   if (state.turn === null || seat !== state.turn) return [];
-  return handOf(state, seat).flatMap((card): CharbargAction[] => {
+  const plays = handOf(state, seat).flatMap((card): CharbargAction[] => {
     const captures = charbargCaptures(card, state.table);
     // A card that can capture must capture. The player picks the group.
     if (captures.length === 0) return [{ type: "play", card, capture: [] }];
     return captures.map((capture) => ({ type: "play", card, capture }));
   });
+  if (!isStopOpen(state)) return plays;
+  // After the plays, the same plays again with "per shodam", where the
+  // seat may say it.
+  const stops = plays
+    .filter((play) => mayStopWith(state, seat, play))
+    .map((play): CharbargAction => ({ ...play, perShodam: true }));
+  return [...plays, ...stops];
 }
 
 /** True if `given` (which may be any data from a browser) means `legal`. */
@@ -252,6 +349,12 @@ function isSameAction(legal: CharbargAction, given: unknown): boolean {
   if (typeof given !== "object" || given === null) return false;
   const action = given as Record<string, unknown>;
   if (action.type !== legal.type || action.card !== legal.card) return false;
+  // "Per shodam" is said with `true`. A plain play has no such field, or
+  // `false`.
+  const said: unknown = action.perShodam;
+  if (legal.perShodam ? said !== true : said !== undefined && said !== false) {
+    return false;
+  }
   const capture: unknown = action.capture;
   // The same cards, in any order.
   return (
@@ -268,7 +371,13 @@ function result(state: CharbargState): CharbargResult | null {
   const winnerSeats = state.hands.flatMap((_, seat) =>
     sideOf(state, seat) === winner ? [seat] : [],
   );
-  return { winner, winnerSeats, score: [...state.score] };
+  const stoppedBy = state.history.at(-1)?.stoppedBy;
+  return {
+    winner,
+    winnerSeats,
+    score: [...state.score],
+    ...(stoppedBy === undefined ? {} : { stoppedBy }),
+  };
 }
 
 /** The points a card is worth by itself, without the clubs and the surs. */
@@ -281,8 +390,10 @@ export function charbargCardPoints(card: Card): number {
 /**
  * A simple, safe choice. If a card can capture, take the capture that is
  * worth the most. If not, put down the card that gives the least away.
+ * It never says "per shodam": that is for the player to say.
  */
-function safeAction(legal: readonly CharbargAction[]): CharbargAction {
+function safeAction(all: readonly CharbargAction[]): CharbargAction {
+  const legal = all.filter((action) => !action.perShodam);
   const pick = (
     actions: readonly CharbargAction[],
     value: (action: CharbargAction) => number,
@@ -345,11 +456,12 @@ export const charbarg: Game<CharbargTypes> = {
       captured: [],
       surs: [],
       lastCapturer: null,
+      mustPlayOut: false,
       score: Array.from({ length: sides }, () => 0),
       history: [],
     };
     // A random seat deals the first hand.
-    startHand(state, rng.int(seatCount), rng, events);
+    startHand(state, rng.int(seatCount), false, rng, events);
     state.rng = rng.state();
     return { state, events };
   },
@@ -401,6 +513,7 @@ export const charbarg: Game<CharbargTypes> = {
       capturedCounts: state.captured.map((cards) => cards.length),
       surs: state.surs,
       lastCapturer: state.lastCapturer,
+      ...(state.mustPlayOut ? { mustPlayOut: true as const } : {}),
       score: state.score,
       history: state.history,
       legalActions: viewer === "spectator" ? [] : legalActions(state, viewer),

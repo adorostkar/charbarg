@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   charbargClubsWinner,
+  charbargPointsSoFar,
   scoreCharbargHand,
   standardDeck,
   type Card,
@@ -126,5 +127,36 @@ describe("Charbarg: the points of a hand", () => {
     );
     expect(scores.map((side) => side.clubs)).toEqual([5, 5, 3]);
     expect(scores.map((side) => side.clubsPoints)).toEqual([0, 0, 7]);
+  });
+});
+
+describe("Charbarg: the points a side has for sure", () => {
+  it("counts the cards and the surs as at the end of a hand", () => {
+    expect(charbargPointsSoFar(["AS", "JD", "TD", "2C", "KH"], 2)).toEqual({
+      clubs: 1,
+      clubsPoints: 0,
+      aces: 1,
+      jacks: 1,
+      tenOfDiamonds: 3,
+      twoOfClubs: 2,
+      surs: 2,
+      surPoints: 10,
+      total: 17,
+    });
+    expect(charbargPointsSoFar([], 0).total).toBe(0);
+  });
+
+  it("counts the clubs only when the side has 7 of them or more", () => {
+    const six = CLUBS.slice(1, 7);
+    expect(charbargPointsSoFar(six, 0)).toMatchObject({
+      clubs: 6,
+      clubsPoints: 0,
+      total: 0,
+    });
+    expect(charbargPointsSoFar([...six, "9C"], 0)).toMatchObject({
+      clubs: 7,
+      clubsPoints: 7,
+      total: 7,
+    });
   });
 });
