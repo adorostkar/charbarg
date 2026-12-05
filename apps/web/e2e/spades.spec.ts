@@ -150,20 +150,26 @@ test("they play the hand to its end, with a new connection, and a watcher who ne
       .getByRole("row", { name: new RegExp(`^${name}`) })
       .getByRole("cell")
       .allTextContents();
-  // The 13 tricks of the hand are shared between the two teams.
-  const won = (await row(nasrin, "Tricks won")).map(Number);
-  expect(won[0]! + won[1]!).toBe(13);
+  // The test server deals the same cards in the first game of every
+  // table. With these cards Nasrin bids 1 and her partner 7, and they
+  // win 9 of the 13 tricks. Saman takes no trick.
+  expect(await row(nasrin, "Bid")).toEqual(["8", "4 + Nil"]);
+  expect(await row(nasrin, "Tricks won")).toEqual(["9", "4"]);
+  expect(await row(nasrin, "Points")).toEqual(["+81", "+140"]);
   // Saman is on the other team: his page has the same numbers, turned.
   for (const name of ["Bid", "Tricks won", "Points"]) {
     const [mine, theirs] = await row(nasrin, name);
     expect(await row(saman, name)).toEqual([theirs, mine]);
   }
-  // The Nil of Saman is on the result: made or failed, by his own name
-  // for Nasrin and as "You" for him.
-  await expect(
-    result(nasrin).getByText(new RegExp(`^${SAMAN.name} (made it|failed)`)),
-  ).toBeVisible();
-  await expect(result(saman).getByText(/^You (made it|failed)/)).toBeVisible();
+  // The Nil of Saman is on the result: he made it. It says so by his
+  // own name for Nasrin and as "You" for him. Both teams made their bid.
+  await expect(result(nasrin).getByText(`${SAMAN.name} made it`)).toBeVisible();
+  await expect(result(saman).getByText("You made it")).toBeVisible();
+  for (const page of [nasrin, saman]) {
+    await expect(result(page).getByRole("heading")).toHaveText(
+      "Your team made its bid",
+    );
+  }
   await expect(
     result(nasrin).getByText(/Next hand in \d second/),
   ).toBeVisible();
@@ -178,15 +184,12 @@ test("they play the hand to its end, with a new connection, and a watcher who ne
     ).toContainText(bot);
   }
 
-  // Then the next hand starts: new cards and new bids. A team that is
-  // 100 points or more behind starts with its cards face down, and the
-  // person who bids first reads that in the place of the bids.
+  // Then the next hand starts: new cards and new bids. No team is 100
+  // points behind, so nobody gets cards face down.
   await expect(result(nasrin)).toBeHidden({ timeout: 10_000 });
-  await expect(
-    cloth(nasrin)
-      .getByText("Bids", { exact: true })
-      .or(nasrin.getByRole("button", { name: "Look at my cards" })),
-  ).toBeVisible();
+  await expect(cloth(nasrin).getByText("Bids", { exact: true })).toBeVisible();
+  await expect(handCards(nasrin)).toHaveCount(13);
+  await expect(handCards(saman)).toHaveCount(13);
   await expect(turnLine(nasrin)).not.toBeEmpty();
   await expect(cardsNotInTrick(admin)).toHaveCount(0);
   expect(await takeSpadesTurn(admin)).toBeNull();

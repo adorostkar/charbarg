@@ -386,14 +386,15 @@ npm run shots -w @charbarg/web
     in the middle of the hand, the end of the hand with the Nil on it,
     and a watcher who never sees a card that is not on the table. The
     sample page plays on to the next hand.
-    Four short stories at tables of their own: a turn timer runs out and
-    the game bids and plays a card for the person, with a slip on both
-    pages that says so; a player leaves a
-    match with bots and takes the seat back; a player leaves a match
-    with no bots and it ends for everyone; a person bids 13 in every
-    hand, gets the cards face down in the next hand and bids Blind Nil
-    the first time, and the team loses the match at 200 points below
-    zero.
+    Four short stories at tables of their own. They count on the cards
+    of the first game of a table, which are the same in every run.
+    A turn timer runs out for a person whose cards are face down: the
+    game turns the cards up, bids and plays a card for them, with a slip
+    on both pages that says so each time. A player leaves a match with
+    bots and takes the seat back. A player leaves a match with no bots
+    and it ends for everyone. A Nil fails, then a Blind Nil fails with
+    the result of the hand on the cloth, then a bid of 13 loses the
+    match at 200 points below zero.
   - `charbarg` is Charbarg on the real server: two people in two
     browsers play a whole hand at a table for two, and a third person
     watches and never gets a card that a player holds. It has the chat,

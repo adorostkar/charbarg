@@ -6,8 +6,10 @@ import { leaveAll, leaveTable, openTable, sitDown } from "./tables.ts";
 
 /*
  * Short stories of Spades on the real server, each at a table of its
- * own: a turn timer that runs out, a player who leaves, and a match that
- * a team loses at 200 points below zero, with a bid of Blind Nil in it. Everything goes through the
+ * own: a turn timer that runs out, a player who leaves, and a match with
+ * a failed Nil and a failed Blind Nil that a team loses at 200 points
+ * below zero. The test server deals the same cards in the first game of
+ * every table (TEST_DEAL_SEED), so each story knows its cards. Everything goes through the
  * controls of the pages.
  */
 test.describe.configure({ mode: "serial" });
@@ -54,59 +56,95 @@ test.beforeAll(async ({ browser }) => {
   kian = await newMember(browser, admin, KIAN);
 });
 
-test("a turn timer runs out: the game bids and plays a card for the person", async () => {
+/**
+ * Hand 1 of the first game of a table, which the test server deals the
+ * same every time: both people bid Nil. Behrouz takes a trick, so his
+ * Nil fails. Yasaman takes none. His team is 168 points behind after it.
+ */
+async function playHandOfTwoNils(): Promise<void> {
+  await playSpadesUntil(
+    [
+      { page: behrouz, bidding: { nil: true } },
+      { page: yasaman, bidding: { nil: true } },
+    ],
+    () => result(behrouz).isVisible(),
+  );
+  await expect(result(behrouz).getByText("Hand 1")).toBeVisible();
+  await expect(result(behrouz).getByText("You failed")).toBeVisible();
+  await expect(
+    result(behrouz).getByText(`${YASAMAN.name} made it`),
+  ).toBeVisible();
+  await expect(result(behrouz).locator(".match-points b")).toHaveText([
+    "−28",
+    "140",
+  ]);
+}
+
+test("a turn timer runs out: the game turns the cards up, bids and plays a card for the person", async () => {
   test.setTimeout(4 * 60_000);
   const table = { game: "Spades", name: "Spades with a timer" } as const;
   await openTable(behrouz, table, { timer: true });
   await sitDown(yasaman, table.name);
   await start(behrouz);
-  await expect(handCards(yasaman)).toHaveCount(13);
+  await playHandOfTwoNils();
 
-  // Behrouz bids when it is his turn. Yasaman does nothing. When her time
-  // runs out, the game bids a number of tricks for her: her seat says so
-  // on both pages. In the last seconds the countdown shows on her page.
-  // If she bids last, the play starts in the same step: her line reads
-  // "Won 0 of 3" at once, and never "Bid 3".
-  let counted = false;
-  let line = "";
-  await playSpadesUntil([{ page: behrouz }], async () => {
-    counted ||= await yasaman.locator(".my-seat.is-count").isVisible();
-    line = (await myLine(yasaman).textContent()) ?? "";
-    return /(Bid|of) \d+$/.test(line);
+  // Hand 2: the cards of Behrouz are face down, and he does nothing from
+  // here on. The two bots bid first. Then the turn is his.
+  await expect(result(behrouz)).toBeHidden({ timeout: 10_000 });
+  await expect(
+    cloth(behrouz).getByText("Your cards are face down"),
+  ).toBeVisible();
+  await expect(behrouz.locator(".hand .playing-card--back")).toHaveCount(13);
+  // In the last seconds of his turn the countdown shows on his page.
+  // When his time runs out, the game turns his cards face up, and a slip
+  // says so: to him, and by his name to her.
+  await expect(behrouz.locator(".my-seat.is-count")).toBeVisible({
+    timeout: 30_000,
   });
-  expect(counted).toBe(true);
-  expect(line).toMatch(/^You · (Bid|Won 0 of) \d+$/);
-  await expect(yasaman.getByRole("button", { name: /^Bid \d+$/ })).toHaveCount(
+  await expect(lateSlip(behrouz)).toHaveText(
+    "You ran out of timeThe game turned your cards face up.",
+    { timeout: 30_000 },
+  );
+  await expect(lateSlip(yasaman)).toHaveText(
+    `${BEHROUZ.name} ran out of timeThe game turned the cards of ${BEHROUZ.name} face up.`,
+  );
+  await expect(handCards(behrouz)).toHaveCount(13);
+  await expect(behrouz.locator(".hand .playing-card--back")).toHaveCount(0);
+
+  // The turn is still his: now he must bid. When his time runs out
+  // again, the game bids 2 tricks for him. His seat says so on both
+  // pages, and his controls are gone.
+  await expect(lateSlip(behrouz)).toHaveText(
+    "You ran out of timeThe game bid 2 for you.",
+    { timeout: 30_000 },
+  );
+  await expect(lateSlip(yasaman)).toHaveText(
+    `${BEHROUZ.name} ran out of timeThe game bid 2 for ${BEHROUZ.name}.`,
+  );
+  await expect(myLine(behrouz)).toHaveText("You · Bid 2");
+  await expect(
+    cloth(yasaman).locator(".seat", { hasText: BEHROUZ.name }),
+  ).toContainText("Bid 2");
+  await expect(behrouz.getByRole("button", { name: /^Bid \d+$/ })).toHaveCount(
     0,
   );
-  const bid = /\d+$/.exec(line)![0];
-  // A slip says so on both pages: to her, and by her name to him.
-  await expect(lateSlip(yasaman)).toHaveText(
-    `You ran out of timeThe game bid ${bid} for you.`,
-  );
-  await expect(lateSlip(behrouz)).toHaveText(
-    `${YASAMAN.name} ran out of timeThe game bid ${bid} for ${YASAMAN.name}.`,
-  );
-  // Her seat on his page says the same bid, also once the play started.
-  await expect(
-    cloth(behrouz).locator(".seat", { hasText: YASAMAN.name }),
-  ).toContainText(new RegExp(`(Bid|of) ${bid}$`));
 
-  // The play starts. Yasaman plays no card. When her time runs out in
-  // her turn, the game plays one for her: it lies on the table.
+  // Yasaman bids and the play starts. Behrouz plays no card. When his
+  // time runs out in his turn, the game plays the 3 of hearts for him.
   await playSpadesUntil(
-    [{ page: behrouz }],
-    async () => (await handCards(yasaman).count()) < 13,
+    [{ page: yasaman }],
+    async () => (await handCards(behrouz).count()) < 13,
   );
-  await expect(spadeMark(yasaman)).toBeVisible();
-  await expect(handCards(yasaman)).toHaveCount(12);
-  await expect(lateSlip(yasaman)).toHaveText(
-    /^You ran out of timeThe game played .+ for you\.$/,
-  );
+  await expect(spadeMark(behrouz)).toBeVisible();
+  await expect(handCards(behrouz)).toHaveCount(12);
   await expect(lateSlip(behrouz)).toHaveText(
-    new RegExp(
-      `^${YASAMAN.name} ran out of timeThe game played .+ for ${YASAMAN.name}\\.$`,
-    ),
+    "You ran out of timeThe game played 3 for you.",
+  );
+  await expect(
+    lateSlip(behrouz).getByRole("img", { name: "3 Hearts" }),
+  ).toBeVisible();
+  await expect(lateSlip(yasaman)).toHaveText(
+    `${BEHROUZ.name} ran out of timeThe game played 3 for ${BEHROUZ.name}.`,
   );
   await leaveAll([yasaman, behrouz]);
 });
@@ -190,123 +228,118 @@ test("a player who leaves a match with no bots ends the match for everyone", asy
   await leaveAll([yasaman, admin, behrouz]);
 });
 
-test("a team that bids 13 in every hand, and Blind Nil once, loses the match at 200 below zero", async () => {
-  test.setTimeout(6 * 60_000);
+test("a Nil fails, a Blind Nil fails, and a bid of 13 loses the match at 200 below zero", async () => {
+  test.setTimeout(5 * 60_000);
   const table = { game: "Spades", name: "Spades, far too high" } as const;
   await openTable(behrouz, table);
   await sitDown(yasaman, table.name);
   await start(behrouz);
-  // Behrouz bids 13 tricks in every hand but one. With the bid of his
-  // partner the team cannot make it, so it loses 130 points or more each
-  // time.
-  // Yasaman bids what her controls start at.
-  const players = [
-    { page: behrouz, bidding: { tricks: 13 } },
-    { page: yasaman },
-  ] as const;
-  const matchOver = () =>
-    result(behrouz)
-      .getByRole("heading", { name: /won the match$/ })
-      .isVisible();
   /** The two cells of a row of the result of a hand: mine first. */
   const row = (page: Page, name: string) =>
     result(page)
       .getByRole("row", { name: new RegExp(`^${name}`) })
       .getByRole("cell")
       .allTextContents();
-  const number = (text: string) =>
-    Number(text.replace("−", "-").replace("+", ""));
-
-  // Hand 1, to its result.
-  await playSpadesUntil(players, () => result(behrouz).isVisible());
-  await expect(
-    result(behrouz).getByRole("heading", {
-      name: "Your team did not make its bid",
-    }),
-  ).toBeVisible();
-  const [bid] = await row(behrouz, "Bid");
-  expect(number(bid!.split(" + ")[0]!)).toBeGreaterThanOrEqual(13);
-  const [lost] = await row(behrouz, "Points");
-  // A partner who bid Nil and made it wins 100 of them back.
-  expect(number(lost!)).toBeLessThanOrEqual(-30);
-
-  // From hand 2 on: a team that is 100 points or more behind gets its
-  // cards face down, and may bid Blind Nil. The first time, he bids
-  // Blind Nil. After that he looks at his cards and bids 13 again.
   const blindNil = behrouz.getByRole("button", {
     name: "Blind Nil",
     exact: true,
   });
-  const matchScore = async () =>
-    (
-      await behrouz.locator(".score-line .match-points b").allTextContents()
-    ).map(number);
-  let faceDown = 0;
-  let looks = 0;
-  let blindNils = 0;
-  while (!(await matchOver())) {
-    await expect(result(behrouz)).toBeHidden({ timeout: 10_000 });
-    // The next hand is dealt: the bids, or his choice if he bids first.
-    await expect(
-      cloth(behrouz).getByText(/^Bids$|^Your team is \d+ points behind$/),
-    ).toBeVisible();
-    const [we, they] = await matchScore();
-    if (they! - we! >= 100) {
-      faceDown += 1;
-      await expect(
-        cloth(behrouz).getByText("Your cards are face down"),
-      ).toBeVisible();
-      // Card backs lie in the place of his hand: no card of his shows.
-      await expect(behrouz.locator(".hand .playing-card--back")).toHaveCount(
-        13,
-      );
-      await expect(handCards(behrouz)).toHaveCount(0);
-      if (blindNils === 0) {
-        // Yasaman bids when it is her turn, until the choice is his.
-        await playSpadesUntil([{ page: yasaman }], () => blindNil.isVisible());
-        await blindNil.click();
-        await expect(blindNil).toBeHidden();
-        blindNils += 1;
-        // The bid is made: his seat says so on both pages, and now he
-        // sees his 13 cards.
-        await expect(myLine(behrouz)).toHaveText(
-          /^You · Blind Nil( · won \d+)?$/,
-        );
-        await expect(
-          cloth(yasaman).locator(".seat", { hasText: BEHROUZ.name }),
-        ).toContainText("Blind Nil");
-        await expect(handCards(behrouz)).toHaveCount(13);
-        await expect(behrouz.locator(".hand .playing-card--back")).toHaveCount(
-          0,
-        );
-      }
-    } else {
-      await expect(handCards(behrouz)).toHaveCount(13);
-    }
-    const taken = await playSpadesUntil(players, () =>
-      result(behrouz).isVisible(),
-    );
-    looks += taken.look;
-  }
-  // He bid Blind Nil once, through the page, and looked every other time.
-  expect(blindNils).toBe(1);
-  expect(looks).toBe(faceDown - 1);
 
-  // The match is over: a team is 200 or more below zero. Both people
-  // read it from their own side.
+  // Hand 1: both bid Nil. Behrouz takes a trick and Yasaman takes none.
+  // His partner made the bid of 7, so the title says so. The Nil has a
+  // row of its own: it cost him 100 points and won her 100.
+  await playHandOfTwoNils();
+  await expect(result(behrouz).getByRole("heading")).toHaveText(
+    "Your team made its bid",
+  );
+  expect(await row(behrouz, "Bid")).toEqual(["7 + Nil", "4 + Nil"]);
+  expect(await row(behrouz, "Nil")).toEqual([
+    "You failed−100",
+    `${YASAMAN.name} made it+100`,
+  ]);
+  expect(await row(behrouz, "Points")).toEqual(["−28", "+140"]);
+  await expect(result(yasaman).getByText("You made it")).toBeVisible();
+  await expect(
+    result(yasaman).getByText(`${BEHROUZ.name} failed`),
+  ).toBeVisible();
+
+  // Hand 2: his team is 100 points or more behind, so his cards are
+  // face down, and he may bid Blind Nil. Card backs lie in the place of
+  // his hand: no card of his shows.
+  await expect(result(behrouz)).toBeHidden({ timeout: 10_000 });
+  await expect(
+    cloth(behrouz).getByText("Your cards are face down"),
+  ).toBeVisible();
+  await expect(behrouz.locator(".hand .playing-card--back")).toHaveCount(13);
+  await expect(handCards(behrouz)).toHaveCount(0);
+  // The bots bid first. Then the choice is his: he reads how far behind
+  // his team is, and bids Blind Nil in the place of a look.
+  await expect(blindNil).toBeVisible();
+  await expect(
+    cloth(behrouz).getByText("Your team is 168 points behind"),
+  ).toBeVisible();
+  await blindNil.click();
+  await expect(blindNil).toBeHidden();
+  // The bid is made: his seat says so on both pages, and now he sees his
+  // 13 cards.
+  await expect(myLine(behrouz)).toHaveText("You · Blind Nil");
+  await expect(
+    cloth(yasaman).locator(".seat", { hasText: BEHROUZ.name }),
+  ).toContainText("Blind Nil");
+  await expect(handCards(behrouz)).toHaveCount(13);
+  await expect(behrouz.locator(".hand .playing-card--back")).toHaveCount(0);
+
+  // They play the hand. He takes 2 tricks, so the Blind Nil fails and
+  // costs 200 points. His team is still above 200 below zero, so the
+  // match goes on and the result of the hand shows.
+  const players = [{ page: behrouz }, { page: yasaman }];
+  await playSpadesUntil(players, () => result(behrouz).isVisible());
+  await expect(result(behrouz).getByText("Hand 2")).toBeVisible();
+  expect(await row(behrouz, "Bid")).toEqual(["5 + Blind Nil", "3"]);
+  expect(await row(behrouz, "Tricks won")).toEqual(["9", "4"]);
+  expect(await row(behrouz, "Nil")).toEqual(["You failed−200", "–"]);
+  expect(await row(behrouz, "Points")).toEqual(["−146", "+31"]);
+  await expect(result(behrouz).locator(".match-points b")).toHaveText([
+    "−174",
+    "171",
+  ]);
+  // Yasaman reads the same from her side, with his name.
+  expect(await row(yasaman, "Bid")).toEqual(["3", "5 + Blind Nil"]);
+  expect(await row(yasaman, "Nil")).toEqual([
+    "–",
+    `${BEHROUZ.name} failed−200`,
+  ]);
+  // The score sheet has a row for each of the two hands.
+  await expect(
+    behrouz.locator(".score-box .score-sheet__hands tbody tr"),
+  ).toHaveCount(2);
+
+  // Hand 3: his cards are face down again. This time he looks at them,
+  // and bids 13 tricks. The team cannot make that, and loses the match:
+  // it is 200 points or more below zero. Both read it from their side.
+  await expect(result(behrouz)).toBeHidden({ timeout: 10_000 });
+  await expect(
+    cloth(behrouz).getByText("Your cards are face down"),
+  ).toBeVisible();
+  const taken = await playSpadesUntil(
+    [{ page: behrouz, bidding: { tricks: 13 } }, { page: yasaman }],
+    () => result(behrouz).isVisible(),
+  );
+  expect(taken.look).toBe(1);
+  await expect(result(behrouz).getByText("Match over · 3 hands")).toBeVisible();
   await expect(result(behrouz).getByRole("heading")).toHaveText(
     "They won the match",
   );
   await expect(result(yasaman).getByRole("heading")).toHaveText(
     "Your team won the match",
   );
-  const score = (
-    await result(behrouz).locator(".result__numbers b").allTextContents()
-  ).map(number);
-  expect(score[0]).toBeLessThanOrEqual(-200);
-  expect(score[1]).toBeLessThan(500);
   // The score below zero is written with a true minus sign in front.
-  await expect(
-    result(behrouz).locator(".result__numbers b").first(),
-  ).toHaveText(/^−\d+$/);
+  await expect(result(behrouz).locator(".result__numbers b")).toHaveText([
+    "−334",
+    "221",
+  ]);
+  await expect(result(yasaman).locator(".result__numbers b")).toHaveText([
+    "221",
+    "−334",
+  ]);
 });
