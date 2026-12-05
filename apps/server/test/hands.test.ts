@@ -470,43 +470,257 @@ describe("a table of hands", () => {
     });
   });
 
-  it("fills the seats with bots at a table that allows them, hand after hand", async () => {
-    const table = await open(ali, {
-      game: "poker",
-      variant: "holdem",
-      botsAllowed: true,
+  describe("bots at a table of hands", () => {
+    const pokerTable = (changes: Partial<CreateTableRequest> = {}) =>
+      open(ali, {
+        game: "poker",
+        variant: "holdem",
+        botsAllowed: true,
+        ...changes,
+      });
+    const kinds = async (table: Table) =>
+      (await sara.ok(API.getTable, undefined, at(table))).table.seats.map(
+        (seat) => seat.kind,
+      );
+    const controls = (table: Table) =>
+      table.game!.players.map((player) => player?.control ?? null);
+
+    it("seats a bot only when the host says so, and keeps it hand after hand", async () => {
+      const table = await pokerTable();
+      // No bot sits down by itself: one person is not enough for a hand.
+      expect((await ali.fail(API.startGame, undefined, at(table))).code).toBe(
+        "not_enough_players",
+      );
+      expect(await kinds(table)).toEqual([
+        "person",
+        "empty",
+        "empty",
+        "empty",
+        "empty",
+      ]);
+
+      // The first free seat, and a seat by its number.
+      await ali.ok(API.addBot, {}, at(table));
+      const seen = (await ali.ok(API.addBot, { seat: 3 }, at(table))).table;
+      expect(seen.seats.map((seat) => seat.kind)).toEqual([
+        "person",
+        "bot",
+        "empty",
+        "bot",
+        "empty",
+      ]);
+      expect((await ali.fail(API.addBot, { seat: 3 }, at(table))).code).toBe(
+        "seat_taken",
+      );
+      expect((await ali.fail(API.addBot, { seat: 0 }, at(table))).code).toBe(
+        "seat_taken",
+      );
+      expect((await ali.fail(API.addBot, { seat: 5 }, at(table))).code).toBe(
+        "bad_request",
+      );
+
+      await ali.ok(API.startGame, undefined, at(table));
+      const first = table.game!;
+      expect(controls(table)).toEqual(["person", "bot", null, "bot", null]);
+      // The bots bet by themselves. Ali bets and shows; the bots show.
+      await act(table, "Ali", { type: "bet", amount: 2 });
+      await vi.waitFor(() => expect(view(table, "Ali").phase).toBe("show"));
+      await act(table, "Ali", { type: "show" });
+      await nextHand(table, first.id);
+      // The same bots, with their chips, and no new ones.
+      expect(controls(table)).toEqual(["person", "bot", null, "bot", null]);
+      expect(view(table, "Ali").stacks).toEqual([8, 9, null, 9, null]);
+      expect(await kinds(table)).toEqual([
+        "person",
+        "bot",
+        "empty",
+        "bot",
+        "empty",
+      ]);
     });
-    await ali.ok(API.startGame, undefined, at(table));
-    const first = table.game!;
-    expect(first.players.map((player) => player?.control)).toEqual([
-      "person",
-      "bot",
-      "bot",
-      "bot",
-      "bot",
-    ]);
-    // The bots bet by themselves. Ali bets and shows; the bots show.
-    await act(table, "Ali", { type: "bet", amount: 2 });
-    await vi.waitFor(() => expect(view(table, "Ali").phase).toBe("show"));
-    await act(table, "Ali", { type: "show" });
-    const second = await nextHand(table, first.id);
-    // The bots kept their seats and their chips between the hands.
-    expect(second.players.map((player) => player?.control)).toEqual([
-      "person",
-      "bot",
-      "bot",
-      "bot",
-      "bot",
-    ]);
-    expect(view(table, "Ali").stacks).toEqual([8, 9, 9, 9, 9]);
-    const seen = (await sara.ok(API.getTable, undefined, at(table))).table;
-    expect(seen.seats.map((seat) => seat.kind)).toEqual([
-      "person",
-      "bot",
-      "bot",
-      "bot",
-      "bot",
-    ]);
+
+    it("lets only the host seat bots, and only where bots are allowed", async () => {
+      const table = await pokerTable();
+      await sara.ok(API.sitDown, {}, at(table));
+      expect(await sara.fail(API.addBot, {}, at(table))).toEqual({
+        status: 403,
+        code: "forbidden",
+      });
+      await ali.ok(API.addBot, { seat: 4 }, at(table));
+      expect(
+        await sara.fail(API.removeBot, undefined, { ...at(table), seat: "4" }),
+      ).toEqual({ status: 403, code: "forbidden" });
+      expect(
+        (await ali.fail(API.removeBot, undefined, { ...at(table), seat: "2" }))
+          .code,
+      ).toBe("bad_request");
+      expect(
+        (await ali.fail(API.removeBot, undefined, { ...at(table), seat: "x" }))
+          .code,
+      ).toBe("bad_request");
+      await ali.ok(API.removeBot, undefined, { ...at(table), seat: "4" });
+      expect((await kinds(table))[4]).toBe("empty");
+      await sara.ok(API.leaveTable, undefined, at(table));
+      await ali.ok(API.leaveTable, undefined, at(table));
+
+      // A table that allows no bots, and a game that has none.
+      const noBots = await pokerTable({ botsAllowed: false });
+      expect(await ali.fail(API.addBot, {}, at(noBots))).toEqual({
+        status: 403,
+        code: "forbidden",
+      });
+      await ali.ok(API.leaveTable, undefined, at(noBots));
+      const twentyOne = await open(ali);
+      expect((await ali.fail(API.addBot, {}, at(twentyOne))).code).toBe(
+        "forbidden",
+      );
+      await ali.ok(API.leaveTable, undefined, at(twentyOne));
+
+      // In a match the bots sit down by themselves: nobody seats them.
+      const match = await open(ali, {
+        game: "spades",
+        botsAllowed: true,
+        stake: 0,
+      });
+      expect(await ali.fail(API.addBot, {}, at(match))).toEqual({
+        status: 400,
+        code: "bad_request",
+      });
+      await expect(match.addBot(users.Ali!, undefined)).rejects.toThrow(
+        "by themselves",
+      );
+    });
+
+    it("makes a bot give up its seat to a person when no other seat is free", async () => {
+      const table = await pokerTable();
+      for (let i = 0; i < 3; i++) await ali.ok(API.addBot, {}, at(table));
+      // A seat is free: the bots keep theirs.
+      expect((await sara.fail(API.sitDown, { seat: 2 }, at(table))).code).toBe(
+        "seat_taken",
+      );
+      await ali.ok(API.addBot, {}, at(table));
+      expect((await ali.fail(API.addBot, {}, at(table))).code).toBe(
+        "table_full",
+      );
+      // Now the table is full of bots. Sara may sit, and Ali's seat stays his.
+      const before = (await sara.ok(API.getTable, undefined, at(table))).table;
+      expect(before.you.canSit).toBe(true);
+      expect((await sara.fail(API.sitDown, { seat: 0 }, at(table))).code).toBe(
+        "seat_taken",
+      );
+      const seated = (await sara.ok(API.sitDown, { seat: 2 }, at(table))).table;
+      expect(seated.you.seat).toBe(2);
+      // With no seat named, the first bot goes.
+      const third = (await omid.ok(API.sitDown, {}, at(table))).table;
+      expect(third.you.seat).toBe(1);
+      expect(third.seats.map((seat) => seat.kind)).toEqual([
+        "person",
+        "person",
+        "person",
+        "bot",
+        "bot",
+      ]);
+      const rows = await server.db
+        .selectFrom("table_seats")
+        .select(["seat", "kind"])
+        .where("table_id", "=", table.id)
+        .orderBy("seat")
+        .execute();
+      expect(rows.map((row) => row.kind)).toEqual([
+        "person",
+        "person",
+        "person",
+        "bot",
+        "bot",
+      ]);
+    });
+
+    it("plays a hand to its end for a bot that gave up its seat in it", async () => {
+      const table = await pokerTable();
+      for (let i = 0; i < 4; i++) await ali.ok(API.addBot, {}, at(table));
+      await ali.ok(API.startGame, undefined, at(table));
+      const first = table.game!;
+      // The bots have bet. Ali has not, so the hand waits for him.
+      await vi.waitFor(() =>
+        expect(view(table, "Ali").bets.slice(1)).toEqual([1, 1, 1, 1]),
+      );
+      await sara.ok(API.sitDown, { seat: 3 }, at(table));
+      // Sara has the seat. The hand goes on without her, with nobody on
+      // the seat of the bot: its turns are played by default.
+      expect(controls(table)).toEqual(["person", "bot", "bot", "auto", "bot"]);
+      expect(view(table, "Sara").viewer).toBe("spectator");
+      const [left] = await server.db
+        .selectFrom("game_seats")
+        .select(["control", "left_at"])
+        .where("game_id", "=", first.id)
+        .where("seat", "=", 3)
+        .execute();
+      expect(left!.control).toBe("auto");
+      expect(left!.left_at).not.toBeNull();
+
+      await act(table, "Ali", { type: "bet", amount: 1 });
+      await vi.waitFor(() => expect(view(table, "Ali").phase).toBe("show"));
+      await act(table, "Ali", { type: "show" });
+      await nextHand(table, first.id);
+      // In the next hand Sara plays that seat.
+      expect(controls(table)).toEqual([
+        "person",
+        "bot",
+        "bot",
+        "person",
+        "bot",
+      ]);
+      expect(view(table, "Sara").viewer).toBe(3);
+    });
+
+    it("gives no bot the seat of a person who leaves during a hand", async () => {
+      const table = await pokerTable();
+      await sara.ok(API.sitDown, { seat: 1 }, at(table));
+      await ali.ok(API.addBot, { seat: 2 }, at(table));
+      await ali.ok(API.startGame, undefined, at(table));
+      const first = table.game!;
+      await sara.ok(API.leaveTable, undefined, at(table));
+      expect(await kinds(table)).toEqual([
+        "person",
+        "empty",
+        "bot",
+        "empty",
+        "empty",
+      ]);
+      expect(controls(table)).toEqual(["person", "auto", "bot", null, null]);
+      await act(table, "Ali", { type: "bet", amount: 1 });
+      await vi.waitFor(() => expect(view(table, "Ali").phase).toBe("show"));
+      await act(table, "Ali", { type: "show" });
+      // The next hand: Ali and the bot of the host.
+      await nextHand(table, first.id);
+      expect(controls(table)).toEqual(["person", null, "bot", null, null]);
+    });
+
+    it("keeps the bots when the table goes back to waiting", async () => {
+      const table = await pokerTable();
+      await ali.ok(API.addBot, { seat: 2 }, at(table));
+      await ali.ok(API.startGame, undefined, at(table));
+      // The host takes the bot off in the hand. One player is too few
+      // for the next hand.
+      await ali.ok(API.removeBot, undefined, { ...at(table), seat: "2" });
+      await ali.ok(API.addBot, { seat: 4 }, at(table));
+      await ali.ok(API.removeBot, undefined, { ...at(table), seat: "4" });
+      await act(table, "Ali", { type: "bet", amount: 1 });
+      await vi.waitFor(() => expect(view(table, "Ali").phase).toBe("show"));
+      await act(table, "Ali", { type: "show" });
+      await vi.waitFor(() => expect(table.status).toBe("waiting"));
+      await ali.ok(API.addBot, { seat: 1 }, at(table));
+      expect(await kinds(table)).toEqual([
+        "person",
+        "bot",
+        "empty",
+        "empty",
+        "empty",
+      ]);
+      // And it starts again with that bot.
+      await ali.ok(API.startGame, undefined, at(table));
+      expect(controls(table)).toEqual(["person", "bot", null, null, null]);
+    });
   });
 
   describe("a restart of the server", () => {

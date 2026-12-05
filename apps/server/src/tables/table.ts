@@ -298,10 +298,10 @@ export class Table {
         const people = this.seats.filter(
           (seat) => seat.kind === "person",
         ).length;
-        const players =
-          this.row.bots_allowed === 1
-            ? this.seats.length
-            : this.seats.filter((seat) => seat.kind !== "empty").length;
+        // The bots that the host put on seats play too.
+        const players = this.seats.filter(
+          (seat) => seat.kind !== "empty",
+        ).length;
         if (people > 0 && players >= this.entry.game.minSeats) {
           await this.#begin();
           return;
@@ -318,20 +318,13 @@ export class Table {
     this.#nextHand = clock;
   }
 
-  /** No game goes on: the table waits for someone to start again. */
+  /**
+   * No hand goes on: the table waits for someone to start again. The
+   * bots keep their seats: the host put them there.
+   */
   async #backToWaiting(): Promise<void> {
-    await this.#ctx.db.transaction().execute(async (trx) => {
-      await setTableWaiting(trx, this.id);
-      await trx
-        .deleteFrom("table_seats")
-        .where("table_id", "=", this.id)
-        .where("kind", "=", "bot")
-        .execute();
-    });
+    await setTableWaiting(this.#ctx.db, this.id);
     this.status = "waiting";
-    this.seats.forEach((seat, index) => {
-      if (seat.kind === "bot") this.seats[index] = { kind: "empty" };
-    });
     this.#changed();
   }
 
@@ -537,14 +530,31 @@ export class Table {
       if (seat === undefined) {
         throw new ApiFailure("bad_request", "This table has no such seat");
       }
-      if (seat.kind !== "empty") {
+      if (seat.kind !== "empty" && this.#yieldingBot(wanted) !== wanted) {
         throw new ApiFailure("seat_taken", "Someone else has this seat");
       }
       return wanted;
     }
     const free = this.seats.findIndex((seat) => seat.kind === "empty");
-    if (free < 0) throw new ApiFailure("table_full", "No seat is free");
-    return free;
+    if (free >= 0) return free;
+    const bot = this.#yieldingBot(undefined);
+    if (bot < 0) throw new ApiFailure("table_full", "No seat is free");
+    return bot;
+  }
+
+  /**
+   * At a table of hands, a bot gives up its seat to a person when no
+   * other seat is free. This is the seat of that bot: the one asked for,
+   * or the first one. -1 if no bot gives up a seat now.
+   */
+  #yieldingBot(wanted: number | undefined): number {
+    if (this.entry.mode !== "hands") return -1;
+    if (this.seats.some((seat) => seat.kind === "empty")) return -1;
+    return wanted === undefined
+      ? this.seats.findIndex((seat) => seat.kind === "bot")
+      : this.seats[wanted]?.kind === "bot"
+        ? wanted
+        : -1;
   }
 
   /** Could this person sit down now? */
@@ -640,6 +650,15 @@ export class Table {
       // Keep the place at once, so that a second request of the same
       // person, for this or another table, is refused while we save.
       this.#listener.seatChanged(user.id, this.id);
+      if (this.seats[seat]!.kind === "bot") {
+        // A bot gives up this seat: see `#yieldingBot`.
+        try {
+          await this.#removeBotNow(seat);
+        } catch (error) {
+          this.#listener.seatChanged(user.id, null);
+          throw error;
+        }
+      }
       const row: TableSeatRow = {
         table_id: this.id,
         seat,
@@ -664,15 +683,108 @@ export class Table {
     });
   }
 
+  /** Why this person cannot put bots on seats or take them off. */
+  #botProblem(user: UserRow): ApiFailure | null {
+    if (this.status === "closed") {
+      return new ApiFailure("table_closed", "This table is closed");
+    }
+    if (this.entry.mode !== "hands") {
+      return new ApiFailure(
+        "bad_request",
+        "At this table the bots sit down by themselves when the game starts",
+      );
+    }
+    if (this.row.bots_allowed !== 1) {
+      return new ApiFailure("forbidden", "This table allows no bots");
+    }
+    if (user.id !== this.host.id) {
+      return new ApiFailure("forbidden", "Only the host seats the bots");
+    }
+    return null;
+  }
+
+  /**
+   * The host puts a bot on an empty seat of a table of hands: the seat
+   * asked for, or the first free one. The bot plays from the next hand.
+   */
+  addBot(user: UserRow, wanted: number | undefined): Promise<void> {
+    return this.#run(async () => {
+      const problem = this.#botProblem(user);
+      if (problem) throw problem;
+      const seat =
+        wanted ?? this.seats.findIndex((other) => other.kind === "empty");
+      if (seat < 0) throw new ApiFailure("table_full", "No seat is free");
+      const there = this.seats[seat];
+      if (there === undefined) {
+        throw new ApiFailure("bad_request", "This table has no such seat");
+      }
+      if (there.kind !== "empty") {
+        throw new ApiFailure("seat_taken", "This seat is taken");
+      }
+      await insertSeat(this.#ctx.db, {
+        table_id: this.id,
+        seat,
+        kind: "bot",
+        user_id: null,
+        stands_in_for: null,
+        sat_at: this.#ctx.now(),
+      });
+      this.seats[seat] = { kind: "bot", standsInFor: null };
+      this.#changed();
+    });
+  }
+
+  /** The host takes the bot off a seat of a table of hands. */
+  removeBot(user: UserRow, seat: number): Promise<void> {
+    return this.#run(async () => {
+      const problem = this.#botProblem(user);
+      if (problem) throw problem;
+      if (this.seats[seat]?.kind !== "bot") {
+        throw new ApiFailure("bad_request", "No bot sits on this seat");
+      }
+      await this.#removeBotNow(seat);
+      this.#changed();
+    });
+  }
+
+  /**
+   * Free the seat of a bot at a table of hands. If the bot is in the
+   * hand in play, that hand is played to its end with the default action
+   * for its seat. Call it inside the queue of the table.
+   */
+  async #removeBotNow(seat: number): Promise<void> {
+    const run = this.game;
+    const gameSeat = run
+      ? run.players.findIndex(
+          (player) => player?.tableSeat === seat && player.control === "bot",
+        )
+      : -1;
+    await this.#ctx.db.transaction().execute(async (trx) => {
+      await deleteSeat(trx, this.id, seat);
+      if (run && gameSeat >= 0) {
+        await setGameSeatControl(
+          trx,
+          run.id,
+          gameSeat,
+          "auto",
+          this.#ctx.now(),
+        );
+      }
+    });
+    this.seats[seat] = { kind: "empty" };
+    if (run && gameSeat >= 0) await run.setControl(gameSeat, "auto");
+  }
+
   /**
    * Give up a seat for good. The table closes when no person is left.
    *
    * While a game is in play:
-   * - If bots are allowed, a bot takes the seat and plays on. The person
-   *   may take the seat back as long as the game runs.
-   * - If not, a match ends: it cannot go on with a seat missing. In a
-   *   game of hands, the hand is played to its end with the default
-   *   action for that seat.
+   * - In a match with bots allowed, a bot takes the seat and plays on.
+   *   The person may take the seat back as long as the match runs.
+   * - A match without bots ends: it cannot go on with a seat missing.
+   * - In a game of hands, the hand is played to its end with the default
+   *   action for that seat. No bot takes the seat: there, only the host
+   *   seats bots.
    */
   leave(userId: string): Promise<void> {
     return this.#run(() => this.#leaveNow(userId));
@@ -699,7 +811,12 @@ export class Table {
         await closeTable(this.#ctx.db, this.id, now);
         this.status = "closed";
         this.seats.fill({ kind: "empty" });
-      } else if (run && gameSeat >= 0 && this.row.bots_allowed === 1) {
+      } else if (
+        run &&
+        gameSeat >= 0 &&
+        this.entry.mode === "match" &&
+        this.row.bots_allowed === 1
+      ) {
         // A bot takes over. It keeps the seat for this person.
         await this.#ctx.db.transaction().execute(async (trx) => {
           await deleteSeat(trx, this.id, seat);
@@ -788,15 +905,17 @@ export class Table {
     if (user.id !== this.host.id && this.seatOf(this.host.id) >= 0) {
       return new ApiFailure("forbidden", "The host starts the game");
     }
+    const match = this.entry.mode === "match";
     const people = this.seats.filter((seat) => seat.kind === "person").length;
-    const players = this.row.bots_allowed === 1 ? this.seats.length : people;
+    const taken = this.seats.filter((seat) => seat.kind !== "empty").length;
+    // In a match, bots fill the empty seats if they are allowed. At a
+    // table of hands only the bots that the host seated play.
+    const players =
+      match && this.row.bots_allowed === 1 ? this.seats.length : taken;
     // A match needs every seat of the table: the host chose how many
-    // play. A game of hands starts as soon as enough people are there.
-    const needed =
-      this.entry.mode === "match"
-        ? this.seats.length
-        : this.entry.game.minSeats;
-    if (players < needed) {
+    // play. A game of hands starts as soon as enough players are there.
+    const needed = match ? this.seats.length : this.entry.game.minSeats;
+    if (people < 1 || players < needed) {
       return new ApiFailure("not_enough_players", "Not enough players yet");
     }
     return null;
@@ -825,8 +944,8 @@ export class Table {
   }
 
   /**
-   * Start a game. If bots are allowed, they fill the empty seats. The
-   * game gets a fresh secret seed.
+   * Start a game. In a match, bots fill the empty seats if they are
+   * allowed. The game gets a fresh secret seed.
    *
    * At a table of hands (21, poker) this starts the first hand. After
    * that the hands follow each other by themselves: see `#endGame`.
@@ -848,7 +967,7 @@ export class Table {
       const now = this.#ctx.now();
 
       const botSeats: TableSeatRow[] = [];
-      if (this.row.bots_allowed === 1) {
+      if (this.row.bots_allowed === 1 && this.entry.mode === "match") {
         this.seats.forEach((seat, index) => {
           if (seat.kind !== "empty") return;
           botSeats.push({
@@ -1007,7 +1126,9 @@ export class Table {
           ? null
           : JSON.stringify(this.#carry),
       tableStatus: goesOn ? "playing" : "waiting",
-      removeBots: !goesOn,
+      // The bots of a match leave when it is over. At a table of hands
+      // they stay until the host takes them off.
+      removeBots: this.entry.mode === "match",
       ...(left ? { left } : {}),
     });
     this.game = null;
@@ -1015,9 +1136,11 @@ export class Table {
       this.#scheduleNextHand();
     } else {
       this.status = "waiting";
-      this.seats.forEach((seat, index) => {
-        if (seat.kind === "bot") this.seats[index] = { kind: "empty" };
-      });
+      if (this.entry.mode === "match") {
+        this.seats.forEach((seat, index) => {
+          if (seat.kind === "bot") this.seats[index] = { kind: "empty" };
+        });
+      }
     }
     this.#listener.gameOver?.(this, run.id, reason, result);
     for (const connection of this.#connections) {

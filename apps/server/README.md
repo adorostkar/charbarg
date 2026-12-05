@@ -195,9 +195,14 @@ game goes on from hand to hand.
 - What a hand leaves for the next one, such as chips or a shoe of cards,
   is kept with the table on the server. It is never sent to a browser.
   A person keeps their chips. A new person at a seat gets new chips.
-- A person who leaves in a hand: with bots allowed a bot takes over.
-  Without bots the seat is free at once, and the server plays the
-  default action for it until the hand is over.
+- A person who leaves in a hand: the seat is free at once, and the
+  server plays the default action for it until the hand is over.
+- Bots do not sit down by themselves at such a table. If the table
+  allows bots, the host puts a bot on an empty seat and takes it off
+  again. An empty seat can stay empty. A bot gives up its seat to a
+  person who sits down when no other seat is free. If that bot is in
+  the hand in play, the server plays the default action for it until
+  the hand is over.
 - When several seats must act at the same time, each has
   `ACT_TOGETHER_SECONDS`, also at a table with no turn timer. Then the
   server plays the default action for the ones who did not act. So one

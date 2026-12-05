@@ -232,6 +232,25 @@ export const API = {
     request: null,
     response: Empty,
   }),
+  /**
+   * Put a bot on an empty seat: the seat asked for, or the first free
+   * one. Only the host may, and only at a table of hands (poker) that
+   * allows bots. There, bots never sit down by themselves. A bot gives
+   * up its seat to a person who sits down when no other seat is free.
+   */
+  addBot: endpoint({
+    method: "POST",
+    path: "/api/tables/:tableId/bots",
+    request: SitRequest,
+    response: TableResponse,
+  }),
+  /** Take the bot off a seat. Only the host may. */
+  removeBot: endpoint({
+    method: "DELETE",
+    path: "/api/tables/:tableId/bots/:seat",
+    request: null,
+    response: TableResponse,
+  }),
   /** Send a table invite by email. See `you.canInvite` of the table. */
   inviteToTable: endpoint({
     method: "POST",

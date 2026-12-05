@@ -7,6 +7,7 @@ import {
   inviteToTable,
   joinAsGuest,
 } from "../tables/invites.ts";
+import { ApiFailure } from "../errors.ts";
 import type { Lobby } from "../tables/lobby.ts";
 import { logIn } from "./auth-routes.ts";
 import { limit, route } from "./route.ts";
@@ -35,6 +36,20 @@ export function tableRoutes(
     return { table: table.info(user) };
   });
 
+  route(app, API.addBot, "member", async ({ body, user, params }) => {
+    const table = lobby.find(user, params.tableId!);
+    await table.addBot(user, body.seat);
+    return { table: table.info(user) };
+  });
+  route(app, API.removeBot, "member", async ({ user, params }) => {
+    const table = lobby.find(user, params.tableId!);
+    const seat = Number(params.seat);
+    if (!Number.isInteger(seat) || seat < 0) {
+      throw new ApiFailure("bad_request", "This table has no such seat");
+    }
+    await table.removeBot(user, seat);
+    return { table: table.info(user) };
+  });
   route(app, API.leaveTable, "user", async ({ user, params }) => {
     await lobby.find(user, params.tableId!).leave(user.id);
     return {};
