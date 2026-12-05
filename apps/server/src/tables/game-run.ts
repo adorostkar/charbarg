@@ -37,6 +37,11 @@ export interface GameHost {
   turnMs: number | null;
   /** How long a bot waits before it plays, in milliseconds. */
   botDelayMs: number;
+  /**
+   * Milliseconds for seats that must act at the same time, at a table
+   * with no turn timer.
+   */
+  actTogetherMs: number;
   now(): number;
   /** Save the game after a step. */
   save(run: GameRun): Promise<void>;
@@ -180,23 +185,29 @@ export class GameRun {
     for (const seat of [...this.#timers.keys()]) {
       if (!toAct.has(seat)) this.#clearTimer(seat);
     }
+    // Do several seats have to act at the same time?
+    const together = toAct.size > 1;
     for (const seat of toAct) {
-      if (!this.#timers.has(seat)) this.#startTimer(seat, pauseMs);
+      if (!this.#timers.has(seat)) this.#startTimer(seat, pauseMs, together);
     }
   }
 
   /** Start the clock of one seat, by who plays it. */
-  #startTimer(seat: number, pauseMs: number): void {
+  #startTimer(seat: number, pauseMs: number, together: boolean): void {
     const control = this.players[seat]?.control ?? "auto";
     let wait: number | null;
     let deadline: number | null = null;
     if (control === "person") {
-      wait = this.#host.turnMs === null ? null : pauseMs + this.#host.turnMs;
+      // The turn timer of the table. With no timer, a person has all the
+      // time they want, but not when others must act at the same time:
+      // one person who walked away would hold up everyone.
+      const limit =
+        this.#host.turnMs ?? (together ? this.#host.actTogetherMs : null);
+      wait = limit === null ? null : pauseMs + limit;
       deadline = wait === null ? null : this.#host.now() + wait;
     } else {
       wait = pauseMs + this.#host.botDelayMs;
     }
-    // A person at a table with no timer has all the time they want.
     if (wait === null) return;
     const timer = setTimeout(() => {
       this.#host.enqueue(async () => {

@@ -7,6 +7,7 @@ import {
   type Step,
 } from "@charbarg/engine";
 import type { GameId, GameOptions } from "@charbarg/protocol";
+import { TIMING } from "../timing.ts";
 
 /** Who holds a seat when a game starts. */
 export interface SeatedPlayer {
@@ -133,9 +134,9 @@ export function defaultGames(): GameRegistry {
     start: plainStart(hokm),
     pauseAfter: (events) =>
       events.some((event) => event.type === "handEnded")
-        ? 4000
+        ? TIMING.afterHandMs
         : events.some((event) => event.type === "trickWon")
-          ? 1500
+          ? TIMING.afterTrickMs
           : 0,
   });
 }

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { TIMING } from "./timing.ts";
 
 /** All settings of the server. They come from the environment. */
 export interface Config {
@@ -54,6 +55,13 @@ export interface Config {
   heartbeatSeconds: number;
   /** How long a bot waits before it plays. */
   botDelayMs: number;
+  /** At a table of hands: the wait from one hand to the next. */
+  nextHandSeconds: number;
+  /**
+   * How long seats have that must act at the same time, at a table with
+   * no turn timer.
+   */
+  actTogetherSeconds: number;
 }
 
 const number = (fallback: number, min: number) =>
@@ -82,6 +90,8 @@ const Env = z.object({
   SEAT_GRACE_SECONDS: seconds(120),
   HEARTBEAT_SECONDS: seconds(30),
   BOT_DELAY_MS: number(900, 0),
+  NEXT_HAND_SECONDS: seconds(TIMING.nextHandSeconds),
+  ACT_TOGETHER_SECONDS: seconds(TIMING.actTogetherSeconds),
 });
 
 function parseTrustProxy(value: string): boolean | number | string {
@@ -125,5 +135,7 @@ export function loadConfig(
     seatGraceSeconds: e.SEAT_GRACE_SECONDS,
     heartbeatSeconds: e.HEARTBEAT_SECONDS,
     botDelayMs: e.BOT_DELAY_MS,
+    nextHandSeconds: e.NEXT_HAND_SECONDS,
+    actTogetherSeconds: e.ACT_TOGETHER_SECONDS,
   };
 }

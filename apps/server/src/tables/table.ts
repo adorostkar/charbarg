@@ -112,6 +112,8 @@ export class Table {
   readonly #grace = new Map<string, NodeJS.Timeout>();
   /** The server is stopping: start no clock any more. */
   #shutDown = false;
+  /** At a table of hands: the clock that starts the next hand. */
+  #nextHand: NodeJS.Timeout | null = null;
   #queue: Promise<unknown> = Promise.resolve();
 
   constructor(
@@ -188,6 +190,9 @@ export class Table {
     return this.#run(async () => {
       if (this.game) {
         await this.game.advance();
+      } else if (this.status === "playing" && this.entry.mode === "hands") {
+        // The server stopped between two hands. The next one comes.
+        this.#scheduleNextHand();
       } else if (this.status === "playing") {
         await setTableWaiting(this.#ctx.db, this.id);
         this.status = "waiting";
@@ -215,6 +220,10 @@ export class Table {
    * good: see `leave` for what that means while a game is in play.
    */
   #checkPresence(): void {
+    if (this.status === "closed" && this.#nextHand) {
+      clearTimeout(this.#nextHand);
+      this.#nextHand = null;
+    }
     if (this.status === "closed" || this.#shutDown) {
       for (const timer of this.#grace.values()) clearTimeout(timer);
       this.#grace.clear();
@@ -269,6 +278,60 @@ export class Table {
     this.game?.stop();
     for (const timer of this.#grace.values()) clearTimeout(timer);
     this.#grace.clear();
+    if (this.#nextHand) clearTimeout(this.#nextHand);
+    this.#nextHand = null;
+  }
+
+  /**
+   * At a table of hands: start the next hand after the wait, with the
+   * people who are seated then. If too few are left, the table goes back
+   * to waiting.
+   */
+  #scheduleNextHand(): void {
+    if (this.#shutDown || this.#nextHand) return;
+    const clock = setTimeout(() => {
+      void this.#run(async () => {
+        if (this.#nextHand !== clock) return;
+        this.#nextHand = null;
+        if (this.status !== "playing" || this.game) return;
+        const people = this.seats.filter(
+          (seat) => seat.kind === "person",
+        ).length;
+        const players =
+          this.row.bots_allowed === 1
+            ? this.seats.length
+            : this.seats.filter((seat) => seat.kind !== "empty").length;
+        if (people > 0 && players >= this.entry.game.minSeats) {
+          await this.#begin();
+          return;
+        }
+        await this.#backToWaiting();
+      }).catch((error: unknown) => {
+        this.#ctx.log.error(
+          `Could not start the next hand at table ${this.id}: ${String(error)}`,
+        );
+      });
+    }, this.#ctx.config.nextHandSeconds * 1000);
+    // A clock must not keep the server from stopping.
+    clock.unref();
+    this.#nextHand = clock;
+  }
+
+  /** No game goes on: the table waits for someone to start again. */
+  async #backToWaiting(): Promise<void> {
+    await this.#ctx.db.transaction().execute(async (trx) => {
+      await setTableWaiting(trx, this.id);
+      await trx
+        .deleteFrom("table_seats")
+        .where("table_id", "=", this.id)
+        .where("kind", "=", "bot")
+        .execute();
+    });
+    this.status = "waiting";
+    this.seats.forEach((seat, index) => {
+      if (seat.kind === "bot") this.seats[index] = { kind: "empty" };
+    });
+    this.#changed();
   }
 
   /** The lobby sockets of a person at this table changed. */
@@ -735,6 +798,7 @@ export class Table {
       turnMs:
         this.row.turn_seconds === null ? null : this.row.turn_seconds * 1000,
       botDelayMs: this.#ctx.config.botDelayMs,
+      actTogetherMs: this.#ctx.config.actTogetherSeconds * 1000,
       now: () => this.#ctx.now(),
       save: (run) => saveGameStep(this.#ctx.db, run.id, run.state, run.seq),
       announce: (_run, step) => this.#moved(step),
@@ -746,11 +810,24 @@ export class Table {
   /**
    * Start a game. If bots are allowed, they fill the empty seats. The
    * game gets a fresh secret seed.
+   *
+   * At a table of hands (21, poker) this starts the first hand. After
+   * that the hands follow each other by themselves: see `#endGame`.
    */
   start(user: UserRow): Promise<void> {
     return this.#run(async () => {
       const problem = this.#startProblem(user);
       if (problem) throw problem;
+      await this.#begin();
+    });
+  }
+
+  /**
+   * Begin a game with the people and bots who are seated now. Call it
+   * inside the queue of the table.
+   */
+  async #begin(): Promise<void> {
+    {
       const now = this.#ctx.now();
 
       const botSeats: TableSeatRow[] = [];
@@ -855,7 +932,7 @@ export class Table {
       this.#changed();
       this.#moved({ events: step.events });
       await run.advance(this.entry.pauseAfter?.(step.events) ?? 0);
-    });
+    }
   }
 
   /** Play one action for a person. See `GameRun.actFor`. */
@@ -886,6 +963,9 @@ export class Table {
     closing = false,
   ): Promise<void> {
     run.stop();
+    // A hand that was played to its end is followed by the next one. The
+    // table stays in play, and the bots stay in their seats.
+    const goesOn = reason === "finished" && this.entry.mode === "hands";
     if (reason === "finished" && this.entry.finish) {
       this.#carry = this.entry.finish({
         state: run.state,
@@ -906,14 +986,18 @@ export class Table {
         this.#carry === null || this.#carry === undefined
           ? null
           : JSON.stringify(this.#carry),
-      tableStatus: "waiting",
-      removeBots: true,
+      tableStatus: goesOn ? "playing" : "waiting",
+      removeBots: !goesOn,
     });
     this.game = null;
-    this.status = "waiting";
-    this.seats.forEach((seat, index) => {
-      if (seat.kind === "bot") this.seats[index] = { kind: "empty" };
-    });
+    if (goesOn) {
+      this.#scheduleNextHand();
+    } else {
+      this.status = "waiting";
+      this.seats.forEach((seat, index) => {
+        if (seat.kind === "bot") this.seats[index] = { kind: "empty" };
+      });
+    }
     this.#listener.gameOver?.(this, run.id, reason, result);
     for (const connection of this.#connections) {
       connection.send({ type: "gameOver", gameId: run.id, reason, result });

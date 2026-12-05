@@ -156,3 +156,191 @@ export function tokenGame(
 
 /** A bot that plays its last token. The default action plays the first. */
 export const tokenBot: Bot<TokenTypes> = (view) => view.legalActions.at(-1)!;
+
+// ---------------------------------------------------------------------
+// A game of hands, shaped like 21: one game is one round, a table goes on
+// from round to round, and the server carries chips and a hidden deck
+// from one round to the next.
+
+export type RoundAction = { type: "bet"; amount: number } | { type: "show" };
+
+export interface RoundState {
+  /** Chips per table seat. `null` for an empty seat. */
+  stacks: (number | null)[];
+  /** Stands for a shoe of cards: hidden for ever, carried between rounds. */
+  deck: string;
+  /** One hidden token per player. It is public once the player shows it. */
+  secrets: (string | null)[];
+  bets: (number | null)[];
+  shown: boolean[];
+}
+
+export interface RoundView extends BaseView<RoundAction> {
+  phase: "bet" | "show" | "over";
+  stacks: (number | null)[];
+  bets: (number | null)[];
+  /** The tokens that were shown, per seat. */
+  shown: (string | null)[];
+  /** The viewer's own token. `null` for a spectator. */
+  mine: string | null;
+}
+
+export interface RoundResult {
+  /** The chips of each seat after the round. */
+  stacks: (number | null)[];
+}
+
+export interface RoundTypes extends GameTypes {
+  options: Record<string, never>;
+  state: RoundState;
+  action: RoundAction;
+  legal: RoundAction;
+  event:
+    | { type: "bet"; seat: Seat; amount: number }
+    | { type: "shown"; seat: Seat; token: string };
+  view: RoundView;
+  result: RoundResult;
+}
+
+export const ROUND_STARTING_CHIPS = 10;
+export const ROUND_SEATS = 5;
+
+/** What the table keeps between two rounds. It never leaves the server. */
+export interface RoundCarry {
+  stacks: ({ userId: string | null; stack: number } | null)[];
+  deck: string;
+  /** How many rounds were played at the table. */
+  rounds: number;
+}
+
+/** Start a round. `deck` is the deck after the round before, or `null`. */
+export function startRound(setup: {
+  stacks: (number | null)[];
+  deck: string | null;
+  seed: string;
+}): { state: RoundState; events: RoundTypes["event"][] } {
+  if (setup.stacks.every((stack) => stack === null)) {
+    throw new Error("a round needs a player");
+  }
+  if (setup.stacks.length > ROUND_SEATS) throw new Error("too many seats");
+  const rng = createRng(seedRng(setup.seed));
+  return {
+    state: {
+      stacks: [...setup.stacks],
+      // A deck goes on from the one before: its name grows.
+      deck: `${setup.deck ?? `deck-${10000 + rng.int(90000)}`}x`,
+      secrets: setup.stacks.map((stack, seat) =>
+        stack === null ? null : `sec-${seat}-${10000 + rng.int(90000)}`,
+      ),
+      bets: setup.stacks.map(() => null),
+      shown: setup.stacks.map(() => false),
+    },
+    events: [],
+  };
+}
+
+const players = (state: RoundState) =>
+  state.stacks.flatMap((stack, seat) => (stack === null ? [] : [seat]));
+const phaseOf = (state: RoundState): RoundView["phase"] =>
+  players(state).some((seat) => state.bets[seat] === null)
+    ? "bet"
+    : players(state).some((seat) => !state.shown[seat])
+      ? "show"
+      : "over";
+
+export const roundGame: Game<RoundTypes> = {
+  id: "rounds",
+  minSeats: 1,
+  maxSeats: ROUND_SEATS,
+
+  create({ seatCount, options, seed }) {
+    if (Object.keys(options ?? {}).length > 0) {
+      throw new Error("this game has no settings");
+    }
+    return startRound({
+      stacks: Array.from({ length: seatCount }, () => ROUND_STARTING_CHIPS),
+      deck: null,
+      seed,
+    });
+  },
+
+  seatsToAct(state) {
+    const phase = phaseOf(state);
+    // All players bet at the same time. Then they show one by one.
+    if (phase === "bet") {
+      return players(state).filter((seat) => state.bets[seat] === null);
+    }
+    if (phase === "show") {
+      return [players(state).find((seat) => !state.shown[seat])!];
+    }
+    return [];
+  },
+
+  legalActions(state, seat) {
+    if (!roundGame.seatsToAct(state).includes(seat)) return [];
+    return phaseOf(state) === "bet"
+      ? [1, 2, 3].map((amount) => ({ type: "bet", amount }))
+      : [{ type: "show" }];
+  },
+
+  apply(state, seat, action) {
+    const legal = roundGame.legalActions(state, seat);
+    const chosen =
+      typeof action === "object" && action !== null
+        ? legal.find(
+            (entry) =>
+              entry.type === action.type &&
+              (entry.type !== "bet" ||
+                entry.amount === (action as { amount?: number }).amount),
+          )
+        : undefined;
+    if (!chosen) throw new IllegalActionError("not allowed now");
+    if (chosen.type === "bet") {
+      const bets = state.bets.map((bet, index) =>
+        index === seat ? chosen.amount : bet,
+      );
+      return {
+        state: { ...state, bets },
+        events: [{ type: "bet", seat, amount: chosen.amount }],
+      };
+    }
+    const shown = state.shown.map((done, index) =>
+      index === seat ? true : done,
+    );
+    return {
+      state: { ...state, shown },
+      events: [{ type: "shown", seat, token: state.secrets[seat]! }],
+    };
+  },
+
+  defaultAction(state, seat) {
+    const [first] = roundGame.legalActions(state, seat);
+    if (!first) throw new IllegalActionError("nothing to do");
+    return first;
+  },
+
+  view(state, viewer) {
+    return {
+      viewer,
+      phase: phaseOf(state),
+      stacks: state.stacks,
+      bets: state.bets,
+      shown: state.secrets.map((token, seat) =>
+        state.shown[seat] ? token : null,
+      ),
+      mine: viewer === "spectator" ? null : (state.secrets[viewer] ?? null),
+      legalActions:
+        viewer === "spectator" ? [] : roundGame.legalActions(state, viewer),
+    };
+  },
+
+  result(state) {
+    if (phaseOf(state) !== "over") return null;
+    // Everyone pays their bet. That is all: enough to see chips move.
+    return {
+      stacks: state.stacks.map((stack, seat) =>
+        stack === null ? null : stack - (state.bets[seat] ?? 0),
+      ),
+    };
+  },
+};

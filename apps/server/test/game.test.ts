@@ -396,6 +396,32 @@ describe("a game at a table", () => {
       ]);
     });
 
+    it("plays the default action when a bot chooses what the rules do not allow", async () => {
+      const warnings: string[] = [];
+      server.ctx.log.warn = (message) => warnings.push(message);
+      const table = await open(ali, { game: "charbarg" });
+      await ali.ok(API.startGame, undefined, at(table));
+      const hands = JSON.parse((await gameRows())[0]!.state!)
+        .hands as string[][];
+      await play(table, "Ali");
+      // The broken bots do not stop the game: each seat plays its first
+      // token, which is the default action.
+      await vi.waitFor(() => expect(view(table, "Ali").played).toHaveLength(3));
+      expect(view(table, "Ali").played.slice(1)).toEqual([
+        { seat: 1, token: hands[1]![0] },
+        { seat: 2, token: hands[2]![0] },
+      ]);
+      await play(table, "Ali");
+      await vi.waitFor(() => expect(table.game).toBeNull());
+      expect((await gameRows())[0]).toMatchObject({
+        status: "finished",
+        seq: 6,
+      });
+      // The fault of the bot is written to the log, once per move.
+      expect(warnings).toHaveLength(4);
+      expect(warnings[0]).toContain("not allowed");
+    });
+
     it("plays the default action when the turn timer runs out", async () => {
       const table = await quickTable(0.3);
       const before = Date.now();

@@ -24,26 +24,28 @@ npm run dev -w @charbarg/server
 All settings come from the environment. For development, put them in
 `apps/server/.env` (the file is read if it is there, and git ignores it).
 
-| Name                 | Default                         | What it is                                                                                                                                                              |
-| -------------------- | ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `HOST`               | `127.0.0.1`                     | The address to listen on. Use `0.0.0.0` in a container.                                                                                                                 |
-| `PORT`               | `3000`                          | The port to listen on.                                                                                                                                                  |
-| `PUBLIC_URL`         | `http://localhost:3000`         | The address people type in the browser. Links in emails start with it. Requests from pages of any other origin are refused. With `https`, the login cookie is `Secure`. |
-| `TRUST_PROXY`        | `false`                         | Whose `X-Forwarded-For` to believe. Behind one nginx, use `1`. Without a proxy, keep `false`.                                                                           |
-| `DATABASE_URL`       | `sqlite:data/charbarg.db`       | `sqlite:<file>` or `postgres://user:password@host:5432/name`.                                                                                                           |
-| `LOG_LEVEL`          | `info`                          | `silent`, `error`, `warn`, `info` or `debug`.                                                                                                                           |
-| `MAIL_FROM`          | `Charbarg <charbarg@localhost>` | The sender of all mail.                                                                                                                                                 |
-| `RESEND_API_KEY`     |                                 | The key of a [Resend](https://resend.com) account. Mail goes through Resend if it is set.                                                                               |
-| `SMTP_URL`           |                                 | `smtp://user:password@host:587`. Used if Resend is not set, or if Resend fails.                                                                                         |
-| `MAIL_DEV`           | `false`                         | Set it to `true` to run an https site with no mailer. See "Mail in development".                                                                                        |
-| `MAIL_DEV_DIR`       |                                 | See "Mail in development".                                                                                                                                              |
-| `SESSION_DAYS`       | `30`                            | A login ends after this many days without use.                                                                                                                          |
-| `INVITE_DAYS`        | `7`                             | How long a sign-up link works.                                                                                                                                          |
-| `RESET_MINUTES`      | `60`                            | How long a password reset link works.                                                                                                                                   |
-| `TABLE_INVITE_HOURS` | `24`                            | How long a guest link to a table works.                                                                                                                                 |
-| `BOT_DELAY_MS`       | `900`                           | How long a bot waits before it plays, in milliseconds.                                                                                                                  |
-| `SEAT_GRACE_SECONDS` | `120`                           | How long a seat waits for a person who has no open connection. See "A player who is not there".                                                                         |
-| `HEARTBEAT_SECONDS`  | `30`                            | How often the server asks every WebSocket if the other end is still there.                                                                                              |
+| Name                   | Default                         | What it is                                                                                                                                                              |
+| ---------------------- | ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `HOST`                 | `127.0.0.1`                     | The address to listen on. Use `0.0.0.0` in a container.                                                                                                                 |
+| `PORT`                 | `3000`                          | The port to listen on.                                                                                                                                                  |
+| `PUBLIC_URL`           | `http://localhost:3000`         | The address people type in the browser. Links in emails start with it. Requests from pages of any other origin are refused. With `https`, the login cookie is `Secure`. |
+| `TRUST_PROXY`          | `false`                         | Whose `X-Forwarded-For` to believe. Behind one nginx, use `1`. Without a proxy, keep `false`.                                                                           |
+| `DATABASE_URL`         | `sqlite:data/charbarg.db`       | `sqlite:<file>` or `postgres://user:password@host:5432/name`.                                                                                                           |
+| `LOG_LEVEL`            | `info`                          | `silent`, `error`, `warn`, `info` or `debug`.                                                                                                                           |
+| `MAIL_FROM`            | `Charbarg <charbarg@localhost>` | The sender of all mail.                                                                                                                                                 |
+| `RESEND_API_KEY`       |                                 | The key of a [Resend](https://resend.com) account. Mail goes through Resend if it is set.                                                                               |
+| `SMTP_URL`             |                                 | `smtp://user:password@host:587`. Used if Resend is not set, or if Resend fails.                                                                                         |
+| `MAIL_DEV`             | `false`                         | Set it to `true` to run an https site with no mailer. See "Mail in development".                                                                                        |
+| `MAIL_DEV_DIR`         |                                 | See "Mail in development".                                                                                                                                              |
+| `SESSION_DAYS`         | `30`                            | A login ends after this many days without use.                                                                                                                          |
+| `INVITE_DAYS`          | `7`                             | How long a sign-up link works.                                                                                                                                          |
+| `RESET_MINUTES`        | `60`                            | How long a password reset link works.                                                                                                                                   |
+| `TABLE_INVITE_HOURS`   | `24`                            | How long a guest link to a table works.                                                                                                                                 |
+| `BOT_DELAY_MS`         | `900`                           | How long a bot waits before it plays, in milliseconds.                                                                                                                  |
+| `SEAT_GRACE_SECONDS`   | `120`                           | How long a seat waits for a person who has no open connection. See "A player who is not there".                                                                         |
+| `HEARTBEAT_SECONDS`    | `30`                            | How often the server asks every WebSocket if the other end is still there.                                                                                              |
+| `NEXT_HAND_SECONDS`    | `4`                             | At a table of hands: the wait from the end of one hand to the start of the next.                                                                                        |
+| `ACT_TOGETHER_SECONDS` | `30`                            | How long seats have that must act at the same time, at a table with no turn timer.                                                                                      |
 
 ## Move from SQLite to PostgreSQL
 
@@ -157,6 +159,28 @@ TEST_DATABASE_URL=postgres://user@localhost:5432/postgres npm test -w @charbarg/
   until the server stops.
 - A finished game stays in the database as the record: who sat where,
   the stake and the result.
+
+## Games of hands
+
+Some games are one hand at a time, like 21 and poker. A table of such a
+game goes on from hand to hand.
+
+- The host starts the first hand. After a hand, the next one starts by
+  itself after `NEXT_HAND_SECONDS`, with the people who are seated then.
+  If too few are left, the table waits until someone starts again.
+- A person may sit down while a hand is in play. They watch that hand
+  and play from the next one.
+- What a hand leaves for the next one, such as chips or a shoe of cards,
+  is kept with the table on the server. It is never sent to a browser.
+  A person keeps their chips. A new person at a seat gets new chips.
+- A person who leaves in a hand: with bots allowed a bot takes over.
+  Without bots the seat is free at once, and the server plays the
+  default action for it until the hand is over.
+- When several seats must act at the same time, each has
+  `ACT_TOGETHER_SECONDS`, also at a table with no turn timer. Then the
+  server plays the default action for the ones who did not act. So one
+  person who walked away does not hold up the others.
+- The waits for people are in one place: `src/timing.ts`.
 
 ## A player who is not there
 
