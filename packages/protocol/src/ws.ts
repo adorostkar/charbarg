@@ -156,7 +156,13 @@ export const ActionClientMessage = z.object({
   /** Any text the client picks, to match an `error` to this action. */
   id: z.string().min(1).max(40),
   gameId: Id,
-  /** The `seq` of the `game` message this action answers. */
+  /**
+   * The `seq` of the `game` message this action answers. When several
+   * seats act at the same time, the game moves on while a person thinks.
+   * The server still takes the action if the turn of this seat is the
+   * same. If the seat acted in the meantime, or the clock played for it,
+   * the answer is `stale_action`.
+   */
   seq: z.int().nonnegative(),
   /** One action of the game, as `@charbarg/engine` defines it. */
   action: z.unknown(),

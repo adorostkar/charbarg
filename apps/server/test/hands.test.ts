@@ -460,6 +460,68 @@ describe("a table of hands", () => {
       expect(view(table, "Ali").shown).toEqual([null, null, null, null, null]);
     });
 
+    it("takes the action of each of them, though the others moved the game on", async () => {
+      const table = await open(ali);
+      await sara.ok(API.sitDown, {}, at(table));
+      await omid.ok(API.sitDown, {}, at(table));
+      await ali.ok(API.startGame, undefined, at(table));
+      const run = table.game!;
+      // All three saw step 0 and bet. The bets arrive one after another.
+      const bet = (name: string, amount: number, seq: number) =>
+        table.act(users[name]!.id, run.id, seq, { type: "bet", amount });
+      await bet("Ali", 1, 0);
+      await bet("Sara", 2, 0);
+      expect(run.seq).toBe(2);
+      // A seat cannot act twice on the same turn. An answer to an old
+      // step is late. With the newest step the game itself says no.
+      for (const seq of [0, 1]) {
+        await expect(bet("Sara", 3, seq)).rejects.toMatchObject({
+          code: "stale_action",
+        });
+      }
+      await expect(bet("Sara", 3, 2)).rejects.toMatchObject({
+        code: "illegal_action",
+      });
+      // A step that does not exist yet is refused.
+      await expect(bet("Omid", 3, 3)).rejects.toMatchObject({
+        code: "stale_action",
+      });
+      await bet("Omid", 3, 0);
+      expect(view(table, "Ali").bets).toEqual([1, 2, 3, null, null]);
+
+      // Now they show one by one. Ali's turn began at step 3: an answer
+      // to an older step is late.
+      const show = (name: string, seq: number) =>
+        table.act(users[name]!.id, run.id, seq, { type: "show" });
+      await expect(show("Ali", 2)).rejects.toMatchObject({
+        code: "stale_action",
+      });
+      await show("Ali", 3);
+      await expect(show("Sara", 3)).rejects.toMatchObject({
+        code: "stale_action",
+      });
+      await show("Sara", 4);
+    });
+
+    it("refuses a late action after the clock played for the seat", async () => {
+      const table = await open(ali);
+      await sara.ok(API.sitDown, {}, at(table));
+      await ali.ok(API.startGame, undefined, at(table));
+      const run = table.game!;
+      await act(table, "Ali", { type: "bet", amount: 3 });
+      // Sara does nothing: the server bets 1 for her when her time is up.
+      await vi.waitFor(() => expect(view(table, "Ali").bets[1]).toBe(1));
+      await expect(
+        table.act(users.Sara!.id, run.id, 0, { type: "bet", amount: 3 }),
+      ).rejects.toMatchObject({ code: "stale_action" });
+      // Ali shows. Then it is her turn to show: her old bet is late.
+      await act(table, "Ali", { type: "show" });
+      await expect(
+        table.act(users.Sara!.id, run.id, 1, { type: "bet", amount: 3 }),
+      ).rejects.toMatchObject({ code: "stale_action" });
+      expect(view(table, "Ali").bets).toEqual([3, 1, null, null, null]);
+    });
+
     it("uses the turn timer of the table when it has one", async () => {
       // A turn timer of 1.5 seconds: longer than the limit for acting
       // together. Opened without the form, which allows 5 seconds or more.

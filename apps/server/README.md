@@ -220,6 +220,10 @@ game goes on from hand to hand.
   `ACT_TOGETHER_SECONDS`, also at a table with no turn timer. Then the
   server plays the default action for the ones who did not act. So one
   person who walked away does not hold up the others.
+- An action says which step of the game it answers. An answer to an
+  old step is refused as late. But when several seats act at the same
+  time, the others move the game on while a person thinks: the action
+  of that person still counts, as long as their own turn is the same.
 - The waits for people are in one place: `src/timing.ts`.
 
 ## A player who is not there

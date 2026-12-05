@@ -80,6 +80,11 @@ export class GameRun {
     number,
     { timer: NodeJS.Timeout; deadline: number | null }
   >();
+  /**
+   * For each seat that must act: the step at which its turn began. The
+   * seat has not acted since then.
+   */
+  readonly #turnSince = new Map<number, number>();
   #stopped = false;
 
   constructor(
@@ -133,17 +138,23 @@ export class GameRun {
 
   /**
    * An action from a person. `seq` is the step the person saw when they
-   * chose. If the game moved on since then, the action is refused: the
-   * clock may have played for them in the meantime.
+   * chose. It must be a step of the turn that the seat has now. If the
+   * seat acted since then, or the clock played for it, the action is
+   * refused: it answers a question that is not asked any more.
+   *
+   * When several seats act at the same time, the others move the game on
+   * while this seat still thinks. Its own turn is the same, so its action
+   * counts.
    */
   async actFor(userId: string, seq: number, action: unknown): Promise<void> {
     if (this.#stopped) throw new ApiFailure("stale_action", "The game is over");
-    if (seq !== this.seq) {
-      throw new ApiFailure("stale_action", "The game moved on");
-    }
     const seat = this.seatOf(userId);
     if (seat < 0) {
       throw new ApiFailure("illegal_action", "You do not play in this game");
+    }
+    const since = this.#turnSince.get(seat) ?? this.seq;
+    if (seq < since || seq > this.seq) {
+      throw new ApiFailure("stale_action", "The game moved on");
     }
     await this.#apply(seat, action);
   }
@@ -163,6 +174,8 @@ export class GameRun {
     this.seq += 1;
     await this.#host.save(this);
     this.#clearTimer(seat);
+    // If the seat must act again, that is a new turn.
+    this.#turnSince.delete(seat);
     await this.advance(this.entry.pauseAfter?.(step.events) ?? 0, () =>
       this.#host.announce(this, { events: step.events }),
     );
@@ -199,6 +212,12 @@ export class GameRun {
     const toAct = new Set(game.seatsToAct(this.state));
     for (const seat of [...this.#timers.keys()]) {
       if (!toAct.has(seat)) this.#clearTimer(seat);
+    }
+    for (const seat of [...this.#turnSince.keys()]) {
+      if (!toAct.has(seat)) this.#turnSince.delete(seat);
+    }
+    for (const seat of toAct) {
+      if (!this.#turnSince.has(seat)) this.#turnSince.set(seat, this.seq);
     }
     // Do several seats have to act at the same time?
     const together = toAct.size > 1;
