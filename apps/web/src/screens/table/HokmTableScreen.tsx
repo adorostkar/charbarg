@@ -73,6 +73,7 @@ export function HokmTableScreen(
     rest.table,
     connected,
     frame !== null && frame.view.result === null && rest.end === null,
+    clockOffset,
   );
   const me = frame ? viewerSeat(frame.view) : null;
   const watching = frame?.view.viewer === "spectator";

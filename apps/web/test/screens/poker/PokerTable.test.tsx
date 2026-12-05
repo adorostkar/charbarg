@@ -193,7 +193,10 @@ describe("my turn in a betting round", () => {
   test("with no connection nobody can act", () => {
     render(moment("offline"));
     expect(screen.queryByRole("button", { name: "Fold" })).toBeNull();
-    expect(cloth().getByText("You lost the connection")).toBeTruthy();
+    // The frame lays a layer over the cloth.
+    expect(
+      screen.getByRole("heading", { name: "Connection lost" }),
+    ).toBeTruthy();
   });
 });
 

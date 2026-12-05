@@ -269,6 +269,7 @@ export function TablePage() {
       onFillBots={null}
       onSit={table.you.canSit ? () => void sit() : null}
       otherTable={otherTable}
+      onRetry={retry}
       onPlayAgain={forgetGame}
       // The page of who owes whom is not built yet.
       onSeeAccounts={() => {}}

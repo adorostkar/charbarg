@@ -1,31 +1,52 @@
 import type { TableInfo } from "@charbarg/protocol";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useI18n } from "../../../i18n/I18n.tsx";
+import { Button } from "../../../ui/Button.tsx";
+import { ResultLayer } from "./Result.tsx";
 import { Slip } from "./Slip.tsx";
 
 /**
- * News about the people at the table, shown as a slip on the cloth:
- * - `offline`: my own connection is lost. The page tries again.
- * - `away`: another player lost the connection.
+ * News about the people at the table:
+ * - `offline`: my own connection is lost. The page tries again. A layer
+ *   over the cloth says so. `seconds`: how long my seat is still kept.
+ * - `away`: another player lost the connection. `seconds`: how long the
+ *   seat is still kept, when the server said until when.
  * - `left`: a player left for good, and a bot plays in the seat.
+ * - `back`: my connection is back, and I have my seat and my cards.
+ *
+ * All but `offline` show as a slip on the cloth.
  */
 export type TableNotice =
-  | { kind: "offline" }
-  | { kind: "away"; name: string }
-  | { kind: "left"; name: string };
+  | { kind: "offline"; seconds?: number | null }
+  | { kind: "away"; name: string; seconds?: number | null }
+  | { kind: "left"; name: string }
+  | { kind: "back" };
 
 /** How long news about another player stays on the cloth, in milliseconds. */
 export const NOTICE_MS = 8000;
 
 /**
+ * How long the server keeps the seat of a person with no connection, in
+ * seconds. The page counts it down while its own connection is lost: it
+ * cannot ask the server then. (The server can be set to another time.)
+ */
+export const SEAT_KEPT_SECONDS = 120;
+
+/**
  * The news that the table itself tells: a player with no connection, or a
  * bot that plays for a player who left. `mySeat` is left out. Both show
  * only while a game is in play. The key changes when the news changes.
+ * `keptUntil` is the time on the clock of the server when the seat of a
+ * player who is away is given up.
  */
 export function tableNews(
   table: TableInfo,
   playing: boolean,
-): { key: string; notice: TableNotice } | null {
+): {
+  key: string;
+  notice: TableNotice;
+  keptUntil: number | null;
+} | null {
   if (!playing) return null;
   for (const [index, seat] of table.seats.entries()) {
     if (index === table.you.seat) continue;
@@ -33,6 +54,7 @@ export function tableNews(
       return {
         key: `away-${seat.user.id}`,
         notice: { kind: "away", name: seat.user.name },
+        keptUntil: seat.keptUntil,
       };
     }
   }
@@ -41,6 +63,7 @@ export function tableNews(
       return {
         key: `left-${seat.standsInFor.id}`,
         notice: { kind: "left", name: seat.standsInFor.name },
+        keptUntil: null,
       };
     }
   }
@@ -58,45 +81,117 @@ function useFresh(key: string | null, ms: number): boolean {
   return key !== null && key !== stale;
 }
 
+/** The time of this computer, read again every half second while `on`. */
+function useNow(on: boolean): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!on) return;
+    const timer = setInterval(() => setNow(Date.now()), 500);
+    return () => clearInterval(timer);
+  }, [on]);
+  return now;
+}
+
+/** Whole seconds from `now` to `until`, never below 0. */
+const secondsTo = (until: number, now: number) =>
+  Math.max(0, Math.ceil((until - now) / 1000));
+
 /**
- * The news to show at a table now, for every game. That my own
- * connection is lost shows as long as it is lost. News about another
- * player shows for a while, and only while a game is in play.
+ * The news to show at a table now, for every game.
+ * - That my own connection is lost shows as long as it is lost.
+ * - That another player is away shows as long as they are away, with
+ *   the seconds their seat is still kept.
+ * - That a bot took a seat, and that I am back, show for a while.
+ * News about another player shows only while a game is in play.
+ *
+ * `clockOffset` is what to add to the clock of this computer to get the
+ * clock of the server (`useTableFrame` gives it).
  */
 export function useTableNotice(
   table: TableInfo,
   connected: boolean,
   playing: boolean,
+  clockOffset = 0,
 ): TableNotice | null {
   const news = tableNews(table, playing);
   const fresh = useFresh(news?.key ?? null, NOTICE_MS);
-  if (!connected) return { kind: "offline" };
+  const seated = table.you.seat !== null;
+
+  // When my connection was lost, and when it came back.
+  const [link, setLink] = useState<{
+    lostAt: number | null;
+    backAt: number | null;
+  }>({ lostAt: null, backAt: null });
+  const wasLost = useRef(false);
+  useEffect(() => {
+    if (connected && !wasLost.current) return;
+    wasLost.current = !connected;
+    const at = Date.now();
+    const timer = setTimeout(
+      () =>
+        setLink(
+          connected
+            ? { lostAt: null, backAt: at }
+            : { lostAt: at, backAt: null },
+        ),
+      0,
+    );
+    return () => clearTimeout(timer);
+  }, [connected]);
+  const backKey = link.backAt === null ? null : `back-${link.backAt}`;
+  const back = useFresh(backKey, NOTICE_MS);
+
+  const away = news?.notice.kind === "away";
+  const now = useNow(!connected || away);
+
+  if (!connected) {
+    const lostAt = link.lostAt ?? now;
+    const left = SEAT_KEPT_SECONDS - Math.floor((now - lostAt) / 1000);
+    // Only a person with a seat has a seat that is kept.
+    return { kind: "offline", seconds: seated ? Math.max(0, left) : null };
+  }
+  if (news && away) {
+    return {
+      ...news.notice,
+      seconds:
+        news.keptUntil === null
+          ? null
+          : secondsTo(news.keptUntil, now + clockOffset),
+    } as TableNotice;
+  }
+  if (back && seated && playing) return { kind: "back" };
   return news && fresh ? news.notice : null;
 }
 
 /**
  * The slip for a piece of news. The game does not wait for a player who
- * is away: the slip says what happens if the player does not come back.
+ * is away: the slip says how long the seat is kept and what happens
+ * then. My own lost connection is not a slip: see `OfflineLayer`.
  */
 export function NoticeSlip(props: {
   notice: TableNotice;
   /** The table allows bots: a bot takes the seat of a player who is gone. */
   bots: boolean;
+  /** The table has a turn timer. */
+  timer?: boolean;
 }) {
   const { t } = useI18n();
   const { notice } = props;
+  if (notice.kind === "offline") return null;
   return (
     <Slip status>
-      {notice.kind === "offline" && (
-        <>
-          <b>{t("o_T")}</b>
-          {t("o_S")}
-        </>
-      )}
       {notice.kind === "away" && (
         <>
           <b>{t("r_T", notice.name)}</b>
-          {t(props.bots ? "r_onBot" : "r_onEnd", notice.name)}
+          {notice.seconds == null
+            ? t(props.bots ? "r_onBot" : "r_onEnd", notice.name)
+            : [
+                t("rc_goes", notice.seconds),
+                props.timer && t("rc_timer", notice.name),
+                props.bots ? t("rc_thenBot", notice.name) : t("of_thenEnd"),
+              ]
+                .filter(Boolean)
+                .join(" ")}
         </>
       )}
       {notice.kind === "left" && (
@@ -105,6 +200,60 @@ export function NoticeSlip(props: {
           {t("l_botS", notice.name)}
         </>
       )}
+      {notice.kind === "back" && (
+        <>
+          <b>{t("bk_T")}</b>
+          {t(props.timer ? "bk_timer" : "bk_noTimer")}
+        </>
+      )}
     </Slip>
+  );
+}
+
+/**
+ * My own connection is lost: what I saw last stays under a layer that
+ * says what goes on, how long my seat is kept, and what happens then.
+ * The page tries again by itself; the button tries now.
+ */
+export function OfflineLayer(props: {
+  /** How long my seat is still kept. `null`: I have no seat, or it is over. */
+  seconds: number | null;
+  /** A game is in play. */
+  playing: boolean;
+  /** The table allows bots. */
+  bots: boolean;
+  /** The table has a turn timer. */
+  timer: boolean;
+  /** Try to connect now. Without it there is no button. */
+  onRetry?: () => void;
+}) {
+  const { t } = useI18n();
+  const kept = props.seconds !== null && props.seconds > 0;
+  return (
+    <ResultLayer title={t("of_T")}>
+      <p>{t("of_try")}</p>
+      {kept && (
+        <p>
+          <b>{t("of_keep", props.seconds!)}</b>
+        </p>
+      )}
+      {kept && props.playing && (
+        <>
+          <p className="result__small">
+            {t(props.timer ? "of_timer" : "of_noTimer")}
+          </p>
+          <p className="result__small">
+            {t(props.bots ? "of_thenBot" : "of_thenEnd")}
+          </p>
+        </>
+      )}
+      {props.onRetry && (
+        <div className="result__acts">
+          <Button kind="main" onClick={props.onRetry}>
+            {t("of_now")}
+          </Button>
+        </div>
+      )}
+    </ResultLayer>
   );
 }

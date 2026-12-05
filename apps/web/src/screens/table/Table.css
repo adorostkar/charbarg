@@ -401,6 +401,37 @@
   pointer-events: none;
 }
 
+/* A layer of the frame over the cloth: my connection is lost. */
+.table-body__layer {
+  grid-column: 1;
+  grid-row: 2;
+  position: relative;
+  z-index: 8;
+  min-height: 0;
+  /* Inside the star border of the cloth, in the colours of the cloth. */
+  margin: 14px;
+  color: var(--gach);
+}
+/* On desktop the cloth is at most 1000 px wide, in the middle. */
+:where(.is-desktop) .table-body__layer {
+  width: calc(100% - 44px);
+  max-width: 956px;
+  justify-self: center;
+  margin: 22px 0;
+}
+/* The rest of the screen is what I saw last, and cannot be used. */
+.table-screen.is-offline
+  :is(
+    .table-foot,
+    .table-side,
+    .table-body > .score-line,
+    .table-bar__leave,
+    .leave-row
+  ) {
+  opacity: 0.45;
+  pointer-events: none;
+}
+
 /* The side column of desktop: voice first, then the score sheet, the
    reactions, and a small chat. */
 .voice-box {

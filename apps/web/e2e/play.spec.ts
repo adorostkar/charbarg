@@ -184,6 +184,10 @@ test("they play a hand, with chat, a reaction, a new connection, and a watcher w
   const address = leila.url();
   await leila.goto("about:blank");
   await expect(cloth(omid).getByText("Reconnecting")).toBeVisible();
+  // The slip counts down the seconds her seat is kept, from the server.
+  await expect(
+    cloth(omid).getByText(/The seat is kept for 1[01]\d more seconds\./),
+  ).toBeVisible();
   await leila.goto(address);
   await expect(cloth(omid).getByText("Reconnecting")).toHaveCount(0);
   expect(await handCards(leila).count()).toBeLessThanOrEqual(cardsBefore);

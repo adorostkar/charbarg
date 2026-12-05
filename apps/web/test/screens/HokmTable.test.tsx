@@ -855,25 +855,53 @@ describe("news about the people at the table", () => {
     mina.kind === "person" ? withSeat(3, { ...mina, connected: false }) : base;
   const slip = () => document.querySelector(".table-cloth__mid .slip");
 
-  test("a player who lost the connection: the game goes on, and the slip says what follows", () => {
+  test("a player who lost the connection: the game goes on, and the slip counts down the seat", () => {
     vi.useFakeTimers();
-    const { rerender } = render(table());
+    vi.setSystemTime(1_000_000);
+    // The clock of the server is 5 seconds ahead of this computer.
+    const game = startMessage(1_005_000);
+    const { rerender } = render(table({ game }));
     expect(slip()).toBeNull();
-    rerender(table({ table: minaAway }));
+    // The server keeps her seat for 96 more seconds. The table has a timer.
+    const away =
+      mina.kind === "person"
+        ? withSeat(3, { ...mina, connected: false, keptUntil: 1_101_000 })
+        : base;
+    rerender(table({ game, table: away }));
     expect(slip()!.textContent).toBe(
-      "Mina lost the connectionThe game goes on. If Mina stays away, the match ends.",
+      "Mina lost the connectionThe game goes on. The seat is kept for 96 more seconds. If Mina’s time runs out, the game plays for Mina. After that, the match ends for everyone.",
     );
     // My cards can still be played: the game does not pause.
     expect(card("A Clubs").classList.contains("is-ok")).toBe(true);
-    // The slip goes after a while. The seat still says that she is away.
-    act(() => vi.advanceTimersByTime(8000));
-    expect(slip()).toBeNull();
+    // The slip stays while she is away, and counts down.
+    act(() => vi.advanceTimersByTime(10_000));
+    expect(slip()!.textContent).toContain("for 86 more seconds");
     expect(cloth().getByText("Reconnecting")).toBeTruthy();
+    // She is back: the slip goes.
+    rerender(table({ game }));
+    expect(slip()).toBeNull();
   });
 
   test("at a table with bots the slip says that a bot takes the seat", () => {
-    render(table({ table: { ...minaAway, botsAllowed: true } }));
-    expect(slip()!.textContent).toMatch(/a bot takes the seat\.$/);
+    const away =
+      mina.kind === "person"
+        ? withSeat(3, {
+            ...mina,
+            connected: false,
+            keptUntil: Date.now() + 5000,
+          })
+        : base;
+    render(table({ table: { ...away, botsAllowed: true } }));
+    expect(slip()!.textContent).toMatch(
+      /After that, a bot takes the seat, and Mina can take it back\.$/,
+    );
+  });
+
+  test("when the server does not say until when, the slip has no seconds", () => {
+    render(table({ table: minaAway }));
+    expect(slip()!.textContent).toBe(
+      "Mina lost the connectionThe game goes on. If Mina stays away, the match ends.",
+    );
   });
 
   test("a player who left: a bot plays in the seat, and the score sheet keeps the name", () => {
@@ -891,16 +919,53 @@ describe("news about the people at the table", () => {
     expect(sheet.getAllByText("Mina")).toHaveLength(3);
   });
 
-  test("my own lost connection stays on the cloth, and no card can be played", async () => {
+  test("my own lost connection: a layer says how long my seat is kept, and no card can be played", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const onAction = vi.fn();
-    render(table({ connected: false, onAction }));
-    expect(slip()!.textContent).toMatch(/^You lost the connection/);
+    const onRetry = vi.fn();
+    render(table({ connected: false, onAction, onRetry }));
+    const layer = () =>
+      within(document.querySelector<HTMLElement>(".table-body__layer")!);
+    expect(
+      layer().getByRole("heading", { name: "Connection lost" }),
+    ).toBeTruthy();
+    expect(layer().getByText("Trying to reconnect…")).toBeTruthy();
+    expect(
+      layer().getByText("Your seat is kept for 120 more seconds."),
+    ).toBeTruthy();
+    // The table has a timer and no bots.
+    expect(
+      layer().getByText(
+        "The game goes on. If your time runs out on your turn, the game plays for you.",
+      ),
+    ).toBeTruthy();
+    expect(
+      layer().getByText("After that, the match ends for everyone."),
+    ).toBeTruthy();
+    expect(document.querySelector(".table-screen.is-offline")).toBeTruthy();
     expect(document.querySelector(".hand .is-ok")).toBeNull();
-    await userEvent.click(card("A Clubs"));
     expect(onAction).not.toHaveBeenCalled();
+
     act(() => vi.advanceTimersByTime(60_000));
-    expect(slip()).toBeTruthy();
+    expect(
+      layer().getByText("Your seat is kept for 60 more seconds."),
+    ).toBeTruthy();
+    await userEvent.click(layer().getByRole("button", { name: "Try now" }));
+    expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+
+  test("when my connection is back, a slip says that the game went on", () => {
+    vi.useFakeTimers();
+    const { rerender } = render(table({ connected: false }));
+    act(() => vi.advanceTimersByTime(5000));
+    rerender(table({ connected: true }));
+    act(() => vi.advanceTimersByTime(10));
+    expect(document.querySelector(".table-body__layer")).toBeNull();
+    expect(slip()!.textContent).toBe(
+      "You are backThe game went on. When your time ran out, it played for you.",
+    );
+    act(() => vi.advanceTimersByTime(8000));
+    expect(slip()).toBeNull();
   });
 
   test("before the game nobody is announced as away", () => {

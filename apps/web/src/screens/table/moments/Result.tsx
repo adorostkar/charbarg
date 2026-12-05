@@ -8,7 +8,8 @@ import { Num } from "../../../ui/Num.tsx";
  * the result needs.
  */
 export function ResultLayer(props: {
-  label: string;
+  /** The small label above the title. A layer may have none. */
+  label?: string;
   title: string;
   children: ReactNode;
 }) {
@@ -16,7 +17,7 @@ export function ResultLayer(props: {
   return (
     <div className="result" dir={dir} role="status">
       <div className="result__box">
-        <span className="label">{props.label}</span>
+        {props.label && <span className="label">{props.label}</span>}
         <h2>{props.title}</h2>
         {props.children}
       </div>

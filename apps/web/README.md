@@ -116,8 +116,10 @@ are for review and for the comparison with the mockup. Their names:
   game played a card for them.
 - `left-bot`: a player left, and a bot plays in the seat.
 - `left-end`: a player left a table with no bots, and the match ended.
-- `lost-connection`: another player lost the connection.
+- `lost-connection`, `lost-connection-bots`: another player lost the
+  connection, and the slip counts down the seat.
 - `offline`: my own connection is lost.
+- `back`: my connection is back.
 
 In the code, `src/screens/table/` has the table. Each moment has its
 parts and its look in its own files in `src/screens/table/moments/`.
@@ -148,8 +150,9 @@ folder under `src/screens/table/`:
 - `FramePlayer.ts`: shows the pictures of a game one after the other.
   Each game gives the function that makes its pictures.
 - `moments/BeforeGame.tsx` (the table before a game), `moments/Watch.tsx`
-  (what a person who watches reads), `moments/Notice.tsx` (a lost
-  connection, a player who left), `moments/Timeout.tsx` (the slip for a
+  (what a person who watches reads), `moments/Notice.tsx` (a player who
+  lost the connection or left, my own lost connection as a layer of the
+  frame, and that I am back), `moments/Timeout.tsx` (the slip for a
   player whose time ran out: `useTimedOutStep` and `TimeoutSlip`, with
   the sentence of the game inside), `moments/Result.tsx` and
   `moments/Slip.tsx` (a result layer and a slip on the cloth).

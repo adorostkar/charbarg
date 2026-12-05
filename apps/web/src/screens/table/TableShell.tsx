@@ -22,7 +22,11 @@ import { Chat } from "./Chat.tsx";
 import type { Side } from "./common.ts";
 import { BeforeGameCloth } from "./moments/BeforeGame.tsx";
 import { leaveKind, LeaveQuestion } from "./moments/Leave.tsx";
-import { NoticeSlip, type TableNotice } from "./moments/Notice.tsx";
+import {
+  NoticeSlip,
+  OfflineLayer,
+  type TableNotice,
+} from "./moments/Notice.tsx";
 import { SeatBackBrief, WatchBrief } from "./moments/Watch.tsx";
 import {
   standInSeat,
@@ -145,6 +149,7 @@ export function TableShell(
 
   // A person with no seat at the table watches: no chat, no reactions.
   const watching = table.you.seat === null;
+  const offline = notice?.kind === "offline";
   // A bot plays in my seat: I was away too long, or I left the match.
   const standIn = watching && standInSeat(table, props.me.id) !== null;
   const stamp = useFor(props.reaction, STAMP_MS);
@@ -282,7 +287,13 @@ export function TableShell(
   const parts: ClothParts = {
     faceOf,
     voiceOf: (tableSeat) => voiceButton(tableSeat, false),
-    slip: notice && <NoticeSlip notice={notice} bots={table.botsAllowed} />,
+    slip: notice && notice.kind !== "offline" && (
+      <NoticeSlip
+        notice={notice}
+        bots={table.botsAllowed}
+        timer={table.turnSeconds !== null}
+      />
+    ),
     watchBrief: !watching ? null : standIn ? (
       <SeatBackBrief onTake={props.onSit} otherTable={props.otherTable} />
     ) : (
@@ -299,7 +310,13 @@ export function TableShell(
   const partner = props.partner === null ? null : faceOf(props.partner);
 
   return (
-    <div className={cx("table-screen", barOpen && "is-open")}>
+    <div
+      className={cx(
+        "table-screen",
+        barOpen && "is-open",
+        offline && "is-offline",
+      )}
+    >
       <div className="table-panel" id={panelId}>
         <header className="table-bar">
           {/* A guest has only this table, so there is no way to the lobby. */}
@@ -373,6 +390,18 @@ export function TableShell(
                 onSit={props.onSit}
               />
             ))}
+        {offline && (
+          // My connection is lost: a layer over the cloth, for every game.
+          <div className="table-body__layer">
+            <OfflineLayer
+              seconds={notice.seconds ?? null}
+              playing={props.cloth !== null}
+              bots={table.botsAllowed}
+              timer={table.turnSeconds !== null}
+              onRetry={props.onRetry}
+            />
+          </div>
+        )}
         <div className="table-body__stamp" aria-live="polite">
           {stamp && (
             <Stamp

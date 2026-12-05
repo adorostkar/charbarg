@@ -214,7 +214,10 @@ describe("betting", () => {
   test("with no connection there are no buttons", () => {
     render(page({ connected: false }));
     expect(screen.queryByRole("button", { name: /^Bet/ })).toBeNull();
-    expect(cloth().getByText("You lost the connection")).toBeTruthy();
+    // The frame lays a layer over the cloth.
+    expect(
+      screen.getByRole("heading", { name: "Connection lost" }),
+    ).toBeTruthy();
   });
 
   test("the last seconds of the time to bet count down", () => {

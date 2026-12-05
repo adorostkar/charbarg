@@ -96,7 +96,9 @@ describe("money", () => {
 });
 
 test("every Persian text has the same places as the English text", () => {
-  const places = (text: string) => (text.match(/\{\d+\}/g) ?? []).sort();
+  // One language may say a name twice where the other says "them".
+  const places = (text: string) =>
+    [...new Set(text.match(/\{\d+\}/g) ?? [])].sort();
   for (const key of Object.keys(en) as MessageKey[]) {
     expect(places(fa[key]), key).toEqual(places(en[key]));
   }

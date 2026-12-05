@@ -90,6 +90,8 @@ export interface TableShellProps {
    * that is why I cannot take my seat back here.
    */
   otherTable?: { id: string; name: string } | null;
+  /** Try to connect again now, while my connection is lost. */
+  onRetry?: () => void;
   /** Give up my seat, after I said yes to "Leave the table?". */
   onLeave: () => void;
 }

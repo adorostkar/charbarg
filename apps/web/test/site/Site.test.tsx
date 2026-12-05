@@ -641,11 +641,12 @@ describe("a game at the table", () => {
     const server = await openTable();
     act(() => server.tell(SOCKET, step(4)));
     act(() => FakeSocket.to(SOCKET)!.drop());
-    expect(screen.getByText("You lost the connection")).toBeTruthy();
+    expect(screen.getByText("Connection lost")).toBeTruthy();
     // The page connects again by itself after half a second.
     await waitFor(() =>
-      expect(screen.queryByText("You lost the connection")).toBeNull(),
+      expect(screen.queryByText("Connection lost")).toBeNull(),
     );
+    expect(await screen.findByText("You are back")).toBeTruthy();
   });
 
   test("after the match, another match leads back to the table before a game", async () => {

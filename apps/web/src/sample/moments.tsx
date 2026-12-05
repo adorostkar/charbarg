@@ -192,6 +192,24 @@ function quickHokm(
   };
 }
 
+/** The sample hand one card later: I played the 7 of clubs, Babak is next. */
+function afterMyCard(): HokmState {
+  const state = sampleHokmState();
+  const [mine, ...others] = state.hands;
+  return {
+    ...state,
+    turn: 1,
+    hands: [mine!.filter((card) => card !== "7C"), ...others].map(
+      (hand, seat) => (seat === 1 ? [...hand, "TC" as const] : hand),
+    ),
+    trick: [
+      { seat: 2, card: "KC" },
+      { seat: 3, card: "4C" },
+      { seat: 0, card: "7C" },
+    ],
+  };
+}
+
 /** "Quick Hokm" in play, where a bot plays in my seat and I watch. */
 function seatBotMoment(lang: Lang, canSit: boolean): Moment {
   const p = samplePeople(lang);
@@ -349,26 +367,11 @@ const MOMENTS: Record<string, (lang: Lang) => Moment> = {
     end: { reason: "finished", debts: null, leftBy: null },
   }),
   /** My time ran out: the game played a card for me, and Babak is next. */
-  "timeout-you": (lang) => {
-    const state = sampleHokmState();
-    const [mine, ...others] = state.hands;
-    return {
-      table: sampleTableInPlay(lang),
-      frame: framesOf({
-        ...state,
-        turn: 1,
-        hands: [mine!.filter((card) => card !== "7C"), ...others].map(
-          (hand, seat) => (seat === 1 ? [...hand, "TC" as const] : hand),
-        ),
-        trick: [
-          { seat: 2, card: "KC" },
-          { seat: 3, card: "4C" },
-          { seat: 0, card: "7C" },
-        ],
-      })[0]!,
-      timedOut: { seat: 0, card: "7C" },
-    };
-  },
+  "timeout-you": (lang) => ({
+    table: sampleTableInPlay(lang),
+    frame: framesOf(afterMyCard())[0]!,
+    timedOut: { seat: 0, card: "7C" },
+  }),
   /** The time of Mina ran out: the game played her card, and it is my turn. */
   "timeout-other": (lang) => ({
     table: sampleTableInPlay(lang),
@@ -419,14 +422,45 @@ const MOMENTS: Record<string, (lang: Lang) => Moment> = {
         chips: null,
       }),
       frame: framesOf(sampleHokmState())[0]!,
-      notice: { kind: "away", name: p.mina.name },
+      notice: { kind: "away", name: p.mina.name, seconds: 96 },
+      seconds: 6,
     };
   },
+  /** The same at a table with bots: a bot will take her seat. */
+  "lost-connection-bots": (lang) => {
+    const p = samplePeople(lang);
+    const table = quickHokm(lang, ["ali", "leila", "omid", "nasrin"], 0);
+    return {
+      table: {
+        ...withSeat(table, 3, {
+          kind: "person",
+          user: p.nasrin,
+          guest: false,
+          connected: false,
+          keptUntil: null,
+          chips: null,
+        }),
+        status: "playing",
+        turnSeconds: 20,
+        watchers: [p.saman, p.roya],
+      },
+      frame: framesOf(sampleHokmState())[0]!,
+      notice: { kind: "away", name: p.nasrin.name, seconds: 96 },
+      seconds: 6,
+    };
+  },
+  /** My connection is back: I have my seat and my cards. */
+  back: (lang) => ({
+    table: sampleTableInPlay(lang),
+    frame: framesOf(sampleHokmState())[0]!,
+    notice: { kind: "back" },
+    seconds: 6,
+  }),
   /** My own connection is lost. The page tries again. */
   offline: (lang) => ({
     table: sampleTableInPlay(lang),
-    frame: framesOf(sampleHokmState())[0]!,
-    notice: { kind: "offline" },
+    frame: framesOf(afterMyCard())[0]!,
+    notice: { kind: "offline", seconds: 96 },
   }),
 };
 
@@ -461,6 +495,7 @@ function MomentView(props: { moment: Moment }) {
         }
       }
       onLeave={() => {}}
+      onRetry={() => {}}
     />
   );
 }
