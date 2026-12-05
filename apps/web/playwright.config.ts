@@ -41,10 +41,11 @@ export default defineConfig({
       dependencies: ["play"],
     },
     // 21, live: one person alone, a second who sits down in a round,
-    // and a watcher.
+    // and a watcher. Then rounds with cards that are known before: out
+    // of chips, a double, insurance, a split, five people.
     {
       name: "twenty-one",
-      testMatch: "twenty-one.spec.ts",
+      testMatch: ["twenty-one.spec.ts", "twenty-one-cards.spec.ts"],
       fullyParallel: false,
       dependencies: ["site"],
     },

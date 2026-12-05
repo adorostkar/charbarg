@@ -70,6 +70,61 @@ export const roundOver = (page: Page) =>
     .isVisible();
 
 /**
+ * Place a bet, when the table asks for it. The bet must be one of the
+ * amounts that one tap chooses: 10, 50, 100 or 500. It waits until the
+ * server took the bet.
+ */
+export async function placeBet(page: Page, bet: number): Promise<void> {
+  const quick = page
+    .locator(".t21-quick")
+    .getByRole("button", { name: String(bet), exact: true });
+  await quick.click({ timeout: 10_000 });
+  await page.getByRole("button", { name: `Bet ${bet}`, exact: true }).click();
+  await expect(page.getByRole("button", { name: /^Bet \d+$/ })).toBeHidden();
+}
+
+/** The names of cards as the page says them: "QH 6S" is Q Hearts, 6 Spades. */
+export function named(cards: string): string[] {
+  const suits = { C: "Clubs", D: "Diamonds", H: "Hearts", S: "Spades" };
+  return cards.split(" ").map((card) => {
+    const rank = card.slice(0, -1);
+    const suit = suits[card.slice(-1) as keyof typeof suits];
+    return `${rank === "T" ? "10" : rank} ${suit}`;
+  });
+}
+
+/** The cards of one of my hands, by its place: 0 for the first. */
+export const myCards = (page: Page, hand = 0) =>
+  cardNames(myHands(page).nth(hand).locator(".playing-card[aria-label]"));
+
+/** The cards another player holds, as this page shows them. */
+export const cardsOf = (page: Page, name: string) =>
+  cardNames(
+    otherSeats(page)
+      .filter({ hasText: name })
+      .locator(".playing-card[aria-label]"),
+  );
+
+/** One of my buttons of a turn. A click on it waits for nothing. */
+export const move = (page: Page, name: "Hit" | "Stand" | "Double" | "Split") =>
+  page.getByRole("button", { name, exact: true });
+
+/** The score sheet: its first table has the players, its second my rounds. */
+export const sheetOfPlayers = (page: Page) =>
+  page.locator(".score-box table").first();
+export const sheetOfMyRounds = (page: Page) =>
+  page.locator(".score-box table").nth(1);
+
+/** Leave the table for good, with the question of the page. */
+export async function leaveTable(page: Page): Promise<void> {
+  await page.getByRole("button", { name: "Leave the table" }).first().click();
+  await page
+    .getByRole("dialog", { name: "Leave the table?" })
+    .getByRole("button", { name: "Leave the table" })
+    .click();
+}
+
+/**
  * Do what the table asks of this person now, if it asks anything: bet
  * `bet` chips, say no to insurance, or stand. It waits until the server
  * took the step. Returns what the person did.
@@ -80,13 +135,7 @@ export async function takeTurn(
 ): Promise<"bet" | "insurance" | "stand" | null> {
   const place = page.getByRole("button", { name: /^Bet \d+$/ });
   if (await place.isVisible()) {
-    const quick = page
-      .locator(".t21-quick")
-      .getByRole("button", { name: String(bet), exact: true });
-    // The bet must be one of the amounts that one tap chooses.
-    await quick.click({ timeout: 5000 });
-    await page.getByRole("button", { name: `Bet ${bet}`, exact: true }).click();
-    await expect(place).toBeHidden();
+    await placeBet(page, bet);
     return "bet";
   }
   const no = page.getByRole("button", { name: "No insurance" });

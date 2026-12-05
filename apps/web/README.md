@@ -415,7 +415,13 @@ npm run shots -w @charbarg/web
     in Persian, and leaving with the chips. At a table with a turn timer
     the time of a person runs out: the game stands for them, and in the
     next round they sit out. It also plays a round on the sample page
-    and opens the phone preview.
+    and opens the phone preview. Then five stories with cards that are
+    known before, because the server of the checks deals the same cards
+    in every run: a person bets all the chips, loses and gets free
+    chips; a double; insurance when the dealer shows an ace and has a
+    Blackjack; a split of two sixes; and five people who play a round
+    at one table. Each checks the cards, the chips and the score sheet
+    on every page.
   - `poker` is poker on the real server. Two people and a bot play
     hands of Hold'em at a table opened with the form: a fold, a page
     that is lost and comes back in the middle of a hand, a person who
