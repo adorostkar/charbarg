@@ -7,7 +7,10 @@ import {
   type CharbargView,
   type Seat,
 } from "@charbarg/engine";
-import type { GameMessage } from "@charbarg/protocol";
+import {
+  CHARBARG_PER_SHODAM_LEVEL_MS,
+  type GameMessage,
+} from "@charbarg/protocol";
 
 /**
  * The `game` message of the table socket, with the Charbarg types in
@@ -219,9 +222,10 @@ export const LAST_CARD_HOLD_MS = 900;
 export const COUNT_MS = 5000;
 /**
  * How long the count after "per shodam" stays, in milliseconds: as long
- * as the count of a hand.
+ * as the count of a hand. When the best sides are level and the hand
+ * goes on, the server holds the next turn for this long.
  */
-export const STOP_MS = 5000;
+export const STOP_MS = CHARBARG_PER_SHODAM_LEVEL_MS;
 
 /** A view that nobody can act on. */
 function still(view: CharbargView): CharbargView {

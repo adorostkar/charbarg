@@ -14,6 +14,7 @@ import {
   type Seat,
   type Viewer,
 } from "@charbarg/engine";
+import { CHARBARG_PER_SHODAM_LEVEL_MS } from "@charbarg/protocol";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { CharbargGameMessage } from "../../screens/table/charbarg/charbargTable.ts";
 
@@ -346,13 +347,18 @@ const BOT_MS = 900;
  */
 function pauseAfter(events: readonly CharbargEvent[]): number {
   if (events.some((event) => event.type === "handEnded")) return 5000;
-  // The count after "per shodam" gets the same look, also when the
-  // sides are level and the hand goes on.
-  if (events.some((event) => event.type === "perShodam")) return 5000;
   const played = events.find((event) => event.type === "cardPlayed");
-  if (!played || played.captured.length === 0) return 0;
   // A sur gets a longer look than another capture.
-  return played.sur === "none" ? 1200 : 2500;
+  const look =
+    !played || played.captured.length === 0
+      ? 0
+      : played.sur === "none"
+        ? 1200
+        : 2500;
+  // "Per shodam" with level sides: the count that was made is shown,
+  // on top of the look at the capture.
+  const level = events.some((event) => event.type === "perShodam");
+  return look + (level ? CHARBARG_PER_SHODAM_LEVEL_MS : 0);
 }
 
 /**
