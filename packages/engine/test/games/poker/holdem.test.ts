@@ -1061,11 +1061,64 @@ describe("Hold'em: what a viewer sees", () => {
     expect(poker.result(newHand(three).state)).toBeNull();
   });
 
+  it("names the viewer's own hand from the flop on, for the viewer alone", () => {
+    const start = withCards(
+      newHand(three).state,
+      { 0: "AS AD", 1: "KS KD", 2: "7C 2D" },
+      "AH 7D 2C 7S 9H",
+    );
+    // Before the flop a seat has only two cards: no hand yet.
+    expect(poker.view(start, 0).hand).toBeNull();
+
+    const flop = play(start, ...toFlop).state;
+    expect(poker.view(flop, 0).hand).toMatchObject({
+      category: "three-of-a-kind",
+      cards: cards("AD AH AS 7D 2C"),
+    });
+    expect(poker.view(flop, 1).hand!.category).toBe("pair");
+    expect(poker.view(flop, 2).hand).toMatchObject({
+      category: "two-pair",
+      cards: cards("7C 7D 2C 2D AH"),
+    });
+    // The hand follows the board.
+    const turn = play(flop, ...checkRound).state;
+    expect(poker.view(turn, 0).hand!.category).toBe("full-house");
+    expect(poker.view(turn, 2).hand!.cards).toEqual(cards("7C 7D 7S 2C 2D"));
+
+    // No other viewer gets it: not as the viewer's hand, not at the seat.
+    expect(poker.view(turn, "spectator").hand).toBeNull();
+    for (const viewer of [1, 2, "spectator"] as const) {
+      const view = poker.view(turn, viewer);
+      expect(view.seats[0]!.hand).toBeNull();
+      expect(JSON.stringify(view)).not.toContain("AS");
+    }
+    // After a fold the seat has no cards and no hand.
+    const folded = play(turn, "bet 100", "fold").state;
+    expect(poker.view(folded, 2).hand).toBeNull();
+  });
+
+  it("still names the viewer's own hand after it mucked", () => {
+    const start = withCards(
+      newHand(three).state,
+      { 0: "AS AD", 1: "KS KD", 2: "7C 2D" },
+      "QH 9C 5S 3D 8H",
+    );
+    const state = play(start, ...toFlop, ...Array(9).fill("check")).state;
+    expect(state.seats[2]!.shown).toBe(false);
+    expect(poker.view(state, 2).hand).toMatchObject({
+      category: "high-card",
+      cards: cards("QH 9C 8H 7C 5S"),
+    });
+    expect(poker.view(state, 0).seats[2]!.hand).toBeNull();
+    expect(poker.view(state, 0).hand!.category).toBe("pair");
+  });
+
   it("gives a seat with no cards the view of a watcher", () => {
     const { state } = newHand({ stacks: [1000, null, 1000, 1000] });
     const view = poker.view(state, 1);
     expect(view.viewer).toBe(1);
     expect(view.cards).toEqual([]);
+    expect(view.hand).toBeNull();
     expect(view.legalActions).toEqual([]);
     expect(view.seats[1]).toBeNull();
   });

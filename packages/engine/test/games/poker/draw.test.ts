@@ -205,6 +205,24 @@ describe("Five-Card Draw: the draw", () => {
     expect(() => poker.defaultAction(state, 2)).toThrow(IllegalActionError);
   });
 
+  it("names the viewer's own hand before and after the draw", () => {
+    // Five cards make a hand from the first moment.
+    const start = withCards(newHand(three).state, holes);
+    expect(poker.view(start, 1).hand).toMatchObject({
+      category: "pair",
+      cards: cards("KD KS 8C 5H 2D"),
+    });
+    const state = play(atDraw("TC TD TH"), "draw 8C 5H 2D").state;
+    expect(poker.view(state, 1).hand).toMatchObject({
+      category: "full-house",
+      cards: cards("TC TD TH KD KS"),
+    });
+    // The others get their own hand, and nothing about the hand of seat 1.
+    expect(poker.view(state, 0).hand!.category).toBe("pair");
+    expect(poker.view(state, 0).seats[1]!.hand).toBeNull();
+    expect(poker.view(state, "spectator").hand).toBeNull();
+  });
+
   it("shows a seat its new cards, and the others only how many it changed", () => {
     const state = play(atDraw("TC TD TH"), "draw 8C 5H 2D").state;
     expect(poker.view(state, 1).cards).toEqual(cards("KS KD TC TD TH"));

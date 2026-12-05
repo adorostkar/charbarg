@@ -205,7 +205,12 @@ function checkCards(state: PokerState) {
  * Check what every viewer sees. `probeViewer` gets one more check: its view
  * must stay the same when the hidden cards are dealt in another way.
  */
-function checkViews(state: PokerState, probeViewer: Viewer, rng: Rng) {
+function checkViews(
+  setup: VariantSetup,
+  state: PokerState,
+  probeViewer: Viewer,
+  rng: Rng,
+) {
   const viewers: Viewer[] = [...state.seats.keys(), "spectator"];
   for (const viewer of viewers) {
     const view = poker.view(state, viewer);
@@ -231,7 +236,26 @@ function checkViews(state: PokerState, probeViewer: Viewer, rng: Rng) {
         same(shown, entry?.shown ? entry.cards : null),
         `view of ${viewer} has wrong face-up cards for seat ${seat}`,
       );
+      // A hand has a name for everyone only when its cards are face up.
+      check(
+        !view.seats[seat]?.hand || entry?.shown === true,
+        `view of ${viewer} names the hidden hand of seat ${seat}`,
+      );
     });
+    // The viewer's own hand is named for the viewer alone. It is made of
+    // the viewer's own cards and the board, and of nothing else.
+    const known = [...(own?.cards ?? []), ...state.board];
+    const hasHand = !!own && own.cards.length > 0 && known.length >= 5;
+    check(
+      (view.hand !== null) === hasHand,
+      `view of ${viewer}: own hand is ${JSON.stringify(view.hand)}`,
+    );
+    if (view.hand && own) {
+      check(
+        view.hand.cards.every((card) => known.includes(card)),
+        `view of ${viewer}: own hand uses a card the viewer cannot see`,
+      );
+    }
     // The chips the view shows must be all the chips of the hand.
     const stacks = sum(view.seats.map((seat) => seat?.stack ?? 0));
     const bets = sum(view.seats.map((seat) => seat?.bet ?? 0));
@@ -242,6 +266,13 @@ function checkViews(state: PokerState, probeViewer: Viewer, rng: Rng) {
       `view of ${viewer} does not show all the chips`,
     );
     if (viewer !== probeViewer) continue;
+    if (view.hand && own) {
+      const slow = setup.slowHand(own.cards, state.board);
+      check(
+        view.hand.category === POKER_HAND_CATEGORIES[slow[0]!],
+        `view of ${viewer}: own hand has a wrong name`,
+      );
+    }
     // The view must not depend on hidden cards in any way.
     const other = withOtherHiddenCards(state, viewer, rng);
     check(
@@ -661,7 +692,8 @@ function playChecked(
     checkCards(state);
     check(allChips(state) === total, `${allChips(state)} chips, not ${total}`);
     const viewers: Viewer[] = [...state.seats.keys(), "spectator"];
-    checkViews(state, viewers[record.actions.length % viewers.length]!, rng);
+    const probe = viewers[record.actions.length % viewers.length]!;
+    checkViews(setup, state, probe, rng);
     check(
       (poker.result(state) === null) === (state.phase !== "finished"),
       "the result does not fit the phase",

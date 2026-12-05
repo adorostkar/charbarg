@@ -246,6 +246,16 @@ function handOf(state: PokerState, seat: Seat): PokerHand {
     : bestHand([...cards, ...state.board]);
 }
 
+/**
+ * The hand a seat holds right now. `null` if the seat has no cards, or
+ * fewer than five cards with the board.
+ */
+function handNow(state: PokerState, seat: Seat): PokerHand | null {
+  const { cards } = seatAt(state, seat);
+  if (cards.length === 0 || cards.length + state.board.length < 5) return null;
+  return handOf(state, seat);
+}
+
 /** Pay the pots, and end the hand. */
 function payOut(
   state: PokerState,
@@ -652,10 +662,7 @@ export const poker: Game<PokerTypes> = {
             allIn: !isOver && !entry.folded && entry.stack === 0,
             cardCount: entry.cards.length,
             cards: entry.shown ? entry.cards : null,
-            hand:
-              entry.shown && entry.cards.length + state.board.length >= 5
-                ? handOf(state, seat)
-                : null,
+            hand: entry.shown ? handNow(state, seat) : null,
             drew: entry.drew,
           },
       ),
@@ -663,6 +670,8 @@ export const poker: Game<PokerTypes> = {
       totalPot: isOver ? 0 : totalPot(state),
       currentBet: state.currentBet,
       cards: own ? own.cards : [],
+      // Made from the viewer's own cards and the board only.
+      hand: own && seat !== null ? handNow(state, seat) : null,
       legalActions: seat === null ? [] : legalActions(state, seat),
       result: state.result,
     });

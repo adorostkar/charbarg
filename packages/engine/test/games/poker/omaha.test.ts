@@ -208,6 +208,21 @@ describe("Omaha: showdown", () => {
     expect(eventsOf(events, "mucked").map((e) => e.seat)).toEqual([2, 0]);
   });
 
+  it("names the viewer's own hand by the Omaha rule", () => {
+    const start = withCards(newHand(deep).state, holes, "KS QS 9S 8S 2C");
+    // Four cards and no board: no hand yet.
+    expect(poker.view(start, 0).hand).toBeNull();
+    const flop = play(start, ...toFlop).state;
+    // Seat 0 has one spade: a pair of aces, not a flush.
+    expect(poker.view(flop, 0).hand).toMatchObject({
+      category: "pair",
+      cards: cards("AD AS KS QS 9S"),
+    });
+    expect(poker.view(flop, 1).hand!.category).toBe("flush");
+    expect(poker.view(flop, 1).seats[0]!.hand).toBeNull();
+    expect(poker.view(flop, "spectator").hand).toBeNull();
+  });
+
   it("does not let a seat play the board", () => {
     // The board is a straight to the ace. No seat here has two cards
     // that make a straight with three cards of the board.

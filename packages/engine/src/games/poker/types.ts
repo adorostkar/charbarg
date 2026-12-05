@@ -274,6 +274,14 @@ export interface PokerView extends BaseView<PokerLegal> {
   currentBet: number;
   /** The viewer's own hole cards. Empty for a seat with no cards. */
   cards: Card[];
+  /**
+   * The best hand the viewer holds right now, from its own hole cards and
+   * the board. Only the viewer itself gets it: it is not in the view of
+   * any other seat. It is `null` while the viewer has fewer than five
+   * cards to make a hand from (in Hold'em and Omaha: before the flop),
+   * after a fold, and for a viewer with no cards.
+   */
+  hand: PokerHand | null;
   result: PokerResult | null;
 }
 
