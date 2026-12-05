@@ -7,7 +7,7 @@ The first game is Hokm. More games will come later.
 
 ## Install
 
-You need Node.js 24 or newer.
+You need Node.js 24.7 or newer.
 
 ```sh
 npm install
