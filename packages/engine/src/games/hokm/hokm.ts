@@ -230,10 +230,15 @@ export const hokm: Game<HokmTypes> = {
   minSeats: HOKM_SEATS,
   maxSeats: HOKM_SEATS,
 
-  create({ seatCount, seed }) {
+  create({ seatCount, options, seed }) {
     if (seatCount !== HOKM_SEATS) {
       throw new Error(`Hokm needs ${HOKM_SEATS} seats, got ${seatCount}`);
     }
+    const isEmpty =
+      typeof options === "object" &&
+      options !== null &&
+      Object.keys(options).length === 0;
+    if (!isEmpty) throw new Error("Hokm has no options");
     const rng = createRng(seedRng(seed));
     const events: HokmEvent[] = [];
     const firstSeat = rng.int(HOKM_SEATS);

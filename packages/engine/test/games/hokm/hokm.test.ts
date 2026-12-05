@@ -43,6 +43,14 @@ describe("Hokm: start of the match", () => {
     );
   });
 
+  it("takes no options", () => {
+    for (const options of [{ points: 5 }, { trump: undefined }, null, "none"]) {
+      expect(() =>
+        hokm.create({ seatCount: 4, options: options as never, seed: "s" }),
+      ).toThrow("no options");
+    }
+  });
+
   it("makes the seat with the first ace the Hakem", () => {
     const deck: Card[] = ["2C", "KD", "9S", "QH", "7C", "AH", "AS", "3D"];
     const { hakem, draws } = drawForHakem(deck, 2);
