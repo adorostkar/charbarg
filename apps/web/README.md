@@ -82,8 +82,8 @@ Not wired yet:
   Their shapes are in `src/screens/lobby/lobby.ts` and
   `src/screens/stats/stats.ts`.
 - Voice at the table.
-- The tables of the games other than Hokm, Charbarg and Shelem. Such a
-  table shows a plain page with its people and its terms.
+- The tables of the games other than Hokm, Charbarg, Shelem, Spades and
+  poker. Such a table shows a plain page with its people and its terms.
 
 Live play: `src/site/tableSocket.ts` keeps what the socket of a table
 sends (the table, the newest step of the game, its end, the chat, the
@@ -193,6 +193,28 @@ moments: `wait`, `bid` (my call), `bid-wait` (another player calls),
 `widow` (I put 4 cards down), `widow-wait`, `lead` (my first card makes
 the trump), `play`, `watch` (a person who watches), `made` and `fail`
 (the end of a hand), `match-end`, `match-end-lost`.
+
+### The Spades table
+
+`src/screens/table/spades/` has the table of Spades, built like the
+Shelem table. `spadesTable.ts` makes the pictures of a match from the
+messages of the server. A seat whose team is 100 points or more behind
+gets its cards face down: the person looks at them, or bids Blind Nil.
+The spade mark in the corner says if spades are broken. The text of the
+game is in `messages.ts` there.
+
+| Address                         | What it shows                                       |
+| ------------------------------- | --------------------------------------------------- |
+| `/sample/spades/play`           | The table of the design in the middle of a hand.    |
+| `/sample/spades/new`            | My own table before the game. The game starts here. |
+| `/sample/spades/moments/<name>` | One moment of the table as a fixed picture.         |
+
+The real rules run in the browser and bots play the other seats.
+`/sample/spades/new?seed=abc` deals the same cards each time. The
+moments: `wait`, `bid` (my bid), `bid-wait` (another player bids),
+`blind` (Blind Nil, or look at my cards), `blind-wait`, `lead` (my lead,
+spades not broken), `play`, `watch` (a person who watches), `end` and
+`end-nil` (the end of a hand), `match-end`.
 
 ### The poker table
 
