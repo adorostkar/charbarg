@@ -64,7 +64,11 @@ export default defineConfig({
     // Poker: its sample pages, and live play on the server.
     {
       name: "poker",
-      testMatch: ["poker.spec.ts", "poker-sample.spec.ts"],
+      testMatch: [
+        "poker.spec.ts",
+        "poker-more.spec.ts",
+        "poker-sample.spec.ts",
+      ],
       fullyParallel: false,
       dependencies: ["site"],
     },

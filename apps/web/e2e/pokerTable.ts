@@ -58,6 +58,8 @@ export interface PokerTableForm {
   /** The buy-in in whole units of the currency. One chip is one unit. */
   buyIn: number;
   bots: boolean;
+  /** A turn timer of 20 seconds. Without it the table has no timer. */
+  timer?: boolean;
 }
 
 /** Open a poker table with the new-table form of the lobby. Blinds 1 and 2. */
@@ -81,6 +83,9 @@ export async function openPokerTable(
       name: table.bots ? "Bots may fill them" : "People only",
     })
     .click();
+  if (table.timer) {
+    await form.getByRole("button", { name: "20 seconds a turn" }).click();
+  }
   await form.getByLabel(/^Buy-in/).fill(String(table.buyIn));
   await form.getByRole("button", { name: "Open the table" }).click();
   await expect(cloth(page).getByText("Before the game")).toBeVisible();

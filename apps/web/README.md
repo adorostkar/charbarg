@@ -335,7 +335,10 @@ npm run shots -w @charbarg/web
     in, out of chips and buying in again, and leaving. The score sheet
     adds up to zero all the way, and no message of the server gives
     anyone a hole card that was not turned face up. Then one hand of
-    Omaha and one of Five-Card Draw. It also plays the sample tables.
+    Omaha and one of Five-Card Draw. Three more stories: a hand with the
+    page in Persian, a turn timer that runs out (the game checks, and
+    folds when it cannot check), and a guest who comes in by a table
+    invite and plays a hand. It also plays the sample tables.
 - `e2e:charbarg-match` lets two people play a whole match of Charbarg
   against each other, at a table of four with two bots, to 62 points,
   and start another. It takes about four minutes.
