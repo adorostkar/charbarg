@@ -600,16 +600,22 @@ describe("a game at a table", () => {
         state: null,
         seq: 1,
       });
-      // The record still says who sat where.
+      // The record still says who sat where, and who left.
       const seats = await server.db
         .selectFrom("game_seats")
-        .select(["seat", "user_id"])
+        .select(["seat", "user_id", "control", "left_at"])
         .where("game_id", "=", row!.id)
         .orderBy("seat")
         .execute();
       expect(seats.map((s) => s.user_id)).toEqual(
         ["Ali", "Sara", "Omid"].map((name) => users[name]!.id),
       );
+      expect(seats.map((s) => [s.control, s.left_at])).toEqual([
+        ["person", null],
+        ["person", null],
+        ["auto", row!.ended_at],
+      ]);
+      expect(row!.ended_at).toBeGreaterThan(0);
       // Omid is free to sit somewhere else.
       const other = await open(omid);
       expect(other.seatOf(users.Omid!.id)).toBe(0);
@@ -626,6 +632,18 @@ describe("a game at a table", () => {
         end_reason: "table_closed",
         state: null,
       });
+      // The record says that Ali left. The bots did not.
+      const seats = await server.db
+        .selectFrom("game_seats")
+        .select(["control", "left_at"])
+        .where("game_id", "=", row!.id)
+        .orderBy("seat")
+        .execute();
+      expect(seats).toEqual([
+        { control: "auto", left_at: row!.ended_at },
+        { control: "bot", left_at: null },
+        { control: "bot", left_at: null },
+      ]);
       const [stored] = await server.db
         .selectFrom("tables")
         .selectAll()

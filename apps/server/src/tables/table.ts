@@ -691,8 +691,11 @@ export class Table {
         (other, index) => other.kind === "person" && index !== seat,
       );
 
+      // The record of the game must say who left it.
+      const left = gameSeat >= 0 ? { gameSeat, tableSeat: seat } : undefined;
+
       if (lastPerson) {
-        if (run) await this.#endGame(run, "table_closed", null, true);
+        if (run) await this.#endGame(run, "table_closed", null, true, left);
         await closeTable(this.#ctx.db, this.id, now);
         this.status = "closed";
         this.seats.fill({ kind: "empty" });
@@ -713,9 +716,9 @@ export class Table {
         this.seats[seat] = { kind: "bot", standsInFor: person.user };
         await run.setControl(gameSeat, "bot");
       } else if (run && gameSeat >= 0 && this.entry.mode === "match") {
-        await deleteSeat(this.#ctx.db, this.id, seat);
+        // The seat is freed and the game ends in one change.
+        await this.#endGame(run, "player_left", null, false, left);
         this.seats[seat] = { kind: "empty" };
-        await this.#endGame(run, "player_left", null);
       } else {
         await this.#ctx.db.transaction().execute(async (trx) => {
           await deleteSeat(trx, this.id, seat);
@@ -976,6 +979,8 @@ export class Table {
     result: unknown,
     /** The table closes right after this: do not show it as waiting. */
     closing = false,
+    /** The person whose leaving ends the game. */
+    left?: { gameSeat: number; tableSeat: number },
   ): Promise<void> {
     run.stop();
     // A hand that was played to its end is followed by the next one. The
@@ -1003,6 +1008,7 @@ export class Table {
           : JSON.stringify(this.#carry),
       tableStatus: goesOn ? "playing" : "waiting",
       removeBots: !goesOn,
+      ...(left ? { left } : {}),
     });
     this.game = null;
     if (goesOn) {

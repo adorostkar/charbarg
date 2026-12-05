@@ -178,7 +178,9 @@ TEST_DATABASE_URL=postgres://user@localhost:5432/postgres npm test -w @charbarg/
   these waits are in `src/timing.ts`. With a turn timer, the message of each step says when the time of the seat
   that must act is up.
 - A finished game stays in the database as the record: who sat where,
-  the stake and the result.
+  the stake and the result. A seat keeps the person who started in it.
+  If that person left for good, the seat says when, and who played on:
+  a bot, or nobody.
 
 ## Games of hands
 

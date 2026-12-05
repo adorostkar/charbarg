@@ -210,7 +210,8 @@ export async function setGameSeatControl(
 /**
  * Save the end of a game. The row stays as the record. The hidden state
  * is dropped. The table gets what the game left for the next one, and
- * its new status. Bots leave their seats.
+ * its new status. Bots leave their seats. All of it is one change of
+ * the database: a crash cannot leave a part of it.
  */
 export async function endGame(
   db: Db,
@@ -225,9 +226,24 @@ export async function endGame(
     carry: string | null;
     tableStatus: "waiting" | "playing";
     removeBots: boolean;
+    /**
+     * The person whose leaving ended the game. Their seat at the table
+     * is freed, and the record of the game says that they left.
+     */
+    left?: { gameSeat: number; tableSeat: number };
   },
 ): Promise<void> {
   await db.transaction().execute(async (trx) => {
+    if (end.left) {
+      await deleteSeat(trx, end.tableId, end.left.tableSeat);
+      await setGameSeatControl(
+        trx,
+        end.gameId,
+        end.left.gameSeat,
+        "auto",
+        end.now,
+      );
+    }
     await trx
       .updateTable("games")
       .set({

@@ -184,6 +184,29 @@ describe("a player who is not there", () => {
           m.table.status === "waiting" &&
           m.table.seats[2]?.kind === "empty",
       );
+      // The record says who was gone: Omid, and only he.
+      const seats = await server.db
+        .selectFrom("game_seats")
+        .innerJoin("games", "games.id", "game_seats.game_id")
+        .select([
+          "game_seats.name",
+          "game_seats.control",
+          "game_seats.left_at",
+          "games.ended_at",
+        ])
+        .orderBy("game_seats.seat")
+        .execute();
+      expect(seats.map((s) => [s.name, s.control])).toEqual([
+        ["Ali", "person"],
+        ["Sara", "person"],
+        ["Omid", "auto"],
+      ]);
+      expect(seats.map((s) => s.left_at)).toEqual([
+        null,
+        null,
+        seats[2]!.ended_at,
+      ]);
+      expect(seats[2]!.left_at).not.toBeNull();
     });
 
     it("does not count the lobby as being at a table in play", async () => {
