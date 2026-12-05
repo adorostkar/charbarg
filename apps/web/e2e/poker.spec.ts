@@ -1,25 +1,29 @@
 import { expect, test, type Page } from "@playwright/test";
 import { adminPage, lobby, newMember, type Person } from "./people.ts";
 import {
+  boardCards,
   button,
+  cardNames,
   cloth,
   expectNoCardLeaked,
   handNumber,
-  lastHands,
+  handRows,
   leaveTable,
   myCards,
   now,
   openPokerTable,
   playUntil,
+  potLines,
+  press,
   recordGames,
   scoreLine,
   seat,
+  sheetLine,
   sheetLines,
   showdown,
   shownCards,
   sitDownAt,
   takeTurn,
-  type Player,
 } from "./pokerTable.ts";
 import { ADMIN } from "./server.ts";
 
@@ -29,6 +33,12 @@ import { ADMIN } from "./server.ts";
  * through the controls of the pages, at the pace of a person.
  *
  * Then one shorter story each for Omaha and Five-Card Draw.
+ *
+ * The test server deals the same cards every time (TEST_DEAL_SEED, see
+ * the README of the server), and its bots choose the same. So each
+ * story knows its cards: who holds what, who wins, and with which hand.
+ * Everyone plays by a plan for each hand, so that a hand goes the same
+ * way however fast or slow the pages are.
  */
 test.describe.configure({ mode: "serial" });
 
@@ -59,12 +69,9 @@ let arash: Page;
 /** Every step of a hand that the server sent to each of the three pages. */
 let records: ReturnType<typeof recordGames>[];
 
-const isAsked = (page: Page) => button(page, "Fold").isVisible();
-/** The hand on the cloth is over: its end shows. */
-const handOver = async (page: Page) =>
-  /Next hand|out of chips|starts soon|Waiting for players/.test(
-    await now(page).innerText(),
-  );
+/** A person by the name of the sheet, from all its lines. */
+const lineOf = async (page: Page, name: string) =>
+  (await sheetLines(page)).find((line) => line.name === name);
 /** All lines of the sheet together. A poker sheet adds up to zero. */
 const sheetTotal = async (page: Page) =>
   (await sheetLines(page)).reduce((sum, line) => sum + line.net, 0);
@@ -120,107 +127,117 @@ test.describe("No-Limit Hold'em", () => {
     await expect(cloth(admin).getByText("You are watching")).toBeVisible();
     await expect(pari.getByText("1 watching")).toBeVisible();
 
-    // Pari starts. Everyone sees hand 1. The players get two cards each.
+    // Pari starts. Everyone sees hand 1. Pari has the button, Arash the
+    // small blind and the bot the big blind. Pari must act first.
     await button(pari, "Start the first hand").click();
     for (const page of [pari, arash, admin]) {
       await expect(scoreLine(page)).toContainText("Hand 1");
       await expect(scoreLine(page)).toContainText("Blinds 1 / 2");
-      await expect(cloth(page).locator(".pk-pot")).toContainText("Pot");
+      await expect(cloth(page).locator(".pk-pot")).toContainText("Pot 3");
     }
-    expect(await myCards(pari)).toHaveLength(2);
+    await expect(
+      cloth(pari).locator(".pk-me").getByRole("img", { name: "Dealer" }),
+    ).toBeVisible();
+    await expect(
+      seat(pari, ARASH.name).getByRole("img", { name: "Small blind" }),
+    ).toBeVisible();
+    await expect(
+      seat(pari, "Bot").getByRole("img", { name: "Big blind" }),
+    ).toBeVisible();
+    expect(await myCards(pari)).toEqual(cardNames("4D 3H"));
     expect(await myCards(arash)).toHaveLength(2);
-    expect(await myCards(pari)).not.toEqual(await myCards(arash));
+    await expect(now(pari)).toContainText("Your turn");
+    await expect(now(pari)).toContainText("2 to call");
   });
 
   test("a person folds, a page goes away and comes back in the middle of a hand, and hidden cards stay hidden", async () => {
-    test.setTimeout(180_000);
-    let folded = false;
-    let cameBack = false;
-    while (!(folded && cameBack)) {
-      if (await isAsked(arash)) {
-        if (folded) {
-          await takeTurn(arash, "call");
-        } else {
-          // Arash folds: his cards are gone, and everyone sees it.
-          await button(arash, "Fold").click();
-          await expect(button(arash, "Fold")).toBeHidden();
-          // If his fold ends the hand, the line says when the next one comes.
-          await expect(now(arash)).toContainText(/You folded|Next hand/);
-          await expect(seat(pari, ARASH.name)).toContainText("Folded");
-          await expect(seat(admin, ARASH.name)).toContainText("Folded");
-          expect(await myCards(arash)).toHaveLength(0);
-          folded = true;
-        }
-      } else if (await isAsked(pari)) {
-        if (!cameBack) {
-          // The hand waits for Pari. The person who watches holds no
-          // cards, and no card of a player lies face up on their page.
-          const cards = await myCards(pari);
-          expect(cards).toHaveLength(2);
-          await expect(
-            cloth(admin).getByRole("group", { name: "Your cards" }),
-          ).toHaveCount(0);
-          await expect(cloth(admin).locator(".pk-seat__cards")).toHaveCount(0);
-          for (const name of cards) {
-            await expect(admin.locator(`[aria-label="${name}"]`)).toHaveCount(
-              0,
-            );
-            await expect(arash.locator(`[aria-label="${name}"]`)).toHaveCount(
-              0,
-            );
-          }
-          // Pari loses her page. Arash sees that she is away. She comes
-          // back to the same hand, with the same cards, and it is still
-          // her turn.
-          const hand = await handNumber(pari);
-          const pot = await cloth(pari).locator(".pk-pot").innerText();
-          const address = pari.url();
-          await pari.goto("about:blank");
-          await expect(seat(arash, PARI.name)).toContainText("Reconnecting");
-          await pari.goto(address);
-          await expect(button(pari, "Fold")).toBeVisible();
-          expect(await myCards(pari)).toEqual(cards);
-          expect(await handNumber(pari)).toBe(hand);
-          await expect(cloth(pari).locator(".pk-pot")).toHaveText(pot);
-          await expect(seat(arash, PARI.name)).not.toContainText(
-            "Reconnecting",
-          );
-          cameBack = true;
-        }
-        await takeTurn(pari, "call");
-      } else {
-        // A bot plays, or the end of a hand is shown.
-        await pari.waitForTimeout(150);
-      }
+    test.setTimeout(120_000);
+    // The hand waits for Pari. The person who watches holds no cards,
+    // and no card of a player lies face up on their page.
+    const cards = await myCards(pari);
+    await expect(
+      cloth(admin).getByRole("group", { name: "Your cards" }),
+    ).toHaveCount(0);
+    await expect(cloth(admin).locator(".pk-seat__cards")).toHaveCount(0);
+    for (const name of cards) {
+      await expect(admin.locator(`[aria-label="${name}"]`)).toHaveCount(0);
+      await expect(arash.locator(`[aria-label="${name}"]`)).toHaveCount(0);
     }
-    // The hand is played to its end, and it is on the sheet.
-    const players: Player[] = [
-      { page: pari, style: "call" },
-      { page: arash, style: "call" },
-    ];
-    await playUntil(players, () => handOver(pari));
-    await expect(lastHands(pari).first()).toBeVisible();
-    expect(await sheetTotal(pari)).toBe(0);
+    // Pari loses her page. Arash sees that she is away. She comes back
+    // to the same hand, with the same cards, and it is still her turn.
+    const address = pari.url();
+    await pari.goto("about:blank");
+    await expect(seat(arash, PARI.name)).toContainText("Reconnecting");
+    await expect(cloth(arash).locator(".slip")).toContainText(
+      `${PARI.name} lost the connection`,
+    );
+    await expect(cloth(arash).locator(".slip")).toContainText(
+      /The seat is kept for \d+ more seconds\. After that, the seat is free again\./,
+    );
+    await pari.goto(address);
+    await expect(button(pari, "Fold")).toBeVisible();
+    expect(await myCards(pari)).toEqual(cards);
+    expect(await handNumber(pari)).toBe(1);
+    await expect(cloth(pari).locator(".pk-pot")).toContainText("Pot 3");
+    await expect(seat(arash, PARI.name)).not.toContainText("Reconnecting");
+    await expect(cloth(arash).locator(".slip")).toHaveCount(0);
+    await press(pari, "Call 2");
+
+    // Arash folds: his cards are gone, and everyone sees it.
+    await expect(now(arash)).toContainText("1 to call");
+    await press(arash, "Fold");
+    await expect(now(arash)).toContainText("You folded");
+    await expect(seat(pari, ARASH.name)).toContainText("Folded");
+    await expect(seat(admin, ARASH.name)).toContainText("Folded");
+    expect(await myCards(arash)).toHaveLength(0);
+
+    // The bot raises to 5, bets 6 on the flop, and puts its last 9 in on
+    // the turn. Pari calls each time: the last call is all her chips too.
+    await expect(now(pari)).toContainText("3 to call");
+    await press(pari, "Call 3");
+    expect(await boardCards(pari)).toEqual(cardNames("3D KH 4S"));
+    await expect(cloth(pari).getByText("Two pair")).toBeVisible();
+    await press(pari, "Call 6");
+    expect(await boardCards(pari)).toEqual(cardNames("3D KH 4S 8D"));
+    await expect(seat(pari, "Bot").locator(".pk-bet--all")).toHaveText(
+      "All-in 9",
+    );
+    await press(pari, "Call 9, all-in");
+
+    // The river comes, and the showdown: Pari wins with two pair. The
+    // bot's cards lie face up for everyone, also for the watcher.
+    for (const page of [pari, arash, admin]) {
+      await expect(showdown(page)).toBeVisible();
+      expect(await potLines(page)).toEqual([
+        `Pot 41 | ${PARI.name} · Two pair`,
+      ]);
+      expect(await boardCards(page)).toEqual(cardNames("3D KH 4S 8D 6S"));
+      expect(await shownCards(page, "Bot")).toEqual(cardNames("7S KS"));
+    }
+    expect(await shownCards(arash, PARI.name)).toEqual(cardNames("4D 3H"));
+    await expect(seat(arash, PARI.name)).toContainText("+41");
+
+    // The hand is on the sheet. The bot has no chips left and is gone.
+    await expect
+      .poll(() => handRows(pari))
+      .toEqual([["1", PARI.name, "41", "Two pair"]]);
+    expect(await sheetLines(pari)).toEqual([
+      sheetLine(PARI.name, 20, 41, 21),
+      sheetLine(ARASH.name, 20, 19, -1),
+      expect.objectContaining({ name: "Bots", boughtIn: 40, net: -20 }),
+    ]);
     expect(await sheetTotal(admin)).toBe(0);
   });
 
   test("a person who watches sits down during a hand and gets cards in the next one", async () => {
-    test.setTimeout(180_000);
-    const players: Player[] = [
-      { page: pari, style: "call" },
-      { page: arash, style: "call" },
-    ];
-    // A new hand is in play and waits for a person.
-    const last = await handNumber(pari);
-    await playUntil(
-      players,
-      async () =>
-        (await handNumber(pari)) > last &&
-        ((await isAsked(pari)) || (await isAsked(arash))),
-    );
-    const hand = await handNumber(pari);
+    test.setTimeout(120_000);
+    // Hand 2 is for Pari and Arash alone, and it waits for Arash.
+    await expect(button(arash, "Fold")).toBeVisible({ timeout: 25_000 });
+    expect(await handNumber(arash)).toBe(2);
+    await expect(now(arash)).toContainText("1 to call");
+    await expect(cloth(pari).getByText(/^Bot/)).toHaveCount(0);
 
-    // The admin takes the free seat. They hold no cards in this hand.
+    // The admin takes a free seat. They hold no cards in this hand.
     await expect(
       cloth(admin).getByText(
         new RegExp(`The buy-in is ${MONEY}20\\. You post the big blind`),
@@ -232,91 +249,99 @@ test.describe("No-Limit Hold'em", () => {
       cloth(admin).getByRole("group", { name: "Your cards" }),
     ).toHaveCount(0);
     await expect(seat(pari, ADMIN.name)).toContainText("Sitting out");
-    expect(await handNumber(pari)).toBe(hand);
-    expect(
-      (await sheetLines(pari)).find((line) => line.name === ADMIN.name),
-    ).toMatchObject({ boughtIn: BUY_IN, net: 0 });
+    expect(await handNumber(pari)).toBe(2);
+    expect(await lineOf(pari, ADMIN.name)).toEqual(
+      sheetLine(ADMIN.name, 20, 20, 0),
+    );
 
-    // The next hand deals them in.
-    players.push({ page: admin, style: "fold" });
-    await playUntil(players, async () => (await handNumber(admin)) > hand);
-    await expect
-      .poll(async () => (await myCards(admin)).length, { timeout: 15_000 })
-      .toBe(2);
+    // Pari and Arash check hand 2 down. Nobody does anything in hand 3 yet.
+    const inHand2 = (hand: number) => (hand === 2 ? "call" : null);
+    await playUntil(
+      [
+        { page: arash, plan: inHand2 },
+        { page: pari, plan: inHand2 },
+      ],
+      async () =>
+        (await handNumber(admin)) === 3 && (await myCards(admin)).length === 2,
+    );
+    // Pari won hand 2 with two pair. Arash did not show his cards.
+    expect((await handRows(pari))[0]).toEqual([
+      "2",
+      PARI.name,
+      "4",
+      "Two pair",
+    ]);
+    expect(await lineOf(pari, PARI.name)).toEqual(
+      sheetLine(PARI.name, 20, 43, 23),
+    );
+
+    // Hand 3 deals the admin in: they have the button, and they posted a
+    // big blind because they are new.
     await expect(seat(pari, ADMIN.name)).not.toContainText("Sitting out");
+    await expect(
+      cloth(admin).locator(".pk-me").getByRole("img", { name: "Dealer" }),
+    ).toBeVisible();
+    await expect(cloth(admin).locator(".pk-me .pk-bet")).toHaveText("2");
+    await expect(button(admin, "Check")).toBeVisible();
   });
 
   test("all chips go in: a showdown with the cards face up, a person runs out of chips and buys in again", async () => {
-    test.setTimeout(240_000);
-    // Pari and Arash put all their chips in, hand after hand, until one
-    // of them has none left. The admin stays out of it.
-    const out = (page: Page) =>
-      cloth(page).getByText("You are out of chips").isVisible();
-    let broke: Page | null = null;
-    while (!broke) {
-      broke = (await out(pari)) ? pari : (await out(arash)) ? arash : null;
-      if (broke) break;
+    test.setTimeout(180_000);
+    // From hand 3 on Pari and Arash put all their chips in. The admin
+    // checks or folds. Arash wins hand 3 and hand 4, and Pari is out of
+    // chips after hand 4.
+    const out = () => cloth(pari).getByText("You are out of chips").isVisible();
+    while (!(await out())) {
       const acted = [
+        await takeTurn(admin, "fold"),
         await takeTurn(pari, "shove", { rebuy: false }),
         await takeTurn(arash, "shove", { rebuy: false }),
-        await takeTurn(admin, "fold"),
       ];
       if (!acted.includes(true)) await pari.waitForTimeout(150);
     }
-    const [loser, other] =
-      broke === pari
-        ? ([PARI, { page: arash, ...ARASH }] as const)
-        : ([ARASH, { page: pari, ...PARI }] as const);
-
-    // The hand ended with a showdown. The winner's cards lie face up. If
-    // the cards of the other person lie face up, they are the cards
-    // that person holds.
-    await expect(showdown(broke)).toBeVisible();
-    await expect(showdown(admin)).toBeVisible();
-    const [shown, held, faceUp] = await Promise.all([
-      shownCards(broke, other.name),
-      myCards(other.page),
-      cloth(broke).locator(".pk-seat__cards").count(),
-    ]);
-    expect(faceUp).toBeGreaterThanOrEqual(1);
-    if (shown.length > 0) expect(shown).toEqual(held);
-
-    // Out of chips: the seat stays, and the table offers the buy-in.
+    expect(await handNumber(pari)).toBe(4);
     await expect(
-      cloth(broke).getByText(
-        new RegExp(`You have bought in for ${MONEY}\\d+ at this table\\.`),
+      cloth(pari).getByText(
+        new RegExp(`You have bought in for ${MONEY}20 at this table\\.`),
       ),
     ).toBeVisible();
-    const line = async () =>
-      (await sheetLines(broke!)).find((one) => one.name === loser.name)!;
-    await expect.poll(async () => (await line()).chips).toBe(0);
-    const before = await line();
-    await button(broke, new RegExp(`^Buy in again · ${MONEY}20$`)).click();
-    await expect(cloth(broke).getByText("You are out of chips")).toBeHidden();
-    await expect
-      .poll(async () => (await line()).boughtIn)
-      .toBe(before.boughtIn + BUY_IN);
-    expect((await line()).chips).toBe(BUY_IN);
-    expect(await sheetTotal(broke)).toBe(0);
+    expect(await potLines(pari)).toEqual([`Pot 54 | ${ARASH.name} · Pair`]);
+    // She buys in again at once, to be in the next hand.
+    await press(pari, new RegExp(`^Buy in again · ${MONEY}20$`));
 
-    // They get cards again in a hand that follows.
-    const hand = await handNumber(broke);
-    const players: Player[] = [
-      { page: pari, style: "call" },
-      { page: arash, style: "call" },
-      { page: admin, style: "fold" },
-    ];
-    await playUntil(
-      players,
-      async () =>
-        (await handNumber(broke!)) > hand &&
-        (await myCards(broke!)).length === 2,
+    // Both hands lie face up, as they did from the moment all chips were
+    // in, and they are the cards each of them holds.
+    expect(await shownCards(pari, ARASH.name)).toEqual(cardNames("5H 8S"));
+    expect(await shownCards(arash, PARI.name)).toEqual(cardNames("7S 5D"));
+    expect(await myCards(arash)).toEqual(cardNames("5H 8S"));
+    expect(await boardCards(admin)).toEqual(cardNames("QC 8C TS KS 2C"));
+    expect(await potLines(admin)).toEqual([`Pot 54 | ${ARASH.name} · Pair`]);
+
+    // The sheet has both hands and the second buy-in, and adds up to zero.
+    await expect
+      .poll(() => lineOf(pari, PARI.name))
+      .toEqual(sheetLine(PARI.name, 40, 20, -20));
+    expect(await lineOf(pari, ARASH.name)).toEqual(
+      sheetLine(ARASH.name, 20, 64, 44),
     );
+    expect(await lineOf(pari, ADMIN.name)).toEqual(
+      sheetLine(ADMIN.name, 20, 16, -4),
+    );
+    expect((await handRows(pari)).slice(0, 2)).toEqual([
+      ["4", ARASH.name, "54", "Pair"],
+      ["3", ARASH.name, "36", "Two pair"],
+    ]);
+    expect(await sheetTotal(pari)).toBe(0);
+
+    // Hand 5 deals her in again. It waits for Arash.
+    await expect(button(arash, "Fold")).toBeVisible({ timeout: 30_000 });
+    expect(await handNumber(arash)).toBe(5);
+    expect(await myCards(pari)).toHaveLength(2);
   });
 
-  test("a person leaves with their chips, and the sheet still adds up to zero", async () => {
-    test.setTimeout(180_000);
-    const leftIn = await handNumber(pari);
+  test("a person leaves in a hand: the game folds for them, they take their chips, and the sheet adds up to zero", async () => {
+    test.setTimeout(120_000);
+    // It is Arash's turn in hand 5. He leaves.
     await arash
       .getByRole("button", { name: "Leave the table" })
       .first()
@@ -326,32 +351,51 @@ test.describe("No-Limit Hold'em", () => {
       question.getByText("You take your chips with you"),
     ).toBeVisible();
     await expect(
-      question.getByText(/You bought in for \d+ and leave with \d+\./),
+      question.getByText(
+        "You bought in for 20 and leave with 64. That is 44 up.",
+      ),
     ).toBeVisible();
+    await expect(question.getByText(/A hand is in play/)).toBeVisible();
     await question.getByRole("button", { name: "Leave the table" }).click();
     await expect(lobby(arash)).toBeVisible();
 
-    // The others play on. If Arash left in a hand, his cards stay on the
-    // cloth and the game plays them to the end of that hand. In the hand
-    // after it his seat is empty.
-    const players: Player[] = [
-      { page: pari, style: "call" },
-      { page: admin, style: "fold" },
-    ];
-    await playUntil(players, async () => (await handNumber(pari)) > leftIn);
+    // The game folds for him. The admin folds the small blind, and Pari
+    // wins the hand with no showdown.
+    const inHand5 = (hand: number) => (hand === 5 ? "fold" : null);
+    await playUntil(
+      [
+        { page: admin, plan: inHand5 },
+        { page: pari, plan: inHand5 },
+      ],
+      async () => (await handRows(pari))[0]?.[0] === "5",
+    );
+    expect((await handRows(pari))[0]).toEqual([
+      "5",
+      PARI.name,
+      "2",
+      "no showdown",
+    ]);
+    // He stays on the sheet as a player who left, with what he took
+    // away, and all lines together are still zero.
+    expect(await lineOf(pari, `${ARASH.name} (left)`)).toEqual(
+      sheetLine(`${ARASH.name} (left)`, 20, 64, 44),
+    );
+    expect(await lineOf(pari, PARI.name)).toEqual(
+      sheetLine(PARI.name, 40, 21, -19),
+    );
+    expect(await lineOf(pari, ADMIN.name)).toEqual(
+      sheetLine(ADMIN.name, 20, 15, -5),
+    );
+    expect(await sheetTotal(pari)).toBe(0);
+    expect(await sheetTotal(admin)).toBe(0);
+
+    // In the hand after it his seat is empty.
+    await expect.poll(() => handNumber(pari), { timeout: 20_000 }).toBe(6);
     await expect(seat(pari, ARASH.name)).toHaveCount(0);
     await expect(seat(admin, ARASH.name)).toHaveCount(0);
     expect(
       await cloth(admin).getByText("Empty", { exact: true }).count(),
     ).toBeGreaterThanOrEqual(1);
-    // He stays on the sheet as a player who left, with what he took
-    // away, and all lines together are still zero.
-    const lines = await sheetLines(pari);
-    expect(lines.map((line) => line.name)).toContain(`${ARASH.name} (left)`);
-    expect(lines.reduce((sum, line) => sum + line.net, 0)).toBe(0);
-    expect(await sheetTotal(admin)).toBe(0);
-    // Every hand that ended is on the list, the newest first.
-    expect(await lastHands(pari).count()).toBeGreaterThanOrEqual(3);
 
     // In all these hands, no message of the server gave anyone the hole
     // cards of another seat that were not turned face up.
@@ -359,9 +403,6 @@ test.describe("No-Limit Hold'em", () => {
   });
 });
 
-/** The cards of the board that lie face up. */
-const boardCards = (page: Page) =>
-  cloth(page).locator(".pk-board .playing-card:not(.pk-board__gap)");
 /** The two people of the shorter stories, each with their page. */
 const two = () =>
   [
@@ -393,40 +434,32 @@ async function startTableOfTwo(
 }
 
 /**
- * The end of a hand with a showdown, at a table of two. The winner's
- * cards lie face up. The other player may give up their cards without
- * showing them. Every card that lies face up is a card its player holds,
- * and the person who watches sees the same as the players.
+ * The end of a hand at the table of two: Arash wins and his cards lie
+ * face up for Pari and for the watcher. Pari lost and does not show.
  */
-async function expectTrueShowdown(cards: number) {
-  const [first, second] = two();
-  await expect(showdown(first.page)).toBeVisible();
-  const [ofSecond, heldBySecond, ofFirst, heldByFirst, watcherOfFirst] =
-    await Promise.all([
-      shownCards(first.page, second.name),
-      myCards(second.page),
-      shownCards(second.page, first.name),
-      myCards(first.page),
-      shownCards(admin, first.name),
+async function expectArashWins(pot: number, hand: string, cards: string) {
+  for (const page of [pari, arash, admin]) {
+    await expect(showdown(page)).toBeVisible();
+    expect(await potLines(page)).toEqual([
+      `Pot ${pot} | ${ARASH.name} · ${hand}`,
     ]);
-  expect(heldByFirst).toHaveLength(cards);
-  expect(heldBySecond).toHaveLength(cards);
-  expect(ofFirst.length + ofSecond.length).toBeGreaterThanOrEqual(cards);
-  if (ofSecond.length > 0) expect(ofSecond).toEqual(heldBySecond);
-  if (ofFirst.length > 0) expect(ofFirst).toEqual(heldByFirst);
-  expect(watcherOfFirst).toEqual(ofFirst);
-  // A player who did not show reads that on their own page.
-  for (const [player, shown] of [
-    [first, ofFirst],
-    [second, ofSecond],
-  ] as const) {
-    await expect(cloth(player.page).getByText(/· Not shown$/)).toHaveCount(
-      shown.length > 0 ? 0 : 1,
-    );
   }
+  expect(await myCards(arash)).toEqual(cardNames(cards));
+  expect(await shownCards(pari, ARASH.name)).toEqual(cardNames(cards));
+  expect(await shownCards(admin, ARASH.name)).toEqual(cardNames(cards));
+  // Pari's cards stay hidden from the others, and her page says so.
+  await expect(cloth(pari).getByText(/· Not shown$/)).toBeVisible();
+  await expect(cloth(arash).locator(".pk-seat__cards")).toHaveCount(0);
+  await expect(cloth(admin).locator(".pk-seat__cards")).toHaveCount(1);
+  await expect(seat(pari, ARASH.name)).toContainText(`+${pot}`);
   // The hand is on the sheet, and the sheet adds up to zero.
-  await expect(lastHands(first.page)).toHaveCount(1);
-  expect(await sheetTotal(first.page)).toBe(0);
+  await expect
+    .poll(() => handRows(pari))
+    .toEqual([["1", ARASH.name, String(pot), hand]]);
+  expect(await sheetLines(pari)).toEqual([
+    sheetLine(PARI.name, 100, 100 - pot / 2, -pot / 2),
+    sheetLine(ARASH.name, 100, 100 + pot / 2, pot / 2),
+  ]);
   expect(expectNoCardLeaked(records)).toBeGreaterThan(0);
 }
 
@@ -441,46 +474,45 @@ test.describe("Pot-Limit Omaha", () => {
     await startTableOfTwo(OMAHA, "Pot-Limit Omaha");
     for (const { page } of two()) {
       await expect(scoreLine(page)).toContainText("Omaha");
-      await expect.poll(async () => (await myCards(page)).length).toBe(4);
       await expect(
         cloth(page).getByText("A hand uses exactly 2 of your 4 cards."),
       ).toBeVisible();
     }
+    await expect.poll(() => myCards(pari)).toEqual(cardNames("7S AD 3H KH"));
+    await expect.poll(() => myCards(arash)).toEqual(cardNames("AS 4D KS 3D"));
 
-    // The small blind acts first. The most is the pot: 6, not all chips.
-    await expect
-      .poll(async () => (await isAsked(pari)) || (await isAsked(arash)))
-      .toBe(true);
-    const [opener, caller] = (await isAsked(pari))
-      ? two()
-      : [two()[1], two()[0]];
-    await expect(now(opener.page)).toContainText(
-      "1 to call · Pot limit: 6 at most",
-    );
-    await expect(button(opener.page, "All-in")).toHaveCount(0);
-    await button(opener.page, "Max").click();
-    await button(opener.page, "Raise to 6").click();
-    await expect(now(opener.page)).toContainText("You raised to 6");
-    await expect(seat(caller.page, opener.name)).toContainText("6");
-    await expect(now(caller.page)).toContainText(
-      /4 to call · Pot limit: \d+ at most/,
-    );
-    await button(caller.page, "Call 4").click();
+    // Pari has the button: with two players she is the small blind and
+    // acts first. The most is the pot: 6, not all her chips.
+    await expect(now(pari)).toContainText("1 to call · Pot limit: 6 at most");
+    await expect(button(pari, "All-in")).toHaveCount(0);
+    await button(pari, "Max").click();
+    await press(pari, "Raise to 6");
+    await expect(now(pari)).toContainText("You raised to 6");
+    await expect(seat(arash, PARI.name)).toContainText("6");
+    await expect(now(arash)).toContainText("4 to call · Pot limit: 18 at most");
+    await press(arash, "Call 4");
 
     // The flop comes for everyone. No hole card lies face up yet.
     for (const page of [pari, arash, admin]) {
-      await expect(boardCards(page)).toHaveCount(3);
+      await expect.poll(() => boardCards(page)).toEqual(cardNames("4S 8D 6S"));
       await expect(cloth(page).locator(".pk-seat__cards")).toHaveCount(0);
     }
-    await expect(cloth(pari).locator(".pk-me .pk-hand-name")).not.toBeEmpty();
+    // Each reads the name of their own hand: two of their cards, three
+    // of the board.
+    await expect(cloth(arash).locator(".pk-me .pk-hand-name")).toHaveText(
+      "Pair",
+    );
+    await expect(cloth(pari).locator(".pk-me .pk-hand-name")).toHaveText(
+      "High card",
+    );
 
-    // They check to the end. Both hands of four cards are turned face up.
+    // They check to the end. Arash wins with two pair.
     await playUntil(
-      two().map(({ page }) => ({ page, style: "call" as const })),
+      two().map(({ page }) => ({ page, plan: "call" as const })),
       () => showdown(pari).isVisible(),
     );
-    await expect(boardCards(pari)).toHaveCount(5);
-    await expectTrueShowdown(4);
+    expect(await boardCards(pari)).toEqual(cardNames("4S 8D 6S 6D JH"));
+    await expectArashWins(12, "Two pair", "AS 4D KS 3D");
   });
 });
 
@@ -495,53 +527,42 @@ test.describe("Five-Card Draw", () => {
     await startTableOfTwo(DRAW, "Five-Card Draw");
     for (const { page } of two()) {
       await expect(scoreLine(page)).toContainText("Five-Card Draw");
-      await expect.poll(async () => (await myCards(page)).length).toBe(5);
       await expect(cloth(page).locator(".pk-board")).toHaveCount(0);
     }
+    await expect.poll(() => myCards(pari)).toEqual(cardNames("7S AD 3H KH 8D"));
+    await expect
+      .poll(() => myCards(arash))
+      .toEqual(cardNames("AS 4D KS 3D 4S"));
     await expect(cloth(admin).locator(".playing-card")).toHaveCount(0);
 
-    // The first betting round: they call and check. Then the draw.
-    const drawing = (page: Page) => button(page, "Keep all 5").isVisible();
-    while (!((await drawing(pari)) || (await drawing(arash)))) {
-      const acted = [
-        await takeTurn(pari, "call", { draw: false }),
-        await takeTurn(arash, "call", { draw: false }),
-      ];
-      if (!acted.includes(true)) await pari.waitForTimeout(150);
-    }
-    const [first, second] = (await drawing(pari))
-      ? two()
-      : [two()[1], two()[0]];
+    // The first betting round: Pari calls the big blind, Arash checks.
+    await press(pari, "Call 1");
+    await press(arash, "Check");
 
-    // The first player changes two cards: the other three stay, and two
-    // new ones come. The other player sees only how many were changed.
-    await expect(now(first.page)).toContainText("Change cards");
-    const before = await myCards(first.page);
-    const mine = cloth(first.page).getByRole("group", { name: "Your cards" });
-    await mine.getByRole("button").nth(0).click();
-    await mine.getByRole("button").nth(1).click();
+    // The draw: Arash is first. He changes two cards: the other three
+    // stay, and two new ones come. Pari and the watcher see only how
+    // many he changed.
+    await expect(now(arash)).toContainText("Change cards");
+    const mine = cloth(arash).getByRole("group", { name: "Your cards" });
+    await mine.getByRole("button", { name: "A Spades" }).click();
+    await mine.getByRole("button", { name: "4 Diamonds" }).click();
     await expect(mine.getByRole("button", { pressed: true })).toHaveCount(2);
-    await button(first.page, "Change 2 cards").click();
-    await expect(now(first.page)).toContainText("You changed 2 cards");
-    await expect(seat(second.page, first.name)).toContainText("Changed 2");
-    await expect(seat(admin, first.name)).toContainText("Changed 2");
-    const after = await myCards(first.page);
-    expect(after).toHaveLength(5);
-    expect(after.slice(0, 3)).toEqual(before.slice(2));
-    expect(after).not.toContain(before[0]);
-    expect(after).not.toContain(before[1]);
+    await press(arash, "Change 2 cards");
+    await expect(now(arash)).toContainText("You changed 2 cards");
+    await expect(seat(pari, ARASH.name)).toContainText("Changed 2");
+    await expect(seat(admin, ARASH.name)).toContainText("Changed 2");
+    expect(await myCards(arash)).toEqual(cardNames("KS 3D 4S 6S 6D"));
 
-    // The second player keeps all five.
-    await expect(now(second.page)).toContainText("Change cards");
-    await button(second.page, "Keep all 5").click();
-    await expect(button(second.page, "Keep all 5")).toBeHidden();
-    await expect(seat(first.page, second.name)).toContainText("Kept all 5");
+    // Pari keeps all five.
+    await expect(now(pari)).toContainText("Change cards");
+    await press(pari, "Keep all 5");
+    await expect(now(pari)).toContainText("You kept your cards");
+    await expect(seat(arash, PARI.name)).toContainText("Kept all 5");
+    expect(await myCards(pari)).toEqual(cardNames("7S AD 3H KH 8D"));
 
-    // The second betting round, then both hands of five are face up.
-    await playUntil(
-      two().map(({ page }) => ({ page, style: "call" as const })),
-      () => showdown(pari).isVisible(),
-    );
-    await expectTrueShowdown(5);
+    // The second betting round: both check. Arash wins with his new pair.
+    await press(arash, "Check");
+    await press(pari, "Check");
+    await expectArashWins(4, "Pair", "KS 3D 4S 6S 6D");
   });
 });

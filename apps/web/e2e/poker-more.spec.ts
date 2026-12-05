@@ -1,28 +1,37 @@
 import { expect, test, type Page } from "@playwright/test";
 import { adminPage, newMember, newPerson, type Person } from "./people.ts";
 import {
+  boardCards,
   button,
+  cardNames,
   cloth,
-  handNumber,
-  lastHands,
+  handRows,
   leaveTable,
   myCards,
   now,
   openPokerTable,
   playUntil,
+  potLines,
+  press,
   scoreLine,
   seat,
+  sheetLine,
   sheetLines,
   showdown,
+  shownCards,
   sitDownAt,
-  takeTurn,
 } from "./pokerTable.ts";
 import { linkFromMail } from "./server.ts";
 
 /*
  * More poker on the real server, each story at a table of its own: a
- * hand in Persian, a turn timer that runs out, and a guest who sits down
- * and plays a hand.
+ * hand in Persian, a turn timer that runs out in a betting round and in
+ * the draw, and a guest who sits down and plays a hand.
+ *
+ * The test server deals the same cards every time (TEST_DEAL_SEED), so
+ * each story knows its cards. At a Hold'em table of two the host has
+ * the button and the small blind, and the other player wins the first
+ * hand with two pair when it is checked down.
  */
 test.describe.configure({ mode: "serial" });
 
@@ -41,8 +50,6 @@ const GUEST = { email: "poker-guest@e2e.test", name: "Dara" };
 let admin: Page;
 let nasrin: Page;
 let saman: Page;
-
-const isAsked = (page: Page) => button(page, "Fold").isVisible();
 
 test.beforeAll(async ({ browser }) => {
   admin = await adminPage(browser);
@@ -89,42 +96,56 @@ test("in Persian: a person plays a hand of Hold'em and reads the result", async 
   await expect(mine.locator(".playing-card")).toHaveCount(2);
   const ranks = await mine.locator(".playing-card b").allInnerTexts();
   expect(ranks.every((rank) => /^(10|[2-9AKQJ])$/.test(rank))).toBe(true);
-  await expect(cloth(nasrin).locator(".pk-pot")).toContainText(/پات [۰-۹]+/);
+  await expect(cloth(nasrin).locator(".pk-pot")).toContainText("پات ۳");
 
-  // They check and call to the end. Nasrin plays with the Persian buttons.
-  const end = () => cloth(nasrin).getByText("رو کردن برگ‌ها").isVisible();
-  let said = "";
-  while (!(await end())) {
-    const fold = cloth(nasrin).getByRole("button", { name: "فولد" });
-    if (await fold.isVisible()) {
-      const line = await now(nasrin).innerText();
-      expect(line).toContain("نوبت شماست");
-      const check = cloth(nasrin).getByRole("button", { name: "چک" });
-      const call = cloth(nasrin).getByRole("button", { name: /^کال [۰-۹]+$/ });
-      const target = (await check.isVisible()) ? check : call;
-      said = (await check.isVisible()) ? "چک کردید" : "کال کردید";
-      const pressed = await target.elementHandle();
-      await target.click();
-      await pressed?.waitForElementState("hidden");
-    } else if (await takeTurn(saman, "call")) {
-      // Saman checked or called, in English.
-    } else {
-      await nasrin.waitForTimeout(150);
-    }
+  /** Nasrin presses a Persian button, and the server takes the step. */
+  const pressFa = async (name: string) => {
+    const target = cloth(nasrin).getByRole("button", { name, exact: true });
+    await expect(target).toBeVisible({ timeout: 15_000 });
+    const pressed = await target.elementHandle();
+    await target.click();
+    await pressed?.waitForElementState("hidden");
+  };
+  // Nasrin has the button: with two players she is the small blind and
+  // acts first. She calls, and Saman checks, in English.
+  await expect(now(nasrin)).toContainText("نوبت شماست");
+  await expect(now(nasrin)).toContainText("۱ برای کال");
+  await pressFa("کال ۱");
+  await expect(now(nasrin)).toContainText("۱ کال کردید");
+  await press(saman, "Check");
+  // On the flop, the turn and the river Saman is first. Both check.
+  for (const cards of [3, 4, 5]) {
+    await expect(
+      cloth(nasrin).locator(".pk-board .playing-card[role=img]"),
+    ).toHaveCount(cards);
+    await press(saman, "Check");
+    await expect(now(nasrin)).toContainText("هنوز کسی بت نکرده");
+    await pressFa("چک");
+    if (cards < 5) await expect(now(nasrin)).toContainText("چک کردید");
   }
-  expect(said).not.toBe("");
 
-  // The showdown, the count to the next hand and the sheet are Persian.
-  await expect(cloth(nasrin).locator(".pk-showdown")).toContainText(
-    /پات [۰-۹]+/,
+  // The showdown: Saman wins the pot of 4 with two pair. Nasrin lost and
+  // did not show. The count to the next hand and the sheet are Persian.
+  await expect(cloth(nasrin).getByText("رو کردن برگ‌ها")).toBeVisible();
+  await expect(cloth(nasrin).locator(".pk-showdown li")).toHaveText(
+    `پات ۴${SAMAN.name} · دو جفت`,
   );
-  await expect(now(nasrin)).toContainText(/دست بعد|چیپ شما تمام شد/);
+  await expect(cloth(nasrin).getByText(/· رو نکرد$/)).toBeVisible();
+  await expect(now(nasrin)).toContainText("دست بعد");
   const sheet = nasrin.locator(".score-box .pk-sheet");
   await expect(sheet.getByText("برد و باخت")).toBeVisible();
   await expect(sheet.getByText("دست‌های آخر")).toBeVisible();
-  await expect(sheet.locator("tbody tr").first()).toContainText(/[۰-۹]/);
-  // Saman, at the same table, reads it all in English.
-  await expect(showdown(saman)).toContainText("Pot");
+  const row = sheet.locator("tbody tr").first();
+  await expect(row).toContainText(NASRIN.name);
+  await expect(row).toContainText("۴۸");
+  await expect(row).toContainText("−۲");
+  await expect(sheet.locator("table").nth(1).locator("tbody tr")).toHaveText(
+    `۱${SAMAN.name}۴دو جفت`,
+  );
+  // Saman, at the same table, reads it all in English, and sees his own
+  // cards face up.
+  expect(await potLines(saman)).toEqual([`Pot 4 | ${SAMAN.name} · Two pair`]);
+  expect(await myCards(saman)).toEqual(cardNames("AS 4D"));
 
   // She leaves, in Persian.
   await nasrin.getByRole("button", { name: "بلند شدن از میز" }).first().click();
@@ -157,49 +178,102 @@ test("a turn timer runs out: the game checks for a person who can check, and fol
   await sitDownAt(saman, "Timed evening");
   await button(nasrin, "Start the first hand").click();
 
-  // The small blind acts first and calls. Now the big blind may check
-  // or raise, and does nothing.
-  await expect
-    .poll(async () => (await isAsked(nasrin)) || (await isAsked(saman)))
-    .toBe(true);
-  const [first, idle] = (await isAsked(nasrin))
-    ? [nasrin, saman]
-    : [saman, nasrin];
-  const idleName = idle === nasrin ? NASRIN.name : SAMAN.name;
-  const firstName = first === nasrin ? NASRIN.name : SAMAN.name;
-  await button(first, "Call 1").click();
-  await expect(button(idle, "Check")).toBeVisible();
+  // Nasrin has the button and the small blind: she acts first and
+  // calls. Now Saman, the big blind, may check or raise, and does nothing.
+  await press(nasrin, "Call 1");
+  await expect(button(saman, "Check")).toBeVisible();
   // No number counts down at first. In the last seconds it does.
-  const seconds = cloth(idle).locator(".pk-now__seconds");
+  const seconds = cloth(saman).locator(".pk-now__seconds");
   await expect(seconds).toHaveCount(0);
   await expect(seconds).toHaveText(/^[1-8]$/, { timeout: 20_000 });
-  // The time runs out: the game checks for them, and the flop comes for
-  // both. On the flop the big blind acts first, so it is their turn
-  // again, with the whole time.
-  const board = (page: Page) =>
-    cloth(page).locator(".pk-board .playing-card[role=img]");
-  await expect(board(first)).toHaveCount(3, { timeout: 15_000 });
-  await expect(board(idle)).toHaveCount(3);
-  await expect(now(first)).toContainText(`${idleName}’s turn`);
-  await expect(button(idle, "Check")).toBeVisible();
+  // The time runs out: the game checks for him, and a slip says so to
+  // both. The flop comes.
+  const slip = (page: Page) => cloth(page).locator(".slip");
+  await expect(slip(saman)).toHaveText(
+    "You ran out of timeThe game checked for you.",
+    { timeout: 15_000 },
+  );
+  await expect(slip(nasrin)).toHaveText(
+    `${SAMAN.name} ran out of timeThe game checked for ${SAMAN.name}.`,
+  );
+  expect(await boardCards(nasrin)).toEqual(cardNames("KS 3H 3D"));
+  expect(await boardCards(saman)).toEqual(cardNames("KS 3H 3D"));
+  // On the flop the big blind acts first, so it is his turn again, with
+  // the whole time.
+  await expect(now(nasrin)).toContainText(`${SAMAN.name}’s turn`);
+  await expect(button(saman, "Check")).toBeVisible();
   await expect(seconds).toHaveCount(0);
 
-  // This time they bet, and the other person does nothing: a bet cannot
-  // be checked, so the game folds for them.
-  await button(idle, "Bet 2").click();
-  await expect(button(first, "Call 2")).toBeVisible();
-  await expect(now(first)).toContainText(/You folded|Next hand/, {
-    timeout: 30_000,
-  });
-  await expect(seat(idle, firstName)).toContainText("Folded");
-  // The hand is over with no showdown, and the bet won the pot.
-  await expect(cloth(idle).locator(".pk-pot")).toContainText(
-    `${idleName} wins 4`,
+  // This time he bets, and Nasrin does nothing: a bet cannot be checked,
+  // so the game folds for her, and the slip says that.
+  await press(saman, "Bet 2");
+  await expect(button(nasrin, "Call 2")).toBeVisible();
+  await expect(slip(nasrin)).toHaveText(
+    "You ran out of timeThe game folded for you.",
+    { timeout: 30_000 },
   );
-  await expect(lastHands(idle).first()).toContainText("no showdown");
-  const lines = await sheetLines(idle);
-  expect(lines.reduce((sum, line) => sum + line.net, 0)).toBe(0);
-  expect(lines.find((line) => line.name === idleName)?.chips).toBe(52);
+  await expect(slip(saman)).toHaveText(
+    `${NASRIN.name} ran out of timeThe game folded for ${NASRIN.name}.`,
+  );
+  await expect(seat(saman, NASRIN.name)).toContainText("Folded");
+  // The hand is over with no showdown, and the bet won the pot.
+  await expect(cloth(saman).locator(".pk-pot")).toContainText(
+    `${SAMAN.name} wins 4`,
+  );
+  await expect
+    .poll(() => handRows(saman))
+    .toEqual([["1", SAMAN.name, "4", "no showdown"]]);
+  expect(await sheetLines(saman)).toEqual([
+    sheetLine(SAMAN.name, 50, 52, 2),
+    sheetLine(NASRIN.name, 50, 48, -2),
+  ]);
+  await bothLeave();
+});
+
+test("a turn timer runs out in the draw: the game keeps the cards", async () => {
+  test.setTimeout(120_000);
+  await openPokerTable(nasrin, {
+    name: "Timed draw",
+    variant: "Five-Card Draw",
+    seats: 2,
+    buyIn: 50,
+    bots: false,
+    timer: true,
+  });
+  await sitDownAt(saman, "Timed draw");
+  await button(nasrin, "Start the first hand").click();
+
+  // The first betting round: Nasrin calls the big blind, Saman checks.
+  await press(nasrin, "Call 1");
+  await press(saman, "Check");
+  // The draw: Saman is first, marks a card to change, and then does
+  // nothing. The time runs out: the game changes no card for him.
+  await expect(now(saman)).toContainText("Change cards");
+  const held = cardNames("AS 4D KS 3D 4S");
+  expect(await myCards(saman)).toEqual(held);
+  await cloth(saman).getByRole("button", { name: "A Spades" }).click();
+  await expect(button(saman, "Change 1 card")).toBeVisible();
+  const slip = (page: Page) => cloth(page).locator(".slip");
+  await expect(slip(saman)).toHaveText(
+    "You ran out of timeThe game kept all 5 cards for you.",
+    { timeout: 30_000 },
+  );
+  await expect(slip(nasrin)).toHaveText(
+    `${SAMAN.name} ran out of timeThe game kept all 5 cards for ${SAMAN.name}.`,
+  );
+  await expect(seat(nasrin, SAMAN.name)).toContainText("Kept all 5");
+  expect(await myCards(saman)).toEqual(held);
+  await expect(button(saman, "Change 1 card")).toBeHidden();
+
+  // Nasrin keeps her cards too. Both check, and Saman wins with his pair.
+  await press(nasrin, "Keep all 5");
+  await press(saman, "Check");
+  await press(nasrin, "Check");
+  for (const page of [nasrin, saman]) {
+    await expect(showdown(page)).toBeVisible();
+    expect(await potLines(page)).toEqual([`Pot 4 | ${SAMAN.name} · Pair`]);
+  }
+  expect(await shownCards(nasrin, SAMAN.name)).toEqual(held);
   await bothLeave();
 });
 
@@ -242,20 +316,25 @@ test("a guest comes in by a table invite, sits down, and plays a hand", async ({
   await expect.poll(async () => (await myCards(guest)).length).toBe(2);
   await expect.poll(async () => (await myCards(nasrin)).length).toBe(2);
 
-  // They play the hand to its end. The guest is on the sheet by name.
+  // They check the hand down. The guest wins it with two pair, and is
+  // on the sheet by name.
+  await expect.poll(() => myCards(guest)).toEqual(cardNames("AS 4D"));
   await playUntil(
     [
-      { page: nasrin, style: "call" },
-      { page: guest, style: "call" },
+      { page: nasrin, plan: "call" },
+      { page: guest, plan: "call" },
     ],
-    async () => (await lastHands(nasrin).count()) >= 1,
+    () => showdown(guest).isVisible(),
   );
-  expect(await handNumber(guest)).toBeGreaterThanOrEqual(1);
-  const lines = await sheetLines(guest);
-  expect(lines.map((line) => line.name).sort()).toEqual(
-    [GUEST.name, NASRIN.name].sort(),
-  );
-  expect(lines.reduce((sum, line) => sum + line.net, 0)).toBe(0);
+  expect(await potLines(nasrin)).toEqual([`Pot 4 | ${GUEST.name} · Two pair`]);
+  expect(await shownCards(nasrin, GUEST.name)).toEqual(cardNames("AS 4D"));
+  await expect
+    .poll(() => handRows(guest))
+    .toEqual([["1", GUEST.name, "4", "Two pair"]]);
+  expect(await sheetLines(guest)).toEqual([
+    sheetLine(GUEST.name, 50, 52, 2),
+    sheetLine(NASRIN.name, 50, 48, -2),
+  ]);
 
   // The leave question tells a guest how to come back.
   await guest.getByRole("button", { name: "Leave the table" }).first().click();

@@ -80,6 +80,7 @@ export default defineConfig({
       testMatch: [
         "poker.spec.ts",
         "poker-more.spec.ts",
+        "poker-pots.spec.ts",
         "poker-sample.spec.ts",
       ],
       fullyParallel: false,

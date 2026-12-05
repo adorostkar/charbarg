@@ -100,21 +100,35 @@ export async function sitDownAt(page: Page, name: string): Promise<void> {
   await expect(cloth(page)).toBeVisible();
 }
 
-/** How a person plays when the table asks them to bet. */
-export type Style = "call" | "fold" | "shove";
-
 /**
- * Do what the table asks of this person now, if it asks anything:
+ * How a person plays when the table asks them to bet:
  * - `call`: check, or call any bet.
  * - `fold`: check when it costs nothing, else fold.
+ * - `drop`: fold at once.
  * - `shove`: put all chips in, or call when that is all that is left.
- * In the draw the person keeps all cards, and out of chips they buy in
- * again, unless the story turns that off. Returns `true` when the
- * person acted.
+ */
+export type Style = "call" | "fold" | "drop" | "shove";
+
+/**
+ * How a person plays, hand by hand: one style for every hand, or a
+ * style by the number of the hand. `null`: in that hand the person
+ * waits, and the story itself says what they do.
+ *
+ * The cards of the test server are the same every time, and so is a
+ * hand as long as everyone does the same in it. A plan by the number of
+ * the hand keeps it so, however fast or slow the pages are.
+ */
+export type Plan = Style | ((hand: number) => Style | null);
+
+/**
+ * Do what the table asks of this person now, if it asks anything, by
+ * their plan. In the draw the person keeps all cards, and out of chips
+ * they buy in again, unless the story turns that off. Returns `true`
+ * when the person acted.
  */
 export async function takeTurn(
   page: Page,
-  style: Style,
+  plan: Plan,
   /** What the person does not do by themselves in this story. */
   { rebuy = true, draw = true } = {},
 ): Promise<boolean> {
@@ -141,8 +155,16 @@ export async function takeTurn(
   };
   const press = (name: string | RegExp) => send(button(page, name));
   if (rebuy && (await press(/^Buy in again/))) return true;
-  if (draw && (await press("Keep all 5"))) return true;
-  if (!(await button(page, "Fold").isVisible())) return false;
+  const keep = button(page, "Keep all 5");
+  const asked =
+    (await button(page, "Fold").isVisible()) || (await keep.isVisible());
+  if (!asked) return false;
+  // The hand cannot change while it waits for this person.
+  const style =
+    typeof plan === "function" ? plan(await handNumber(page)) : plan;
+  if (style === null) return false;
+  if (await keep.isVisible()) return draw && send(keep);
+  if (style === "drop") return press("Fold");
   if (style === "shove") {
     // "All-in" or "Max" is the last quick button. Then the main button.
     const most = cloth(page).locator(".pk-quick button").last();
@@ -159,7 +181,7 @@ export async function takeTurn(
 /** One person at the table: their page and how they play. */
 export interface Player {
   page: Page;
-  style: Style;
+  plan: Plan;
 }
 
 /**
@@ -172,8 +194,8 @@ export async function playUntil(
 ): Promise<void> {
   while (!(await done())) {
     let acted = false;
-    for (const { page, style } of players) {
-      acted = (await takeTurn(page, style)) || acted;
+    for (const { page, plan } of players) {
+      acted = (await takeTurn(page, plan)) || acted;
     }
     // Nothing to do: a bot plays, or the end of a hand is shown.
     if (!acted) await players[0]!.page.waitForTimeout(150);
@@ -311,4 +333,66 @@ export async function leaveTable(page: Page): Promise<void> {
     question.getByText("You take your chips with you"),
   ).toBeVisible();
   await question.getByRole("button", { name: "Leave the table" }).click();
+}
+
+const SUITS: Record<string, string> = {
+  S: "Spades",
+  H: "Hearts",
+  D: "Diamonds",
+  C: "Clubs",
+};
+
+/** Cards as the page names them, from the names of the server: "TS" is "10 Spades". */
+export function cardNames(codes: string): string[] {
+  return codes.split(" ").map((code) => {
+    const rank = code.charAt(0);
+    return `${rank === "T" ? "10" : rank} ${SUITS[code.charAt(1)]}`;
+  });
+}
+
+/** The cards of the board that lie face up, as the page names them. */
+export const boardCards = (page: Page) =>
+  cloth(page)
+    .locator(".pk-board .playing-card[role=img]")
+    .evaluateAll((cards) =>
+      cards.map((card) => card.getAttribute("aria-label") ?? ""),
+    );
+
+/** The lines of the note at the end of a hand with a showdown: one for each pot. */
+export const potLines = (page: Page) =>
+  showdown(page)
+    .locator("li")
+    .evaluateAll((lines) =>
+      lines.map((line) =>
+        [...line.children].map((part) => part.textContent ?? "").join(" | "),
+      ),
+    );
+
+/** One line of the score sheet, for a check: who, bought in, chips, up or down. */
+export const sheetLine = (
+  name: string,
+  boughtIn: number,
+  chips: number,
+  net: number,
+) => ({ name, boughtIn, chips, net });
+
+/** The last hands of the sheet as rows of words: hand, won by, pot, with. */
+export const handRows = (page: Page) =>
+  lastHands(page).evaluateAll((rows) =>
+    rows.map((row) =>
+      [...row.querySelectorAll("td")].map((cell) => cell.textContent ?? ""),
+    ),
+  );
+
+/**
+ * Press a button of the cloth that sends a step to the server, and wait
+ * until the server took it: the button is gone then. It waits for the
+ * button first: another player or a bot may still be thinking.
+ */
+export async function press(page: Page, name: string | RegExp): Promise<void> {
+  const target = button(page, name);
+  await expect(target).toBeVisible({ timeout: 20_000 });
+  const pressed = await target.elementHandle();
+  await target.click();
+  await pressed?.waitForElementState("hidden");
 }
