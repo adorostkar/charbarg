@@ -44,8 +44,9 @@ export async function adminPage(browser: Browser): Promise<Page> {
  * them, and they make the account from the link in the mail.
  *
  * Both steps are calls, not pages: the sign-up pages have their own
- * story, and the server lets one address try only so many links in ten
- * minutes.
+ * story, and a call is much faster than a page for the many people of
+ * a run. The server of the checks has no rate limits (`RATE_LIMITS=off`
+ * in `start-server.ts`).
  */
 export async function newMember(
   browser: Browser,
