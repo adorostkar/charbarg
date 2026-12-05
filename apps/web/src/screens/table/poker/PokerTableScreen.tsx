@@ -1,5 +1,4 @@
 import type { PokerAction } from "@charbarg/engine";
-import { useState } from "react";
 import { Link } from "react-router";
 import { useI18n } from "../../../i18n/I18n.tsx";
 import { Button, buttonClass } from "../../../ui/Button.tsx";
@@ -117,11 +116,6 @@ export function PokerTableView(
     notice: TableNotice | null;
     /** The time of a player ran out: what the game did for them. */
     timedOut?: TimedOutMove | null;
-    /**
-     * Start with the layer "You were away too long", for a fixed picture.
-     * On the real page the screen finds it out itself.
-     */
-    freed?: boolean;
   },
 ) {
   const { t, num, money } = useI18n();
@@ -141,22 +135,11 @@ export function PokerTableView(
       : null;
   const inPlay = view !== null && view.result === null;
 
-  // My seat was taken from me while the page was open: I was away too
-  // long. Leaving by my own choice is not that.
-  const [asked, setAsked] = useState(false);
-  const [seat, setSeat] = useState({
-    seated: mySeat !== null,
-    freed: props.freed ?? false,
-    inPlay: props.freed ?? false,
-  });
-  if (seat.seated !== (mySeat !== null)) {
-    setSeat({
-      seated: mySeat !== null,
-      freed: mySeat === null && !asked,
-      inPlay,
-    });
-  }
-  const freed = seat.freed && mySeat === null;
+  // The table says when my seat was given up for me because I was away
+  // too long, and if a hand of mine was in play then. Leaving by my own
+  // choice is not that. It holds until I sit down again.
+  const gaveUp = mySeat === null ? table.you.left : null;
+  const freed = gaveUp?.why === "away";
 
   // The cards of a game seat belong to the player who started the hand
   // there, whoever sits in that seat of the table now.
@@ -180,24 +163,6 @@ export function PokerTableView(
         : t(`pk_to${lateText[late.did]}`, lateName)}
     </TimeoutSlip>
   );
-  // Another player is away. The slip of the frame says what follows in
-  // a match (a bot sits in, or the match ends). At a table of hands the
-  // seat becomes free.
-  const awaySlip = notice?.kind === "away" && (
-    <Slip status>
-      <b>{t("r_T", notice.name)}</b>
-      {notice.seconds == null
-        ? t("pk_awayStay", notice.name)
-        : [
-            t("rc_goes", notice.seconds),
-            table.turnSeconds !== null && t("rc_timer", notice.name),
-            t("pk_awayThen"),
-          ]
-            .filter(Boolean)
-            .join(" ")}
-    </Slip>
-  );
-
   const line = myLine(table, me.id);
   const there = mySeat === null ? null : table.seats[mySeat];
   const tableChips = there && there.kind !== "empty" ? (there.chips ?? 0) : 0;
@@ -227,10 +192,6 @@ export function PokerTableView(
     <TableShell
       {...props}
       onFillBots={null}
-      onLeave={() => {
-        setAsked(true);
-        props.onLeave();
-      }}
       playing={inPlay && mine !== null}
       partner={null}
       notice={notice}
@@ -277,12 +238,12 @@ export function PokerTableView(
           onStart={props.onStart}
           onInvite={parts.openInvite}
           onLeave={parts.openLeave}
-          slip={lateSlip || awaySlip || parts.slip}
+          slip={lateSlip || parts.slip}
           layer={
             freed && (
               <ResultLayer label={t("pk_awLabel")} title={t("pk_awT")}>
                 <p>{t("pk_awFree")}</p>
-                {seat.inPlay && (
+                {gaveUp?.gameId != null && (
                   <p className="result__small">{t("pk_awHand")}</p>
                 )}
                 {/* The chips come when the hand I left is over. */}

@@ -41,8 +41,6 @@ export interface PokerMoment {
   notice?: TableNotice;
   /** The time of a player ran out: what the game did for them. */
   timedOut?: TimedOutMove;
-  /** The layer "You were away too long" shows. */
-  freed?: boolean;
 }
 
 /** The id of the hand on the cloth of every moment. */
@@ -581,11 +579,17 @@ export const POKER_MOMENTS: Record<string, (lang: Lang) => PokerMoment> = {
   away: (lang) => {
     const { table: seen, shown } = watched(lang);
     return {
-      table: seen,
+      // The table says why I have no seat: I was away in this hand.
+      table: {
+        ...seen,
+        you: {
+          ...seen.you,
+          left: { at: 0, why: "away", gameId: MOMENT_HAND },
+        },
+      },
       frame: frameOf(shown),
       secondsLeft: null,
       nextHandIn: 5,
-      freed: true,
     };
   },
 

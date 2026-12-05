@@ -92,7 +92,6 @@ function moment(
       nextHandIn={made.nextHandIn}
       notice={made.notice ?? null}
       timedOut={made.timedOut}
-      freed={made.freed}
       {...over}
     />,
   );
@@ -331,7 +330,7 @@ describe("a time that ran out, and a player who is away", () => {
     ).toBeTruthy();
   });
 
-  test("with no time from the server the slip says what follows in other words", () => {
+  test("with no time from the server the slip says that the seat becomes free", () => {
     render(moment("lost", { notice: { kind: "away", name: "Sara" } }));
     expect(
       slip().getByText(
@@ -835,39 +834,50 @@ describe("the table driven by the messages of the server", () => {
     expect(board()).toHaveLength(0);
   });
 
-  test("my seat is freed while the page is open: the layer shows, but not when I leave myself", async () => {
+  test("the table says that I was away too long: the layer shows, but not when I left myself", () => {
     const hand = liveHand([50, 50]);
     const seated = tableOfTwo();
-    const freed: TableInfo = {
+    const gone = (why: "away" | "left", gameId: string | null): TableInfo => ({
       ...seated,
       seats: [{ kind: "empty" }, seated.seats[1]!],
-      you: { ...seated.you, seat: null, canSit: true },
-    };
+      you: {
+        ...seated.you,
+        seat: null,
+        canSit: true,
+        left: { at: 0, why, gameId },
+      },
+    });
+    const layer = () =>
+      screen.queryByRole("heading", { name: "You were away too long" });
     const page = render(live({ game: hand.message(), table: seated }));
-    page.rerender(live({ game: hand.message(), table: freed }));
+    expect(layer()).toBeNull();
+    // My seat is given up in a hand of mine: the layer says both.
+    page.rerender(live({ game: hand.message(), table: gone("away", "g1") }));
+    expect(layer()).toBeTruthy();
+    expect(
+      screen.getByText(/The hand in play was finished for you/),
+    ).toBeTruthy();
+    // Between two hands there was no hand to finish.
+    page.rerender(live({ game: hand.message(), table: gone("away", null) }));
+    expect(layer()).toBeTruthy();
+    expect(
+      screen.queryByText(/The hand in play was finished for you/),
+    ).toBeNull();
+    // I sit down again: the layer is gone.
+    page.rerender(live({ game: hand.message(), table: seated }));
+    expect(layer()).toBeNull();
+    // I left by my own choice: no layer, I watch.
+    page.rerender(live({ game: hand.message(), table: gone("left", "g1") }));
+    expect(layer()).toBeNull();
+    expect(cloth().getByText("You are watching")).toBeTruthy();
+  });
+
+  test("a page that opens after I was away too long shows the layer at once", () => {
+    const made = POKER_MOMENTS.away!("en");
+    render(live({ game: null, table: made.table }));
     expect(
       screen.getByRole("heading", { name: "You were away too long" }),
     ).toBeTruthy();
-    // I sit down again: the layer is gone.
-    page.rerender(live({ game: hand.message(), table: seated }));
-    expect(
-      screen.queryByRole("heading", { name: "You were away too long" }),
-    ).toBeNull();
-
-    // Now I leave by my own choice. No layer.
-    await userEvent.click(
-      screen.getAllByRole("button", { name: "Leave the table" })[0]!,
-    );
-    await userEvent.click(
-      within(
-        screen.getByRole("dialog", { name: "Leave the table?" }),
-      ).getByRole("button", { name: "Leave the table" }),
-    );
-    page.rerender(live({ game: hand.message(), table: freed }));
-    expect(
-      screen.queryByRole("heading", { name: "You were away too long" }),
-    ).toBeNull();
-    expect(cloth().getByText("You are watching")).toBeTruthy();
   });
 
   test("between two hands, with no hand in sight, the table says that the next one comes", () => {

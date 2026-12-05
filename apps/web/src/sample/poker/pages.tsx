@@ -79,7 +79,6 @@ function MomentView(props: { moment: PokerMoment }) {
       nextHandIn={moment.nextHandIn}
       notice={moment.notice ?? null}
       timedOut={moment.timedOut}
-      freed={moment.freed}
       {...talk}
       {...NOTHING}
       onAction={() => {}}

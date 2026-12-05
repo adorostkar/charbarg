@@ -136,9 +136,6 @@ export const pokerEn = {
   pk_toFoldYou: "The game folded for you.",
   pk_toKeep: "The game kept all 5 cards for {0}.",
   pk_toKeepYou: "The game kept all 5 cards for you.",
-  // Another player is away, at a table of hands.
-  pk_awayStay: "The game goes on. If {0} stays away, the seat becomes free.",
-  pk_awayThen: "After that, the seat is free again.",
   pk_seatBot: "Seat a bot",
   pk_seatBotA: "Seat a bot here",
   pk_removeBot: "Remove",
@@ -273,8 +270,6 @@ export const pokerFa: Record<keyof typeof pokerEn, string> = {
   pk_toFoldYou: "بازی به جای شما فولد کرد.",
   pk_toKeep: "بازی هر ۵ برگِ {0} را نگه داشت.",
   pk_toKeepYou: "بازی هر ۵ برگ شما را نگه داشت.",
-  pk_awayStay: "بازی ادامه دارد. اگر {0} برنگردد، صندلی خالی می‌شود.",
-  pk_awayThen: "بعد از آن، صندلی دوباره خالی می‌شود.",
   pk_seatBot: "ربات بنشیند",
   pk_seatBotA: "یک ربات روی این صندلی بنشیند",
   pk_removeBot: "برداشتن",
