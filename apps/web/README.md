@@ -473,8 +473,10 @@ npm run shots -w @charbarg/web
     still to come. It has a page that is lost and comes back, the table
     in Persian, and leaving with the chips. At a table with a turn timer
     the time of a person runs out: the game stands for them, and in the
-    next round they sit out. It also plays a round on the sample page
-    and opens the phone preview. Then five stories with cards that are
+    next round they sit out. It also plays a round on the sample page,
+    opens the phone preview, and checks that the table fits a short
+    window that changes its size, with no "ResizeObserver loop" report
+    from the browser. Then five stories with cards that are
     known before, because the server of the checks deals the same cards
     in every run: a person bets all the chips, loses and gets free
     chips; a double; insurance when the dealer shows an ace and has a

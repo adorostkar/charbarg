@@ -6,7 +6,7 @@ import {
 } from "@charbarg/engine";
 import { useCountdownFrom } from "../tableTimes.tsx";
 import type { TableInfo } from "@charbarg/protocol";
-import { useLayoutEffect, useRef, type ReactNode } from "react";
+import { useCallback, useLayoutEffect, useRef, type ReactNode } from "react";
 import { Filled } from "../../../i18n/Filled.tsx";
 import { useI18n } from "../../../i18n/I18n.tsx";
 import { Button } from "../../../ui/Button.tsx";
@@ -112,33 +112,44 @@ function Outcome(props: { hand: TwentyOneHandView }) {
 function useFitInside() {
   const place = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
+  const fit = useCallback(() => {
     const outer = place.current;
     const inner = content.current;
     const cloth = outer?.parentElement;
-    if (!outer || !inner || !cloth || typeof ResizeObserver === "undefined") {
-      return;
+    if (!outer || !inner || !cloth) return;
+    // Measure with the sizes of the design first. The heights are
+    // those of the layout: scaling the seats does not change them.
+    cloth.style.setProperty("--tight", "0");
+    if (inner.offsetHeight > outer.clientHeight) {
+      cloth.style.setProperty("--tight", "1");
     }
-    const fit = () => {
-      // Measure with the sizes of the design first. The heights are
-      // those of the layout: scaling the seats does not change them.
-      cloth.style.setProperty("--tight", "0");
-      if (inner.offsetHeight > outer.clientHeight) {
-        cloth.style.setProperty("--tight", "1");
-      }
-      const asked = inner.offsetHeight;
-      const scale = asked > 0 ? outer.clientHeight / asked : 1;
-      inner.style.setProperty(
-        "--fit",
-        String(Math.min(1, Math.max(0.5, scale))),
-      );
-    };
-    const watch = new ResizeObserver(fit);
+    const asked = inner.offsetHeight;
+    const scale = asked > 0 ? outer.clientHeight / asked : 1;
+    inner.style.setProperty("--fit", String(Math.min(1, Math.max(0.5, scale))));
+  }, []);
+  // A new picture of the round (a card, a hand, a question) is fitted
+  // before it is painted.
+  useLayoutEffect(fit);
+  // The window changes its size: fit again, in the next frame. Not
+  // inside the callback: `fit` changes the sizes that are watched, and a
+  // browser reports that as a loop ("ResizeObserver loop completed with
+  // undelivered notifications").
+  useLayoutEffect(() => {
+    const outer = place.current;
+    const inner = content.current;
+    if (!outer || !inner || typeof ResizeObserver === "undefined") return;
+    let frame = 0;
+    const watch = new ResizeObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(fit);
+    });
     watch.observe(outer);
     watch.observe(inner);
-    fit();
-    return () => watch.disconnect();
-  }, []);
+    return () => {
+      cancelAnimationFrame(frame);
+      watch.disconnect();
+    };
+  }, [fit]);
   return [place, content] as const;
 }
 

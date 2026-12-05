@@ -408,6 +408,56 @@ test.describe("the sample pages", () => {
     expect(problems).toEqual([]);
   });
 
+  // The table makes its cards and seats smaller in a short window. A
+  // browser reports "ResizeObserver loop completed with undelivered
+  // notifications" when that is done in the wrong moment: as an error
+  // event of the window here, and as an error of the page in Safari.
+  for (const [name, width, height] of [
+    ["a phone with the bars of its browser", 390, 684],
+    ["a small laptop", 1280, 720],
+  ] as const) {
+    test(`the table fits ${name} and a window that changes its size, with no report of a loop`, async ({
+      page,
+    }) => {
+      const problems: string[] = [];
+      page.on("pageerror", (error) => problems.push(error.message));
+      await page.addInitScript(() => {
+        const errors: string[] = [];
+        Object.assign(window, { errorEvents: errors });
+        window.addEventListener("error", (event) => errors.push(event.message));
+      });
+      await page.setViewportSize({ width, height });
+      for (const moment of ["split", "play", "insurance", "full-play"]) {
+        await page.goto(`/sample/twenty-one/moments/${moment}?lang=en`);
+        await expect(page.locator(".t21-dealer")).toBeVisible();
+        // The window gets shorter and taller again, as when the bars of
+        // a phone browser come and go.
+        await page.setViewportSize({ width, height: height - 60 });
+        await page.waitForTimeout(250);
+        await page.setViewportSize({ width, height });
+        await page.waitForTimeout(250);
+        // The seats of the others lie between the dealer and my row.
+        const boxes = await page.evaluate(() => {
+          const box = (name: string) =>
+            document.querySelector(name)!.getBoundingClientRect();
+          return {
+            dealer: box(".t21-dealer").bottom,
+            seats: box(".t21-seats"),
+            me: box(".t21-me").top,
+          };
+        });
+        expect(boxes.seats.top, moment).toBeGreaterThanOrEqual(
+          boxes.dealer - 1,
+        );
+        expect(boxes.seats.bottom, moment).toBeLessThanOrEqual(boxes.me + 1);
+        const events = await page.evaluate(
+          () => (window as unknown as { errorEvents: string[] }).errorEvents,
+        );
+        expect([...problems, ...events], moment).toEqual([]);
+      }
+    });
+  }
+
   test("the phone preview shows the 21 table in the phone layout, in Persian", async ({
     page,
   }) => {
