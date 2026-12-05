@@ -49,6 +49,7 @@ The link starts with the address of the pages (`http://localhost:5173`).
 | `/`                      | The lobby.                                            |
 | `/tables/:id`            | A table.                                              |
 | `/stats`                 | The stats and leaderboard page.                       |
+| `/admin`                 | The admin settings. Only for the admin.               |
 | `/gallery`               | Every component in every state. It needs no server.   |
 | `/sample/...`            | The pages with sample data. They need no server.      |
 | `/phone/...`             | Any of these in the phone preview.                    |
@@ -104,15 +105,29 @@ npm run e2e -w @charbarg/web
 npm run shots -w @charbarg/web
 ```
 
-- `e2e` runs a few light checks: the pages open with no errors, the
-  language switch, the phone and desktop layout, the phone preview,
-  keyboard use and focus marks, reduced motion, and one card played at
-  the Hokm table.
+- `e2e` runs two groups of checks.
+  - `checks` looks at the gallery and the sample pages: they open with no
+    errors, the language switch, the phone and desktop layout, the phone
+    preview, keyboard use and focus marks, reduced motion, and one card
+    played at the Hokm table.
+  - `site` plays the real site against the real server: sign in, invite a
+    member, sign up from the link in the mail, open a table, sit down from
+    a second browser, leave, join as a guest, set a new password, the
+    admin settings, the language of the account.
 - `shots` saves a picture of every sample page in `apps/web/shots/`, at
-  phone and desktop size, in English and in Persian. Use them to compare with the
-  mockup. The pictures are not compared with anything and are not in git.
+  phone and desktop size, in English and in Persian. Use them to compare
+  with the mockup. The pictures are not compared with anything and are not
+  in git.
 
-Both start the dev server on port 5199. Set `WEB_E2E_PORT` for another port.
+Both start the web app on port 5199 and the server on port 3199, beside
+a dev server that may be open. Set `WEB_E2E_PORT` and `API_E2E_PORT` for
+other ports.
+
+The server of the checks starts with a fresh SQLite database each time,
+in `apps/web/.e2e-data/`. `e2e/start-server.ts` makes the admin account
+with the server's own command. The server keeps its mails as files in
+that folder, and the checks read the links from them.
+
 The checks are in `e2e/`.
 
 ## The gallery

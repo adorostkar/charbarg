@@ -1,32 +1,42 @@
 import { defineConfig, devices } from "@playwright/test";
+import { API_URL, WEB_PORT, WEB_URL } from "./e2e/server.ts";
 
 /**
- * Browser checks for the web app. They are not part of `npm test`.
+ * Checks in a real browser. They are not part of `npm test`.
  *
- * - `npm run e2e`: a few light checks in a real browser.
- * - `npm run shots`: saves pictures of every page in `shots/`, for review.
- *   The pictures are not compared with anything.
+ * - `npm run e2e`: the checks. `checks` looks at the gallery and the
+ *   sample pages. `site` plays the real site against the real server
+ *   with a fresh database.
+ * - `npm run shots`: saves pictures of every sample page in `shots/`, for
+ *   review. The pictures are not compared with anything.
  *
- * Both start the dev server on their own port. Set WEB_E2E_PORT to use
- * another port.
+ * Both start the web app and the server on their own ports. Set
+ * WEB_E2E_PORT and API_E2E_PORT to use other ports.
  */
-const port = Number(process.env.WEB_E2E_PORT ?? 5199);
-const baseURL = `http://localhost:${port}`;
-
 export default defineConfig({
   testDir: "e2e",
   outputDir: "test-results",
   fullyParallel: true,
   reporter: "list",
-  use: { ...devices["Desktop Chrome"], baseURL },
+  use: { ...devices["Desktop Chrome"], baseURL: WEB_URL },
   projects: [
     { name: "checks", testMatch: "checks.spec.ts" },
+    // One story after the other: they share the database of the run.
+    { name: "site", testMatch: "site.spec.ts", fullyParallel: false },
     { name: "shots", testMatch: "shots.spec.ts" },
   ],
-  webServer: {
-    // A developer may have the dev server open. This one runs beside it.
-    command: `npm run dev -- --port ${port} --strictPort --bypass-lock`,
-    url: baseURL,
-    reuseExistingServer: true,
-  },
+  webServer: [
+    {
+      command: "node e2e/start-server.ts",
+      url: `${API_URL}/api/session`,
+      reuseExistingServer: false,
+    },
+    {
+      // A developer may have the dev server open. This one runs beside it.
+      command: `npm run dev -- --port ${WEB_PORT} --strictPort --bypass-lock`,
+      url: WEB_URL,
+      env: { API_TARGET: API_URL },
+      reuseExistingServer: false,
+    },
+  ],
 });
