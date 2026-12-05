@@ -168,15 +168,16 @@ html[lang="fa"] .cb-sur b {
   --edge: var(--gach);
   --fg: var(--gach);
 }
-/* "Per shodam": a switch beside the button that plays the card. Saffron
-   when it is on, with a line above that says what it does. */
+/* "Per shodam": a switch beside the button that plays the card. Lapis
+   when it is on, like a chosen way to capture, with a line above that
+   says what it does. Only the button that plays is saffron. */
 .cb-ctl__row > .btn.cb-ctl__say {
   flex: 0 1 auto;
 }
 .cb-ctl__row > .btn.cb-ctl__say[aria-pressed="true"] {
-  --fill: var(--zaferan);
-  --edge: var(--zaferan-d);
-  --fg: var(--lajvard-d);
+  --fill: var(--lajvard);
+  --edge: var(--gach);
+  --fg: var(--gach);
 }
 .cb-ctl p.cb-ctl__stop {
   font-weight: 700;
