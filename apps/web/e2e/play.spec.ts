@@ -284,9 +284,17 @@ test("four tabs of one table: the oldest says it is open elsewhere, stays quiet,
 
   // It stays quiet. If it connected again by itself, it would close
   // the next tab, that one the next, and so on in turns.
+  // Only the sockets of the table count: on a site with voice a tab
+  // also has a socket to the voice service.
   let sockets = 0;
-  for (const tab of tabs) tab.on("websocket", () => (sockets += 1));
+  for (const tab of tabs) {
+    tab.on("websocket", (socket) => {
+      if (socket.url().includes("/api/tables/")) sockets += 1;
+    });
+  }
   await omid.waitForTimeout(3000);
+  // Playwright tells about a socket a moment after the page made it.
+  // After three seconds, a socket of a page that tried again is known.
   expect(sockets).toBe(0);
   for (const tab of tabs.slice(1)) {
     await expect(elsewhere(tab)).toHaveCount(0);
@@ -301,6 +309,9 @@ test("four tabs of one table: the oldest says it is open elsewhere, stays quiet,
   await expect(elsewhere(tabs[1]!)).toBeVisible();
   await expect(elsewhere(tabs[2]!)).toHaveCount(0);
   await expect(elsewhere(tabs[3]!)).toHaveCount(0);
+  // One socket more: the one of the button, and no other.
+  await expect.poll(() => sockets).toBe(1);
+  await omid.waitForTimeout(1000);
   expect(sockets).toBe(1);
 
   for (const tab of tabs.slice(1)) await tab.close();
