@@ -4,7 +4,7 @@ import type { Context } from "../context.ts";
 import type { TableRow, UserRow } from "../db/schema.ts";
 import { ApiFailure } from "../errors.ts";
 import { newId } from "../util/secrets.ts";
-import type { GameRegistry } from "./registry.ts";
+import { type GameRegistry, tableSeats } from "./registry.ts";
 import { insertTable, loadOpenTables } from "./store.ts";
 import { Table, type TableListener } from "./table.ts";
 
@@ -150,11 +150,26 @@ export class Lobby implements TableListener {
         `This server cannot host ${request.game} yet`,
       );
     }
+    // The host chooses the number of seats where the game has a range.
+    const range = tableSeats(entry, request.variant);
+    const seatCount = request.seats ?? range.max;
+    if (
+      !Number.isInteger(seatCount) ||
+      seatCount < range.min ||
+      seatCount > range.max
+    ) {
+      throw new ApiFailure(
+        "bad_request",
+        range.min === range.max
+          ? `A table of this game has ${range.max} seats`
+          : `A table of this game has ${range.min} to ${range.max} seats`,
+      );
+    }
     try {
       // The game itself knows if its settings make sense. Try them on a
       // full table. Nothing of this game is kept.
       entry.start({
-        seats: Array.from({ length: entry.game.maxSeats }, () => ({
+        seats: Array.from({ length: seatCount }, () => ({
           userId: null,
         })),
         variant: request.variant,
@@ -186,7 +201,7 @@ export class Lobby implements TableListener {
       stake: request.stake,
       options: JSON.stringify(request.options),
       carry: null,
-      seat_count: entry.game.maxSeats,
+      seat_count: seatCount,
       status: "waiting",
       created_at: now,
       closed_at: null,

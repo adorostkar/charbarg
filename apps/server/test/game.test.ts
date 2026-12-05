@@ -87,15 +87,62 @@ describe("a game at a table", () => {
       expect((await info(ali, table)).status).toBe("playing");
     });
 
-    it("starts with fewer people when the game allows it", async () => {
-      // This game is for 2 or 3 players.
-      const table = await open(ali, { game: "shelem", botsAllowed: false });
-      await sara.ok(API.sitDown, { seat: 2 }, at(table));
-      await ali.ok(API.startGame, undefined, at(table));
-      // The two people sit next to each other in the game.
-      expect(table.game!.seatMap).toEqual([0, 2]);
-      expect(view(table, "Sara").viewer).toBe(1);
-      expect(view(table, "Sara").counts).toHaveLength(2);
+    it("has as many seats as the host chose, and needs all of them", async () => {
+      // This game is for 2 or 3 players. With no number it has 3 seats.
+      const three = await open(ali, { game: "charbarg", botsAllowed: false });
+      expect((await info(ali, three)).seats).toHaveLength(3);
+      await sara.ok(API.sitDown, {}, at(three));
+      // Two people could play this game, but the table is for three.
+      expect((await info(ali, three)).you.canStart).toBe(false);
+      expect((await ali.fail(API.startGame, undefined, at(three))).code).toBe(
+        "not_enough_players",
+      );
+      await sara.ok(API.leaveTable, undefined, at(three));
+      await ali.ok(API.leaveTable, undefined, at(three));
+
+      const two = await open(ali, {
+        game: "charbarg",
+        botsAllowed: false,
+        seats: 2,
+      });
+      expect((await info(ali, two)).seats).toHaveLength(2);
+      await sara.ok(API.sitDown, {}, at(two));
+      expect((await omid.fail(API.sitDown, {}, at(two))).code).toBe(
+        "table_full",
+      );
+      await ali.ok(API.startGame, undefined, at(two));
+      expect(two.game!.seatMap).toEqual([0, 1]);
+      expect(view(two, "Sara").viewer).toBe(1);
+      expect(view(two, "Sara").counts).toHaveLength(2);
+    });
+
+    it("refuses a number of seats that the game cannot have", async () => {
+      // The form is checked for the real game: Charbarg has 2 to 4 seats.
+      for (const seats of [1, 5]) {
+        expect(
+          (
+            await ali.fail(API.createTable, {
+              ...base,
+              game: "charbarg",
+              seats,
+            })
+          ).code,
+        ).toBe("bad_request");
+      }
+      // The server checks against the game it hosts. Here that game has
+      // 2 or 3 seats, so 4 is refused too, with words that say why.
+      const reply = await ali.raw(API.createTable, {
+        ...base,
+        game: "charbarg",
+        seats: 4,
+      });
+      expect(reply.statusCode).toBe(400);
+      expect(reply.json().error.message).toBe(
+        "A table of this game has 2 to 3 seats",
+      );
+      expect(
+        await server.db.selectFrom("tables").selectAll().execute(),
+      ).toEqual([]);
     });
 
     it("lets the host start, and others only when the host is not seated", async () => {
@@ -384,7 +431,7 @@ describe("a game at a table", () => {
     });
 
     it("plays the default action for a bot of a game that has no bot", async () => {
-      const table = await open(ali, { game: "shelem" });
+      const table = await open(ali, { game: "charbarg" });
       await ali.ok(API.startGame, undefined, at(table));
       const hands = JSON.parse((await gameRows())[0]!.state!)
         .hands as string[][];
@@ -399,7 +446,7 @@ describe("a game at a table", () => {
     it("plays the default action when a bot chooses what the rules do not allow", async () => {
       const warnings: string[] = [];
       server.ctx.log.warn = (message) => warnings.push(message);
-      const table = await open(ali, { game: "charbarg" });
+      const table = await open(ali, { game: "shelem" });
       await ali.ok(API.startGame, undefined, at(table));
       const hands = JSON.parse((await gameRows())[0]!.state!)
         .hands as string[][];

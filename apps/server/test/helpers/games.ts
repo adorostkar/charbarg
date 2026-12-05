@@ -53,10 +53,11 @@ const rounds: Pick<HostedGame<RoundTypes, RoundCarry>, "start" | "finish"> = {
  * the six games of the site.
  *
  * - `spades`: 3 seats, a match, with a bot that plays its last token.
- * - `shelem`: 2 or 3 seats, a match, with no bot of its own: a bot seat
- *   plays the default action, which is the first token.
- * - `charbarg`: 3 seats, a match, with a broken bot: it always chooses
- *   an action that the rules do not allow.
+ * - `shelem`: 3 seats, a match, with a broken bot: it always chooses an
+ *   action that the rules do not allow.
+ * - `charbarg`: 2 or 3 seats, a match, with no bot of its own: a bot
+ *   seat plays the default action, which is the first token. Charbarg
+ *   is the match game where the host chooses the number of seats.
  * - `twenty-one`: a game of rounds for 1 to 5 people, with no bots. The
  *   table carries chips and a hidden deck from round to round.
  * - `poker`: the same game of rounds, for 2 to 5 players. Bots may be
@@ -75,16 +76,16 @@ export function testGames(): GameRegistry {
     })
     .register({
       id: "shelem",
-      game: twoOrThree,
-      mode: "match",
-      start: plainStart(twoOrThree),
-    })
-    .register({
-      id: "charbarg",
       game: three,
       bot: () => ({ type: "play" as const, token: "not-a-token" }),
       mode: "match",
       start: plainStart(three),
+    })
+    .register({
+      id: "charbarg",
+      game: twoOrThree,
+      mode: "match",
+      start: plainStart(twoOrThree),
     })
     .register({ id: "twenty-one", game: roundGame, mode: "hands", ...rounds })
     .register({

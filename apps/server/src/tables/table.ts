@@ -787,7 +787,13 @@ export class Table {
     }
     const people = this.seats.filter((seat) => seat.kind === "person").length;
     const players = this.row.bots_allowed === 1 ? this.seats.length : people;
-    if (players < this.entry.game.minSeats) {
+    // A match needs every seat of the table: the host chose how many
+    // play. A game of hands starts as soon as enough people are there.
+    const needed =
+      this.entry.mode === "match"
+        ? this.seats.length
+        : this.entry.game.minSeats;
+    if (players < needed) {
       return new ApiFailure("not_enough_players", "Not enough players yet");
     }
     return null;

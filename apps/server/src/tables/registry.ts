@@ -6,7 +6,7 @@ import {
   hokmBot,
   type Step,
 } from "@charbarg/engine";
-import type { GameId, GameOptions } from "@charbarg/protocol";
+import type { GameId, GameOptions, SeatRange } from "@charbarg/protocol";
 import { TIMING } from "../timing.ts";
 
 /** Who holds a seat when a game starts. */
@@ -65,6 +65,13 @@ export interface HostedGame<T extends GameTypes = GameTypes, Carry = unknown> {
    *   each other. People sit down and leave between hands.
    */
   mode: "match" | "hands";
+  /**
+   * How many seats a table of this game can have. Without it, the range
+   * of the game itself counts. A game needs its own answer when a table
+   * has more seats than the fewest players (21), or when a variant has
+   * fewer seats than the game (poker).
+   */
+  seats?(variant: string | null): SeatRange;
   /** Start the next game at a table. Throws if the setup is not valid. */
   start(input: GameStart<Carry>): StartedGame<T>;
   /**
@@ -102,6 +109,19 @@ export function plainStart<T extends GameTypes>(
       seatMap,
     };
   };
+}
+
+/** How many seats a table of this game and variant can have. */
+export function tableSeats(
+  entry: HostedGame,
+  variant: string | null,
+): SeatRange {
+  return (
+    entry.seats?.(variant) ?? {
+      min: entry.game.minSeats,
+      max: entry.game.maxSeats,
+    }
+  );
 }
 
 /** The games of one server, by id. */

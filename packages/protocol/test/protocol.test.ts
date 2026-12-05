@@ -4,6 +4,7 @@ import {
   CreateTableRequest,
   fillPath,
   LoginRequest,
+  seatRange,
   SignUpRequest,
   TableClientMessage,
   TableServerMessage,
@@ -81,6 +82,41 @@ describe("new table", () => {
     expect(
       CreateTableRequest.safeParse({ ...twentyOne, botsAllowed: true }).success,
     ).toBe(false);
+  });
+
+  it("lets the host choose the number of seats where the game has a range", () => {
+    const ok = (change: object) =>
+      CreateTableRequest.safeParse({ ...hokmTable, ...change }).success;
+    // No number means the most seats. Hokm has 4 and nothing else.
+    expect(CreateTableRequest.parse(hokmTable).seats).toBeUndefined();
+    expect([3, 4, 5].map((seats) => ok({ seats }))).toEqual([
+      false,
+      true,
+      false,
+    ]);
+    const charbarg = { game: "charbarg" };
+    expect(
+      [1, 2, 3, 4, 5, 2.5].map((seats) => ok({ ...charbarg, seats })),
+    ).toEqual([false, true, true, true, false, false]);
+    // Poker: up to 9 seats, but Five-Card Draw only up to 6.
+    const poker = { game: "poker", variant: "holdem" };
+    const draw = { game: "poker", variant: "five-card-draw" };
+    expect([1, 2, 6, 9, 10].map((seats) => ok({ ...poker, seats }))).toEqual([
+      false,
+      true,
+      true,
+      true,
+      false,
+    ]);
+    expect([2, 6, 7, 9].map((seats) => ok({ ...draw, seats }))).toEqual([
+      true,
+      true,
+      false,
+      false,
+    ]);
+    expect(seatRange("poker", "omaha")).toEqual({ min: 2, max: 9 });
+    expect(seatRange("poker", "five-card-draw")).toEqual({ min: 2, max: 6 });
+    expect(seatRange("twenty-one", null)).toEqual({ min: 5, max: 5 });
   });
 
   it("carries the settings of the game as plain JSON", () => {

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { Email, Id, Locale, PublicUser, Timestamp } from "./common.ts";
-import { GAME_RULES, GameId } from "./games.ts";
+import { GAME_RULES, GameId, seatRange } from "./games.ts";
 
 /** `open`: every member may see and join. `private`: only invited people. */
 export const TableVisibility = z.enum(["open", "private"]);
@@ -50,6 +50,11 @@ export const CreateTableRequest = z
     stake: Amount,
     /** The settings of this game. Send `{}` if the game has none. */
     options: GameOptions,
+    /**
+     * How many seats the table has, for a game that can have more or
+     * fewer: see `seatRange`. Leave it out to get the most seats.
+     */
+    seats: z.int().min(1).max(9).optional(),
   })
   .superRefine((table, ctx) => {
     const rules = GAME_RULES[table.game];
@@ -63,6 +68,16 @@ export const CreateTableRequest = z
         path: ["variant"],
         message: "not a variant of this game",
       });
+    }
+    if (table.seats !== undefined && variantOk) {
+      const range = seatRange(table.game, table.variant);
+      if (table.seats < range.min || table.seats > range.max) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["seats"],
+          message: "this game cannot have this many seats",
+        });
+      }
     }
     if (!rules.bots && table.botsAllowed) {
       ctx.addIssue({

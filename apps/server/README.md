@@ -145,8 +145,12 @@ TEST_DATABASE_URL=postgres://user@localhost:5432/postgres npm test -w @charbarg/
 
 ## Games at a table
 
+- A table has as many seats as its game has. Where the game has a
+  range (Charbarg: 2 to 4), the host chooses the number when opening
+  the table.
 - The host starts the game. If bots are allowed, they fill the empty
-  seats.
+  seats. A match needs every seat of the table taken, by a person or a
+  bot.
 - The server keeps the whole state of a game, with all hidden cards, and
   saves it after every step. So a game goes on after a restart. The
   clocks start anew then.
