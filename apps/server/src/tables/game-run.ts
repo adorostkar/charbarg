@@ -43,6 +43,11 @@ export interface GameHost {
   /** How long a bot waits before it plays, in milliseconds. */
   botDelayMs: number;
   /**
+   * Is there nobody to play for and nobody who looks? Then the bots
+   * play on with no waits: the waits are there for people.
+   */
+  rush(): boolean;
+  /**
    * Milliseconds for seats that must act at the same time, at a table
    * with no turn timer.
    */
@@ -297,7 +302,7 @@ export class GameRun {
       if (deadline === null) return;
       wait = Math.max(0, deadline - this.#host.now());
     } else {
-      wait = pauseMs + this.#host.botDelayMs;
+      wait = this.#host.rush() ? 0 : pauseMs + this.#host.botDelayMs;
     }
     const timer = setTimeout(() => {
       this.#host.enqueue(async () => {

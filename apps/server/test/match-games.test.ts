@@ -10,7 +10,7 @@ import {
   type SpadesView,
 } from "@charbarg/engine";
 import { API, type CreateTableRequest, type GameId } from "@charbarg/protocol";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { defaultGames, type GameWaits } from "../src/tables/registry.ts";
 import { gamesOf, isGame, playFor } from "./helpers/play.ts";
 import { watched as watchedGames } from "./helpers/watched.ts";
@@ -469,6 +469,59 @@ describe("the match games of the site at a table", () => {
       expect(rows[0]).toMatchObject({ status: "finished" });
     }, 90_000);
   });
+
+  it("counts a match that bots played to the end for people who all left", async () => {
+    server = await startTestServer({ games: defaultGames(SHORT), env });
+    const ali = await server.admin();
+    const sara = (await server.member("Sara")).browser;
+    // Hokm with a stake: Ali and Sara on the two teams, bots beside them.
+    const table = { ...base, game: "hokm" as const, stake: 1500 };
+    const tableId = (await ali.ok(API.createTable, table)).table.id;
+    await sara.ok(API.sitDown, { seat: 1 }, { tableId });
+    await ali.ok(API.startGame, undefined, { tableId });
+    const { id: gameId } = await server.db
+      .selectFrom("games")
+      .select("id")
+      .executeTakeFirstOrThrow();
+
+    // Sara leaves, then Ali: nobody is left. The match is not lost.
+    await sara.ok(API.leaveTable, undefined, { tableId });
+    await ali.ok(API.leaveTable, undefined, { tableId });
+    await vi.waitFor(
+      async () =>
+        expect(
+          (await ali.fail(API.getTable, undefined, { tableId })).code,
+        ).toBe("not_found"),
+      { timeout: 60_000, interval: 100 },
+    );
+
+    // One of the two owes the other the stake, as after any match.
+    const slip = await ali.ok(API.getGameAccounts, undefined, { gameId });
+    expect(slip).toMatchObject({
+      gameId,
+      game: "hokm",
+      stake: 1500,
+      reason: "finished",
+      leftBy: null,
+    });
+    expect(slip.lines).toHaveLength(1);
+    expect(slip.lines[0]!.amount).toBe(1500);
+    expect([slip.lines[0]!.from.name, slip.lines[0]!.to.name].sort()).toEqual([
+      "Ali",
+      "Sara",
+    ]);
+    // Both have it in their history, one as won and one as lost.
+    const mine = (await ali.ok(API.getHistory)).games;
+    const hers = (await sara.ok(API.getHistory)).games;
+    expect(mine).toHaveLength(1);
+    expect(mine[0]).toMatchObject({ id: gameId, reason: "finished" });
+    expect([mine[0]!.outcome, hers[0]!.outcome].sort()).toEqual([
+      "lost",
+      "won",
+    ]);
+    expect(mine[0]!.net + hers[0]!.net).toBe(0);
+    expect(Math.abs(mine[0]!.net)).toBe(1500);
+  }, 90_000);
 
   it("lets only the declarer of Shelem see the cards put down", async () => {
     const { games, states } = watched();

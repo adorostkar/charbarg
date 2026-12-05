@@ -48,6 +48,7 @@ import {
 } from "./sheet.ts";
 import {
   closeTable,
+  closeTableIn,
   countGames,
   deleteSeat,
   endGame,
@@ -1179,6 +1180,21 @@ export class Table {
       const lastPerson = !this.seats.some(
         (other, index) => other.kind === "person" && index !== seat,
       );
+      // Does a bot play this match for another person, who left it
+      // before? Then the match still counts for that person, and the
+      // last one to go cannot take that away by closing the table.
+      const countsForOthers =
+        run !== null &&
+        gameSeat >= 0 &&
+        this.entry.mode === "match" &&
+        this.row.bots_allowed === 1 &&
+        run.players.some(
+          (player, index) =>
+            index !== gameSeat &&
+            player !== null &&
+            player.userId !== null &&
+            player.control === "bot",
+        );
 
       // The person can read later that they left, why, and in which
       // game. It is saved together with the leave itself.
@@ -1193,7 +1209,7 @@ export class Table {
           ? { gameSeat, tableSeat: seat, at: now, also: saveLeave }
           : undefined;
 
-      if (lastPerson) {
+      if (lastPerson && !countsForOthers) {
         if (run) await this.#endGame(run, "table_closed", null, true, left);
         // Everyone takes their chips: their stays are over.
         const { sheet, staysOver } = this.#withAllOut();
@@ -1212,7 +1228,9 @@ export class Table {
         this.entry.mode === "match" &&
         this.row.bots_allowed === 1
       ) {
-        // A bot takes over. It keeps the seat for this person.
+        // A bot takes over. It keeps the seat for this person. If this
+        // was the last person, the bots play the match to its end, and
+        // then the table closes: see `#finished`.
         await this.#ctx.db.transaction().execute(async (trx) => {
           await deleteSeat(trx, this.id, seat);
           await insertSeat(trx, {
@@ -1368,12 +1386,15 @@ export class Table {
       turnMs:
         this.row.turn_seconds === null ? null : this.row.turn_seconds * 1000,
       botDelayMs: this.#ctx.config.botDelayMs,
+      rush: () =>
+        this.#connections.size === 0 &&
+        !this.seats.some((seat) => seat.kind === "person"),
       actTogetherMs: this.#ctx.config.actTogetherSeconds * 1000,
       idleTurnMs: this.#ctx.config.idleTurnSeconds * 1000,
       now: () => this.#ctx.now(),
       save: (run) => saveGameStep(this.#ctx.db, run.id, run.state, run.seq),
       announce: (_run, step) => this.#moved(step),
-      finished: (run, result) => this.#endGame(run, "finished", result),
+      finished: (run, result) => this.#finished(run, result),
       warn: (message) => this.#ctx.log.warn(message),
     };
   }
@@ -1531,6 +1552,32 @@ export class Table {
   }
 
   /**
+   * The game was played to its end. Most of the time people sit at the
+   * table, and it waits for the next game.
+   *
+   * A match can also end with nobody there: every person left it, and
+   * bots played it to the end for them. Its result counts for the
+   * people the seats belong to. Then the table closes, in the same
+   * change as the end of the match.
+   */
+  async #finished(run: GameRun, result: unknown): Promise<void> {
+    const deserted =
+      this.entry.mode === "match" &&
+      !this.seats.some((seat) => seat.kind === "person");
+    if (!deserted) {
+      await this.#endGame(run, "finished", result);
+      return;
+    }
+    const now = this.#ctx.now();
+    await this.#endGame(run, "finished", result, true, undefined, (trx) =>
+      closeTableIn(trx, this.id, now),
+    );
+    this.status = "closed";
+    this.seats.fill({ kind: "empty" });
+    this.#changed();
+  }
+
+  /**
    * End the game in play: save it as the record, take what it leaves for
    * the next game, send the bots away and go back to waiting.
    */
@@ -1549,6 +1596,8 @@ export class Table {
       /** More to save in the same change. */
       also?: (trx: Db) => Promise<void>;
     },
+    /** More to save in the same change, after all the rest. */
+    last?: (trx: Db) => Promise<void>,
   ): Promise<void> {
     run.stop();
     // A hand that was played to its end is followed by the next one. The
@@ -1591,15 +1640,17 @@ export class Table {
       // The chips after the hand and the sheet, in the same change.
       also: async (trx) => {
         await left?.also?.(trx);
-        if (!plan) return;
-        for (const { seat, ...chips } of plan.seats) {
-          await saveSeatChips(trx, this.id, seat, chips);
+        if (plan) {
+          for (const { seat, ...chips } of plan.seats) {
+            await saveSeatChips(trx, this.id, seat, chips);
+          }
+          for (const seat of plan.bustedBots) {
+            await deleteSeat(trx, this.id, seat);
+          }
+          await saveSheet(trx, this.id, plan.sheet);
+          await insertVisits(trx, this.#visits(plan.staysOver, now));
         }
-        for (const seat of plan.bustedBots) {
-          await deleteSeat(trx, this.id, seat);
-        }
-        await saveSheet(trx, this.id, plan.sheet);
-        await insertVisits(trx, this.#visits(plan.staysOver, now));
+        await last?.(trx);
       },
     });
     if (plan) {

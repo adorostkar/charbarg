@@ -460,6 +460,17 @@ howl at each other.
   That is the same as leaving by hand: the seat is free; in a game a bot
   takes over if bots are allowed, and the person can take the seat back;
   without bots a match ends. When no person is left, the table closes.
+- One case is different: the last person leaves a match in which a bot
+  plays for another person who left before. That match still counts
+  for that person, so the last one cannot make it count for nobody by
+  leaving. A bot stands in for the last person too, the bots play the
+  match to its end, the result is recorded for the people the seats
+  belong to, and then the table closes. While nobody is seated and
+  nobody watches, the bots play with no waits. Until the end the table
+  stays open: each of the people sees that a bot plays for them
+  (`you.left`) and can take the seat back. A match where every other
+  seat belonged to a bot from the start still closes at once, with no
+  result.
 - A person who comes back in time keeps the seat and the game.
 - While the seat waits, the game does not pause. At a table with a turn
   timer the server plays the default action when the time of that seat

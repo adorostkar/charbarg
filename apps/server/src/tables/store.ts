@@ -117,26 +117,35 @@ export async function closeTable(
 ): Promise<void> {
   await db.transaction().execute(async (trx) => {
     await also?.(trx);
-    await trx
-      .updateTable("tables")
-      .set({ status: "closed", closed_at: now })
-      .where("id", "=", tableId)
-      .execute();
-    await trx
-      .deleteFrom("table_seats")
-      .where("table_id", "=", tableId)
-      .execute();
-    await trx
-      .deleteFrom("sessions")
-      .where("user_id", "in", (eb) =>
-        eb
-          .selectFrom("users")
-          .select("id")
-          .where("role", "=", "guest")
-          .where("guest_table_id", "=", tableId),
-      )
-      .execute();
+    await closeTableIn(trx, tableId, now);
   });
+}
+
+/**
+ * The work of `closeTable`, as a part of a bigger change: for a table
+ * that closes together with the end of its game.
+ */
+export async function closeTableIn(
+  trx: Db,
+  tableId: string,
+  now: number,
+): Promise<void> {
+  await trx
+    .updateTable("tables")
+    .set({ status: "closed", closed_at: now })
+    .where("id", "=", tableId)
+    .execute();
+  await trx.deleteFrom("table_seats").where("table_id", "=", tableId).execute();
+  await trx
+    .deleteFrom("sessions")
+    .where("user_id", "in", (eb) =>
+      eb
+        .selectFrom("users")
+        .select("id")
+        .where("role", "=", "guest")
+        .where("guest_table_id", "=", tableId),
+    )
+    .execute();
 }
 
 export async function insertTableInvite(

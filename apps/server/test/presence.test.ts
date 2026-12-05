@@ -519,7 +519,7 @@ describe("a player who is not there", () => {
       ]);
     });
 
-    it("closes the table when everyone is gone", async () => {
+    it("closes the table when everyone is gone, after the bots played the match to its end for them", async () => {
       const table = await playing({ botsAllowed: true });
       const watcher = atTable(
         table.tableId,
@@ -530,10 +530,25 @@ describe("a player who is not there", () => {
         [table.ali, table.sara, table.omid].map((s) => s.close()),
       );
       expect(await watcher.closed).toBe(CLOSE_CODES.tableClosed);
+      // A bot stood in for each of the three. The match counts for them.
       expect(watcher.last("gameOver")).toMatchObject({
-        reason: "table_closed",
+        reason: "finished",
+        result: expect.anything(),
       });
       expect((await ali.ok(API.listTables)).tables).toEqual([]);
+      const seats = await server.db
+        .selectFrom("game_seats")
+        .innerJoin("users", "users.id", "game_seats.user_id")
+        .select(["users.name", "game_seats.control", "game_seats.left_at"])
+        .orderBy("game_seats.seat")
+        .execute();
+      expect(seats).toEqual(
+        ["Ali", "Sara", "Omid"].map((name) => ({
+          name,
+          control: "bot",
+          left_at: expect.any(Number),
+        })),
+      );
     });
   });
 

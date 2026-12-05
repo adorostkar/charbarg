@@ -1,4 +1,4 @@
-import { API, type CreateTableRequest } from "@charbarg/protocol";
+import { API, CLOSE_CODES, type CreateTableRequest } from "@charbarg/protocol";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { UserRow } from "../src/db/schema.ts";
 import type { Connection } from "../src/tables/connection.ts";
@@ -847,6 +847,216 @@ describe("a game at a table", () => {
       // No clock of the closed game plays on.
       await new Promise((resolve) => setTimeout(resolve, 200));
       expect((await gameRows())[0]!.seq).toBe(0);
+    });
+  });
+
+  describe("a match that every person left", () => {
+    /** What a page that watches gets, in order. */
+    const watch = async (table: Table) => {
+      const got: string[] = [];
+      let closed: number | null = null;
+      const page: Connection = {
+        user: users.Omid!,
+        send(message) {
+          if (message.type === "gameOver") got.push(`over ${message.reason}`);
+          if (message.type === "table") got.push(message.table.status);
+        },
+        close: (code) => void (closed = code),
+      };
+      await table.connect(page);
+      return { got, page, closed: () => closed };
+    };
+    const seatRows = (gameId: string) =>
+      server.db
+        .selectFrom("game_seats")
+        .select(["user_id", "control", "left_at"])
+        .where("game_id", "=", gameId)
+        .orderBy("seat")
+        .execute();
+    /** Bots that wait a minute, on the same data. */
+    const slowBots = async () => {
+      await server.stop();
+      server = await startTestServer({
+        database: server.database,
+        games: testGames(),
+        env: { BOT_DELAY_MS: "60000" },
+      });
+    };
+    /** Ali and Sara at a table with a stake, and a bot on the third seat. */
+    const twoPeople = async () => {
+      const table = await server.lobby.create(users.Ali!, {
+        ...base,
+        botsAllowed: true,
+        stake: 1000,
+      });
+      await table.sit(users.Sara!, 1);
+      return table;
+    };
+
+    it("lets the bots play it to the end for them, records the result, and closes the table then", async () => {
+      const table = await twoPeople();
+      const page = await watch(table);
+      await table.start(users.Ali!);
+      const gameId = table.game!.id;
+      await play(table, "Ali");
+      // Sara leaves: a bot plays for her. Then Ali, the last person,
+      // leaves too. Before, this closed the table and the match counted
+      // for nobody: the one who was losing got away.
+      await table.leave(users.Sara!.id);
+      await table.leave(users.Ali!.id);
+      await vi.waitFor(() => expect(table.status).toBe("closed"));
+
+      const [row] = await gameRows();
+      expect(row).toMatchObject({
+        id: gameId,
+        status: "finished",
+        end_reason: "finished",
+        seq: 6,
+        state: null,
+      });
+      expect(JSON.parse(row!.result!)).toMatchObject({ plays: 6 });
+      // The record says whose seats they were, and that both left.
+      expect(await seatRows(gameId)).toEqual([
+        { user_id: users.Ali!.id, control: "bot", left_at: expect.any(Number) },
+        {
+          user_id: users.Sara!.id,
+          control: "bot",
+          left_at: expect.any(Number),
+        },
+        { user_id: null, control: "bot", left_at: null },
+      ]);
+      // The table is gone, for the lobby and in the database.
+      expect((await omid.ok(API.listTables)).tables).toEqual([]);
+      expect(server.lobby.seatedAt(users.Ali!.id)).toBeUndefined();
+      const [stored] = await server.db
+        .selectFrom("tables")
+        .selectAll()
+        .execute();
+      expect(stored).toMatchObject({ status: "closed" });
+      expect(
+        await server.db.selectFrom("table_seats").selectAll().execute(),
+      ).toEqual([]);
+      // A page that watched: the end of the match, then the table as
+      // closed, and never as waiting in between.
+      expect(page.got.slice(page.got.indexOf("over finished"))).toEqual([
+        "over finished",
+        "closed",
+      ]);
+      expect(page.closed()).toBe(CLOSE_CODES.tableClosed);
+    });
+
+    it("plays it with no waits when nobody looks, and at the pace of people when someone does", async () => {
+      await slowBots();
+      // Someone watches: the bots take their time, a minute a move.
+      const watched = await twoPeople();
+      await watch(watched);
+      await watched.start(users.Ali!);
+      await watched.leave(users.Sara!.id);
+      await watched.leave(users.Ali!.id);
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      expect(watched.status).toBe("playing");
+      expect(watched.game!.seq).toBe(0);
+
+      // Nobody watches: the same match is over at once.
+      const alone = await twoPeople();
+      await alone.start(users.Ali!);
+      await alone.leave(users.Sara!.id);
+      await alone.leave(users.Ali!.id);
+      await vi.waitFor(() => expect(alone.status).toBe("closed"), {
+        timeout: 5000,
+      });
+      const rows = await gameRows();
+      expect(rows.find((row) => row.table_id === alone.id)).toMatchObject({
+        status: "finished",
+        seq: 6,
+      });
+    });
+
+    it("shows a person who comes back that a bot plays for them, and gives the seat back", async () => {
+      await slowBots();
+      // The same logins, at the new server.
+      [ali, sara, omid] = [ali, sara, omid].map((old) => {
+        const browser = server.client();
+        browser.cookie = old.cookie;
+        return browser;
+      }) as [Client, Client, Client];
+      const table = await twoPeople();
+      await watch(table);
+      await table.start(users.Ali!);
+      const gameId = table.game!.id;
+      await table.leave(users.Sara!.id);
+      await table.leave(users.Ali!.id);
+
+      // The table is still there, in play, with a bot on every seat.
+      const seen = await info(ali, table);
+      expect(seen.status).toBe("playing");
+      expect(seen.seats).toEqual([
+        {
+          kind: "bot",
+          standsInFor: { id: users.Ali!.id, name: "Ali" },
+          chips: null,
+        },
+        {
+          kind: "bot",
+          standsInFor: { id: users.Sara!.id, name: "Sara" },
+          chips: null,
+        },
+        { kind: "bot", standsInFor: null, chips: null },
+      ]);
+      // His page reads that he left this match, and that he may sit.
+      expect(seen.you).toMatchObject({
+        seat: null,
+        canSit: true,
+        left: { why: "left", gameId },
+      });
+      expect((await info(sara, table)).you.left).toMatchObject({ gameId });
+      // Nobody else may take a seat of this match.
+      expect((await omid.fail(API.sitDown, {}, at(table))).code).toBe(
+        "game_in_progress",
+      );
+
+      // He takes his seat back and plays on. With a person at the table
+      // it does not close when the match is over.
+      const back = await ali.ok(API.sitDown, {}, at(table));
+      expect(back.table.you).toMatchObject({ seat: 0, left: null });
+      expect(view(table, "Ali").viewer).toBe(0);
+      expect(table.game!.seatOf(users.Ali!.id)).toBe(0);
+      expect((await seatRows(gameId))[0]).toEqual({
+        user_id: users.Ali!.id,
+        control: "person",
+        left_at: null,
+      });
+    });
+
+    it("goes on after a restart of the server, to the end and the closed table", async () => {
+      await slowBots();
+      const table = await twoPeople();
+      await watch(table);
+      await table.start(users.Ali!);
+      const gameId = table.game!.id;
+      await table.leave(users.Sara!.id);
+      await table.leave(users.Ali!.id);
+      expect(table.status).toBe("playing");
+
+      // The server stops while the bots play for the two.
+      await slowBots();
+      await vi.waitFor(
+        async () =>
+          expect((await gameRows())[0]).toMatchObject({
+            id: gameId,
+            status: "finished",
+            end_reason: "finished",
+          }),
+        { timeout: 5000 },
+      );
+      await vi.waitFor(() =>
+        expect(server.lobby.get(table.id)).toBeUndefined(),
+      );
+      const [stored] = await server.db
+        .selectFrom("tables")
+        .selectAll()
+        .execute();
+      expect(stored).toMatchObject({ status: "closed" });
     });
   });
 
