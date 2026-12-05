@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
+  createRng,
   IllegalActionError,
+  seedRng,
   type BaseView,
   type Bot,
   type Game,
   type GameSetup,
   type GameTypes,
-  type Rng,
   type Seat,
 } from "../../src/index.ts";
 
@@ -68,7 +69,7 @@ const nim: Game<NimTypes> = {
   result: (state) => (state.stones === 0 ? { winner: state.turn } : null),
 };
 
-const noRandom: Rng = { int: () => 0, state: () => [0, 0, 0, 0] };
+const rng = createRng(seedRng("any"));
 
 function playOut<T extends GameTypes>(
   game: Game<T>,
@@ -78,11 +79,7 @@ function playOut<T extends GameTypes>(
   let { state, events } = game.create(setup);
   while (game.result(state) === null) {
     for (const seat of game.seatsToAct(state)) {
-      const step = game.apply(
-        state,
-        seat,
-        bot(game.view(state, seat), noRandom),
-      );
+      const step = game.apply(state, seat, bot(game.view(state, seat), rng));
       state = step.state;
       events = [...events, ...step.events];
     }

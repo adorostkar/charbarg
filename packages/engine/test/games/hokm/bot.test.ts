@@ -1,18 +1,19 @@
 import { describe, expect, it } from "vitest";
 import {
+  createRng,
   hokm,
   hokmBot,
+  seedRng,
   type Card,
   type HokmState,
-  type Rng,
   type Seat,
 } from "../../../src/index.ts";
 import { playState } from "./support.ts";
 
-const noRandom: Rng = { int: () => 0, state: () => [0, 0, 0, 0] };
+const rng = createRng(seedRng("any"));
 
 function botMove(state: HokmState, seat: Seat = state.turn!) {
-  return hokmBot(hokm.view(state, seat), noRandom);
+  return hokmBot(hokm.view(state, seat), rng);
 }
 
 /** Seat 3 is to play its hand to a trick started by seats 0, 1 and 2. */
@@ -102,7 +103,7 @@ describe("Hokm bot", () => {
 
   it("refuses to act for a spectator or a seat with nothing to do", () => {
     const state = playState({ hands: [["7C"], ["8C"], [], []] });
-    expect(() => hokmBot(hokm.view(state, "spectator"), noRandom)).toThrow();
+    expect(() => hokmBot(hokm.view(state, "spectator"), rng)).toThrow();
     expect(() => botMove(state, 1)).toThrow();
   });
 });

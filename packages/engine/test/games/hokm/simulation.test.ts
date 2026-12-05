@@ -87,11 +87,13 @@ function hiddenCards(state: HokmState, viewer: Viewer): Card[] {
   ];
 }
 
+const OTHER_RNG = seedRng("another");
+
 /** The same state, but with the hidden cards dealt in another way. */
 function withOtherHiddenCards(state: HokmState, viewer: Viewer, rng: Rng) {
   const other = cloneData(state);
   const pool = shuffle(hiddenCards(state, viewer), rng);
-  other.rng = seedRng("another");
+  other.rng = OTHER_RNG;
   other.stock = pool.splice(0, other.stock.length);
   other.hands = other.hands.map((hand, seat) =>
     seat === viewer ? hand : pool.splice(0, hand.length),

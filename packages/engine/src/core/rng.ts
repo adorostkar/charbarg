@@ -1,8 +1,19 @@
+import { chacha20Block } from "./chacha20.ts";
+import { sha256, utf8Bytes } from "./sha256.ts";
+
 /**
  * The saved state of a random source. It is plain data, so it can sit inside
- * a game state. It must never be sent to a browser.
+ * a game state. It must never be sent to a browser: who knows it, knows
+ * every shuffle to come.
  */
-export type RngState = readonly [number, number, number, number];
+export interface RngState {
+  /** The secret key: 8 numbers of 32 bits. */
+  readonly key: readonly number[];
+  /** How many blocks of 16 numbers are used up. */
+  readonly block: number;
+  /** How many numbers of the current block are used up: 0 to 15. */
+  readonly word: number;
+}
 
 /** A seeded random source. The same state always gives the same numbers. */
 export interface Rng {
@@ -13,53 +24,74 @@ export interface Rng {
 }
 
 const UINT32_RANGE = 0x1_0000_0000;
+const WORDS_PER_BLOCK = 16;
+const NO_NONCE = [0, 0, 0];
+
+const isUint32 = (value: unknown) =>
+  typeof value === "number" &&
+  Number.isInteger(value) &&
+  value >= 0 &&
+  value < UINT32_RANGE;
 
 /**
- * Turn a seed text into a starting state. For real games the server must
- * make the seed with a secure random source and keep it secret.
+ * Turn a seed text into a starting state. The key is the SHA-256 hash of
+ * the seed in UTF-8.
+ *
+ * The numbers are only as secret as the seed. For real games the server
+ * must make the seed with a secure random source, with at least 128 random
+ * bits (32 hex letters), and keep it secret.
  */
 export function seedRng(seed: string): RngState {
-  // cyrb128 hash: spreads the seed text over four 32-bit numbers.
-  let h1 = 1779033703;
-  let h2 = 3144134277;
-  let h3 = 1013904242;
-  let h4 = 2773480762;
-  for (let i = 0; i < seed.length; i++) {
-    const k = seed.charCodeAt(i);
-    h1 = h2 ^ Math.imul(h1 ^ k, 597399067);
-    h2 = h3 ^ Math.imul(h2 ^ k, 2869860233);
-    h3 = h4 ^ Math.imul(h3 ^ k, 951274213);
-    h4 = h1 ^ Math.imul(h4 ^ k, 2716044179);
-  }
-  h1 = Math.imul(h3 ^ (h1 >>> 18), 597399067);
-  h2 = Math.imul(h4 ^ (h2 >>> 22), 2869860233);
-  h3 = Math.imul(h1 ^ (h3 >>> 17), 951274213);
-  h4 = Math.imul(h2 ^ (h4 >>> 19), 2716044179);
-  h1 ^= h2 ^ h3 ^ h4;
-  const rng = createRng([
-    h1 >>> 0,
-    (h2 ^ h1) >>> 0,
-    (h3 ^ h1) >>> 0,
-    (h4 ^ h1) >>> 0,
-  ]);
-  // The first numbers of a fresh state are not well mixed. Skip them.
-  for (let i = 0; i < 16; i++) rng.int(2);
-  return rng.state();
+  const hash = sha256(utf8Bytes(seed));
+  // ChaCha20 reads its key as words with the low byte first.
+  const key = Array.from({ length: 8 }, (_, i) => {
+    const [b0, b1, b2, b3] = hash.slice(i * 4, i * 4 + 4) as [
+      number,
+      number,
+      number,
+      number,
+    ];
+    return (b0 | (b1 << 8) | (b2 << 16) | (b3 << 24)) >>> 0;
+  });
+  return { key, block: 0, word: 0 };
 }
 
-/** Make a random source that goes on from a saved state. */
+/**
+ * Make a random source that goes on from a saved state.
+ *
+ * The numbers are the ChaCha20 key stream (RFC 8439) for the key, with a
+ * nonce of zero and a block counter that starts at 0. Without the key,
+ * nobody can work out the next numbers from the numbers seen so far.
+ */
 export function createRng(state: RngState): Rng {
-  let [a, b, c, d] = state;
+  const isValid =
+    Array.isArray(state.key) &&
+    state.key.length === 8 &&
+    state.key.every(isUint32) &&
+    isUint32(state.block) &&
+    isUint32(state.word) &&
+    state.word < WORDS_PER_BLOCK;
+  if (!isValid) throw new Error("this is not a state of the random source");
 
-  // sfc32: a small, fast generator with good statistical quality.
+  const key = [...state.key];
+  let block = state.block;
+  let word = state.word;
+  // The 16 numbers of the current block. Made when first needed.
+  let words: number[] | null = null;
+
   function nextUint32(): number {
-    const t = (((a + b) | 0) + d) | 0;
-    d = (d + 1) | 0;
-    a = b ^ (b >>> 9);
-    b = (c + (c << 3)) | 0;
-    c = (c << 21) | (c >>> 11);
-    c = (c + t) | 0;
-    return t >>> 0;
+    if (words === null) {
+      if (!isUint32(block)) throw new Error("the random source is used up");
+      words = chacha20Block(key, block, NO_NONCE);
+    }
+    const value = words[word]!;
+    word += 1;
+    if (word === WORDS_PER_BLOCK) {
+      word = 0;
+      block += 1;
+      words = null;
+    }
+    return value;
   }
 
   return {
@@ -73,6 +105,6 @@ export function createRng(state: RngState): Rng {
       while (n >= usable) n = nextUint32();
       return n % limit;
     },
-    state: () => [a >>> 0, b >>> 0, c >>> 0, d >>> 0],
+    state: () => ({ key: [...key], block, word }),
   };
 }
