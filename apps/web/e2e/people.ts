@@ -31,11 +31,29 @@ export async function signIn(page: Page, email: string, password: string) {
 export const lobby = (page: Page) =>
   page.getByRole("heading", { name: "Tables" });
 
-/** The admin of the run, signed in, in a browser of their own. */
+/**
+ * The admin of the run, signed in, in a browser of their own.
+ *
+ * Every group of stories signs in as this one admin, and the groups run
+ * at the same time. The server keeps only five lobby sockets of one
+ * person and closes the oldest. So the page does not stay in the lobby:
+ * it would be closed by the admin of another group, or close theirs.
+ * It waits on a page with no socket. The stories use it to invite
+ * people (calls), and to watch a table by its address.
+ */
 export async function adminPage(browser: Browser): Promise<Page> {
   const admin = await newPerson(browser);
   await signIn(admin, ADMIN.email, ADMIN.password);
-  await expect(lobby(admin)).toBeVisible();
+  // The lobby, or the page that says it is open in too many other tabs.
+  await expect(
+    lobby(admin).or(
+      admin.getByRole("heading", { name: "Charbarg is open in other tabs" }),
+    ),
+  ).toBeVisible();
+  await admin.goto("/gallery?lang=en");
+  await expect(
+    admin.getByRole("heading", { name: "Design system" }),
+  ).toBeVisible();
   return admin;
 }
 
