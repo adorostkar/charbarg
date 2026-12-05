@@ -12,7 +12,12 @@ import {
   spadesBot,
   type Step,
 } from "@charbarg/engine";
-import type { GameId, GameOptions, SeatRange } from "@charbarg/protocol";
+import {
+  type GameId,
+  type GameOptions,
+  hakemSearchMs,
+  type SeatRange,
+} from "@charbarg/protocol";
 import { TIMING } from "../timing.ts";
 import { hostedPoker } from "./poker.ts";
 import { hostedTwentyOne } from "./twenty-one.ts";
@@ -213,7 +218,9 @@ export interface GameWaits {
   afterTrickMs: number;
   afterHandMs: number;
   afterCaptureMs: number;
+  afterSurMs: number;
   afterCountMs: number;
+  hakemSearch: { startMs: number; cardMs: number; doneMs: number };
 }
 
 /**
@@ -242,7 +249,16 @@ export function defaultGames(shorter: Partial<GameWaits> = {}): GameRegistry {
       bot: hokmBot,
       mode: "match",
       start: plainStart(hokm),
-      pauseAfter: trickWaits(waits),
+      pauseAfter(events) {
+        // The match starts with the search for the first Hakem. The page
+        // shows it card by card. The first turn counts after it.
+        for (const event of events) {
+          if (event.type === "hakemChosen") {
+            return hakemSearchMs(event.draws.length, waits.hakemSearch);
+          }
+        }
+        return trickWaits(waits)(events);
+      },
     })
     .register({
       id: "shelem",
@@ -269,15 +285,16 @@ export function defaultGames(shorter: Partial<GameWaits> = {}): GameRegistry {
       mode: "match",
       // 2, 3 or 4 play: as many as the table has seats.
       start: plainStart(charbarg),
-      pauseAfter: (events) =>
-        events.some((event) => event.type === "handEnded")
-          ? waits.afterCountMs
-          : events.some(
-                (event) =>
-                  event.type === "cardPlayed" && event.captured.length > 0,
-              )
-            ? waits.afterCaptureMs
-            : 0,
+      pauseAfter(events) {
+        if (events.some((event) => event.type === "handEnded")) {
+          return waits.afterCountMs;
+        }
+        const played = events.find((event) => event.type === "cardPlayed");
+        if (!played || played.captured.length === 0) return 0;
+        // A sur is a capture that gets a longer look. So does a capture
+        // that took a sur away from another side.
+        return played.sur === "none" ? waits.afterCaptureMs : waits.afterSurMs;
+      },
     })
     .register(hostedTwentyOne)
     .register(hostedPoker);

@@ -174,9 +174,13 @@ TEST_DATABASE_URL=postgres://user@localhost:5432/postgres npm test -w @charbarg/
   reactions in ten seconds. The chat lives in memory: the last 50 lines,
   until the server stops.
 - After a trick and after a hand (Hokm, Shelem, Spades), and after a
-  capture and after the count (Charbarg), the server waits a moment
+  capture, a sur and the count (Charbarg), the server waits a moment
   before the next turn counts, so people can see what happened. All
-  these waits are in `src/timing.ts`. With a turn timer, the message of each step says when the time of the seat
+  these waits are in `src/timing.ts`.
+- A scene that the page plays step by step holds the turn timer for as
+  long as it takes: the search for the first Hakem of a Hokm match. Its
+  numbers are in the protocol package (`HAKEM_SEARCH`, `hakemSearchMs`),
+  so the page and the server use the same. With a turn timer, the message of each step says when the time of the seat
   that must act is up.
 - A finished game stays in the database as the record: who sat where,
   the stake and the result. A seat keeps the person who started in it.

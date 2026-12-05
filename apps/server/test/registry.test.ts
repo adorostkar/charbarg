@@ -5,7 +5,7 @@ import {
   type GameTypes,
   seedRng,
 } from "@charbarg/engine";
-import { GAME_RULES, seatRange } from "@charbarg/protocol";
+import { GAME_RULES, hakemSearchMs, seatRange } from "@charbarg/protocol";
 import { describe, expect, it } from "vitest";
 import { defaultGames, tableSeats } from "../src/tables/registry.ts";
 import { TIMING } from "../src/timing.ts";
@@ -68,9 +68,18 @@ describe("the games of the server", () => {
         events.some((event) => event.type === type);
       let tricks = 0;
       let hands = 0;
-      for (const events of steps) {
+      for (const [index, events] of steps.entries()) {
         const wait = pauseAfter(events);
-        if (has(events, "handEnded")) {
+        if (has(events, "hakemChosen")) {
+          // Hokm only, and only the first step: the search for the Hakem
+          // takes longer the more cards are turned.
+          expect(index).toBe(0);
+          const { draws } = events.find(
+            (event) => event.type === "hakemChosen",
+          ) as unknown as { draws: unknown[] };
+          expect(wait).toBe(800 + 620 * draws.length + 3600);
+          expect(wait).toBe(hakemSearchMs(draws.length));
+        } else if (has(events, "handEnded")) {
           hands += 1;
           expect(wait).toBe(TIMING.afterHandMs);
         } else if (has(events, "trickWon")) {
@@ -87,16 +96,24 @@ describe("the games of the server", () => {
     },
   );
 
-  it("waits after each capture and longer at the count of Charbarg", () => {
+  it("waits after each capture, longer after a sur and at the count of Charbarg", () => {
     const { steps, pauseAfter } = playWithBots("charbarg");
     let captures = 0;
+    let surs = 0;
     let counts = 0;
     let plain = 0;
     for (const events of steps) {
       const wait = pauseAfter(events);
+      const sur = (
+        events.find((event) => event.type === "cardPlayed") as
+          { sur?: string } | undefined
+      )?.sur;
       if (events.some((event) => event.type === "handEnded")) {
         counts += 1;
         expect(wait).toBe(TIMING.afterCountMs);
+      } else if (sur === "scored" || sur === "cancelled") {
+        surs += 1;
+        expect(wait).toBe(TIMING.afterSurMs);
       } else if (
         events.some(
           (event) => event.type === "cardPlayed" && event.captured!.length > 0,
@@ -110,6 +127,9 @@ describe("the games of the server", () => {
       }
     }
     expect(captures).toBeGreaterThan(10);
+    // A match of bots has surs, and a sur is shown longer than a capture.
+    expect(surs).toBeGreaterThanOrEqual(1);
+    expect(TIMING.afterSurMs).toBeGreaterThan(TIMING.afterCaptureMs);
     expect(counts).toBeGreaterThanOrEqual(2);
     // A card that takes nothing needs no wait.
     expect(plain).toBeGreaterThan(10);

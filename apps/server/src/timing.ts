@@ -1,9 +1,16 @@
+import { HAKEM_SEARCH } from "@charbarg/protocol";
+
 /**
  * The waits of the server that exist for people: time to see what
  * happened, and time to act. They are all here, so that one of them can
  * be changed in one place.
  */
 export const TIMING = {
+  /**
+   * Hokm: the search for the first Hakem. The page shows it card by
+   * card, so its numbers are in the protocol package, for both sides.
+   */
+  hakemSearch: HAKEM_SEARCH,
   /**
    * Hokm, Shelem, Spades: after a trick is won, before the next turn
    * counts.
@@ -19,6 +26,11 @@ export const TIMING = {
    * turn counts.
    */
   afterCaptureMs: 1200,
+  /**
+   * Charbarg: after a sur (a card that cleared the table), before the
+   * next turn counts. The page shows the sur stamp for this long.
+   */
+  afterSurMs: 2500,
   /**
    * Charbarg: after the count at the end of a hand, before the next
    * hand counts.

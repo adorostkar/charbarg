@@ -1,7 +1,11 @@
 import type { HokmEvent, HokmView } from "@charbarg/engine";
-import { API, type CreateTableRequest } from "@charbarg/protocol";
+import {
+  API,
+  type CreateTableRequest,
+  hakemSearchMs,
+} from "@charbarg/protocol";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { defaultGames } from "../src/tables/registry.ts";
+import { defaultGames, type GameWaits } from "../src/tables/registry.ts";
 import { type Client, startTestServer } from "./helpers/server.ts";
 import { TableSocket } from "./helpers/socket.ts";
 
@@ -33,9 +37,13 @@ describe("Hokm at a table", () => {
   let omid: Client;
   let sockets: TableSocket[];
 
-  const start = async (waits = { afterTrickMs: 3, afterHandMs: 8 }) => {
+  /** No wait for the search for the first Hakem, unless a test asks. */
+  const NO_SEARCH = { startMs: 0, cardMs: 0, doneMs: 0 };
+  const start = async (
+    waits: Partial<GameWaits> = { afterTrickMs: 3, afterHandMs: 8 },
+  ) => {
     server = await startTestServer({
-      games: defaultGames(waits),
+      games: defaultGames({ hakemSearch: NO_SEARCH, ...waits }),
       env,
       listen: true,
     });
@@ -305,6 +313,46 @@ describe("Hokm at a table", () => {
     expect(plainTurns).toBeGreaterThanOrEqual(1);
   }, 60_000);
 
+  it("holds the first turn until the search for the first Hakem is over", async () => {
+    // The page turns cards until the first ace: a wait before the first
+    // card, one for each card, and one on the result.
+    const search = { startMs: 40, cardMs: 25, doneMs: 60 };
+    await server.close();
+    await start({ afterTrickMs: 0, afterHandMs: 0, hakemSearch: search });
+    const TURN_MS = 5000;
+    const tableId = (
+      await ali.ok(API.createTable, {
+        ...hokmTable,
+        turnSeconds: TURN_MS / 1000,
+      })
+    ).table.id;
+    const socket = connect(tableId, ali);
+    await socket.waitFor((m) => m.type === "table");
+    await ali.ok(API.startGame, undefined, { tableId });
+    const first = await socket.waitFor(isGame);
+    const chosen = eventsOf(first).find((e) => e.type === "hakemChosen")!;
+    const draws = (chosen as { draws: unknown[] }).draws.length;
+    expect(draws).toBeGreaterThanOrEqual(1);
+    const scene = hakemSearchMs(draws, search);
+    expect(scene).toBe(40 + 25 * draws + 60);
+
+    const [turn] = first.turn;
+    if (viewOf(first).viewer === turn!.seat) {
+      // Ali is the Hakem: his time is the scene, then a whole turn.
+      const time = turn!.deadline! - first.now;
+      expect(time).toBeLessThanOrEqual(scene + TURN_MS);
+      expect(time).toBeGreaterThan(scene + TURN_MS - 100);
+    } else {
+      // A bot is the Hakem: it waits for the scene before it chooses.
+      const next = await socket.waitFor(
+        (m) => m.type === "game" && m.seq === 1,
+      );
+      expect((next as GameMessage).now - first.now).toBeGreaterThanOrEqual(
+        scene - 5,
+      );
+    }
+  }, 30_000);
+
   it("goes on with a match after a restart of the server", async () => {
     const tableId = (await ali.ok(API.createTable, hokmTable)).table.id;
     const before = connect(tableId, ali);
@@ -327,7 +375,11 @@ describe("Hokm at a table", () => {
 
     server = await startTestServer({
       database: server.database,
-      games: defaultGames({ afterTrickMs: 3, afterHandMs: 8 }),
+      games: defaultGames({
+        afterTrickMs: 3,
+        afterHandMs: 8,
+        hakemSearch: NO_SEARCH,
+      }),
       env,
       listen: true,
     });
