@@ -217,9 +217,18 @@ function afterMyCard(): HokmState {
 }
 
 /** "Quick Hokm" in play, where a bot plays in my seat and I watch. */
-function seatBotMoment(lang: Lang, canSit: boolean): Moment {
+function seatBotMoment(
+  lang: Lang,
+  canSit: boolean,
+  why: "away" | "left" = "away",
+): Moment {
   const p = samplePeople(lang);
-  const table = quickHokm(lang, ["kaveh", "leila", "omid", "nasrin"], null);
+  const seated = quickHokm(lang, ["kaveh", "leila", "omid", "nasrin"], null);
+  // The server says why I gave up the seat, and in which game.
+  const table = {
+    ...seated,
+    you: { ...seated.you, left: { at: 0, why, gameId: "moment" } },
+  };
   const message = sampleMessage(
     { id: "moment", state: sampleHokmState(), seq: 0, events: [], now: 0 },
     null,
@@ -280,6 +289,8 @@ const MOMENTS: Record<string, (lang: Lang) => Moment> = {
   },
   /** A bot plays in my seat: I was away too long. I can take it back. */
   "seat-bot": (lang) => seatBotMoment(lang, true),
+  /** A bot plays in my seat: I left the match myself. */
+  "seat-left": (lang) => seatBotMoment(lang, true, "left"),
   /** A bot plays in my seat, and I sit at another table now. */
   "seat-busy": (lang) => ({
     ...seatBotMoment(lang, false),
