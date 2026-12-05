@@ -25,6 +25,7 @@ import {
   type HokmAction,
   type HokmDraw,
   type HokmEvent,
+  type HokmHandSummary,
   type HokmKot,
   type HokmResult,
   type HokmState,
@@ -98,14 +99,19 @@ function endHand(state: HokmState, winner: Team, events: HokmEvent[]): void {
         : "hakemKot";
   const points = KOT_POINTS[kot];
   state.score[winner] += points;
-  events.push({
-    type: "handEnded",
-    winner,
+  if (state.trump === null) throw new Error("a hand ended with no trump");
+  const summary: HokmHandSummary = {
+    handNumber: state.handNumber,
+    hakem: state.hakem,
+    trump: state.trump,
     tricksWon: [...state.tricksWon],
+    winner,
     kot,
     points,
     score: [...state.score],
-  });
+  };
+  state.history.push(summary);
+  events.push({ type: "handEnded", ...cloneData(summary) });
 
   if (state.score[winner] >= HOKM_POINTS_TO_WIN) {
     state.phase = "finished";
@@ -250,6 +256,7 @@ export const hokm: Game<HokmTypes> = {
       completedTricks: [],
       tricksWon: [0, 0],
       score: [0, 0],
+      history: [],
     };
     startHand(state, hakem, rng, events);
     state.rng = rng.state();
@@ -310,6 +317,7 @@ export const hokm: Game<HokmTypes> = {
       completedTricks: state.completedTricks,
       tricksWon: state.tricksWon,
       score: state.score,
+      history: state.history,
       legalActions: viewer === "spectator" ? [] : legalActions(state, viewer),
       result: result(state),
     });

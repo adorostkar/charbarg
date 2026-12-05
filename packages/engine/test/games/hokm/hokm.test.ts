@@ -295,6 +295,51 @@ describe("Hokm: end of a hand", () => {
     expect(state.score).toEqual([0, 3]);
   });
 
+  it("keeps a line for every finished hand, in the state and in every view", () => {
+    const first = playTrickWonBy(3, { hakem: 0, tricksWon: [0, 6] });
+    const firstLine = {
+      handNumber: 1,
+      hakem: 0,
+      trump: "S",
+      tricksWon: [0, 7],
+      winner: 1,
+      kot: "hakemKot",
+      points: 3,
+      score: [0, 3],
+    };
+    expect(first.state.history).toEqual([firstLine]);
+    expect(eventOf(first.events, "handEnded")).toEqual({
+      type: "handEnded",
+      ...firstLine,
+    });
+
+    const second = playTrickWonBy(0, {
+      handNumber: 2,
+      hakem: 1,
+      trump: "D",
+      tricksWon: [6, 5],
+      score: [0, 3],
+      history: first.state.history,
+    });
+    const lines = [
+      firstLine,
+      {
+        handNumber: 2,
+        hakem: 1,
+        trump: "D",
+        tricksWon: [7, 5],
+        winner: 0,
+        kot: "none",
+        points: 1,
+        score: [1, 3],
+      },
+    ];
+    expect(second.state.history).toEqual(lines);
+    for (const viewer of [0, 1, 2, 3, "spectator"] as Viewer[]) {
+      expect(hokm.view(second.state, viewer).history).toEqual(lines);
+    }
+  });
+
   it("keeps the Hakem when the Hakem's team wins the hand", () => {
     // Seat 3 is the Hakem. Their partner, seat 1, wins the last trick.
     const { state } = playTrickWonBy(1, { hakem: 3, tricksWon: [4, 6] });
@@ -335,6 +380,7 @@ describe("Hokm: end of the match", () => {
     expect(events.some((event) => event.type === "handStarted")).toBe(false);
     expect(state.phase).toBe("finished");
     expect(hokm.result(state)).toEqual({ winner: 0, score: [7, 6] });
+    expect(state.history.at(-1)).toMatchObject({ winner: 0, score: [7, 6] });
     expect(hokm.view(state, "spectator").result).toEqual(hokm.result(state));
   });
 

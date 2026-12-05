@@ -48,6 +48,8 @@ export interface HokmState {
   tricksWon: [number, number];
   /** Match points, per team. */
   score: [number, number];
+  /** Every finished hand of the match, oldest first. */
+  history: HokmHandSummary[];
 }
 
 export type HokmAction =
@@ -60,6 +62,21 @@ export type HokmAction =
  * - `hakemKot`: the other team won 7 tricks to 0. 3 points.
  */
 export type HokmKot = "none" | "kot" | "hakemKot";
+
+/** One finished hand, as a line on the score sheet. It holds no cards. */
+export interface HokmHandSummary {
+  handNumber: number;
+  hakem: Seat;
+  trump: Suit;
+  /** Tricks won in this hand, per team. */
+  tricksWon: [number, number];
+  winner: Team;
+  kot: HokmKot;
+  /** Match points the winner got for this hand. */
+  points: number;
+  /** Match points per team after this hand. */
+  score: [number, number];
+}
 
 /** One card dealt face up while the first Hakem is chosen. */
 export interface HokmDraw {
@@ -82,14 +99,7 @@ export type HokmEvent =
       plays: TrickPlay[];
       tricksWon: [number, number];
     }
-  | {
-      type: "handEnded";
-      winner: Team;
-      tricksWon: [number, number];
-      kot: HokmKot;
-      points: number;
-      score: [number, number];
-    }
+  | ({ type: "handEnded" } & HokmHandSummary)
   | { type: "matchEnded"; winner: Team; score: [number, number] };
 
 export interface HokmView extends BaseView<HokmAction> {
@@ -106,6 +116,8 @@ export interface HokmView extends BaseView<HokmAction> {
   completedTricks: HokmTrick[];
   tricksWon: [number, number];
   score: [number, number];
+  /** Every finished hand of the match, oldest first. */
+  history: HokmHandSummary[];
   result: HokmResult | null;
 }
 

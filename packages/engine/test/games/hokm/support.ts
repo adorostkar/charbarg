@@ -21,6 +21,7 @@ export function playState(overrides: Partial<HokmState> = {}): HokmState {
     completedTricks: [],
     tricksWon: [0, 0],
     score: [0, 0],
+    history: [],
     ...overrides,
   };
 }

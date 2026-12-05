@@ -115,6 +115,16 @@ function checkCards(state: HokmState) {
   );
 }
 
+/** The score sheet: one line per finished hand, and no cards at all. */
+function checkHistory(state: HokmState) {
+  const finished = state.handNumber - (state.phase === "finished" ? 0 : 1);
+  check(state.history.length === finished, "a hand is missing in the history");
+  check(cardsIn(state.history).length === 0, "the history holds cards");
+  const points = [0, 0];
+  for (const hand of state.history) points[hand.winner]! += hand.points;
+  check(same(points, state.score), "the history does not add up to the score");
+}
+
 /**
  * Check what every viewer sees. `probeViewer` gets one more check: its view
  * must stay the same when the hidden cards are dealt in another way.
@@ -134,6 +144,10 @@ function checkViews(state: HokmState, probeViewer: Viewer, rng: Rng) {
     check(
       same(view.legalActions, isSeat ? hokm.legalActions(state, viewer) : []),
       `view of ${viewer} has wrong legal actions`,
+    );
+    check(
+      same(view.history, state.history),
+      `view of ${viewer} has a wrong history`,
     );
     if (viewer !== probeViewer) continue;
     // The view must not depend on hidden cards in any way.
@@ -234,6 +248,7 @@ function playChecked(seed: string, player: Player, probe: boolean) {
     );
   }
   checkCards(record.state);
+  checkHistory(record.state);
   checkViews(record.state, "spectator", rng);
   // Every hand of a match must get its own shuffle.
   const deals = new Set([dealOf(record.state)]);
@@ -256,6 +271,7 @@ function playChecked(seed: string, player: Player, probe: boolean) {
       );
       checkEvents(step.events, before, action, after);
       checkCards(after);
+      checkHistory(after);
       checkViews(after, VIEWERS[record.actions.length % VIEWERS.length]!, rng);
 
       if (after.handNumber > before.handNumber) {
@@ -320,7 +336,11 @@ describe("Hokm simulation", () => {
 
   it("plays every match to a valid end, with all checks on every step", () => {
     expect(matches).toHaveLength(BOT_MATCHES + RANDOM_MATCHES);
-    for (const { result, state } of matches) {
+    for (const { result, state, events } of matches) {
+      const ended = events.filter((event) => event.type === "handEnded");
+      expect(ended).toEqual(
+        state.history.map((hand) => ({ type: "handEnded", ...hand })),
+      );
       expect(state.phase).toBe("finished");
       expect(Math.max(...result.score)).toBeGreaterThanOrEqual(7);
     }
