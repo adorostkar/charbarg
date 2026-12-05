@@ -137,7 +137,7 @@ export async function createServer(options: ServerOptions): Promise<Server> {
   inviteRoutes(app, ctx, lobby);
   socketRoutes(app, ctx, lobby);
   recordRoutes(app, ctx, new Records(ctx));
-  webRoutes(app);
+  webRoutes(app, config.webDir);
 
   return { app, ctx, lobby };
 }

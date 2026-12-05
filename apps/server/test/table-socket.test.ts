@@ -648,11 +648,10 @@ describe("the socket of a table", () => {
         "<!doctype html><title>x</title>",
       );
       await server.close();
-      process.env.WEB_DIR = dir;
       try {
         server = await startTestServer({
           games: testGames(),
-          env: { BOT_DELAY_MS: "0" },
+          env: { BOT_DELAY_MS: "0", WEB_DIR: dir },
           listen: true,
         });
         ali = await server.admin();
@@ -689,7 +688,6 @@ describe("the socket of a table", () => {
           error: { code: "not_found" },
         });
       } finally {
-        delete process.env.WEB_DIR;
         await rm(dir, { recursive: true, force: true });
       }
     });

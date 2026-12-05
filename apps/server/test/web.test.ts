@@ -29,14 +29,14 @@ describe("the pages of the built web app", () => {
     await rm(join(tmpdir(), "charbarg-web-test-secret.txt"), { force: true });
   });
   afterEach(async () => {
-    delete process.env.WEB_DIR;
     await server?.close();
     server = undefined;
   });
 
   const start = async (webDir: string | null = dir) => {
-    if (webDir !== null) process.env.WEB_DIR = webDir;
-    server = await startTestServer();
+    server = await startTestServer(
+      webDir === null ? {} : { env: { WEB_DIR: webDir } },
+    );
     return server.app;
   };
 

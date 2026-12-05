@@ -68,6 +68,11 @@ export interface Config {
    * It is refused together with an https `publicUrl`.
    */
   rateLimits: boolean;
+  /**
+   * The folder with the built web app, or `null`. With it, the server
+   * also sends the pages of the site. See `http/web-routes.ts`.
+   */
+  webDir: string | null;
 }
 
 const number = (fallback: number, min: number) =>
@@ -99,6 +104,7 @@ const Env = z.object({
   NEXT_HAND_SECONDS: seconds(TIMING.nextHandSeconds),
   ACT_TOGETHER_SECONDS: seconds(TIMING.actTogetherSeconds),
   RATE_LIMITS: z.enum(["on", "off"]).default("on"),
+  WEB_DIR: z.string().optional(),
 });
 
 function parseTrustProxy(value: string): boolean | number | string {
@@ -152,5 +158,6 @@ export function loadConfig(
     nextHandSeconds: e.NEXT_HAND_SECONDS,
     actTogetherSeconds: e.ACT_TOGETHER_SECONDS,
     rateLimits: e.RATE_LIMITS === "on",
+    webDir: e.WEB_DIR ?? null,
   };
 }

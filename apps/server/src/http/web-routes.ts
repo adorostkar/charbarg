@@ -114,12 +114,12 @@ function pathOf(url: string): string | null {
   }
 }
 
-/** Serve the built web app, if WEB_DIR says where it is. */
-export function webRoutes(
-  app: FastifyInstance,
-  dir: string | undefined = process.env.WEB_DIR,
-): void {
-  if (!dir) return;
+/**
+ * Serve the built web app from `dir`: the setting WEB_DIR. With `null`
+ * the server sends no pages.
+ */
+export function webRoutes(app: FastifyInstance, dir: string | null): void {
+  if (dir === null) return;
   const files = readBuild(dir);
   const index = files.get("/index.html")!;
 

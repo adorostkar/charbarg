@@ -50,6 +50,15 @@ describe("settings", () => {
     expect(() => loadConfig({ RATE_LIMITS: "no" })).toThrow(/RATE_LIMITS/);
   });
 
+  it("reads the folder of the built web app, and has none by default", () => {
+    expect(loadConfig({}).webDir).toBeNull();
+    // An empty value means "not set", as for every setting.
+    expect(loadConfig({ WEB_DIR: "" }).webDir).toBeNull();
+    expect(loadConfig({ WEB_DIR: "/app/apps/web/dist" }).webDir).toBe(
+      "/app/apps/web/dist",
+    );
+  });
+
   it("names the setting that is wrong", () => {
     expect(() => loadConfig({ PORT: "eighty" })).toThrow(/PORT/);
     expect(() => loadConfig({ PUBLIC_URL: "cards" })).toThrow(/PUBLIC_URL/);
