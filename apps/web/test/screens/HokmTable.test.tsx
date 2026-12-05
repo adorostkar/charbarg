@@ -217,6 +217,33 @@ describe("a bot plays in my seat", () => {
     expect(onSit).toHaveBeenCalledTimes(1);
   });
 
+  test("I take the seat back when the time of the turn is up: the game plays in the same step, and the slip speaks to me", () => {
+    // A turn has one clock, and a seat taken back does not renew it. If
+    // the time is up, the step that seats me also plays for me.
+    const { rerender } = render(table({ table: held, game: watched }));
+    // The news "Ali left the table" is for the others, not for me.
+    expect(document.querySelector(".slip")).toBeNull();
+    rerender(
+      table({
+        table: base,
+        game: {
+          ...startMessage(),
+          seq: 1,
+          events: [{ type: "cardPlayed", seat: 0, card: "7C" }],
+          timedOut: [0],
+        },
+      }),
+    );
+    // I am seated: my own seat, my own cards, no brief.
+    const mine = document.querySelector(".my-seat")!;
+    expect(mine.textContent).not.toContain("for you");
+    expect(cloth().queryByText("A bot plays in your seat")).toBeNull();
+    // The slip is about me, not about the bot that sat there.
+    expect(document.querySelector(".slip")!.textContent).toBe(
+      "You ran out of timeThe game played 7 for you.",
+    );
+  });
+
   test("while I sit at another table, the brief leads there in place of the seat", () => {
     render(
       table({

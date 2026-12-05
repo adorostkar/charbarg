@@ -173,6 +173,10 @@ export function TableShell(
   );
   // A bot plays in my seat: I was away too long, or I left the match.
   const standIn = watching && standInSeat(table, props.me.id) !== null;
+  // The news that a bot plays for a player who left is for the others.
+  // The one who left reads it in the brief, in words for them.
+  const aboutMe =
+    standIn && notice?.kind === "left" && notice.name === props.me.name;
   const stamp = useFor(props.reaction, STAMP_MS);
   const [inviteOpen, setInviteOpen] = useState(false);
   const [leaveOpen, setLeaveOpen] = useState(false);
@@ -308,7 +312,7 @@ export function TableShell(
   const parts: ClothParts = {
     faceOf,
     voiceOf: (tableSeat) => voiceButton(tableSeat, false),
-    slip: notice && notice.kind !== "offline" && (
+    slip: notice && notice.kind !== "offline" && !aboutMe && (
       <NoticeSlip
         notice={notice}
         bots={table.botsAllowed}
