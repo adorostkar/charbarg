@@ -107,9 +107,10 @@ export const en = {
   db_tblFail: "The table could not be loaded.",
   em_owe: "Nothing is owed",
   em_oweText: "You owe nobody, and nobody owes you.",
-  em_oweWhen: "When a match with a stake ends, it shows here.",
+  em_oweWhen:
+    "When a match with a stake ends, or a poker table closes, it shows here.",
   em_dbText:
-    "No match with a stake has ended yet. When one does, each person you played with gets a line here, with the games behind the amount.",
+    "No match with a stake has ended yet, and no poker table has closed. When one does, each person you played with gets a line here, with the games behind the amount.",
   em_helloSub: "You are not seated at a table.",
   em_lob: "No table is open right now",
   em_lobText: "Start one with “New table” and invite the others.",
@@ -705,9 +706,10 @@ export const fa: Record<MessageKey, string> = {
   db_tblFail: "میز بارگیری نشد.",
   em_owe: "بدهی و طلبی نیست",
   em_oweText: "نه به کسی بدهکارید، نه از کسی طلبکار.",
-  em_oweWhen: "هر وقت یک بازیِ شرطی تمام شود، این‌جا دیده می‌شود.",
+  em_oweWhen:
+    "هر وقت یک بازیِ شرطی تمام شود یا یک میز پوکر بسته شود، این‌جا دیده می‌شود.",
   em_dbText:
-    "هنوز هیچ بازیِ شرطی تمام نشده است. بعد از اولین بازی، هر کسی که با او بازی کرده‌اید یک سطر این‌جا دارد، با بازی‌هایی که پشت آن مبلغ است.",
+    "هنوز هیچ بازیِ شرطی تمام نشده و هیچ میز پوکری بسته نشده است. بعد از اولین بازی، هر کسی که با او بازی کرده‌اید یک سطر این‌جا دارد، با بازی‌هایی که پشت آن مبلغ است.",
   em_helloSub: "سر هیچ میزی ننشسته‌اید.",
   em_lob: "الان هیچ میزی باز نیست",
   em_lobText: "با «میز جدید» یک میز باز کنید و بقیه را دعوت کنید.",
