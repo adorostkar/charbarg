@@ -71,7 +71,7 @@ export function TwentyOneTableScreen(
   const { frame, clockOffset } = useTableFrame(round, roundFrames);
   // The news of a match (a bot takes the seat, the match ends) is not
   // true at a table of rounds. Only my own lost connection shows.
-  const notice = useTableNotice(rest.table, connected, false);
+  const notice = useTableNotice(rest.table, connected, false, clockOffset);
   const mySeat = rest.table.you.seat;
   const mine = round && mySeat !== null ? round.seatMap.indexOf(mySeat) : -1;
   const myDeadline =

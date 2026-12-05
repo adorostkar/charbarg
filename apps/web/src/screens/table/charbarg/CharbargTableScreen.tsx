@@ -111,6 +111,7 @@ export function CharbargTableScreen(
     rest.table,
     connected,
     frame !== null && frame.view.result === null && rest.end === null,
+    clockOffset,
   );
   const watching = frame?.view.viewer === "spectator";
   const me = frame ? viewerSeat(frame.view) : null;
