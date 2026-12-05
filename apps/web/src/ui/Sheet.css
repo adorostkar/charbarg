@@ -37,6 +37,12 @@
   padding: 18px 16px calc(22px + env(safe-area-inset-bottom));
 }
 
+/* A few buttons in a sheet, one under the other. */
+.sheet-actions {
+  display: grid;
+  gap: 9px;
+}
+
 /* On desktop: a centred box, 540 px wide, with a lapis line. */
 :where(.is-desktop) .sheet {
   margin: auto;

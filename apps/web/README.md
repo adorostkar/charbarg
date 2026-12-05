@@ -23,7 +23,7 @@ npm run dev
 - Set `PORT` (server, 3000) or `WEB_PORT` (pages, 5173) for other ports.
 
 To run only the web app, with no server: `npm run dev -w @charbarg/web`.
-The gallery and the sample pages work that way.
+The gallery (`/gallery`) and the sample pages (`/sample`) work that way.
 
 ### Mail in development
 
@@ -39,28 +39,45 @@ The link starts with the address of the pages (`http://localhost:5173`).
 
 ## The pages
 
-| Address      | Page                               |
-| ------------ | ---------------------------------- |
-| `/`          | The lobby.                         |
-| `/stats`     | The stats and leaderboard page.    |
-| `/tables/t1` | The Hokm table.                    |
-| `/gallery`   | Every component in every state.    |
-| `/phone/...` | Any of these in the phone preview. |
+| Address                  | Page                                                  |
+| ------------------------ | ----------------------------------------------------- |
+| `/signin`                | Sign in. Everyone who is not signed in lands here.    |
+| `/forgot-password`       | Ask for a link to set a new password.                 |
+| `/reset-password/:token` | Set a new password, from the link in the mail.        |
+| `/join/:token`           | Make an account, from the link in an invite mail.     |
+| `/guest/:token`          | Come in as a guest of one table, from a table invite. |
+| `/`                      | The lobby.                                            |
+| `/tables/:id`            | A table.                                              |
+| `/stats`                 | The stats and leaderboard page.                       |
+| `/gallery`               | Every component in every state. It needs no server.   |
+| `/sample/...`            | The pages with sample data. They need no server.      |
+| `/phone/...`             | Any of these in the phone preview.                    |
 
-The pages show sample data for now. The site is not wired to the server yet.
+How the code is laid out:
 
-- The screens are in `src/screens/`. A screen takes all it shows as props
-  and sends all the person does out through callbacks. It does not know
-  where the data comes from.
-- The props have the shapes of `@charbarg/protocol` (`TableInfo`, `Me`,
-  `SiteInfo`, `CreateTableRequest`, the `game` message) and of
-  `@charbarg/engine` (`HokmView`, `HokmAction`). Who owes whom and the
-  stats are not in the protocol yet. Their shapes are in
-  `src/screens/lobby/lobby.ts` and `src/screens/stats/stats.ts`.
-- The sample data is in `src/sample/`. `SampleSite.tsx` feeds the screens.
-  To wire the site to the server, replace that file.
-- The sample Hokm table runs the real rules of the engine in the browser,
-  with the engine's bot for the other three seats.
+- `src/screens/` has the screens. A screen takes all it shows as props and
+  sends all the person does out through callbacks. It does not know where
+  the data comes from. Each screen has its look in its own file.
+- `src/site/` wires the screens to the server: `SiteRoutes.tsx` has the
+  routes, `guards.tsx` says who may see what, `gettingIn.tsx` and
+  `pages.tsx` give each screen its data and its callbacks.
+- `src/api/` makes the calls. `call()` takes a call of `@charbarg/protocol`
+  and checks the reply against its shape. A refusal has the code of the
+  server, and `errorText.ts` has a text for every code, in both languages.
+- `src/session/` knows who is signed in.
+- `src/sample/` has sample data. The pages under `/sample` use it: the
+  lobby, the stats page, the Hokm table in the middle of a hand, and the
+  pages for getting in. They are for review, with no server.
+
+Not wired yet:
+
+- Who owes whom and the stats have no calls on the server. They show
+  sample data, with the signed-in person in the place of the sample person.
+  Their shapes are in `src/screens/lobby/lobby.ts` and
+  `src/screens/stats/stats.ts`.
+- Live play. A table page shows who sits at the table, and lets a person
+  sit down, invite and leave. The Hokm table of the design is at
+  `/sample/tables/t1`. It runs the real rules of the engine in the browser.
 
 ## Check it
 
@@ -91,8 +108,8 @@ npm run shots -w @charbarg/web
   language switch, the phone and desktop layout, the phone preview,
   keyboard use and focus marks, reduced motion, and one card played at
   the Hokm table.
-- `shots` saves a picture of every page in `apps/web/shots/`, at phone and
-  desktop size, in English and in Persian. Use them to compare with the
+- `shots` saves a picture of every sample page in `apps/web/shots/`, at
+  phone and desktop size, in English and in Persian. Use them to compare with the
   mockup. The pictures are not compared with anything and are not in git.
 
 Both start the dev server on port 5199. Set `WEB_E2E_PORT` for another port.

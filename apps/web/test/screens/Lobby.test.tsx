@@ -5,6 +5,7 @@ import { MemoryRouter } from "react-router";
 import { describe, expect, test, vi } from "vitest";
 import { I18nProvider } from "../../src/i18n/I18n.tsx";
 import type { Lang } from "../../src/i18n/format.ts";
+import { en } from "../../src/i18n/messages.ts";
 import { sampleDebts, sampleTables } from "../../src/sample/lobby.ts";
 import { sampleMe } from "../../src/sample/people.ts";
 import { SAMPLE_SITE } from "../../src/sample/site.ts";
@@ -12,6 +13,7 @@ import { LobbyScreen } from "../../src/screens/lobby/LobbyScreen.tsx";
 import {
   greetingKey,
   myTable,
+  openTablesKey,
   otherTables,
   rowAction,
 } from "../../src/screens/lobby/lobby.ts";
@@ -36,6 +38,7 @@ function lobby(
           debts={debts}
           inviteTable={all.find((table) => table.you.canInvite) ?? null}
           onSendInvite={onSendInvite}
+          onSignOut={() => {}}
         >
           <LobbyScreen
             me={me}
@@ -181,6 +184,19 @@ describe("the table list", () => {
     await userEvent.click(screen.getByRole("button", { name: "Poker 0" }));
     expect(screen.getByText("No open table for this game yet.")).toBeTruthy();
   });
+});
+
+test("the line under the greeting counts the open tables", () => {
+  const line = (seated: boolean, others: number) =>
+    en[openTablesKey(seated, others)].replace("{0}", String(others));
+  expect(line(true, 6)).toBe("You are seated at one table. 6 more are open.");
+  expect(line(true, 1)).toBe("You are seated at one table. 1 more is open.");
+  expect(line(true, 0)).toBe(
+    "You are seated at one table. No other table is open.",
+  );
+  expect(line(false, 6)).toBe("6 tables are open.");
+  expect(line(false, 1)).toBe("1 table is open.");
+  expect(line(false, 0)).toBe("No table is open yet.");
 });
 
 test("the greeting follows the time of day", () => {

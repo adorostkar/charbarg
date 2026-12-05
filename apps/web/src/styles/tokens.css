@@ -86,6 +86,9 @@
   );
   --tile: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cpath d='M9 .5H23L31.5 9V23L23 31.5H9L.5 23V9Z' fill='%23fcf8ee' stroke='%23cfc2a3'/%3E%3C/svg%3E");
   --hair: rgba(207, 194, 163, 0.6);
+  /* The star border: a lapis band with saffron star outlines. Use it as
+     a border image: `border-image: var(--star-band) 24 round`. */
+  --star-band: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='72' viewBox='0 0 72 72'%3E%3Crect width='72' height='72' fill='%23172b5c'/%3E%3Cg fill='none' stroke='%23e0a11f' stroke-width='1.2'%3E%3Cpath d='M24 12 20.5 15.5V20.5H15.5L12 24 8.5 20.5H3.5V15.5L0 12 3.5 8.5V3.5H8.5L12 0 15.5 3.5H20.5V8.5Z'/%3E%3Cpath transform='translate(24 0)' d='M24 12 20.5 15.5V20.5H15.5L12 24 8.5 20.5H3.5V15.5L0 12 3.5 8.5V3.5H8.5L12 0 15.5 3.5H20.5V8.5Z'/%3E%3Cpath transform='translate(48 0)' d='M24 12 20.5 15.5V20.5H15.5L12 24 8.5 20.5H3.5V15.5L0 12 3.5 8.5V3.5H8.5L12 0 15.5 3.5H20.5V8.5Z'/%3E%3Cpath transform='translate(0 24)' d='M24 12 20.5 15.5V20.5H15.5L12 24 8.5 20.5H3.5V15.5L0 12 3.5 8.5V3.5H8.5L12 0 15.5 3.5H20.5V8.5Z'/%3E%3Cpath transform='translate(48 24)' d='M24 12 20.5 15.5V20.5H15.5L12 24 8.5 20.5H3.5V15.5L0 12 3.5 8.5V3.5H8.5L12 0 15.5 3.5H20.5V8.5Z'/%3E%3Cpath transform='translate(0 48)' d='M24 12 20.5 15.5V20.5H15.5L12 24 8.5 20.5H3.5V15.5L0 12 3.5 8.5V3.5H8.5L12 0 15.5 3.5H20.5V8.5Z'/%3E%3Cpath transform='translate(24 48)' d='M24 12 20.5 15.5V20.5H15.5L12 24 8.5 20.5H3.5V15.5L0 12 3.5 8.5V3.5H8.5L12 0 15.5 3.5H20.5V8.5Z'/%3E%3Cpath transform='translate(48 48)' d='M24 12 20.5 15.5V20.5H15.5L12 24 8.5 20.5H3.5V15.5L0 12 3.5 8.5V3.5H8.5L12 0 15.5 3.5H20.5V8.5Z'/%3E%3C/g%3E%3C/svg%3E");
 
   /* Lengths that follow the window: 1% of its width and of its height.
      All sizes use these, never vw or vh directly, so the phone preview

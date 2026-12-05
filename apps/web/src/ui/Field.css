@@ -34,6 +34,10 @@
 .form-result.is-bad {
   color: var(--lak);
 }
+/* A refusal above the buttons of a form. */
+.form-result[role="alert"] {
+  margin: 0 0 14px;
+}
 /* The buttons at the end of a form. */
 .form-actions {
   display: flex;

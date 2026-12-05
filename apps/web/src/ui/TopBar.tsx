@@ -17,8 +17,19 @@ export interface NavItem {
  * under it. It holds the site name, the language button and my name.
  * On desktop it also shows the links to the main pages.
  */
-export function TopBar(props: { nav: readonly NavItem[]; userName: string }) {
+export function TopBar(props: {
+  nav: readonly NavItem[];
+  userName: string;
+  /** Open my account. With it, my name is a button. */
+  onAccount?: () => void;
+}) {
   const { t } = useI18n();
+  const me = (
+    <>
+      <Monogram name={props.userName} small />
+      <span>{props.userName}</span>
+    </>
+  );
   return (
     <>
       <header className="topbar">
@@ -35,10 +46,18 @@ export function TopBar(props: { nav: readonly NavItem[]; userName: string }) {
         </nav>
         <span className="topbar__gap" />
         <LangButton />
-        <span className="topbar__me">
-          <Monogram name={props.userName} small />
-          <span>{props.userName}</span>
-        </span>
+        {props.onAccount ? (
+          <button
+            type="button"
+            className="topbar__me"
+            aria-label={`${t("acc_t")}: ${props.userName}`}
+            onClick={props.onAccount}
+          >
+            {me}
+          </button>
+        ) : (
+          <span className="topbar__me">{me}</span>
+        )}
       </header>
       <StarStrip />
     </>

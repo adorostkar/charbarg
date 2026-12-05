@@ -6,7 +6,21 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { Navigate, Route, Routes } from "react-router";
 import { useI18n } from "../i18n/I18n.tsx";
+import {
+  FORGOT_PASSWORD_PATH,
+  SIGN_IN_PATH,
+} from "../screens/auth/AuthLayout.tsx";
+import { BadLinkScreen } from "../screens/auth/BadLinkScreen.tsx";
+import {
+  ForgotPasswordScreen,
+  LinkSentScreen,
+} from "../screens/auth/ForgotPasswordScreen.tsx";
+import { GuestJoinScreen } from "../screens/auth/GuestJoinScreen.tsx";
+import { NewPasswordScreen } from "../screens/auth/NewPasswordScreen.tsx";
+import { SignInScreen } from "../screens/auth/SignInScreen.tsx";
+import { SignUpScreen } from "../screens/auth/SignUpScreen.tsx";
 import { LobbyScreen } from "../screens/lobby/LobbyScreen.tsx";
 import { StatsScreen } from "../screens/stats/StatsScreen.tsx";
 import type { SiteShellData } from "../screens/shell/SiteShell.tsx";
@@ -24,12 +38,14 @@ import {
   sampleNewTable,
   sampleTables,
 } from "./lobby.ts";
-import { sampleMe } from "./people.ts";
+import { sampleMe, samplePeople } from "./people.ts";
 import { sampleStats } from "./stats.ts";
 import { SAMPLE_SITE } from "./site.ts";
 
 /*
- * The pages of the site, fed with sample data.
+ * The pages of the site, fed with sample data, under the address /sample.
+ * They need no server. They are for review: every screen with enough
+ * data to look at, and the Hokm table in the middle of a hand.
  *
  * The screens in src/screens take all they show as props and send all the
  * person does out through callbacks. Wiring the site to the server means
@@ -47,7 +63,7 @@ interface SampleSite {
 const SampleContext = createContext<SampleSite | null>(null);
 
 /** Keeps the sample data that must live on when the page changes. */
-export function SampleSiteProvider(props: { children: ReactNode }) {
+function SampleSiteProvider(props: { children: ReactNode }) {
   const [added, setAdded] = useState<readonly TableInfo[]>([]);
   const value = useMemo<SampleSite>(
     () => ({ added, addTable: (table) => setAdded((old) => [table, ...old]) }),
@@ -86,6 +102,7 @@ export function useSampleShell(): SiteShellData {
     inviteTable: tables.find((table) => table.you.canInvite) ?? null,
     // Only the server can send an email. The form then says "sent".
     onSendInvite: () => {},
+    onSignOut: () => {},
   };
 }
 
@@ -187,5 +204,76 @@ export function SampleTablePage() {
         }))
       }
     />
+  );
+}
+
+/** The address under which the sample pages are. */
+export const SAMPLE_BASE = "/sample";
+
+/** The getting-in pages with sample data. Their buttons lead nowhere. */
+function SampleAuthRoutes() {
+  const { lang } = useI18n();
+  const p = samplePeople(lang);
+  const nothing = async () => {};
+  return (
+    <>
+      <Route
+        path={SIGN_IN_PATH}
+        element={<SignInScreen onSignIn={nothing} />}
+      />
+      <Route
+        path={FORGOT_PASSWORD_PATH}
+        element={<ForgotPasswordScreen onSend={nothing} />}
+      />
+      <Route
+        path="/link-sent"
+        element={<LinkSentScreen email="ali@example.com" />}
+      />
+      <Route
+        path="/reset-password"
+        element={<NewPasswordScreen onSave={nothing} />}
+      />
+      <Route
+        path="/join"
+        element={
+          <SignUpScreen
+            invite={{ email: "sina@example.com", invitedBy: p.shirin.name }}
+            onCreate={nothing}
+          />
+        }
+      />
+      <Route
+        path="/guest"
+        element={
+          <GuestJoinScreen
+            invite={{
+              email: "sina@example.com",
+              table: {
+                id: MY_TABLE_ID,
+                name: sampleTables(lang)[0]!.name,
+                game: "hokm",
+              },
+              invitedBy: p.shirin.name,
+            }}
+            onJoin={nothing}
+          />
+        }
+      />
+      <Route path="/bad-link" element={<BadLinkScreen />} />
+    </>
+  );
+}
+
+export function SampleRoutes() {
+  return (
+    <SampleSiteProvider>
+      <Routes>
+        <Route path="/" element={<SampleLobbyPage />} />
+        <Route path="/stats" element={<SampleStatsPage />} />
+        <Route path="/tables/:tableId" element={<SampleTablePage />} />
+        {SampleAuthRoutes()}
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </SampleSiteProvider>
   );
 }

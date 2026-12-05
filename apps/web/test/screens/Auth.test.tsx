@@ -1,0 +1,193 @@
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router";
+import { describe, expect, test, vi } from "vitest";
+import { ApiRefusal } from "../../src/api/client.ts";
+import { I18nProvider } from "../../src/i18n/I18n.tsx";
+import type { Lang } from "../../src/i18n/format.ts";
+import {
+  ForgotPasswordScreen,
+  LinkSentScreen,
+} from "../../src/screens/auth/ForgotPasswordScreen.tsx";
+import { GuestJoinScreen } from "../../src/screens/auth/GuestJoinScreen.tsx";
+import { NewPasswordScreen } from "../../src/screens/auth/NewPasswordScreen.tsx";
+import { SignInScreen } from "../../src/screens/auth/SignInScreen.tsx";
+import { SignUpScreen } from "../../src/screens/auth/SignUpScreen.tsx";
+
+const euro = { code: "EUR", decimals: 2 };
+const show = (page: React.ReactNode, lang: Lang = "en") =>
+  render(
+    <I18nProvider currency={euro} lang={lang}>
+      <MemoryRouter>{page}</MemoryRouter>
+    </I18nProvider>,
+  );
+const type = (label: string, text: string) =>
+  userEvent.type(screen.getByLabelText(label), text);
+const press = (name: string) =>
+  userEvent.click(screen.getByRole("button", { name }));
+const result = () => screen.getByRole("status").textContent;
+
+describe("sign in", () => {
+  test("sends the email in lower case, and the password as typed", async () => {
+    const onSignIn = vi.fn(async () => {});
+    show(<SignInScreen onSignIn={onSignIn} />);
+    await type("Email address", " Ali@Example.com ");
+    await type("Password", "Secret 1");
+    await press("Sign in");
+    expect(onSignIn).toHaveBeenCalledExactlyOnceWith(
+      "ali@example.com",
+      "Secret 1",
+    );
+  });
+
+  test("what cannot be right is not sent", async () => {
+    const onSignIn = vi.fn(async () => {});
+    show(<SignInScreen onSignIn={onSignIn} />);
+    await type("Email address", "not an email");
+    await press("Sign in");
+    expect(result()).toBe("Please enter an email address.");
+
+    await userEvent.clear(screen.getByLabelText("Email address"));
+    await type("Email address", "ali@example.com");
+    await press("Sign in");
+    expect(result()).toBe("The email or the password is not right.");
+    expect(onSignIn).not.toHaveBeenCalled();
+  });
+
+  test("shows the refusal of the server, and the button waits meanwhile", async () => {
+    let refuse: (error: Error) => void = () => {};
+    const onSignIn = vi.fn(
+      () => new Promise<void>((_, reject) => (refuse = reject)),
+    );
+    show(<SignInScreen onSignIn={onSignIn} />);
+    await type("Email address", "ali@example.com");
+    await type("Password", "wrong");
+    await press("Sign in");
+    const button = screen.getByRole("button", { name: "Sign in" });
+    expect(button.getAttribute("aria-disabled")).toBe("true");
+    // A second press while it waits sends nothing.
+    await press("Sign in");
+    expect(onSignIn).toHaveBeenCalledTimes(1);
+
+    refuse(new ApiRefusal("rate_limited"));
+    expect(
+      await screen.findByText("Too many tries. Wait a little and try again."),
+    ).toBeTruthy();
+    expect(button.hasAttribute("aria-disabled")).toBe(false);
+  });
+
+  test("shows good news once, such as a saved password", async () => {
+    show(<SignInScreen notice="a_savedSignIn" onSignIn={async () => {}} />);
+    expect(result()).toBe("Your new password is saved. Sign in with it.");
+    await press("Sign in");
+    expect(result()).toBe("Please enter an email address.");
+  });
+
+  test("links to the page for a forgotten password", () => {
+    show(<SignInScreen onSignIn={async () => {}} />);
+    expect(
+      screen
+        .getByRole("link", { name: "Forgot your password?" })
+        .getAttribute("href"),
+    ).toBe("/forgot-password");
+  });
+});
+
+describe("forgot password", () => {
+  test("asks for the link only with an email address", async () => {
+    const onSend = vi.fn(async () => {});
+    show(<ForgotPasswordScreen onSend={onSend} />);
+    await press("Send the link");
+    expect(onSend).not.toHaveBeenCalled();
+    await type("Email address", "ali@example.com");
+    await press("Send the link");
+    expect(onSend).toHaveBeenCalledExactlyOnceWith("ali@example.com");
+  });
+
+  test("the address stays left to right in the Persian sentence", () => {
+    show(<LinkSentScreen email="ali@example.com" />, "fa");
+    const address = screen.getByText("ali@example.com");
+    expect(address.tagName).toBe("BDI");
+    expect(address.getAttribute("dir")).toBe("ltr");
+    expect(address.parentElement!.textContent).toBe(
+      "اگر حسابی با ali@example.com وجود داشته باشد، لینک برایش فرستاده شد. این لینک تا ۱ ساعت کار می‌کند.",
+    );
+  });
+});
+
+describe("a new password", () => {
+  test("must be long enough and typed the same twice", async () => {
+    const onSave = vi.fn(async () => {});
+    show(<NewPasswordScreen onSave={onSave} />);
+    await type("New password", "short");
+    await press("Save the new password");
+    expect(result()).toBe("The password needs at least 8 characters.");
+
+    await type("New password", " but longer");
+    await type("New password, once more", "something else");
+    await press("Save the new password");
+    expect(result()).toBe("The two passwords are not the same.");
+    expect(onSave).not.toHaveBeenCalled();
+
+    await userEvent.clear(screen.getByLabelText("New password, once more"));
+    await type("New password, once more", "short but longer");
+    await press("Save the new password");
+    expect(onSave).toHaveBeenCalledExactlyOnceWith("short but longer");
+  });
+});
+
+describe("sign up from an invite", () => {
+  const invite = { email: "sina@example.com", invitedBy: "Shirin" };
+
+  test("says who invited me, and the email cannot be changed", () => {
+    show(<SignUpScreen invite={invite} onCreate={async () => {}} />);
+    expect(screen.getByText("Shirin invited you to Charbarg")).toBeTruthy();
+    const email = screen.getByLabelText("Email address") as HTMLInputElement;
+    expect(email.value).toBe("sina@example.com");
+    expect(email.readOnly).toBe(true);
+  });
+
+  test("needs a name and a password of 8 characters", async () => {
+    const onCreate = vi.fn(async () => {});
+    show(<SignUpScreen invite={invite} onCreate={onCreate} />);
+    await press("Create account");
+    expect(result()).toBe("Please enter a name.");
+    await type("Your name", "  Sina  ");
+    await type("Password", "1234567");
+    await press("Create account");
+    expect(result()).toBe("The password needs at least 8 characters.");
+    await type("Password", "8");
+    await press("Create account");
+    expect(onCreate).toHaveBeenCalledExactlyOnceWith({
+      name: "Sina",
+      password: "12345678",
+    });
+  });
+});
+
+describe("join a table as a guest", () => {
+  const invite = {
+    email: "sina@example.com",
+    table: { id: "t1", name: "Friday night Hokm", game: "hokm" as const },
+    invitedBy: "Shirin",
+  };
+
+  test("says which table, and asks only for a name", async () => {
+    const onJoin = vi.fn(async () => {});
+    show(<GuestJoinScreen invite={invite} onJoin={onJoin} />);
+    expect(
+      screen.getByText("Shirin invited you to a game of Hokm"),
+    ).toBeTruthy();
+    expect(screen.getByText("Friday night Hokm")).toBeTruthy();
+    expect(
+      (screen.getByLabelText("Email address") as HTMLInputElement).readOnly,
+    ).toBe(true);
+    expect(screen.queryByLabelText("Password")).toBeNull();
+
+    await press("Sit down at the table");
+    expect(result()).toBe("Please enter a name.");
+    await type("Your name", "Sina");
+    await press("Sit down at the table");
+    expect(onJoin).toHaveBeenCalledExactlyOnceWith("Sina");
+  });
+});

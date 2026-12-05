@@ -33,11 +33,16 @@ const NAMES = {
 export type SampleId = keyof typeof NAMES;
 export type SamplePeople = Record<SampleId, PublicUser>;
 
-export function samplePeople(lang: Lang): SamplePeople {
+/**
+ * The sample people. With `me`, that person takes the place of Ali, so
+ * the sample numbers read as the numbers of the person who is signed in.
+ */
+export function samplePeople(lang: Lang, me?: PublicUser): SamplePeople {
   const people = {} as SamplePeople;
   for (const id of Object.keys(NAMES) as SampleId[]) {
     people[id] = { id, name: NAMES[id][lang === "fa" ? 1 : 0] };
   }
+  if (me) people.ali = { id: me.id, name: me.name };
   return people;
 }
 

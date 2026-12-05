@@ -4,6 +4,7 @@ import {
   type GameId,
 } from "@charbarg/protocol";
 import { useState, type FormEvent } from "react";
+import { useSubmit } from "../../api/useSubmit.ts";
 import { currencyLabel, currencyName } from "../../i18n/format.ts";
 import { useI18n } from "../../i18n/I18n.tsx";
 import { Button } from "../../ui/Button.tsx";
@@ -29,7 +30,8 @@ export function NewTableForm(props: {
   games: readonly GameId[];
   /** The name of the person who opens the table, for the default name. */
   ownerName: string;
-  onCreate: (request: CreateTableRequest) => void;
+  /** Open the table. If it throws, the form shows the text of the refusal. */
+  onCreate: (request: CreateTableRequest) => void | Promise<void>;
   onCancel: () => void;
 }) {
   const { t, lang, currency } = useI18n();
@@ -42,9 +44,11 @@ export function NewTableForm(props: {
     setDraft((old) => ({ ...old, ...change }));
   const fields = fieldsFor(draft.game);
 
+  const { busy, error, run } = useSubmit();
+
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    props.onCreate(toRequest(draft, currency, defaultName));
+    void run(() => props.onCreate(toRequest(draft, currency, defaultName)));
   };
 
   return (
@@ -149,9 +153,14 @@ export function NewTableForm(props: {
         />
       )}
 
+      {error && (
+        <p className="form-result is-bad" role="alert">
+          {t(error)}
+        </p>
+      )}
       <div className="form-actions">
         <Button onClick={props.onCancel}>{t("cancel")}</Button>
-        <Button kind="main" type="submit">
+        <Button kind="main" type="submit" busy={busy}>
           {t("nt_go")}
         </Button>
       </div>

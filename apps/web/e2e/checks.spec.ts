@@ -130,14 +130,14 @@ test("with reduced motion nothing moves, and the turn outline is a steady line",
   );
 });
 
-test.describe("the pages of the site", () => {
+test.describe("the pages, with sample data", () => {
   test("the lobby leads to my table, and the table back to the lobby", async ({
     page,
   }) => {
-    await page.goto("/?lang=en");
+    await page.goto("/sample?lang=en");
     await expect(page.getByRole("heading", { name: "Tables" })).toBeVisible();
     await page.getByRole("link", { name: "Back to your seat" }).click();
-    await expect(page).toHaveURL(/\/tables\/t1$/);
+    await expect(page).toHaveURL(/\/sample\/tables\/t1$/);
     await expect(page.getByText("Your turn")).toBeVisible();
     await page.getByRole("link", { name: "Lobby" }).click();
     await expect(page.getByRole("heading", { name: "Tables" })).toBeVisible();
@@ -148,7 +148,7 @@ test.describe("the pages of the site", () => {
   }) => {
     for (const size of [PHONE, DESKTOP]) {
       await page.setViewportSize(size);
-      await page.goto("/tables/t1?lang=en");
+      await page.goto("/sample/tables/t1?lang=en");
       const fits = await page.evaluate(
         () => document.documentElement.scrollHeight <= window.innerHeight,
       );
@@ -159,7 +159,7 @@ test.describe("the pages of the site", () => {
   test("a card I play goes to the table, and the trick is held for a moment", async ({
     page,
   }) => {
-    await page.goto("/tables/t1?lang=en");
+    await page.goto("/sample/tables/t1?lang=en");
     await page.getByRole("button", { name: "A Clubs" }).click();
     // The ace wins the trick: its card on the table gets the outline.
     await expect(page.locator(".trick__card.is-won")).toHaveAccessibleName(
@@ -174,7 +174,7 @@ test.describe("the pages of the site", () => {
   test("the new-table form shows what a 21 table asks for", async ({
     page,
   }) => {
-    await page.goto("/?lang=en");
+    await page.goto("/sample?lang=en");
     await page.getByRole("button", { name: "New table" }).click();
     const form = page.getByRole("dialog", { name: "New table" });
     await expect(form.getByLabel("Stake per match (€)")).toBeVisible();

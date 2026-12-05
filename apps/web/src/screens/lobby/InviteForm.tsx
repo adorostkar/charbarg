@@ -1,5 +1,6 @@
 import { Email, type TableInfo } from "@charbarg/protocol";
 import { useState, type FormEvent } from "react";
+import { useSubmit } from "../../api/useSubmit.ts";
 import { useI18n } from "../../i18n/I18n.tsx";
 import { Button } from "../../ui/Button.tsx";
 import { FieldGroup, FormResult, TextField } from "../../ui/Field.tsx";
@@ -18,6 +19,7 @@ export interface InviteDraft {
 /**
  * Invite a friend by email: to the site, or to my table.
  * The choice "My table" shows only when I have a table to invite to.
+ * If `onSend` throws, the form shows the text of the refusal.
  */
 export function InviteForm(props: {
   table: TableInfo | null;
@@ -30,24 +32,25 @@ export function InviteForm(props: {
     table && props.startTo === "table" ? "table" : "site",
   );
   const [email, setEmail] = useState("");
-  const [result, setResult] = useState<
-    { bad: true } | { bad: false; sentTo: string } | null
-  >(null);
+  const [sentTo, setSentTo] = useState<string | null>(null);
+  const { busy, error, setError, run } = useSubmit();
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
+    setSentTo(null);
     const address = Email.safeParse(email);
-    if (!address.success) {
-      setResult({ bad: true });
-      return;
-    }
-    await props.onSend({
-      to,
-      tableId: to === "table" && table ? table.id : null,
-      email: address.data,
+    if (!address.success) return setError("badEmail");
+    const sent = await run(async () => {
+      await props.onSend({
+        to,
+        tableId: to === "table" && table ? table.id : null,
+        email: address.data,
+      });
     });
-    setResult({ bad: false, sentTo: address.data });
-    setEmail("");
+    if (!sent) return;
+    setSentTo(address.data);
+    // If the person typed another address meanwhile, it stays.
+    setEmail((now) => (now === email ? "" : now));
   };
 
   return (
@@ -76,11 +79,11 @@ export function InviteForm(props: {
           value={email}
           onChange={(event) => setEmail(event.target.value)}
         />
-        <Button kind="main" type="submit">
+        <Button kind="main" type="submit" busy={busy}>
           {t("send")}
         </Button>
-        <FormResult bad={result?.bad}>
-          {result && (result.bad ? t("badEmail") : t("sent", result.sentTo))}
+        <FormResult bad={error !== null}>
+          {error ? t(error) : sentTo !== null && t("sent", sentTo)}
         </FormResult>
       </form>
     </>

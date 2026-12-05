@@ -53,6 +53,12 @@
   font-weight: 600;
   font-size: 14px;
 }
+button.topbar__me {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+}
 .star-strip {
   height: 18px;
   background: var(--lajvard-d) var(--stars) center/18px 18px repeat-x;

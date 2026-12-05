@@ -40,20 +40,42 @@ function isLang(value: unknown): value is Lang {
   return value === "en" || value === "fa";
 }
 
+/** The language asked for in the address (`?lang=fa`), if any. */
+function askedLang(): Lang | null {
+  const asked = new URLSearchParams(window.location.search).get("lang");
+  return isLang(asked) ? asked : null;
+}
+
+/** The language chosen in this browser before, if any. */
+function savedLang(): Lang | null {
+  try {
+    const saved = window.localStorage.getItem(STORAGE_KEY);
+    return isLang(saved) ? saved : null;
+  } catch {
+    // No storage, for example in private mode. Go on without it.
+    return null;
+  }
+}
+
+/**
+ * Did the person choose a language in this browser: with the language
+ * button, or with `?lang=` in the address? If not, the language is only
+ * a guess from the browser, and the language of the account is better.
+ */
+export function hasChosenLang(): boolean {
+  return askedLang() !== null || savedLang() !== null;
+}
+
 /**
  * The language to start with:
  * `?lang=fa` in the address, then the last choice, then the browser.
  */
 export function startLang(): Lang {
-  const asked = new URLSearchParams(window.location.search).get("lang");
-  if (isLang(asked)) return asked;
-  try {
-    const saved = window.localStorage.getItem(STORAGE_KEY);
-    if (isLang(saved)) return saved;
-  } catch {
-    // No storage, for example in private mode. Go on without it.
-  }
-  return window.navigator.language.toLowerCase().startsWith("fa") ? "fa" : "en";
+  return (
+    askedLang() ??
+    savedLang() ??
+    (window.navigator.language.toLowerCase().startsWith("fa") ? "fa" : "en")
+  );
 }
 
 /**
@@ -108,4 +130,28 @@ export function useI18n(): I18n {
   const value = useContext(I18nContext);
   if (!value) throw new Error("useI18n needs an I18nProvider above it");
   return value;
+}
+
+/**
+ * Gives another currency to everything inside it. The site currency
+ * comes from the server after sign-in, so it is set here, below the
+ * language.
+ */
+export function CurrencyScope(props: {
+  currency: Currency;
+  children: ReactNode;
+}) {
+  const outer = useI18n();
+  const { currency } = props;
+  const value = useMemo<I18n>(
+    () => ({
+      ...outer,
+      currency,
+      money: (amount) => money(outer.lang, currency, amount),
+    }),
+    [outer, currency],
+  );
+  return (
+    <I18nContext.Provider value={value}>{props.children}</I18nContext.Provider>
+  );
 }

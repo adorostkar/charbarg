@@ -1,0 +1,173 @@
+import {
+  API,
+  type GuestCheckResponse,
+  type InviteCheckResponse,
+} from "@charbarg/protocol";
+import { useState } from "react";
+import { useLocation, useNavigate, useParams } from "react-router";
+import { call, failureCode } from "../api/client.ts";
+import { errorKey } from "../api/errorText.ts";
+import { useLoad, type Loaded } from "../api/useLoad.ts";
+import { useI18n } from "../i18n/I18n.tsx";
+import type { MessageKey } from "../i18n/messages.ts";
+import { SIGN_IN_PATH } from "../screens/auth/AuthLayout.tsx";
+import { BadLinkScreen } from "../screens/auth/BadLinkScreen.tsx";
+import {
+  ForgotPasswordScreen,
+  LinkSentScreen,
+} from "../screens/auth/ForgotPasswordScreen.tsx";
+import { GuestJoinScreen } from "../screens/auth/GuestJoinScreen.tsx";
+import { NewPasswordScreen } from "../screens/auth/NewPasswordScreen.tsx";
+import { ServerDownScreen } from "../screens/auth/ServerDownScreen.tsx";
+import { SignInScreen } from "../screens/auth/SignInScreen.tsx";
+import { SignUpScreen } from "../screens/auth/SignUpScreen.tsx";
+import { useSession } from "../session/Session.tsx";
+import { useToast } from "../ui/Toast.tsx";
+import { homeOf } from "./guards.tsx";
+
+/*
+ * The pages for getting in, wired to the server.
+ * Each one gives a screen of src/screens/auth its data and its callbacks.
+ */
+
+/** Good news the sign-in page shows once, passed along with the move to it. */
+interface SignInState {
+  notice?: MessageKey;
+}
+
+export function SignInPage() {
+  const { signIn } = useSession();
+  const location = useLocation();
+  const notice = (location.state as SignInState | null)?.notice;
+  // After the sign-in, the guard of this page sends the person on.
+  return <SignInScreen notice={notice} onSignIn={signIn} />;
+}
+
+export function ForgotPasswordPage() {
+  const [sentTo, setSentTo] = useState<string | null>(null);
+  if (sentTo !== null) return <LinkSentScreen email={sentTo} />;
+  return (
+    <ForgotPasswordScreen
+      onSend={async (email) => {
+        await call(API.forgotPassword, { email });
+        setSentTo(email);
+      }}
+    />
+  );
+}
+
+export function ResetPasswordPage() {
+  const { token = "" } = useParams();
+  const { reload } = useSession();
+  const navigate = useNavigate();
+  // The server has no call to check a reset link first. A bad link shows
+  // when the new password is sent.
+  const [badLink, setBadLink] = useState(false);
+  if (badLink) return <BadLinkScreen />;
+  return (
+    <NewPasswordScreen
+      onSave={async (password) => {
+        try {
+          await call(API.resetPassword, { token, password });
+        } catch (error) {
+          const code = failureCode(error);
+          if (code === "invalid_token" || code === "bad_request") {
+            return setBadLink(true);
+          }
+          throw error;
+        }
+        // A new password ends every login of the account, this one too.
+        await reload();
+        const state: SignInState = { notice: "a_savedSignIn" };
+        navigate(SIGN_IN_PATH, { replace: true, state });
+      }}
+    />
+  );
+}
+
+/**
+ * What to show while a link from an email is checked, or when it does
+ * not work. `null` means: the link is good, show the form.
+ */
+function linkProblem(
+  check: Loaded<unknown>,
+  retry: () => void,
+): React.ReactNode | null {
+  if (check.status === "loading") return <></>;
+  if (check.status === "ok") return null;
+  if (check.code === "network") return <ServerDownScreen onRetry={retry} />;
+  // Too many tries has its own text. Every other refusal is a bad link.
+  return (
+    <BadLinkScreen
+      reason={check.code === "rate_limited" ? errorKey(check.code) : undefined}
+    />
+  );
+}
+
+/** Sign up from the link of an invite email. */
+export function JoinPage() {
+  const { token = "" } = useParams();
+  const { lang, t } = useI18n();
+  const { enter } = useSession();
+  const navigate = useNavigate();
+  const toast = useToast();
+  const check = useLoad<InviteCheckResponse>(
+    () => call(API.checkInvite, { token }),
+    token,
+  );
+  // Once the account is made the link is used up. Do not check it again.
+  const [done, setDone] = useState(false);
+  const problem = done ? null : linkProblem(check.state, check.reload);
+  if (problem) return problem;
+  if (check.state.status !== "ok") return null;
+
+  return (
+    <SignUpScreen
+      invite={check.state.data}
+      onCreate={async ({ name, password }) => {
+        const { user } = await call(API.signUp, {
+          token,
+          name,
+          password,
+          locale: lang,
+        });
+        setDone(true);
+        await enter(user);
+        toast(t("a_welcome"));
+        navigate(homeOf(user), { replace: true });
+      }}
+    />
+  );
+}
+
+/** Come in as a guest from the link of a table invite. */
+export function GuestPage() {
+  const { token = "" } = useParams();
+  const { lang } = useI18n();
+  const { enter } = useSession();
+  const navigate = useNavigate();
+  const check = useLoad<GuestCheckResponse>(
+    () => call(API.checkGuestInvite, { token }),
+    token,
+  );
+  const [done, setDone] = useState(false);
+  const problem = done ? null : linkProblem(check.state, check.reload);
+  if (problem) return problem;
+  if (check.state.status !== "ok") return null;
+
+  return (
+    <GuestJoinScreen
+      invite={check.state.data}
+      onJoin={async (name) => {
+        const { user } = await call(API.joinAsGuest, {
+          token,
+          name,
+          locale: lang,
+        });
+        setDone(true);
+        await enter(user);
+        navigate(homeOf(user), { replace: true });
+      }}
+    />
+  );
+}

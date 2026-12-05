@@ -1,9 +1,11 @@
 import { render } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { App } from "../../src/App.tsx";
+import { fakeServer } from "../support/fakeServer.ts";
 
 /** A wide window: without the preview this gives the desktop layout. */
 function wideWindow() {
+  fakeServer({ "GET /api/session": { user: null } });
   vi.stubGlobal("matchMedia", () => ({
     matches: true,
     addEventListener: () => {},
@@ -38,8 +40,10 @@ test("other addresses show the app in the whole window", () => {
 });
 
 test("links inside the preview stay inside the preview", () => {
-  window.history.replaceState(null, "", "/phone/gallery");
+  window.history.replaceState(null, "", "/phone/sample");
   const { container } = render(<App />);
-  const brand = container.querySelector("a.brand");
-  expect(brand?.getAttribute("href")).toBe("/phone");
+  expect(container.querySelector("a.brand")?.getAttribute("href")).toBe(
+    "/phone/sample",
+  );
+  expect(container.querySelector(".phone-box .lobby")).toBeTruthy();
 });

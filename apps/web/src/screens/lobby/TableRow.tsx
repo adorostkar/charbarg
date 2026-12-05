@@ -27,24 +27,18 @@ export function SeatPips(props: { seats: readonly SeatInfo[] }) {
   );
 }
 
-/** One table in the lobby list. */
-export function TableRow(props: {
-  table: TableInfo;
-  onSit: (table: TableInfo) => void;
-  onWatch: (table: TableInfo) => void;
-  onInvite: (table: TableInfo) => void;
-}) {
+/**
+ * The facts of a table: who sits at it, and its terms divided by thin
+ * lines (the state, open or private, bots, the stake, voice, watchers).
+ */
+export function TableFacts(props: { table: TableInfo }) {
   const { t, money } = useI18n();
   const { table } = props;
   const seated = table.seats.filter((seat) => seat.kind !== "empty");
   const names = seated
     .map((seat) => (seat.kind === "person" ? seat.user.name : t("bot")))
     .join(t("sep"));
-  const game =
-    t(`g_${table.game}`) +
-    (table.variant ? ` · ${t(`v_${table.variant}` as "v_holdem")}` : "");
 
-  // The terms of the table, divided by thin lines.
   const terms: ReactNode[] = [
     table.status === "playing" ? (
       <span className="terms__state terms__state--play">{t("inPlay")}</span>
@@ -84,13 +78,49 @@ export function TableRow(props: {
     terms.push(t("watching", table.watchers.length));
   }
 
+  return (
+    <>
+      <div className="table-row__seats">
+        <SeatPips seats={table.seats} />
+        <span>{t("seatsOf", seated.length, table.seats.length)}</span>
+        <span>{names}</span>
+      </div>
+      <div className="terms">
+        <div className="terms__in">
+          {terms.map((term, i) => (
+            <span key={i}>{term}</span>
+          ))}
+        </div>
+      </div>
+    </>
+  );
+}
+
+/** The name of the game of a table, with its variant if it has one. */
+export function useGameName(): (table: TableInfo) => string {
+  const { t } = useI18n();
+  return (table) =>
+    t(`g_${table.game}`) +
+    (table.variant ? ` · ${t(`v_${table.variant}` as "v_holdem")}` : "");
+}
+
+/** One table in the lobby list. */
+export function TableRow(props: {
+  table: TableInfo;
+  onSit: (table: TableInfo) => void;
+  onWatch: (table: TableInfo) => void;
+  onInvite: (table: TableInfo) => void;
+}) {
+  const { t } = useI18n();
+  const gameName = useGameName();
+  const { table } = props;
   const action = rowAction(table);
   return (
     <article className="table-row">
       <div className="table-row__id">
         <Emblem game={table.game} />
         <div>
-          <div className="table-row__game">{game}</div>
+          <div className="table-row__game">{gameName(table)}</div>
           <h3>{table.name}</h3>
           <div className="table-row__host">
             {table.you.isHost ? t("hostYou") : t("host", table.host.name)}
@@ -98,18 +128,7 @@ export function TableRow(props: {
         </div>
       </div>
       <div className="table-row__meta">
-        <div className="table-row__seats">
-          <SeatPips seats={table.seats} />
-          <span>{t("seatsOf", seated.length, table.seats.length)}</span>
-          <span>{names}</span>
-        </div>
-        <div className="terms">
-          <div className="terms__in">
-            {terms.map((term, i) => (
-              <span key={i}>{term}</span>
-            ))}
-          </div>
-        </div>
+        <TableFacts table={table} />
       </div>
       <div className="table-row__action">
         {action === "invite" && (

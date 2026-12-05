@@ -3,13 +3,19 @@ import { DESKTOP, LANGS, SIZES } from "./sizes.ts";
 
 /**
  * Saves a picture of every page at phone and desktop size, in English and
- * in Persian, in `shots/`. Use them to compare with the mockup in
+ * in Persian, in `shots/`. The pages show sample data and need no server. Use them to compare with the mockup in
  * design/tilework. Nothing is checked here.
  */
 const PAGES = [
-  { name: "lobby", path: "/" },
-  { name: "stats", path: "/stats" },
-  { name: "table", path: "/tables/t1" },
+  { name: "lobby", path: "/sample" },
+  { name: "stats", path: "/sample/stats" },
+  { name: "table", path: "/sample/tables/t1" },
+  { name: "sign-in", path: "/sample/signin" },
+  { name: "forgot-password", path: "/sample/forgot-password" },
+  { name: "link-sent", path: "/sample/link-sent" },
+  { name: "new-password", path: "/sample/reset-password" },
+  { name: "sign-up", path: "/sample/join" },
+  { name: "guest", path: "/sample/guest" },
   { name: "gallery", path: "/gallery" },
 ];
 
@@ -33,7 +39,7 @@ for (const { name, path } of PAGES) {
     }) => {
       await page.setViewportSize(DESKTOP);
       await page.emulateMedia({ reducedMotion: "reduce" });
-      await page.goto(`/phone${path === "/" ? "" : path}?lang=${lang}`);
+      await page.goto(`/phone${path}?lang=${lang}`);
       await page.evaluate(() => document.fonts.ready);
       await page.screenshot({
         path: `shots/${name}-phone-preview-${lang}.png`,

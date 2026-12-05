@@ -47,6 +47,36 @@
 .flat-note .label {
   display: block;
 }
+/* A person or a table in a few lines: a mark and some text. */
+.context-box {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  margin: 0 0 22px;
+  padding: 12px 13px 13px;
+}
+.context-box .monogram {
+  width: 36px;
+  height: 36px;
+  font-size: 15px;
+  background: var(--lajvard);
+  color: var(--gach);
+}
+.context-box .emblem {
+  width: 36px;
+  height: 36px;
+}
+.context-box b {
+  display: block;
+  font-size: 15.5px;
+  line-height: 1.35;
+}
+.context-box div span {
+  display: block;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--ink-2);
+}
 .section-head {
   display: flex;
   align-items: center;

@@ -65,3 +65,18 @@ export function rowAction(table: TableInfo): "invite" | "sit" | "watch" {
 export function stakeKind(game: GameId) {
   return GAME_RULES[game].stake;
 }
+
+/**
+ * The line under the greeting: how many tables are open, and whether I
+ * sit at one. English needs its own text for none and for one.
+ */
+export function openTablesKey(seated: boolean, others: number): MessageKey {
+  if (seated) {
+    return others === 0 ? "helloSub0" : others === 1 ? "helloSub1" : "helloSub";
+  }
+  return others === 0
+    ? "helloSubFree0"
+    : others === 1
+      ? "helloSubFree1"
+      : "helloSubFree";
+}

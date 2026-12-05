@@ -606,3 +606,35 @@
 :where(.is-desktop) .my-seat__seconds {
   font-size: 26px;
 }
+
+/* A table before live play. This page is a stand-in until the designed
+   screens of the table are wired. */
+.table-room__main {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 22px 16px 60px;
+}
+.table-room__head {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  margin-bottom: 12px;
+}
+.table-room__head .emblem {
+  width: 38px;
+  height: 38px;
+  margin-top: 1px;
+}
+.table-room__head h2 {
+  font: 700 19px/1.35 var(--f-body);
+}
+.table-room__head p {
+  font-size: 13px;
+  color: var(--ink-2);
+}
+.table-room__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 18px 0 4px;
+}
