@@ -65,7 +65,6 @@ export const twentyOneEn = {
   t21_sNext: "Plays from the next round",
   t21_youNext: "You play from the next round",
   t21_youNextText: "This round goes on without you.",
-  t21_dealerTurn: "The dealer plays",
   t21_handA: "Hand {0}: {1}",
   t21_hidden: "one card face down",
   t21_lvRound:
@@ -153,7 +152,6 @@ export const twentyOneFa: Record<keyof typeof twentyOneEn, string> = {
   t21_sNext: "از دور بعد بازی می‌کند",
   t21_youNext: "از دور بعد بازی می‌کنید",
   t21_youNextText: "این دور بدون شما ادامه دارد.",
-  t21_dealerTurn: "نوبت دیلر است",
   t21_handA: "دست {0}: {1}",
   t21_hidden: "یک برگ پشت‌ورو",
   t21_lvRound:
