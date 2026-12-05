@@ -163,24 +163,39 @@ export class GameRun {
     this.seq += 1;
     await this.#host.save(this);
     this.#clearTimer(seat);
-    this.#host.announce(this, { events: step.events });
-    await this.advance(this.entry.pauseAfter?.(step.events) ?? 0);
+    await this.advance(this.entry.pauseAfter?.(step.events) ?? 0, () =>
+      this.#host.announce(this, { events: step.events }),
+    );
   }
 
   /**
    * Look at who must act now and start their clocks. Call it after the
    * start and after every step. `pauseMs` is time for people to see what
    * just happened, before the next turn counts.
+   *
+   * `announce` tells the people at the table about the step. It is called
+   * after the clocks are started, so that the message holds the deadline
+   * of the seat that must act, and before the end of a game is told.
    */
-  async advance(pauseMs = 0): Promise<void> {
+  async advance(pauseMs = 0, announce?: () => void): Promise<void> {
     if (this.#stopped) return;
     const { game } = this.entry;
     const result = game.result(this.state);
     if (result !== null) {
+      // The last step is told first, then the end of the game.
       this.stop();
+      announce?.();
       await this.#host.finished(this, result);
       return;
     }
+    this.#startClocks(pauseMs);
+    // The clocks run now, so the message can say when each time is up.
+    announce?.();
+  }
+
+  /** Start the clock of every seat that must act and has none. */
+  #startClocks(pauseMs: number): void {
+    const { game } = this.entry;
     const toAct = new Set(game.seatsToAct(this.state));
     for (const seat of [...this.#timers.keys()]) {
       if (!toAct.has(seat)) this.#clearTimer(seat);

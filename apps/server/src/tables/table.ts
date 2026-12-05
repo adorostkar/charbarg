@@ -930,8 +930,9 @@ export class Table {
       });
       this.game = run;
       this.#changed();
-      this.#moved({ events: step.events });
-      await run.advance(this.entry.pauseAfter?.(step.events) ?? 0);
+      await run.advance(this.entry.pauseAfter?.(step.events) ?? 0, () =>
+        this.#moved({ events: step.events }),
+      );
     }
   }
 

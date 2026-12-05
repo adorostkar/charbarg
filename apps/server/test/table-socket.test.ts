@@ -354,6 +354,67 @@ describe("the socket of a table", () => {
     });
   });
 
+  describe("the turn timer", () => {
+    it("tells every connection when the time of the seat that must act is up", async () => {
+      // The shortest turn timer a table can have. The test does not wait
+      // for it: it reads what the server says.
+      const TURN_MS = 5000;
+      const tableId = await open(ali, { turnSeconds: TURN_MS / 1000 });
+      await sara.ok(API.sitDown, {}, { tableId });
+      await omid.ok(API.sitDown, {}, { tableId });
+      const aliSocket = connect(tableId, ali);
+      const saraSocket = connect(tableId, sara);
+      await Promise.all(
+        [aliSocket, saraSocket].map((s) =>
+          s.waitFor((m) => m.type === "table"),
+        ),
+      );
+      await ali.ok(API.startGame, undefined, { tableId });
+
+      const gameAt = (socket: TableSocket, seq: number) =>
+        socket.waitFor(
+          (m): m is Extract<typeof m, { type: "game" }> =>
+            m.type === "game" && m.seq === seq,
+        );
+      // The first message of the game: seat 0 must act, and has a whole turn.
+      for (const socket of [aliSocket, saraSocket]) {
+        const first = await gameAt(socket, 0);
+        expect(first.turn).toHaveLength(1);
+        expect(first.turn[0]!.seat).toBe(0);
+        expect(first.turn[0]!.deadline).not.toBeNull();
+        const time = first.turn[0]!.deadline! - first.now;
+        // The clock started a moment before the message was built.
+        expect(time).toBeLessThanOrEqual(TURN_MS);
+        expect(time).toBeGreaterThan(TURN_MS - 100);
+      }
+
+      // After a step: the next seat, with its own whole turn.
+      const mine = await gameAt(aliSocket, 0);
+      aliSocket.send({
+        type: "action",
+        id: "a",
+        gameId: mine.gameId,
+        seq: 0,
+        action: (mine.view as { legalActions: unknown[] }).legalActions[0],
+      });
+      for (const socket of [aliSocket, saraSocket]) {
+        const next = await gameAt(socket, 1);
+        expect(next.turn[0]!.seat).toBe(1);
+        expect(next.turn[0]!.deadline).not.toBeNull();
+        const time = next.turn[0]!.deadline! - next.now;
+        // The clock started a moment before the message was built.
+        expect(time).toBeLessThanOrEqual(TURN_MS);
+        expect(time).toBeGreaterThan(TURN_MS - 100);
+      }
+      // A connection that opens later gets the same deadline, not a new one.
+      const late = connect(tableId, omid);
+      const seen = await gameAt(late, 1);
+      expect(seen.turn[0]!.deadline).toBe(
+        (await gameAt(saraSocket, 1)).turn[0]!.deadline,
+      );
+    });
+  });
+
   describe("chat and reactions", () => {
     let tableId: string;
     let aliSocket: TableSocket;

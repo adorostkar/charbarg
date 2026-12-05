@@ -103,7 +103,8 @@ export function socketRoutes(
       send,
       close: (code) => socket.close(code),
     };
-    const limiter = new RateLimiter(MESSAGES_PER_TEN_SECONDS, 10_000);
+    // On the clock of the server, like every other limit.
+    const limiter = new RateLimiter(MESSAGES_PER_TEN_SECONDS, 10_000, ctx.now);
 
     // Listen first, then do the work. A handler that is added later can
     // miss a message that came in the meantime.
