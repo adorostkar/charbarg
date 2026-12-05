@@ -1,6 +1,10 @@
 import { API } from "@charbarg/protocol";
 import type { FastifyInstance, FastifyReply } from "fastify";
 import {
+  requestPasswordReset,
+  resetPassword,
+} from "../accounts/password-reset.ts";
+import {
   createSession,
   endSession,
   SESSION_COOKIE,
@@ -56,6 +60,24 @@ export function authRoutes(app: FastifyInstance, ctx: Context): void {
   route(app, API.logout, "public", async ({ request, reply }) => {
     if (request.sessionToken) await endSession(ctx, request.sessionToken);
     clearSessionCookie(reply);
+    return {};
+  });
+
+  route(app, API.forgotPassword, "public", async ({ body, request }) => {
+    limit(ctx.limits.forgotIp, request.ip);
+    // Over the limit for this account: say nothing and send nothing, so
+    // nobody can fill a mailbox or learn that the account exists.
+    if (ctx.limits.forgotEmail.allow(body.email)) {
+      await requestPasswordReset(ctx, body.email);
+    }
+    return {};
+  });
+
+  route(app, API.resetPassword, "public", async ({ body, request }) => {
+    limit(ctx.limits.tokenIp, request.ip);
+    const { email } = await resetPassword(ctx, body.token, body.password);
+    // The owner proved who they are. Lift a lock from wrong logins.
+    if (email) ctx.limits.loginEmail.forget(email);
     return {};
   });
 

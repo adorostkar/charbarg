@@ -71,3 +71,16 @@ TEST_DATABASE_URL=postgres://user@localhost:5432/postgres npm test -w @charbarg/
 - Wrong logins are counted: 10 tries per account and 30 per address in
   15 minutes. After that the server answers `rate_limited`.
 - A wrong password and an unknown email get the same answer.
+
+## How links in emails are kept safe
+
+- A sign-up link and a reset link hold a random secret of 256 bits. The
+  database keeps only a hash of it.
+- A link works once. A sign-up link works for 7 days and a reset link for
+  60 minutes. A newer reset link makes the older ones useless.
+- Tries of links are counted: 20 per address in 10 minutes.
+- Asking for a reset gives the same answer for every email. One account
+  gets at most 3 reset mails an hour, one address may ask 10 times an hour.
+- A new password logs the account out on every device.
+- Members can invite up to the limit the admin sets (5 at the start).
+  An invite that ran out or was taken back does not count.
