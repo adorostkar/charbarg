@@ -2,6 +2,8 @@ import { API } from "@charbarg/protocol";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { hashPassword, verifyPassword } from "../src/accounts/passwords.ts";
 import { runCli } from "../src/cli.ts";
+import { loadConfig } from "../src/config.ts";
+import { createContext } from "../src/context.ts";
 import { ADMIN, startTestServer } from "./helpers/server.ts";
 
 type TestServer = Awaited<ReturnType<typeof startTestServer>>;
@@ -349,5 +351,53 @@ describe("admin command", () => {
     expect(await server.db.selectFrom("users").selectAll().execute()).toEqual(
       [],
     );
+  });
+});
+
+describe("a test server with the rate limits off", () => {
+  it("refuses nothing for too many tries, and says so in its log", async () => {
+    const server = await startTestServer({
+      env: { RATE_LIMITS: "off", PUBLIC_URL: "http://localhost:3000" },
+    });
+    try {
+      await server.admin();
+      const browser = server.client("10.9.9.9");
+      // With the limits on, the 11th wrong password and the 21st bad
+      // link are refused with "rate_limited".
+      for (let i = 0; i < 40; i++) {
+        expect(
+          (
+            await browser.fail(API.login, {
+              email: ADMIN.email,
+              password: `guess ${i}`,
+            })
+          ).code,
+        ).toBe("invalid_credentials");
+        expect(
+          (await browser.fail(API.checkInvite, { token: "x".repeat(43) })).code,
+        ).toBe("invalid_token");
+      }
+    } finally {
+      await server.close();
+    }
+
+    const said: string[] = [];
+    const log = {
+      info: () => {},
+      warn: (m: string) => said.push(m),
+      error: () => {},
+    };
+    const parts = {
+      db: null as never,
+      mailer: null as never,
+      now: Date.now,
+      log,
+    };
+    createContext({ ...parts, config: loadConfig({ RATE_LIMITS: "off" }) });
+    expect(said).toHaveLength(1);
+    expect(said[0]).toContain("RATE LIMITS ARE OFF");
+    // A server with the limits on says nothing.
+    createContext({ ...parts, config: loadConfig({}) });
+    expect(said).toHaveLength(1);
   });
 });

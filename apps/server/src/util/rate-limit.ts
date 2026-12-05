@@ -42,20 +42,26 @@ export class RateLimiter {
 const MINUTE = 60_000;
 
 /** Every limit of the site, in one place. */
-export function createLimits(now: () => number) {
+/**
+ * The limits on tries. With `on` set to `false` nothing is refused: that
+ * is for a test server only. See `RATE_LIMITS` in the settings.
+ */
+export function createLimits(now: () => number, on = true) {
+  const limiter = (max: number, windowMs: number) =>
+    new RateLimiter(on ? max : Infinity, windowMs, now);
   return {
     /** Login tries from one address. */
-    loginIp: new RateLimiter(30, 15 * MINUTE, now),
+    loginIp: limiter(30, 15 * MINUTE),
     /** Login tries for one account. A good login starts it from zero. */
-    loginEmail: new RateLimiter(10, 15 * MINUTE, now),
+    loginEmail: limiter(10, 15 * MINUTE),
     /** Reset mails asked from one address. */
-    forgotIp: new RateLimiter(10, 60 * MINUTE, now),
+    forgotIp: limiter(10, 60 * MINUTE),
     /** Reset mails for one account. */
-    forgotEmail: new RateLimiter(3, 60 * MINUTE, now),
+    forgotEmail: limiter(3, 60 * MINUTE),
     /** Tries of links from emails (sign-up, reset, guest) from one address. */
-    tokenIp: new RateLimiter(20, 10 * MINUTE, now),
+    tokenIp: limiter(20, 10 * MINUTE),
     /** Invite mails one person sends (site and table invites). */
-    inviteUser: new RateLimiter(30, 60 * MINUTE, now),
+    inviteUser: limiter(30, 60 * MINUTE),
   };
 }
 export type Limits = ReturnType<typeof createLimits>;

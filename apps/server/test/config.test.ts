@@ -28,6 +28,28 @@ describe("settings", () => {
     );
   });
 
+  it("lifts the rate limits only for a server that is not a real site", () => {
+    expect(loadConfig({}).rateLimits).toBe(true);
+    expect(loadConfig({ RATE_LIMITS: "on" }).rateLimits).toBe(true);
+    // The default address is http://localhost:3000.
+    expect(loadConfig({ RATE_LIMITS: "off" }).rateLimits).toBe(false);
+    expect(
+      loadConfig({ RATE_LIMITS: "off", PUBLIC_URL: "http://127.0.0.1:38612" })
+        .rateLimits,
+    ).toBe(false);
+    for (const PUBLIC_URL of [
+      "https://cards.example.com",
+      "https://localhost:3000",
+    ]) {
+      expect(() => loadConfig({ RATE_LIMITS: "off", PUBLIC_URL })).toThrow(
+        /RATE_LIMITS=off is for a test server only.*https PUBLIC_URL/,
+      );
+      // With the limits on, the same address is fine.
+      expect(loadConfig({ PUBLIC_URL }).rateLimits).toBe(true);
+    }
+    expect(() => loadConfig({ RATE_LIMITS: "no" })).toThrow(/RATE_LIMITS/);
+  });
+
   it("names the setting that is wrong", () => {
     expect(() => loadConfig({ PORT: "eighty" })).toThrow(/PORT/);
     expect(() => loadConfig({ PUBLIC_URL: "cards" })).toThrow(/PUBLIC_URL/);

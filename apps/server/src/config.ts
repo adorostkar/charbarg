@@ -62,6 +62,12 @@ export interface Config {
    * no turn timer.
    */
   actTogetherSeconds: number;
+  /**
+   * `false` lifts the limits on tries of logins, links and mails. It is
+   * for a test server only: browser tests use more tries than a person.
+   * It is refused together with an https `publicUrl`.
+   */
+  rateLimits: boolean;
 }
 
 const number = (fallback: number, min: number) =>
@@ -92,6 +98,7 @@ const Env = z.object({
   BOT_DELAY_MS: number(900, 0),
   NEXT_HAND_SECONDS: seconds(TIMING.nextHandSeconds),
   ACT_TOGETHER_SECONDS: seconds(TIMING.actTogetherSeconds),
+  RATE_LIMITS: z.enum(["on", "off"]).default("on"),
 });
 
 function parseTrustProxy(value: string): boolean | number | string {
@@ -114,6 +121,13 @@ export function loadConfig(
     throw new Error(`Bad settings:\n${z.prettifyError(parsed.error)}`);
   }
   const e = parsed.data;
+  if (e.RATE_LIMITS === "off" && e.PUBLIC_URL.startsWith("https:")) {
+    // A real site must never run without them by accident.
+    throw new Error(
+      "Bad settings:\nRATE_LIMITS=off is for a test server only. " +
+        `It cannot be used with an https PUBLIC_URL (${e.PUBLIC_URL}).`,
+    );
+  }
   return {
     host: e.HOST,
     port: e.PORT,
@@ -137,5 +151,6 @@ export function loadConfig(
     botDelayMs: e.BOT_DELAY_MS,
     nextHandSeconds: e.NEXT_HAND_SECONDS,
     actTogetherSeconds: e.ACT_TOGETHER_SECONDS,
+    rateLimits: e.RATE_LIMITS === "on",
   };
 }

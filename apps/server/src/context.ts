@@ -32,9 +32,16 @@ export function createContext(
   parts: Pick<Context, "config" | "db" | "mailer" | "now" | "log">,
 ): Context {
   const pending = new Set<Promise<void>>();
+  if (!parts.config.rateLimits) {
+    parts.log.warn(
+      "RATE LIMITS ARE OFF (RATE_LIMITS=off). Logins, links from emails " +
+        "and mails can be tried without end. This is only right for a " +
+        "test server.",
+    );
+  }
   return {
     ...parts,
-    limits: createLimits(parts.now),
+    limits: createLimits(parts.now, parts.config.rateLimits),
     later(name, work) {
       const run = work()
         .catch((error: unknown) => {
