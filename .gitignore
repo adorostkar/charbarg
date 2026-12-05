@@ -6,3 +6,6 @@ coverage/
 .env
 .env.*
 data/
+test-results/
+playwright-report/
+apps/web/shots/

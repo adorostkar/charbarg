@@ -8,7 +8,9 @@
     "build": "vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.e2e.json",
+    "e2e": "playwright test --project=checks",
+    "shots": "playwright test --project=shots"
   },
   "dependencies": {
     "@charbarg/engine": "*",
@@ -18,8 +20,10 @@
     "react-router": "^8.5.3"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.2",
     "@testing-library/react": "^16.3.3",
     "@testing-library/user-event": "^14.6.14",
+    "@types/node": "^26.6.11",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",

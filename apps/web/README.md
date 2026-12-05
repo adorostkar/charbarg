@@ -24,6 +24,32 @@ npm run lint
 npm run build
 ```
 
+## Check it in a real browser
+
+These checks use Playwright. They are not part of `npm test`.
+Get the browser once:
+
+```sh
+npx playwright install chromium
+```
+
+Then, in the repo root:
+
+```sh
+npm run e2e -w @charbarg/web
+npm run shots -w @charbarg/web
+```
+
+- `e2e` runs a few light checks: the pages open with no errors, the
+  language switch, the phone and desktop layout, the phone preview,
+  keyboard use and focus marks, reduced motion.
+- `shots` saves a picture of every page in `apps/web/shots/`, at phone and
+  desktop size, in English and in Persian. Use them to compare with the
+  mockup. The pictures are not compared with anything and are not in git.
+
+Both start the dev server on port 5199. Set `WEB_E2E_PORT` for another port.
+The checks are in `e2e/`.
+
 ## The gallery
 
 `/gallery` shows every component of the design system in every state.
