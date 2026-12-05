@@ -385,8 +385,9 @@ npm run shots -w @charbarg/web
     pages that says so; a player leaves a
     match with bots and takes the seat back; a player leaves a match
     with no bots and it ends for everyone; a person bids 13 in every
-    hand, gets the cards face down in the next hand, and the team loses
-    the match at 200 points below zero.
+    hand, gets the cards face down in the next hand and bids Blind Nil
+    the first time, and the team loses the match at 200 points below
+    zero.
   - `charbarg` is Charbarg on the real server: two people in two
     browsers play a whole hand at a table for two, and a third person
     watches and never gets a card that a player holds. It has the chat,

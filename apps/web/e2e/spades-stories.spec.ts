@@ -7,7 +7,7 @@ import { leaveAll, leaveTable, openTable, sitDown } from "./tables.ts";
 /*
  * Short stories of Spades on the real server, each at a table of its
  * own: a turn timer that runs out, a player who leaves, and a match that
- * a team loses at 200 points below zero. Everything goes through the
+ * a team loses at 200 points below zero, with a bid of Blind Nil in it. Everything goes through the
  * controls of the pages.
  */
 test.describe.configure({ mode: "serial" });
@@ -184,14 +184,15 @@ test("a player who leaves a match with no bots ends the match for everyone", asy
   await leaveAll([yasaman, admin, behrouz]);
 });
 
-test("a team that bids 13 in every hand loses the match at 200 below zero", async () => {
+test("a team that bids 13 in every hand, and Blind Nil once, loses the match at 200 below zero", async () => {
   test.setTimeout(6 * 60_000);
   const table = { game: "Spades", name: "Spades, far too high" } as const;
   await openTable(behrouz, table);
   await sitDown(yasaman, table.name);
   await start(behrouz);
-  // Behrouz bids 13 tricks in every hand. With the bid of his partner
-  // the team cannot make it, so it loses 130 points or more each time.
+  // Behrouz bids 13 tricks in every hand but one. With the bid of his
+  // partner the team cannot make it, so it loses 130 points or more each
+  // time.
   // Yasaman bids what her controls start at.
   const players = [
     { page: behrouz, bidding: { tricks: 13 } },
@@ -224,14 +225,19 @@ test("a team that bids 13 in every hand loses the match at 200 below zero", asyn
   expect(number(lost!)).toBeLessThanOrEqual(-30);
 
   // From hand 2 on: a team that is 100 points or more behind gets its
-  // cards face down, and may bid Blind Nil. He looks at his cards and
-  // bids 13 again.
+  // cards face down, and may bid Blind Nil. The first time, he bids
+  // Blind Nil. After that he looks at his cards and bids 13 again.
+  const blindNil = behrouz.getByRole("button", {
+    name: "Blind Nil",
+    exact: true,
+  });
   const matchScore = async () =>
     (
       await behrouz.locator(".score-line .match-points b").allTextContents()
     ).map(number);
   let faceDown = 0;
   let looks = 0;
+  let blindNils = 0;
   while (!(await matchOver())) {
     await expect(result(behrouz)).toBeHidden({ timeout: 10_000 });
     // The next hand is dealt: the bids, or his choice if he bids first.
@@ -249,6 +255,25 @@ test("a team that bids 13 in every hand loses the match at 200 below zero", asyn
         13,
       );
       await expect(handCards(behrouz)).toHaveCount(0);
+      if (blindNils === 0) {
+        // Yasaman bids when it is her turn, until the choice is his.
+        await playSpadesUntil([{ page: yasaman }], () => blindNil.isVisible());
+        await blindNil.click();
+        await expect(blindNil).toBeHidden();
+        blindNils += 1;
+        // The bid is made: his seat says so on both pages, and now he
+        // sees his 13 cards.
+        await expect(myLine(behrouz)).toHaveText(
+          /^You · Blind Nil( · won \d+)?$/,
+        );
+        await expect(
+          cloth(yasaman).locator(".seat", { hasText: BEHROUZ.name }),
+        ).toContainText("Blind Nil");
+        await expect(handCards(behrouz)).toHaveCount(13);
+        await expect(behrouz.locator(".hand .playing-card--back")).toHaveCount(
+          0,
+        );
+      }
     } else {
       await expect(handCards(behrouz)).toHaveCount(13);
     }
@@ -257,8 +282,9 @@ test("a team that bids 13 in every hand loses the match at 200 below zero", asyn
     );
     looks += taken.look;
   }
-  expect(faceDown).toBeGreaterThan(0);
-  expect(looks).toBe(faceDown);
+  // He bid Blind Nil once, through the page, and looked every other time.
+  expect(blindNils).toBe(1);
+  expect(looks).toBe(faceDown - 1);
 
   // The match is over: a team is 200 or more below zero. Both people
   // read it from their own side.
