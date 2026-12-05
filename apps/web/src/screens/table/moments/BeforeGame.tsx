@@ -1,4 +1,5 @@
 import type { TableInfo } from "@charbarg/protocol";
+import { useTimerTerms } from "../tableTimes.tsx";
 import type { ReactNode } from "react";
 import { useI18n } from "../../../i18n/I18n.tsx";
 import { Button } from "../../../ui/Button.tsx";
@@ -77,10 +78,7 @@ export function BeforeGameCloth(props: {
       : table.stake > 0
         ? t("w_terms", props.target, money(table.stake))
         : t("scoreSub0", props.target);
-  const timer =
-    table.turnSeconds === null
-      ? t("nt_timerOff")
-      : t("nt_timerOn", table.turnSeconds);
+  const timer = useTimerTerms()(table);
   const hint = !seated
     ? ""
     : free === 1

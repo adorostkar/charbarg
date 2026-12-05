@@ -145,6 +145,8 @@ are for review and for the comparison with the mockup. Their names:
 - `lost-connection`, `lost-connection-bots`: another player lost the
   connection, and the slip counts down the seat.
 - `offline`: my own connection is lost.
+- `last-minute`: a table with no turn timer, in the last minute of a
+  turn of mine that took very long.
 - `elsewhere`: the table is open in too many other tabs, and this page
   stopped. `/sample/elsewhere` is the same for the lobby.
 - `back`: my connection is back.
@@ -153,6 +155,17 @@ are for review and for the comparison with the mockup. Their names:
 
 In the code, `src/screens/table/` has the table. Each moment has its
 parts and its look in its own files in `src/screens/table/moments/`.
+
+`tableTimes.tsx` has the clocks of a table. Every turn of a person ends
+at some time: with a turn timer after its seconds, with no turn timer
+after `SiteInfo.idleTurnSeconds` (5 minutes). The cloth of a game shows
+the countdown from `useCountdownFrom()` seconds before the end: the
+last 8 with a timer, the last 60 with none, so that "No timer" still
+feels like no timer. `useTimerTerms()` says the timer of a table in
+words, and `durationWords()` a time ("5 minutes", "90 seconds"). The
+frame gives the time of the site to all of them (`idleTurnSeconds` in
+the props of a table screen). The sample games do not end a long turn:
+only the real server does.
 
 ### The parts every game shares
 
@@ -487,6 +500,12 @@ npm run shots -w @charbarg/web
 - `e2e:match` lets two people play a whole match of Hokm against each
   other, to the end, and start another. It takes about five minutes: a
   trick stays on the table for a moment, as it does for people.
+- `e2e:idle` is a table with no turn timer where nobody plays. A turn
+  may still not take for ever: the server ends it after
+  `IDLE_TURN_SECONDS`, 5 minutes on a real site. The command starts the
+  server with 75 seconds. The story sees that nothing counts down at
+  first, that the last 60 seconds count down, and that the game then
+  plays for the person and says so. It takes a minute and a half.
 - `e2e:shelem-match` lets two people play a whole match of Shelem
   against each other, to the end, and start another. A match goes to
   1165 points. With the cards of the test server it has 9 hands and

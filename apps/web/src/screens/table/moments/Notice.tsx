@@ -2,6 +2,7 @@ import { SOCKETS_PER_PERSON, type TableInfo } from "@charbarg/protocol";
 import { useEffect, useRef, useState } from "react";
 import { useI18n, type I18n } from "../../../i18n/I18n.tsx";
 import { Button } from "../../../ui/Button.tsx";
+import { durationWords, useIdleTurnSeconds } from "../tableTimes.tsx";
 import { ResultLayer } from "./Result.tsx";
 import { Slip } from "./Slip.tsx";
 
@@ -35,16 +36,13 @@ export const SEAT_KEPT_SECONDS = 120;
 
 /**
  * How long a seat is kept, in words, for a sentence such as "You were
- * away for more than 2 minutes": whole minutes when the time divides,
- * else seconds. `seconds` is `SiteInfo.seatGraceSeconds`.
+ * away for more than 2 minutes". `seconds` is `SiteInfo.seatGraceSeconds`.
  */
 export function seatKeptWords(
   t: I18n["t"],
   seconds: number = SEAT_KEPT_SECONDS,
 ): string {
-  if (seconds === 60) return t("time_min1");
-  if (seconds % 60 === 0) return t("time_min", seconds / 60);
-  return t("time_sec", seconds);
+  return durationWords(t, seconds);
 }
 
 /**
@@ -194,6 +192,8 @@ export function NoticeSlip(props: {
   hands?: boolean;
 }) {
   const { t } = useI18n();
+  // With no turn timer a turn still ends after this long.
+  const idle = durationWords(t, useIdleTurnSeconds());
   const { notice } = props;
   if (notice.kind === "offline") return null;
   // What happens to the seat of a player who stays away.
@@ -234,7 +234,7 @@ export function NoticeSlip(props: {
       {notice.kind === "back" && (
         <>
           <b>{t("bk_T")}</b>
-          {t(props.timer ? "bk_timer" : "bk_noTimer")}
+          {props.timer ? t("bk_timer") : t("bk_noTimer", idle)}
         </>
       )}
     </Slip>
@@ -261,6 +261,8 @@ export function OfflineLayer(props: {
   onRetry?: () => void;
 }) {
   const { t } = useI18n();
+  // With no turn timer a turn still ends after this long.
+  const idle = durationWords(t, useIdleTurnSeconds());
   const kept = props.seconds !== null && props.seconds > 0;
   return (
     <ResultLayer title={t("of_T")}>
@@ -273,7 +275,7 @@ export function OfflineLayer(props: {
       {kept && props.playing && (
         <>
           <p className="result__small">
-            {t(props.timer ? "of_timer" : "of_noTimer")}
+            {props.timer ? t("of_timer") : t("of_noTimer", idle)}
           </p>
           <p className="result__small">
             {t(

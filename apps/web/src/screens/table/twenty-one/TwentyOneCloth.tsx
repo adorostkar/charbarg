@@ -4,6 +4,7 @@ import {
   type TwentyOneAction,
   type TwentyOneHandView,
 } from "@charbarg/engine";
+import { useCountdownFrom } from "../tableTimes.tsx";
 import type { TableInfo } from "@charbarg/protocol";
 import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { Filled } from "../../../i18n/Filled.tsx";
@@ -14,7 +15,6 @@ import { cx } from "../../../ui/cx.ts";
 import { CardBack, PlayingCard } from "../../../ui/PlayingCard.tsx";
 import { EmptySeatMark, SeatMark } from "../../../ui/SeatMark.tsx";
 import { freeSeats } from "../../lobby/lobby.ts";
-import { COUNTDOWN_SECONDS } from "../common.ts";
 import { personFace, type SeatFace } from "../seats.ts";
 import {
   BetControls,
@@ -180,6 +180,8 @@ export function TwentyOneCloth(props: {
   layer?: ReactNode;
 }) {
   const { t, num, dir } = useI18n();
+  // With no turn timer the countdown starts later: see `tableTimes.tsx`.
+  const countFrom = useCountdownFrom();
   const { table, step, fresh } = props;
   const view = step?.view ?? null;
   const { you } = table;
@@ -349,7 +351,7 @@ export function TwentyOneCloth(props: {
   const counting =
     move !== null &&
     props.secondsLeft !== null &&
-    props.secondsLeft <= COUNTDOWN_SECONDS;
+    props.secondsLeft <= countFrom;
 
   const starts = you.isHost || you.canStart;
   const myFace = mine ? faceOf(mine) : null;

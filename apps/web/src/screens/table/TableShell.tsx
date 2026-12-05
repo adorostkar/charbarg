@@ -48,6 +48,7 @@ import {
   type SeatFace,
 } from "./seats.ts";
 import type { TableShellProps } from "./tableScreen.ts";
+import { TableTimesProvider } from "./tableTimes.tsx";
 
 /** What the shell gives to the cloth of a game. */
 export interface ClothParts {
@@ -336,265 +337,271 @@ export function TableShell(
   const partner = props.partner === null ? null : faceOf(props.partner);
 
   return (
-    <div
-      className={cx(
-        "table-screen",
-        barOpen && "is-open",
-        (offline || elsewhere) && "is-offline",
-      )}
-    >
-      <div className="table-panel" id={panelId}>
-        <header className="table-bar">
-          {/* A guest has only this table, so there is no way to the lobby:
-              the place of the button says "Guest". */}
-          {guest ? (
-            <span className="table-bar__guest">{t("gs_tag")}</span>
-          ) : (
-            <Link className="cut barbtn barbtn--back" to="/">
-              <Icon name="back" />
-              <span>{t("lobby")}</span>
-            </Link>
-          )}
-          <div className="table-bar__title">
-            <h1>{table.name}</h1>
-            <p>{info}</p>
-          </div>
-          {!watching && desktop && (
-            <BarButton
-              kind="lang"
-              className="table-bar__leave"
-              onClick={parts.openLeave}
-            >
-              {t("tb_leave")}
-            </BarButton>
-          )}
-          <LangButton />
-        </header>
-        <div className="table-panel__score">{props.scoreSheet(true)}</div>
-        {!watching && (!desktop || guest) && (
-          <div className={cx("leave-row", guest && "leave-row--guest")}>
-            {guest && (
-              // A guest reads where the result is kept.
-              <p className="note">
-                {props.guestEmail ? (
-                  <Filled
-                    text="gs_note"
-                    parts={[<Ltr key="email">{props.guestEmail}</Ltr>]}
-                  />
-                ) : (
-                  t("gs_noteAny")
-                )}
-              </p>
-            )}
-            {!desktop && (
-              <Button onClick={parts.openLeave}>{t("tb_leave")}</Button>
-            )}
-          </div>
+    <TableTimesProvider table={table} idleTurnSeconds={props.idleTurnSeconds}>
+      <div
+        className={cx(
+          "table-screen",
+          barOpen && "is-open",
+          (offline || elsewhere) && "is-offline",
         )}
+      >
+        <div className="table-panel" id={panelId}>
+          <header className="table-bar">
+            {/* A guest has only this table, so there is no way to the lobby:
+              the place of the button says "Guest". */}
+            {guest ? (
+              <span className="table-bar__guest">{t("gs_tag")}</span>
+            ) : (
+              <Link className="cut barbtn barbtn--back" to="/">
+                <Icon name="back" />
+                <span>{t("lobby")}</span>
+              </Link>
+            )}
+            <div className="table-bar__title">
+              <h1>{table.name}</h1>
+              <p>{info}</p>
+            </div>
+            {!watching && desktop && (
+              <BarButton
+                kind="lang"
+                className="table-bar__leave"
+                onClick={parts.openLeave}
+              >
+                {t("tb_leave")}
+              </BarButton>
+            )}
+            <LangButton />
+          </header>
+          <div className="table-panel__score">{props.scoreSheet(true)}</div>
+          {!watching && (!desktop || guest) && (
+            <div className={cx("leave-row", guest && "leave-row--guest")}>
+              {guest && (
+                // A guest reads where the result is kept.
+                <p className="note">
+                  {props.guestEmail ? (
+                    <Filled
+                      text="gs_note"
+                      parts={[<Ltr key="email">{props.guestEmail}</Ltr>]}
+                    />
+                  ) : (
+                    t("gs_noteAny")
+                  )}
+                </p>
+              )}
+              {!desktop && (
+                <Button onClick={parts.openLeave}>{t("tb_leave")}</Button>
+              )}
+            </div>
+          )}
+          <button
+            type="button"
+            ref={closeHandle}
+            className="handle handle--close"
+            aria-controls={panelId}
+            aria-expanded="true"
+            aria-label={t("barClose")}
+            onClick={toggleBar}
+          >
+            {HANDLE_UP}
+          </button>
+        </div>
+        <div className="table-screen__scrim" onClick={toggleBar} />
         <button
           type="button"
-          ref={closeHandle}
-          className="handle handle--close"
+          ref={openHandle}
+          className="handle handle--open is-fresh"
           aria-controls={panelId}
-          aria-expanded="true"
-          aria-label={t("barClose")}
+          aria-expanded="false"
+          aria-label={t("barOpen")}
           onClick={toggleBar}
         >
-          {HANDLE_UP}
+          {HANDLE_DOWN}
         </button>
-      </div>
-      <div className="table-screen__scrim" onClick={toggleBar} />
-      <button
-        type="button"
-        ref={openHandle}
-        className="handle handle--open is-fresh"
-        aria-controls={panelId}
-        aria-expanded="false"
-        aria-label={t("barOpen")}
-        onClick={toggleBar}
-      >
-        {HANDLE_DOWN}
-      </button>
 
-      <div className="table-body">
-        {props.scoreLine}
-        <TableGuestProvider guest={tableGuest}>
-          {props.cloth
-            ? props.cloth(parts)
-            : (props.beforeGame?.(parts) ?? (
-                <BeforeGameCloth
-                  table={table}
-                  target={props.target}
-                  faceOf={faceOf}
-                  voiceOf={parts.voiceOf}
-                  slip={parts.slip}
-                  watchBrief={parts.watchBrief}
-                  onInvite={parts.openInvite}
-                  onFillBots={props.onFillBots}
-                  onStart={props.onStart}
-                  onSit={props.onSit}
-                />
-              ))}
-        </TableGuestProvider>
-        {elsewhere && (
-          <div className="table-body__layer">
-            <ElsewhereLayer onTakeBack={elsewhere} />
-          </div>
-        )}
-        {offline && (
-          // My connection is lost: a layer over the cloth, for every game.
-          <div className="table-body__layer">
-            <OfflineLayer
-              seconds={
-                notice.lostFor === undefined
-                  ? (notice.seconds ?? null)
-                  : // Only a person with a seat has a seat that is kept.
-                    watching
-                    ? null
-                    : Math.max(
-                        0,
-                        (props.seatGraceSeconds ?? SEAT_KEPT_SECONDS) -
-                          notice.lostFor,
-                      )
-              }
-              playing={props.cloth !== null}
-              bots={table.botsAllowed}
-              timer={turnsAreTimed(table)}
-              hands={isHandsTable(table)}
-              onRetry={props.onRetry}
-            />
-          </div>
-        )}
-        {!offline && !elsewhere && props.awayEnd && props.cloth === null && (
-          // My match ended while I was away: a layer over the table.
-          <div className="table-body__layer">
-            <TableGuestProvider guest={tableGuest}>
-              <AwayEndLayer
-                end={props.awayEnd}
-                meId={props.me.id}
-                lobby={!guest}
-                onSit={props.onSit}
-                seatGraceSeconds={props.seatGraceSeconds}
+        <div className="table-body">
+          {props.scoreLine}
+          <TableGuestProvider guest={tableGuest}>
+            {props.cloth
+              ? props.cloth(parts)
+              : (props.beforeGame?.(parts) ?? (
+                  <BeforeGameCloth
+                    table={table}
+                    target={props.target}
+                    faceOf={faceOf}
+                    voiceOf={parts.voiceOf}
+                    slip={parts.slip}
+                    watchBrief={parts.watchBrief}
+                    onInvite={parts.openInvite}
+                    onFillBots={props.onFillBots}
+                    onStart={props.onStart}
+                    onSit={props.onSit}
+                  />
+                ))}
+          </TableGuestProvider>
+          {elsewhere && (
+            <div className="table-body__layer">
+              <ElsewhereLayer onTakeBack={elsewhere} />
+            </div>
+          )}
+          {offline && (
+            // My connection is lost: a layer over the cloth, for every game.
+            <div className="table-body__layer">
+              <OfflineLayer
+                seconds={
+                  notice.lostFor === undefined
+                    ? (notice.seconds ?? null)
+                    : // Only a person with a seat has a seat that is kept.
+                      watching
+                      ? null
+                      : Math.max(
+                          0,
+                          (props.seatGraceSeconds ?? SEAT_KEPT_SECONDS) -
+                            notice.lostFor,
+                        )
+                }
+                playing={props.cloth !== null}
+                bots={table.botsAllowed}
+                timer={turnsAreTimed(table)}
+                hands={isHandsTable(table)}
+                onRetry={props.onRetry}
               />
-            </TableGuestProvider>
+            </div>
+          )}
+          {!offline && !elsewhere && props.awayEnd && props.cloth === null && (
+            // My match ended while I was away: a layer over the table.
+            <div className="table-body__layer">
+              <TableGuestProvider guest={tableGuest}>
+                <AwayEndLayer
+                  end={props.awayEnd}
+                  meId={props.me.id}
+                  lobby={!guest}
+                  onSit={props.onSit}
+                  seatGraceSeconds={props.seatGraceSeconds}
+                />
+              </TableGuestProvider>
+            </div>
+          )}
+          <div className="table-body__stamp" aria-live="polite">
+            {stamp && (
+              <Stamp
+                key={stamp.at}
+                from={stamp.from.name}
+                reaction={stamp.reaction}
+              />
+            )}
           </div>
-        )}
-        <div className="table-body__stamp" aria-live="polite">
-          {stamp && (
-            <Stamp
-              key={stamp.at}
-              from={stamp.from.name}
-              reaction={stamp.reaction}
-            />
-          )}
-        </div>
 
-        <aside
-          className={cx(
-            "table-side",
-            !voice && "table-side--no-voice",
-            watching && "table-side--watching",
-          )}
-        >
-          {voice && (
-            <section className="panel voice-box">
-              <div className="voice-box__head">
-                <h2 className="heading">{t("voice")}</h2>
-                {mic}
-              </div>
-              <div className="voice-box__people">
-                {others.map(
-                  (seat) =>
-                    faceOf(seat).kind === "person" && (
-                      <span className="voice-box__person" key={seat}>
-                        <b>{faceOf(seat).name}</b>
-                        {voiceButton(seat, true)}
-                      </span>
-                    ),
+          <aside
+            className={cx(
+              "table-side",
+              !voice && "table-side--no-voice",
+              watching && "table-side--watching",
+            )}
+          >
+            {voice && (
+              <section className="panel voice-box">
+                <div className="voice-box__head">
+                  <h2 className="heading">{t("voice")}</h2>
+                  {mic}
+                </div>
+                <div className="voice-box__people">
+                  {others.map(
+                    (seat) =>
+                      faceOf(seat).kind === "person" && (
+                        <span className="voice-box__person" key={seat}>
+                          <b>{faceOf(seat).name}</b>
+                          {voiceButton(seat, true)}
+                        </span>
+                      ),
+                  )}
+                </div>
+                {watchers.length > 0 && (
+                  <p className="voice-box__note">
+                    <Icon name="eye" />
+                    <span>{t("listenOnly", watchers.join(t("sep")))}</span>
+                  </p>
                 )}
-              </div>
-              {watchers.length > 0 && (
-                <p className="voice-box__note">
-                  <Icon name="eye" />
-                  <span>{t("listenOnly", watchers.join(t("sep")))}</span>
-                </p>
-              )}
-              {voice.note && (
-                <p className="voice-box__note" role="status">
-                  {voice.note}
-                </p>
-              )}
+                {voice.note && (
+                  <p className="voice-box__note" role="status">
+                    {voice.note}
+                  </p>
+                )}
+              </section>
+            )}
+            <section className="panel score-box">
+              {props.scoreSheet(false)}
             </section>
-          )}
-          <section className="panel score-box">
-            {props.scoreSheet(false)}
-          </section>
-          {!watching && (
-            <section className="panel shout-box">
-              <ReactionButtons onSend={react} />
-            </section>
-          )}
-          <section className="panel chat">{chat(false)}</section>
-        </aside>
+            {!watching && (
+              <section className="panel shout-box">
+                <ReactionButtons onSend={react} />
+              </section>
+            )}
+            <section className="panel chat">{chat(false)}</section>
+          </aside>
 
-        <div
-          className={cx(
-            "table-foot",
-            !mic && "table-foot--no-mic",
-            watching && (mic ? "table-foot--two" : "table-foot--one"),
-          )}
-          ref={foot}
-        >
-          {trayOpen && <ReactionTray onSend={react} />}
-          {mic}
-          <Button kind="quiet" onClick={() => setChatOpen(true)}>
-            {t("chat")}
-          </Button>
-          {!watching && (
-            <Button
-              className="btn--react"
-              aria-expanded={trayOpen}
-              onClick={() => setTrayOpen(!trayOpen)}
-            >
-              {t("react")}
+          <div
+            className={cx(
+              "table-foot",
+              !mic && "table-foot--no-mic",
+              watching && (mic ? "table-foot--two" : "table-foot--one"),
+            )}
+            ref={foot}
+          >
+            {trayOpen && <ReactionTray onSend={react} />}
+            {mic}
+            <Button kind="quiet" onClick={() => setChatOpen(true)}>
+              {t("chat")}
             </Button>
-          )}
+            {!watching && (
+              <Button
+                className="btn--react"
+                aria-expanded={trayOpen}
+                onClick={() => setTrayOpen(!trayOpen)}
+              >
+                {t("react")}
+              </Button>
+            )}
+          </div>
         </div>
-      </div>
 
-      <Sheet
-        open={chatOpen}
-        onClose={() => setChatOpen(false)}
-        title={t("chat")}
-      >
-        <div className="chat chat--in-sheet">{chat(true)}</div>
-      </Sheet>
-      <Sheet
-        open={inviteOpen}
-        onClose={() => setInviteOpen(false)}
-        title={t("invite")}
-      >
-        <InviteForm table={table} startTo="table" onSend={props.onSendInvite} />
-      </Sheet>
-      <Sheet
-        open={leaveOpen}
-        onClose={() => setLeaveOpen(false)}
-        title={t("lv_q")}
-      >
-        <LeaveQuestion
-          table={table}
-          kind={leaveKind(table, props.playing)}
-          meId={props.me.id}
-          guest={guest}
-          partner={partner?.kind === "person" ? partner.name : null}
-          info={props.leaveInfo}
-          onStay={() => setLeaveOpen(false)}
-          onLeave={() => {
-            setLeaveOpen(false);
-            props.onLeave();
-          }}
-        />
-      </Sheet>
-    </div>
+        <Sheet
+          open={chatOpen}
+          onClose={() => setChatOpen(false)}
+          title={t("chat")}
+        >
+          <div className="chat chat--in-sheet">{chat(true)}</div>
+        </Sheet>
+        <Sheet
+          open={inviteOpen}
+          onClose={() => setInviteOpen(false)}
+          title={t("invite")}
+        >
+          <InviteForm
+            table={table}
+            startTo="table"
+            onSend={props.onSendInvite}
+          />
+        </Sheet>
+        <Sheet
+          open={leaveOpen}
+          onClose={() => setLeaveOpen(false)}
+          title={t("lv_q")}
+        >
+          <LeaveQuestion
+            table={table}
+            kind={leaveKind(table, props.playing)}
+            meId={props.me.id}
+            guest={guest}
+            partner={partner?.kind === "person" ? partner.name : null}
+            info={props.leaveInfo}
+            onStay={() => setLeaveOpen(false)}
+            onLeave={() => {
+              setLeaveOpen(false);
+              props.onLeave();
+            }}
+          />
+        </Sheet>
+      </div>
+    </TableTimesProvider>
   );
 }

@@ -234,7 +234,8 @@ export const en = {
   of_keep: "Your seat is kept for {0} more seconds.",
   of_timer:
     "The game goes on. If your time runs out on your turn, the game plays for you.",
-  of_noTimer: "The game goes on. When it is your turn, it waits for you.",
+  of_noTimer:
+    "The game goes on. If your turn takes more than {0}, the game plays for you.",
   of_thenBot:
     "After that, a bot takes your seat. You can take it back when you return.",
   of_thenEnd: "After that, the match ends for everyone.",
@@ -249,7 +250,8 @@ export const en = {
   el_hereNote: "The oldest of the other pages stops then.",
   bk_T: "You are back",
   bk_timer: "The game went on. When your time ran out, it played for you.",
-  bk_noTimer: "The game went on until your turn and waited for you.",
+  bk_noTimer:
+    "The game went on. If a turn of yours took more than {0}, the game played for you.",
   chat: "Chat",
   watchers: "Watching, listen only: {0}",
   msgPh: "Write a message",
@@ -288,6 +290,9 @@ export const en = {
   nt_timer: "Turn timer",
   nt_timerOff: "No timer",
   nt_timerOn: "{0} seconds a turn",
+  nt_timerOffMax: "No timer · {0} a turn at most",
+  nt_timerHint:
+    "With no timer, the game still plays a turn that takes more than {0}.",
   navTables: "Tables",
   tabStats: "Stats",
   statsH: "Your numbers",
@@ -806,7 +811,8 @@ export const fa: Record<MessageKey, string> = {
   of_keep: "صندلی شما تا {0} ثانیهٔ دیگر نگه داشته می‌شود.",
   of_timer:
     "بازی ادامه دارد. اگر نوبت شما برسد و وقتتان تمام شود، بازی به جای شما بازی می‌کند.",
-  of_noTimer: "بازی ادامه دارد. اگر نوبت شما برسد، منتظرتان می‌ماند.",
+  of_noTimer:
+    "بازی ادامه دارد. اگر نوبت شما بیشتر از {0} طول بکشد، بازی به جای شما بازی می‌کند.",
   of_thenBot:
     "بعد از آن، ربات جای شما می‌نشیند. وقتی برگشتید می‌توانید صندلی‌تان را پس بگیرید.",
   of_thenEnd: "بعد از آن، بازی برای همه تمام می‌شود.",
@@ -822,7 +828,8 @@ export const fa: Record<MessageKey, string> = {
   bk_T: "دوباره وصل شدید",
   bk_timer:
     "بازی ادامه داشت. هر بار وقت شما تمام شد، بازی به جای شما بازی کرد.",
-  bk_noTimer: "بازی تا نوبت شما پیش رفت و منتظرتان ماند.",
+  bk_noTimer:
+    "بازی ادامه داشت. اگر نوبتی از شما بیشتر از {0} طول کشید، بازی به جای شما بازی کرد.",
   chat: "گفتگو",
   watchers: "تماشاچی‌ها (فقط می‌شنوند): {0}",
   msgPh: "پیام بنویسید",
@@ -860,6 +867,9 @@ export const fa: Record<MessageKey, string> = {
   nt_timer: "زمان هر نوبت",
   nt_timerOff: "بدون زمان",
   nt_timerOn: "{0} ثانیه",
+  nt_timerOffMax: "بدون زمان · هر نوبت حداکثر {0}",
+  nt_timerHint:
+    "بدون زمان هم، اگر نوبتی بیشتر از {0} طول بکشد، بازی خودش آن را بازی می‌کند.",
   navTables: "میزها",
   tabStats: "آمار",
   statsH: "آمار شما",

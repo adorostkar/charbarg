@@ -1,9 +1,10 @@
 import type { Card, Seat as GameSeat } from "@charbarg/engine";
+import { useCountdownFrom } from "../tableTimes.tsx";
 import { useState, type ReactNode } from "react";
 import { useI18n } from "../../../i18n/I18n.tsx";
 import { Filled } from "../../../i18n/Filled.tsx";
 import { CardName, Hand } from "../../../ui/PlayingCard.tsx";
-import { COUNTDOWN_SECONDS, seatAt, sideOf } from "../common.ts";
+import { seatAt, sideOf } from "../common.ts";
 import { MySeat, Seat } from "../Seat.tsx";
 import type { SeatFace } from "../seats.ts";
 import { TableCloth } from "../TableCloth.tsx";
@@ -53,6 +54,8 @@ export function CharbargCloth(props: {
   pick?: Card;
 }) {
   const { t, num } = useI18n();
+  // With no turn timer the countdown starts later: see `tableTimes.tsx`.
+  const countFrom = useCountdownFrom();
   const { frame, faceOf } = props;
   const { view, count } = frame;
   const seats = view.sides.length;
@@ -75,9 +78,7 @@ export function CharbargCloth(props: {
   const way = Math.min(choice?.way ?? 0, Math.max(0, (ways?.length ?? 1) - 1));
 
   const counting =
-    myTurn &&
-    props.secondsLeft !== null &&
-    props.secondsLeft <= COUNTDOWN_SECONDS;
+    myTurn && props.secondsLeft !== null && props.secondsLeft <= countFrom;
 
   const seat = (side: "n" | "e" | "w") => {
     const gameSeat = seatAt(side, me, seats);

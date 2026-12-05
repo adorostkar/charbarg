@@ -518,6 +518,15 @@ const MOMENTS: Record<string, (lang: Lang) => Moment> = {
     frame: framesOf(afterMyCard())[0]!,
     notice: { kind: "offline", seconds: 96 },
   }),
+  /**
+   * A table with no turn timer: my turn has taken more than four
+   * minutes, and its last minute counts down.
+   */
+  "last-minute": (lang) => ({
+    table: { ...sampleTableInPlay(lang), turnSeconds: null },
+    frame: framesOf(sampleHokmState())[0]!,
+    seconds: 47,
+  }),
   /** The table is open in too many other tabs, and this page stopped. */
   elsewhere: (lang) => ({
     table: sampleTableInPlay(lang),

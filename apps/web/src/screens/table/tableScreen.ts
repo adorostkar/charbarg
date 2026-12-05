@@ -106,6 +106,12 @@ export interface TableShellProps {
    * in seconds (`SiteInfo.seatGraceSeconds`). Left out means 120.
    */
   seatGraceSeconds?: number;
+  /**
+   * How long a turn may take at a table with no turn timer, in seconds
+   * (`SiteInfo.idleTurnSeconds`). After it the server plays for the
+   * person. Left out means 300.
+   */
+  idleTurnSeconds?: number;
   /** Try to connect again now, while my connection is lost. */
   onRetry?: () => void;
   /**

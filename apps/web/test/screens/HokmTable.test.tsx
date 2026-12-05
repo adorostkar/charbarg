@@ -253,7 +253,10 @@ describe("before the game", () => {
     expect(
       cloth().getByText("Match to 7 points · Stake €20 a player"),
     ).toBeTruthy();
-    expect(cloth().getByText("Bots allowed · No timer")).toBeTruthy();
+    // "No timer" is not for ever: the terms say how long a turn may take.
+    expect(
+      cloth().getByText("Bots allowed · No timer · 5 minutes a turn at most"),
+    ).toBeTruthy();
     expect(cloth().getByText("You · Host")).toBeTruthy();
     expect(cloth().getByText("2 seats are free")).toBeTruthy();
     expect(cloth().getByText("Hokm needs 4 players.")).toBeTruthy();
@@ -1137,6 +1140,63 @@ describe("the turn timer", () => {
     render(table({ game }));
     act(() => vi.advanceTimersByTime(60_000));
     expect(document.querySelector(".my-seat.is-count")).toBeNull();
+  });
+});
+
+describe("a table with no turn timer", () => {
+  // The server still ends a turn that takes very long: 5 minutes.
+  const quiet = { ...sampleTables("en")[0]!, turnSeconds: null };
+  const longTurn = (now: number): HokmGameMessage => ({
+    ...startMessage(now),
+    turn: [{ seat: 0, deadline: now + 300_000 }],
+  });
+
+  test("nothing counts down until the last 60 seconds of my turn", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(1_000_000);
+    render(table({ table: quiet, game: longTurn(1_000_000) }));
+    const row = document.querySelector(".my-seat")!;
+    // Four minutes less a second: it still feels like no timer.
+    act(() => vi.advanceTimersByTime(239_000));
+    expect(row.classList.contains("is-count")).toBe(false);
+    expect(row.querySelector(".my-seat__seconds")!.textContent).toBe("");
+
+    act(() => vi.advanceTimersByTime(1_000));
+    expect(row.classList.contains("is-count")).toBe(true);
+    expect(row.querySelector(".my-seat__seconds")!.textContent).toBe("60");
+    act(() => vi.advanceTimersByTime(55_000));
+    expect(row.querySelector(".my-seat__seconds")!.textContent).toBe("5");
+  });
+
+  test("with a turn timer the same 60 seconds do not count down", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(1_000_000);
+    const timed = { ...quiet, turnSeconds: 120 };
+    render(table({ table: timed, game: longTurn(1_000_000) }));
+    act(() => vi.advanceTimersByTime(250_000));
+    // 50 seconds are left: with a timer only the last 8 show.
+    expect(document.querySelector(".my-seat.is-count")).toBeNull();
+    act(() => vi.advanceTimersByTime(42_000));
+    expect(
+      document.querySelector(".my-seat.is-count .my-seat__seconds")!
+        .textContent,
+    ).toBe("8");
+  });
+
+  test("the site says how long a turn may take, and the terms follow it", () => {
+    const waiting = { ...sampleTableWaiting("en"), turnSeconds: null };
+    const { rerender } = render(
+      table({ table: waiting, game: null, idleTurnSeconds: 90 }),
+    );
+    expect(
+      cloth().getByText("Bots allowed · No timer · 90 seconds a turn at most"),
+    ).toBeTruthy();
+    rerender(table({ table: waiting, game: null, idleTurnSeconds: 60 }));
+    expect(
+      cloth().getByText("Bots allowed · No timer · 1 minute a turn at most"),
+    ).toBeTruthy();
+    rerender(table({ table: { ...waiting, turnSeconds: 20 }, game: null }));
+    expect(cloth().getByText("Bots allowed · 20 seconds a turn")).toBeTruthy();
   });
 });
 

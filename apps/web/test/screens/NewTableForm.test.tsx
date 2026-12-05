@@ -14,13 +14,14 @@ import { NewTableForm } from "../../src/screens/new-table/NewTableForm.tsx";
 const euro = { code: "EUR", decimals: 2 };
 const games = orderGames(GAME_IDS);
 
-function open(onCreate = vi.fn(), siteVoice = true) {
+function open(onCreate = vi.fn(), siteVoice = true, idleTurnSeconds = 300) {
   render(
     <I18nProvider currency={euro} lang="en">
       <NewTableForm
         games={games}
         ownerName="Ali"
         voice={siteVoice}
+        idleTurnSeconds={idleTurnSeconds}
         onCreate={onCreate}
         onCancel={() => {}}
       />
@@ -286,4 +287,14 @@ describe("the amount typed", () => {
     expect(amountFrom("abc", euro)).toBe(0);
     expect(amountFrom("-5", euro)).toBe(0);
   });
+});
+
+test("the form says that no timer is not for ever, with the time of the site", async () => {
+  open(vi.fn(), true, 120);
+  const hint =
+    "With no timer, the game still plays a turn that takes more than 2 minutes.";
+  expect(screen.getByText(hint)).toBeTruthy();
+  // 21 has a time limit of its own for every turn.
+  await choose("21");
+  expect(screen.queryByText(hint)).toBeNull();
 });

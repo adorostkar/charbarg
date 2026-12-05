@@ -3,6 +3,7 @@ import {
   type CreateTableRequest,
   type GameId,
 } from "@charbarg/protocol";
+import { durationWords, IDLE_TURN_SECONDS } from "../table/tableTimes.tsx";
 import { useState, type FormEvent } from "react";
 import { useSubmit } from "../../api/useSubmit.ts";
 import { currencyLabel, currencyName } from "../../i18n/format.ts";
@@ -38,6 +39,12 @@ export function NewTableForm(props: {
    * voice, and the table opens without. Left out means it has.
    */
   voice?: boolean;
+  /**
+   * How long a turn may take at a table with no turn timer, in seconds
+   * (`SiteInfo.idleTurnSeconds`). The form says it under the timer.
+   * Left out means 300.
+   */
+  idleTurnSeconds?: number;
   /** Open the table. If it throws, the form shows the text of the refusal. */
   onCreate: (request: CreateTableRequest) => void | Promise<void>;
   onCancel: () => void;
@@ -213,6 +220,15 @@ export function NewTableForm(props: {
             { value: "on", label: t("nt_timerOn", DEFAULT_TURN_SECONDS) },
           ]}
         />
+        {/* 21 has a time limit of its own for every turn. */}
+        {draft.game !== "twenty-one" && (
+          <small className="field__hint">
+            {t(
+              "nt_timerHint",
+              durationWords(t, props.idleTurnSeconds ?? IDLE_TURN_SECONDS),
+            )}
+          </small>
+        )}
       </FieldGroup>
 
       {fields.stake === "none" ? (

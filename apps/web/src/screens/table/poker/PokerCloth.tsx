@@ -1,4 +1,5 @@
 import type { Card, PokerAction, PokerSeatView } from "@charbarg/engine";
+import { useCountdownFrom, useTimerTerms } from "../tableTimes.tsx";
 import type { Me, TableInfo } from "@charbarg/protocol";
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router";
@@ -9,7 +10,6 @@ import { cx } from "../../../ui/cx.ts";
 import { Hand, PlayingCard } from "../../../ui/PlayingCard.tsx";
 import { SeatMark } from "../../../ui/SeatMark.tsx";
 import { freeSeats } from "../../lobby/lobby.ts";
-import { COUNTDOWN_SECONDS } from "../common.ts";
 import type { GameFace, SeatFace } from "../seats.ts";
 import {
   BetControls,
@@ -90,6 +90,9 @@ export function PokerCloth(props: {
   layer?: ReactNode;
 }) {
   const { t, num, money, dir } = useI18n();
+  // With no turn timer the countdown starts later: see `tableTimes.tsx`.
+  const countFrom = useCountdownFrom();
+  const timerTerms = useTimerTerms();
   const handName = useHandName();
   const { table, frame } = props;
   const view = frame?.view ?? null;
@@ -284,11 +287,9 @@ export function PokerCloth(props: {
                   terms.bigBlind,
                 )}
           </span>
-          <span>{`${t(table.botsAllowed ? "botsOk" : "botsNo")} · ${
-            table.turnSeconds === null
-              ? t("nt_timerOff")
-              : t("nt_timerOn", table.turnSeconds)
-          }`}</span>
+          <span>{`${t(table.botsAllowed ? "botsOk" : "botsNo")} · ${timerTerms(
+            table,
+          )}`}</span>
         </div>
       )}
       {props.slip}
@@ -353,7 +354,7 @@ export function PokerCloth(props: {
     const counting =
       (choice !== null || drawMax !== null) &&
       props.secondsLeft !== null &&
-      props.secondsLeft <= COUNTDOWN_SECONDS;
+      props.secondsLeft <= countFrom;
     const seconds = counting ? props.secondsLeft : null;
     const shown = seat?.cards ?? null;
     const myHand =

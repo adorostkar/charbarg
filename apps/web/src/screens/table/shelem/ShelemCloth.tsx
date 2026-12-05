@@ -5,12 +5,13 @@ import {
   type Seat as GameSeat,
   type ShelemAction,
 } from "@charbarg/engine";
+import { useCountdownFrom } from "../tableTimes.tsx";
 import { useState, type ReactNode } from "react";
 import { useI18n } from "../../../i18n/I18n.tsx";
 import { cx } from "../../../ui/cx.ts";
 import { Hand, PlayingCard } from "../../../ui/PlayingCard.tsx";
 import { TrumpMark } from "../../../ui/SeatMark.tsx";
-import { COUNTDOWN_SECONDS, seatAt, sideOf, sortHand } from "../common.ts";
+import { seatAt, sideOf, sortHand } from "../common.ts";
 import { MySeat, Seat } from "../Seat.tsx";
 import type { SeatFace } from "../seats.ts";
 import type { TeamWords } from "../teams.ts";
@@ -67,6 +68,8 @@ export function ShelemCloth(props: {
   layer?: ReactNode;
 }) {
   const { t, dir } = useI18n();
+  // With no turn timer the countdown starts later: see `tableTimes.tsx`.
+  const countFrom = useCountdownFrom();
   const bidText = useBidText();
   const { frame, faceOf } = props;
   const { view } = frame;
@@ -76,9 +79,7 @@ export function ShelemCloth(props: {
   const mine = (seat: GameSeat | null) => !watching && seat === me;
   const myTurn = frame.live && mine(view.turn);
   const counting =
-    myTurn &&
-    props.secondsLeft !== null &&
-    props.secondsLeft <= COUNTDOWN_SECONDS;
+    myTurn && props.secondsLeft !== null && props.secondsLeft <= countFrom;
   const nameOf = (seat: GameSeat) => faceOf(seat).name;
   const playerOf = props.nameOf ?? nameOf;
   /** In a list the players read, my own row says "You". */

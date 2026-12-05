@@ -20,6 +20,7 @@ import {
   personFace,
   seatFace,
 } from "../../src/screens/table/seats.ts";
+import { TableTimesProvider } from "../../src/screens/table/tableTimes.tsx";
 import { useTeamWords } from "../../src/screens/table/teams.ts";
 import { MatchPoints } from "../../src/ui/Score.tsx";
 
@@ -446,6 +447,36 @@ describe("a lost connection at a table of hands", () => {
     ).toBeTruthy();
     expect(screen.queryByText(/a bot takes your seat/)).toBeNull();
     expect(screen.queryByText(/the match ends/)).toBeNull();
+  });
+
+  test("with no turn timer, no text says that the game waits for me without end", () => {
+    const { rerender } = render(
+      within(<OfflineLayer seconds={96} playing bots={false} timer={false} />),
+    );
+    expect(
+      screen.getByText(
+        "The game goes on. If your turn takes more than 5 minutes, the game plays for you.",
+      ),
+    ).toBeTruthy();
+    rerender(
+      within(<NoticeSlip notice={{ kind: "back" }} bots timer={false} />),
+    );
+    expect(document.querySelector(".slip")!.textContent).toBe(
+      "You are backThe game went on. If a turn of yours took more than 5 minutes, the game played for you.",
+    );
+    // The frame gives the time of the site to both.
+    rerender(
+      within(
+        <TableTimesProvider
+          table={{ game: "hokm", turnSeconds: null }}
+          idleTurnSeconds={600}
+        >
+          <OfflineLayer seconds={96} playing bots={false} timer={false} />
+        </TableTimesProvider>,
+      ),
+    );
+    expect(screen.getByText(/more than 10 minutes/)).toBeTruthy();
+    expect(screen.queryByText(/waits for you/)).toBeNull();
   });
 
   test("poker and 21 are tables of hands, and 21 has a time limit also with no timer", () => {

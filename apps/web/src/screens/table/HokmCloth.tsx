@@ -4,12 +4,13 @@ import {
   type Seat as GameSeat,
   type Suit,
 } from "@charbarg/engine";
+import { useCountdownFrom } from "./tableTimes.tsx";
 import type { ReactNode } from "react";
 import { useI18n } from "../../i18n/I18n.tsx";
 import { cx } from "../../ui/cx.ts";
 import { Hand, PlayingCard } from "../../ui/PlayingCard.tsx";
 import { TrumpMark } from "../../ui/SeatMark.tsx";
-import { COUNTDOWN_SECONDS, sortHand, weFirst } from "./common.ts";
+import { sortHand, weFirst } from "./common.ts";
 import {
   hokmSeat,
   hokmSide,
@@ -59,6 +60,8 @@ export function HokmCloth(props: {
   layer?: ReactNode;
 }) {
   const { t } = useI18n();
+  // With no turn timer the countdown starts later: see `tableTimes.tsx`.
+  const countFrom = useCountdownFrom();
   const { frame, faceOf } = props;
   const { view } = frame;
   const watching = view.viewer === "spectator";
@@ -66,9 +69,7 @@ export function HokmCloth(props: {
   const me = viewerSeat(view, standIn ?? 0);
   const myTurn = frame.live && !watching && view.turn === me;
   const counting =
-    myTurn &&
-    props.secondsLeft !== null &&
-    props.secondsLeft <= COUNTDOWN_SECONDS;
+    myTurn && props.secondsLeft !== null && props.secondsLeft <= countFrom;
   const line = turnLine(frame, (seat) => faceOf(seat).name);
   const { deal } = frame;
   // The Hakem must choose the trump now.

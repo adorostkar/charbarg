@@ -361,7 +361,9 @@
 .my-seat__timer i {
   display: block;
   height: 100%;
-  width: calc(var(--t, 0) * 12.5%);
+  /* Eight steps. With no turn timer the countdown starts at 60: the bar
+     is full until the last eight seconds. */
+  width: min(100%, calc(var(--t, 0) * 12.5%));
   background: var(--gach);
   transition: width 0.9s linear;
 }

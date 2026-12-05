@@ -199,6 +199,7 @@ export function LobbyScreen(props: {
           games={games}
           ownerName={props.me.name}
           voice={props.site.voice}
+          idleTurnSeconds={props.site.idleTurnSeconds}
           onCancel={() => setFormOpen(false)}
           onCreate={async (request) => {
             await props.onCreateTable(request);

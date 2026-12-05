@@ -57,6 +57,9 @@ export default defineConfig({
     },
     // A whole match. It takes minutes, so it has its own command.
     { name: "match", testMatch: "match.spec.ts", dependencies: ["play"] },
+    // A turn that takes very long at a table with no turn timer. It
+    // needs a server with a short limit: its own command sets it.
+    { name: "idle", testMatch: "idle.spec.ts" },
     // Shelem: its sample pages, and a hand of live play on the server.
     // A whole match takes minutes, so it has its own command.
     {

@@ -439,6 +439,7 @@ export function TablePage() {
       onRetry={retry}
       elsewhere={replaced ? takeBack : null}
       seatGraceSeconds={site.seatGraceSeconds}
+      idleTurnSeconds={site.idleTurnSeconds}
       awayEnd={
         missedGame && {
           stake: missedGame.stake,
