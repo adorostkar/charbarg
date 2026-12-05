@@ -94,6 +94,10 @@
 .handle:focus-visible svg {
   opacity: 1;
 }
+/* The handle is at the edge of the screen, so its focus mark goes inside. */
+.handle:focus-visible {
+  outline-offset: -4px;
+}
 @media (hover: hover) {
   .handle:hover svg {
     opacity: 0.9;
