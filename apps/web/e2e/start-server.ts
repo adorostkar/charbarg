@@ -28,6 +28,9 @@ const env = {
   ADMIN_PASSWORD: ADMIN.password,
   // Bots play fast, so the stories of live play do not wait for them.
   BOT_DELAY_MS: "150",
+  // One run signs up more people from one address than a site allows in
+  // ten minutes. This server is for the checks only.
+  RATE_LIMITS: "off",
 };
 const npm = (args: string[]) => [
   "run",

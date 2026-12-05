@@ -9,9 +9,10 @@
     "preview": "vite preview",
     "test": "vitest run",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.node.json",
-    "e2e": "playwright test --project=checks --project=play --project=shelem --project=charbarg --project=poker",
+    "e2e": "playwright test --project=checks --project=play --project=shelem --project=spades --project=charbarg --project=poker",
     "e2e:match": "playwright test --project=match",
     "e2e:shelem-match": "playwright test --project=shelem-match",
+    "e2e:spades-match": "playwright test --project=spades-match",
     "e2e:charbarg-match": "playwright test --project=charbarg-match",
     "shots": "playwright test --project=shots"
   },

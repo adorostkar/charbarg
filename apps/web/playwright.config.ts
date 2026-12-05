@@ -68,6 +68,18 @@ export default defineConfig({
       fullyParallel: false,
       dependencies: ["site"],
     },
+    // Spades: the same as for Shelem.
+    {
+      name: "spades",
+      testMatch: ["spades.spec.ts", "spades-sample.spec.ts"],
+      fullyParallel: false,
+      dependencies: ["site"],
+    },
+    {
+      name: "spades-match",
+      testMatch: "spades-match.spec.ts",
+      dependencies: ["site"],
+    },
     { name: "shots", testMatch: "shots.spec.ts" },
   ],
   webServer: [

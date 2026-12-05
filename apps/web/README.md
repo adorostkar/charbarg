@@ -272,6 +272,7 @@ Then, in the repo root:
 npm run e2e -w @charbarg/web
 npm run e2e:match -w @charbarg/web
 npm run e2e:shelem-match -w @charbarg/web
+npm run e2e:spades-match -w @charbarg/web
 npm run e2e:charbarg-match -w @charbarg/web
 npm run shots -w @charbarg/web
 ```
@@ -295,6 +296,12 @@ npm run shots -w @charbarg/web
     back while the 4 cards are chosen and again in the middle of the
     hand, the end of the hand, and a watcher who never sees a card that
     is not on the table.
+  - `spades` is live play of Spades on the real server: two people, two
+    bots and a person who watches. One person bids a number, the other
+    bids Nil. It has the spade mark, a page that is lost and comes back
+    in the middle of the hand, the end of the hand with the Nil on it,
+    and a watcher who never sees a card that is not on the table. The
+    sample page plays on to the next hand.
   - `charbarg` is Charbarg on the real server: two people in two
     browsers play a whole hand at a table for two, and a third person
     watches and never gets a card that a player holds. It has the chat,
@@ -311,6 +318,9 @@ npm run shots -w @charbarg/web
 - `e2e:shelem-match` lets two people play a whole match of Shelem
   against each other, to the end, and start another. A match goes to
   1165 points. It takes three to ten minutes.
+- `e2e:spades-match` lets two people play a whole match of Spades
+  against each other, to 500 points, and start another. One of them
+  bids Blind Nil when the table offers it. It takes some minutes.
 - `shots` saves a picture of every sample page in `apps/web/shots/`, at
   phone and desktop size, in English and in Persian. Use them to compare
   with the mockup. The pictures are not compared with anything and are not
