@@ -121,12 +121,12 @@ describe("what I may call comes from the legal actions", () => {
     });
   });
 
-  test("the last seat may pass too when nobody has bid", () => {
+  test("the seat before the dealer may pass too when nobody has bid", () => {
     let state = sampleShelemDeal();
-    for (const seat of [1, 2, 3]) {
+    for (const seat of [1, 2]) {
       state = shelem.apply(state, seat, { type: "pass" }).state;
     }
-    const choices = bidChoices(view(state));
+    const choices = bidChoices(view(state, 3));
     expect(choices.pass).toBe(true);
     expect(choices.numbers[0]).toBe(90);
   });

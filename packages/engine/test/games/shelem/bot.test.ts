@@ -88,34 +88,49 @@ describe("Shelem bot: bidding", () => {
     expect(callWith(GOOD, bidding)).toEqual({ type: "pass" });
   });
 
-  /** Seat 3 makes the last call with this hand: the three others passed. */
+  /**
+   * Seat 3 deals. Seat 2 makes the last call with this hand: seats 0 and 1
+   * passed. If it passes too, the cards are dealt again.
+   */
   function lastCallWith(hand: Card[], redeals: number) {
     const state = biddingState({
-      turn: 3,
-      hands: [[], [], [], hand],
-      bidding: [0, 1, 2].map((seat) => ({ seat, bid: "pass" })),
+      turn: 2,
+      hands: [[], [], hand, []],
+      bidding: [0, 1].map((seat) => ({ seat, bid: "pass" })),
       redeals,
     });
     return botMove(state);
   }
 
-  it("passes with a weak hand as the last seat too: the cards are dealt again", () => {
+  it("passes with a weak hand also when that deals the cards again", () => {
     expect(lastCallWith(WEAK, 0)).toEqual({ type: "pass" });
     expect(lastCallWith(WEAK, 2)).toEqual({ type: "pass" });
     expect(lastCallWith(GOOD, 0)).toEqual({ type: "bid", bid: 90 });
   });
 
-  it("makes the lowest bid as the last seat after 3 redeals, with any hand", () => {
+  it("makes the lowest bid before the dealer after 3 redeals, with any hand", () => {
     expect(lastCallWith(WEAK, 3)).toEqual({ type: "bid", bid: 90 });
     expect(lastCallWith(WEAK, 8)).toEqual({ type: "bid", bid: 90 });
-    // A seat that is not the last one still passes with a weak hand.
-    const state = biddingState({
-      turn: 2,
-      hands: [[], [], WEAK, []],
-      bidding: [0, 1].map((seat) => ({ seat, bid: "pass" })),
+    // The seats before it still pass with a weak hand.
+    const second = biddingState({
+      turn: 1,
+      hands: [[], WEAK, [], []],
+      bidding: [{ seat: 0, bid: "pass" }],
       redeals: 3,
     });
-    expect(botMove(state)).toEqual({ type: "pass" });
+    expect(botMove(second)).toEqual({ type: "pass" });
+    // The dealer is asked only after a bid. With a weak hand it passes.
+    const dealer = biddingState({
+      turn: 3,
+      hands: [[], [], [], WEAK],
+      bidding: [
+        { seat: 0, bid: "pass" },
+        { seat: 1, bid: "pass" },
+        { seat: 2, bid: 90 },
+      ],
+      redeals: 3,
+    });
+    expect(botMove(dealer)).toEqual({ type: "pass" });
   });
 
   it("bids Shelem with a hand that wins nearly every trick", () => {

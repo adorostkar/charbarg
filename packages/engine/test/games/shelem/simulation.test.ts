@@ -77,13 +77,14 @@ const randomPlayer: Player = (view, rng) => {
 };
 
 /**
- * Bots that never want to bid: in the bidding they pass. Only the last
- * seat lets the bot call, and only once the hand was dealt again as often
- * as the bot allows. So every hand shows that the bot ends the passes.
+ * Bots that never want to bid: in the bidding they pass. Only the seat
+ * before the dealer lets the bot call, and only once the hand was dealt
+ * again as often as the bot allows. So every hand shows that the bot ends
+ * the passes.
  */
 const shyPlayer: Player = (view, rng) => {
   const isLastCall =
-    view.bidding.length === 3 && view.bidding.every((c) => c.bid === "pass");
+    view.bidding.length === 2 && view.bidding.every((c) => c.bid === "pass");
   const mayCall = isLastCall && view.redeals >= SHELEM_REDEAL_LIMIT;
   return view.phase === "bidding" && !mayCall
     ? { type: "pass" }
@@ -261,9 +262,9 @@ function checkEvents(
 }
 
 /**
- * Check a step of the bidding. If it is the fourth pass with no bid, the
- * same dealer must deal the same hand again, and nothing else may change.
- * If not, the cards must stay where they are.
+ * Check a step of the bidding. If it is the third pass with no bid, the
+ * same dealer must deal the same hand again at once, and nothing else may
+ * change. If not, the cards must stay where they are.
  */
 function checkRedeal(
   events: ShelemEvent[],
@@ -273,11 +274,11 @@ function checkRedeal(
 ) {
   const allPassed =
     action.type === "pass" &&
-    before.bidding.length === 3 &&
+    before.bidding.length === 2 &&
     before.bidding.every((call) => call.bid === "pass");
   const types = events.map((event) => event.type);
   if (!allPassed) {
-    check(!types.includes("allPassed"), "a redeal with no four passes");
+    check(!types.includes("allPassed"), "a redeal with no three passes");
     const sameHand = after.handNumber === before.handNumber;
     check(
       after.redeals === (sameHand ? before.redeals : 0),
@@ -341,6 +342,12 @@ function checkTurn(state: ShelemState, probe: boolean) {
   const toAct = shelem.seatsToAct(state);
   check(toAct.length === 1, `${toAct.length} seats to act`);
   const turn = toAct[0]!;
+  if (state.phase === "bidding" && turn === state.dealer) {
+    check(
+      state.bidding.some((call) => call.bid !== "pass"),
+      "the dealer is asked to call when nobody has bid",
+    );
+  }
 
   for (const seat of SEATS) {
     const legal = shelem.legalActions(state, seat);
@@ -529,7 +536,7 @@ describe("Shelem simulation", () => {
     expect(new Set(deals).size).toBe(BOT_MATCHES);
   });
 
-  it("deals again when all four pass, as often as they do", () => {
+  it("deals again when the three seats after the dealer pass", () => {
     const random = matches.slice(BOT_MATCHES + SHY_MATCHES);
     const redeals = random.flatMap((match) =>
       match.state.history.map((hand) => hand.redeals),
@@ -547,13 +554,13 @@ describe("Shelem simulation", () => {
     }
   });
 
-  it("lets four bots pass, but not for ever", () => {
+  it("lets bots pass, but not for ever", () => {
     for (const { state } of shyMatches) {
-      // Everyone passed until the bot of the last seat had to bid.
+      // Everyone passed until the bot of the seat before the dealer bid.
       for (const hand of state.history) {
         expect(hand).toMatchObject({
           redeals: SHELEM_REDEAL_LIMIT,
-          declarer: hand.dealer,
+          declarer: (hand.dealer + 3) % 4,
           bid: 90,
         });
       }
@@ -587,19 +594,20 @@ describe("Shelem simulation", () => {
       "number made",
       "shelem lost",
     ]);
-    // A last seat bid after three passes with no redeal before.
-    expect(hands.some((hand) => hand.redeals === 0)).toBe(true);
+    // The seat before the dealer bid after two passes, with no redeal
+    // before. And a dealer, who is asked last, won a bidding.
     expect(
       matches.some((match) =>
         match.events.some(
           (event, i, events) =>
             event.type === "bid" &&
-            [1, 2, 3].every((back) => events[i - back]?.type === "passed") &&
-            events[i - 4]?.type === "dealt" &&
-            events[i - 5]?.type !== "allPassed",
+            [1, 2].every((back) => events[i - back]?.type === "passed") &&
+            events[i - 3]?.type === "dealt" &&
+            events[i - 4]?.type !== "allPassed",
         ),
       ),
     ).toBe(true);
+    expect(hands.some((hand) => hand.declarer === hand.dealer)).toBe(true);
     // Matches ended above 1165 and by a lead of 1165, and both teams won.
     const ends = matches.map(({ result }) => Math.max(...result.score) > 1165);
     expect(new Set(ends).size).toBe(2);

@@ -216,19 +216,20 @@ describe("Shelem: bidding", () => {
     expect(state.phase).toBe("play");
   });
 
-  it("lets the last seat bid or pass when the three others passed", () => {
-    const { state } = bid(biddingState(), "pass", "pass", "pass");
+  it("asks the dealer last, when one of the three others has bid", () => {
+    // Seat 3 deals. Seats 0 and 1 pass, seat 2 bids.
+    const { state } = bid(biddingState(), "pass", "pass", 90);
     expect(state.phase).toBe("bidding");
     expect(state.turn).toBe(3);
     expect(state.dealer).toBe(3);
     expect(canPass(state, 3)).toBe(true);
-    expect(bidsOf(state, 3)).toEqual(SHELEM_BIDS);
+    expect(bidsOf(state, 3)).toEqual(SHELEM_BIDS.slice(1));
 
-    const done = bid(state, 110).state;
-    expect(done.declarer).toBe(3);
-    expect(done.bid).toBe(110);
-    expect(done.phase).toBe("discard");
-    expect(done.redeals).toBe(0);
+    expect(bid(state, "pass").state.declarer).toBe(2);
+    const higher = bid(state, 110, "pass").state;
+    expect(higher.declarer).toBe(3);
+    expect(higher.bid).toBe(110);
+    expect(higher.redeals).toBe(0);
   });
 });
 
@@ -236,25 +237,36 @@ describe("Shelem: bidding", () => {
 const dealOf = (state: ShelemState) =>
   [...state.hands.flat(), ...state.widow].join();
 
-describe("Shelem: all four seats pass", () => {
-  const fourPasses = (start: ShelemState) =>
-    bid(start, "pass", "pass", "pass", "pass");
+describe("Shelem: the three seats after the dealer pass", () => {
+  const threePasses = (start: ShelemState) =>
+    bid(start, "pass", "pass", "pass");
 
-  it("deals the cards again: same dealer, same hand, other cards", () => {
+  it("does not deal again after two passes: the third seat may still bid", () => {
+    const { state, events } = bid(biddingState(), "pass", "pass");
+    expect(events.some((event) => event.type === "allPassed")).toBe(false);
+    expect(state.turn).toBe(2);
+    expect(bidsOf(state, 2)).toEqual(SHELEM_BIDS);
+    expect(canPass(state, 2)).toBe(true);
+  });
+
+  it("deals the cards again at once: the dealer is not asked", () => {
     const before = newMatch().state;
-    const first = (before.dealer + 1) % 4;
-    const { state, events } = fourPasses(before);
+    const dealer = before.dealer;
+    const first = (dealer + 1) % 4;
+    const { state, events } = threePasses(before);
 
+    // The third pass comes from the seat before the dealer.
     expect(events.slice(-3)).toEqual([
-      { type: "passed", seat: before.dealer },
-      { type: "allPassed", handNumber: 1, dealer: before.dealer, redeals: 1 },
+      { type: "passed", seat: (dealer + 3) % 4 },
+      { type: "allPassed", handNumber: 1, dealer, redeals: 1 },
       { type: "dealt", firstSeat: first, count: 12, widow: 4 },
     ]);
+    expect(events.filter((event) => event.type === "passed")).toHaveLength(3);
     expect(events.some((event) => event.type === "handStarted")).toBe(false);
     expect(state).toMatchObject({
       phase: "bidding",
       handNumber: 1,
-      dealer: before.dealer,
+      dealer,
       redeals: 1,
       turn: first,
       bidding: [],
@@ -271,10 +283,21 @@ describe("Shelem: all four seats pass", () => {
     expect(state.rng).not.toEqual(before.rng);
   });
 
+  it("never asks the dealer to call when nobody has bid", () => {
+    const after = bid(biddingState(), "pass", "pass").state;
+    expect(shelem.legalActions(after, 3)).toEqual([]);
+    refused(after, 3, { type: "pass" });
+    refused(after, 3, { type: "bid", bid: 90 });
+    // After the third pass the first seat is in turn again, not the dealer.
+    const { state } = bid(after, "pass");
+    expect(state.turn).toBe(0);
+    expect(shelem.legalActions(state, 3)).toEqual([]);
+  });
+
   it("changes no score and adds no line to the score sheet", () => {
     const sheet = finishHand([125, 40], { bid: 105, dealer: 2 }).state;
     expect(sheet.history).toHaveLength(1);
-    const { state } = fourPasses(sheet);
+    const { state } = threePasses(sheet);
     expect(state.score).toEqual([125, 40]);
     expect(state.history).toEqual(sheet.history);
     expect(state.handNumber).toBe(2);
@@ -282,20 +305,19 @@ describe("Shelem: all four seats pass", () => {
   });
 
   it("starts the bidding anew: a seat that passed may bid again", () => {
-    const { state } = fourPasses(biddingState());
+    const { state } = threePasses(biddingState());
     expect(bidsOf(state, 0)).toEqual(SHELEM_BIDS);
     expect(canPass(state, 0)).toBe(true);
-    expect(shelem.legalActions(state, 3)).toEqual([]);
     const done = bid(state, 95, "pass", "pass", "pass").state;
     expect(done.declarer).toBe(0);
     expect(done.bid).toBe(95);
   });
 
-  it("deals again every time all four pass, and counts the redeals", () => {
+  it("deals again every time the three pass, and counts the redeals", () => {
     let state = newMatch().state;
     const deals = new Set([dealOf(state)]);
     for (let redeals = 1; redeals <= 5; redeals++) {
-      const step = fourPasses(state);
+      const step = threePasses(state);
       state = step.state;
       expect(state.redeals).toBe(redeals);
       expect(step.events.at(-2)).toMatchObject({ type: "allPassed", redeals });
@@ -309,7 +331,8 @@ describe("Shelem: all four seats pass", () => {
   });
 
   it("gives the same new deal for the same seed and the same calls", () => {
-    const again = () => fourPasses(fourPasses(newMatch("repeat").state).state);
+    const again = () =>
+      threePasses(threePasses(newMatch("repeat").state).state);
     expect(again().state).toEqual(again().state);
     expect(again().events).toEqual(again().events);
   });
@@ -335,7 +358,23 @@ describe("Shelem: all four seats pass", () => {
     const old = biddingState();
     delete (old as Partial<ShelemState>).redeals;
     expect(shelem.view(old, 0).redeals).toBe(0);
-    expect(fourPasses(old).state.redeals).toBe(1);
+    expect(threePasses(old).state.redeals).toBe(1);
+  });
+
+  it("goes on with a match stored when the dealer was asked with no bid", () => {
+    // Under the rule before, the dealer made the fourth call.
+    const old = biddingState({
+      turn: 3,
+      bidding: [0, 1, 2].map((seat) => ({ seat, bid: "pass" as const })),
+    });
+    const passed = bid(old, "pass");
+    expect(passed.events.map((event) => event.type)).toEqual([
+      "passed",
+      "allPassed",
+      "dealt",
+    ]);
+    expect(passed.state.redeals).toBe(1);
+    expect(bid(old, 100).state).toMatchObject({ declarer: 3, bid: 100 });
   });
 });
 
@@ -810,32 +849,39 @@ describe("Shelem: views", () => {
 });
 
 describe("Shelem: default action for a seat that ran out of time", () => {
-  it("passes in the bidding, as the last seat too", () => {
+  it("passes in the bidding, also when that deals the cards again", () => {
     const state = bid(biddingState(), 90).state;
     expect(shelem.defaultAction(state, 1)).toEqual({ type: "pass" });
     expect(() => shelem.defaultAction(state, 0)).toThrow(IllegalActionError);
 
-    const last = bid(biddingState(), "pass", "pass", "pass").state;
-    expect(shelem.defaultAction(last, 3)).toEqual({ type: "pass" });
+    // Seat 3 deals. Seat 2 makes the last call when nobody has bid.
+    const last = bid(biddingState(), "pass", "pass").state;
+    expect(shelem.defaultAction(last, 2)).toEqual({ type: "pass" });
   });
 
-  it("makes the lowest bid as the last seat after 3 redeals", () => {
-    const threePasses = [0, 1, 2].map((seat) => ({
-      seat,
-      bid: "pass" as const,
-    }));
+  it("makes the lowest bid for the seat before the dealer after 3 redeals", () => {
+    const pass = (seat: number) => ({ seat, bid: "pass" as const });
     const last = (redeals: number) =>
-      biddingState({ turn: 3, bidding: threePasses, redeals });
-    expect(shelem.defaultAction(last(2), 3)).toEqual({ type: "pass" });
-    expect(shelem.defaultAction(last(3), 3)).toEqual({ type: "bid", bid: 90 });
-    expect(shelem.defaultAction(last(7), 3)).toEqual({ type: "bid", bid: 90 });
-    // A seat that is not the last one still passes.
-    const second = biddingState({
-      turn: 1,
-      bidding: threePasses.slice(0, 1),
+      biddingState({ turn: 2, bidding: [pass(0), pass(1)], redeals });
+    expect(shelem.defaultAction(last(2), 2)).toEqual({ type: "pass" });
+    expect(shelem.defaultAction(last(3), 2)).toEqual({ type: "bid", bid: 90 });
+    expect(shelem.defaultAction(last(7), 2)).toEqual({ type: "bid", bid: 90 });
+    // The two seats before it still pass.
+    const first = biddingState({ redeals: 3 });
+    expect(shelem.defaultAction(first, 0)).toEqual({ type: "pass" });
+    const second = biddingState({ turn: 1, bidding: [pass(0)], redeals: 3 });
+    expect(shelem.defaultAction(second, 1)).toEqual({ type: "pass" });
+    // The seat before the dealer passes when a seat has bid: no redeal.
+    const afterBid = biddingState({
+      turn: 2,
+      bidding: [{ seat: 0, bid: 90 }, pass(1)],
       redeals: 3,
     });
-    expect(shelem.defaultAction(second, 1)).toEqual({ type: "pass" });
+    expect(shelem.defaultAction(afterBid, 2)).toEqual({ type: "pass" });
+    // The dealer passes on the bid of 90.
+    const dealer = bid(last(3), 90).state;
+    expect(dealer.turn).toBe(3);
+    expect(shelem.defaultAction(dealer, 3)).toEqual({ type: "pass" });
   });
 
   it("ends a hand when no seat does anything but the default action", () => {
@@ -851,15 +897,16 @@ describe("Shelem: default action for a seat that ran out of time", () => {
         shelem.defaultAction(state, seat),
       ).state;
     }
-    // Four passes, three times over. Then the dealer bids 90 and plays.
+    // Three passes, three times over. Then two passes, the seat before
+    // the dealer bids 90, the dealer passes, and the hand is played.
     expect(state.history[0]).toMatchObject({
       handNumber: 1,
       dealer,
       redeals: 3,
-      declarer: dealer,
+      declarer: (dealer + 3) % 4,
       bid: 90,
     });
-    expect(steps).toBe(4 * 3 + 4 + 1 + 48);
+    expect(steps).toBe(3 * 3 + 2 + 1 + 1 + 1 + 48);
   });
 
   it("puts down tens and fives first, then the lowest cards", () => {

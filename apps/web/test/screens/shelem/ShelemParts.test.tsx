@@ -68,12 +68,12 @@ describe("the bidding pad", () => {
 });
 
 describe("my call", () => {
-  const controls = (state: ShelemState, lang: Lang = "en") => {
+  const controls = (state: ShelemState, lang: Lang = "en", seat = 0) => {
     const onBid = vi.fn();
     const onPass = vi.fn();
     show(
       <BidControls
-        choices={bidChoices(shelem.view(state, 0))}
+        choices={bidChoices(shelem.view(state, seat))}
         onBid={onBid}
         onPass={onPass}
       />,
@@ -106,12 +106,12 @@ describe("my call", () => {
     expect(onBid.mock.calls).toEqual([["shelem"], ["blindShelem"]]);
   });
 
-  test("the last seat may pass too, when the three others passed", async () => {
+  test("the seat before the dealer may pass too, when the two others passed", async () => {
     let state = sampleShelemDeal();
-    for (const seat of [1, 2, 3]) {
+    for (const seat of [1, 2]) {
       state = shelem.apply(state, seat, { type: "pass" }).state;
     }
-    const { onPass } = controls(state);
+    const { onPass } = controls(state, "en", 3);
     expect(button("Bid 90")).toBeTruthy();
     expect(button("Pass").getAttribute("aria-disabled")).toBeNull();
     await userEvent.click(button("Pass"));

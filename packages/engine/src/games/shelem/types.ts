@@ -13,10 +13,11 @@ export const SHELEM_WIDOW_SIZE = 4;
 export const SHELEM_MIN_BID = 90;
 export const SHELEM_BID_STEP = 5;
 /**
- * When all four seats pass, the cards are dealt again. People may pass as
- * often as they like. After this many redeals of one hand, the bot and
- * the default action no longer pass as the last seat: they make the lowest
- * bid. So seats that nobody plays for cannot pass for ever.
+ * When the three seats after the dealer all pass, the cards are dealt
+ * again. People may pass as often as they like. After this many redeals of
+ * one hand, the bot and the default action no longer pass as the third of
+ * these seats: they make the lowest bid. So seats that nobody plays for
+ * cannot pass for ever.
  */
 export const SHELEM_REDEAL_LIMIT = 3;
 
@@ -46,7 +47,7 @@ export interface ShelemTrick {
 export interface ShelemHandSummary {
   handNumber: number;
   dealer: Seat;
-  /** How many times the cards were dealt again because all four passed. */
+  /** How many times the cards were dealt again because nobody bid. */
   redeals: number;
   declarer: Seat;
   bid: ShelemBid;
@@ -70,8 +71,8 @@ export interface ShelemState {
   handNumber: number;
   dealer: Seat;
   /**
-   * How many times the cards of this hand were dealt again because all
-   * four seats passed. 0 for a hand that was dealt once.
+   * How many times the cards of this hand were dealt again because the
+   * three seats after the dealer passed. 0 for a hand that was dealt once.
    */
   redeals: number;
   /** The seat that must act, or `null` when the match is over. */
@@ -138,9 +139,10 @@ export type ShelemEvent =
   | { type: "bid"; seat: Seat; bid: ShelemBid }
   | { type: "passed"; seat: Seat }
   /**
-   * All four seats passed, so the cards are dealt again. A `dealt` event
-   * follows. The hand number, the dealer and the score stay the same.
-   * `redeals` counts the redeals of this hand, this one too: 1, 2, ...
+   * The three seats after the dealer passed, so nobody bid. The dealer is
+   * not asked: the cards are dealt again at once. A `dealt` event follows.
+   * The hand number, the dealer and the score stay the same. `redeals`
+   * counts the redeals of this hand, this one too: 1, 2, ...
    */
   | { type: "allPassed"; handNumber: number; dealer: Seat; redeals: number }
   | { type: "biddingEnded"; declarer: Seat; bid: ShelemBid }
@@ -170,8 +172,8 @@ export interface ShelemView extends BaseView<ShelemLegal> {
   handNumber: number;
   dealer: Seat;
   /**
-   * How many times the cards of this hand were dealt again because all
-   * four seats passed. 0 for a hand that was dealt once.
+   * How many times the cards of this hand were dealt again because the
+   * three seats after the dealer passed. 0 for a hand that was dealt once.
    */
   redeals: number;
   turn: Seat | null;

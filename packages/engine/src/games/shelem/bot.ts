@@ -60,8 +60,9 @@ function chooseCall(view: ShelemView, seat: Seat): ShelemAction {
   );
   const lowestBid = bids[0];
   if (lowestBid === undefined) return { type: "pass" };
-  // If all four pass, the cards are dealt again. After too many redeals
-  // the last seat bids, so that four bots cannot pass for ever.
+  // If the three seats after the dealer pass, the cards are dealt again.
+  // After too many redeals the third of them bids, so that bots cannot
+  // pass for ever.
   const endRedeals =
     isShelemLastCall(view.bidding) && view.redeals >= SHELEM_REDEAL_LIMIT;
   if (endRedeals) return { type: "bid", bid: lowestBid };
@@ -141,13 +142,13 @@ function chooseCard(
 
 /**
  * A simple Shelem bot. It bids as long as its hand looks good enough, and
- * it does not bid against its partner. With a weak hand it passes, as the
- * last seat too, but not for ever: after 3 redeals of a hand the last seat
- * makes the lowest bid. It puts down tens, fives and low
- * cards, and leads its longest suit to make it trump. In play it leads
- * cards that cannot be beaten, wins a trick as cheaply as it can, gives
- * points to a trick that its partner wins, and keeps points away from the
- * other team.
+ * it does not bid against its partner. With a weak hand it passes, also
+ * when that deals the cards again, but not for ever: after 3 redeals of a
+ * hand the seat before the dealer makes the lowest bid. It puts down tens,
+ * fives and low cards, and leads its longest suit to make it trump. In
+ * play it leads cards that cannot be beaten, wins a trick as cheaply as it
+ * can, gives points to a trick that its partner wins, and keeps points
+ * away from the other team.
  */
 export const shelemBot: Bot<ShelemTypes> = (view) => {
   const seat = view.viewer;
