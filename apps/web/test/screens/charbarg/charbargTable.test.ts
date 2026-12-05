@@ -98,6 +98,18 @@ describe("what a card of my hand can take", () => {
     expect(capturesOf(view, "JH")).toEqual([["7S", "5D", "2C", "4H"]]);
   });
 
+  test("when I may say per shodam, each way to capture is still there once", () => {
+    // My team has 61 points and more in its pile: every play of mine is
+    // in the legal actions twice, once with "per shodam".
+    const state = sampleFourState();
+    state.score = [61, 22];
+    const close = sampleMessage(sampleGame(state), null).view;
+    expect(close.legalActions.some((action) => action.perShodam)).toBe(true);
+    expect(capturesOf(close, "4C")).toEqual([["7S"], ["5D", "2C"]]);
+    expect(capturesOf(close, "QD")).toEqual([]);
+    expect(capturesOf(close, "JH")).toEqual([["7S", "5D", "2C", "4H"]]);
+  });
+
   test("a card I do not hold, and any card when it is not my turn, give nothing", () => {
     expect(capturesOf(view, "AS")).toBeNull();
     const theirs = sampleMessage(sampleGame(sampleFourState()), null, 1).view;

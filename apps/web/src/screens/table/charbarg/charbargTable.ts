@@ -98,7 +98,10 @@ export function bySide<T>(view: SeenView, values: readonly T[]): T[] {
  * the table. A card I may not play at all gives `null`.
  */
 export function capturesOf(view: CharbargView, card: Card): Card[][] | null {
-  const actions = view.legalActions.filter((action) => action.card === card);
+  // A play that I may also make with "per shodam" is in the list twice.
+  const actions = view.legalActions.filter(
+    (action) => action.card === card && !action.perShodam,
+  );
   if (actions.length === 0) return null;
   return actions
     .map((action) => action.capture)
