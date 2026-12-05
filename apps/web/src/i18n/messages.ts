@@ -239,6 +239,14 @@ export const en = {
     "After that, a bot takes your seat. You can take it back when you return.",
   of_thenEnd: "After that, the match ends for everyone.",
   of_now: "Try now",
+  el_tableT: "This table is open in another tab",
+  el_tableText:
+    "You opened this table in other tabs or on other devices. Only {0} can be open at the same time, so this page stopped.",
+  el_siteT: "Charbarg is open in other tabs",
+  el_siteText:
+    "You opened Charbarg in other tabs or on other devices. Only {0} can be open at the same time, so this page stopped.",
+  el_here: "Use this page",
+  el_hereNote: "The oldest of the other pages stops then.",
   bk_T: "You are back",
   bk_timer: "The game went on. When your time ran out, it played for you.",
   bk_noTimer: "The game went on until your turn and waited for you.",
@@ -803,6 +811,14 @@ export const fa: Record<MessageKey, string> = {
     "بعد از آن، ربات جای شما می‌نشیند. وقتی برگشتید می‌توانید صندلی‌تان را پس بگیرید.",
   of_thenEnd: "بعد از آن، بازی برای همه تمام می‌شود.",
   of_now: "الان امتحان کنید",
+  el_tableT: "این میز در برگهٔ دیگری باز است",
+  el_tableText:
+    "این میز را در برگه‌ها یا دستگاه‌های دیگر باز کرده‌اید. هم‌زمان فقط {0} تا می‌تواند باز باشد و برای همین این صفحه متوقف شد.",
+  el_siteT: "چاربرگ در برگه‌های دیگر باز است",
+  el_siteText:
+    "چاربرگ را در برگه‌ها یا دستگاه‌های دیگر باز کرده‌اید. هم‌زمان فقط {0} تا می‌تواند باز باشد و برای همین این صفحه متوقف شد.",
+  el_here: "همین‌جا ادامه می‌دهم",
+  el_hereNote: "آن‌وقت قدیمی‌ترین صفحهٔ دیگر متوقف می‌شود.",
   bk_T: "دوباره وصل شدید",
   bk_timer:
     "بازی ادامه داشت. هر بار وقت شما تمام شد، بازی به جای شما بازی کرد.",

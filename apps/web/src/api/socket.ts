@@ -6,18 +6,27 @@ import { CLOSE_CODES } from "@charbarg/protocol";
  * - `open`: messages come in.
  * - `lost`: the connection broke, or could not be made. It tries again.
  * - `closed`: the server ended it for good. `EndReason` says why.
+ *   Nothing is tried again by itself. After `replaced` the person can
+ *   ask for it: see `reopen`.
  */
 export type SocketStatus = "connecting" | "open" | "lost" | "closed";
 
-/** Why the server ended a connection for good. These are error codes. */
+/**
+ * Why the server ended a connection for good. All but `replaced` are
+ * error codes. `replaced`: this person has the same thing open in too
+ * many tabs or on too many devices, and the server closed this page,
+ * the oldest. Another try by itself would close one of the others, and
+ * that one would try again: the pages would close each other in turns.
+ */
 export type EndReason =
-  "unauthorized" | "forbidden" | "not_found" | "table_closed";
+  "unauthorized" | "forbidden" | "not_found" | "table_closed" | "replaced";
 
 const END_REASONS: Record<number, EndReason> = {
   [CLOSE_CODES.unauthorized]: "unauthorized",
   [CLOSE_CODES.forbidden]: "forbidden",
   [CLOSE_CODES.notFound]: "not_found",
   [CLOSE_CODES.tableClosed]: "table_closed",
+  [CLOSE_CODES.replaced]: "replaced",
 };
 
 /** The waits before a new try, in milliseconds. The last one repeats. */
@@ -38,10 +47,19 @@ export function socketUrl(path: string): string {
 /**
  * A WebSocket to the server that makes itself again when it breaks.
  *
- * It waits a little longer before each new try. It tries at once when
- * the browser is online again or the person comes back to the page.
+ * It waits a little longer before each new try, until the server sends
+ * a message again. A server that is full accepts a socket and closes it
+ * at once ("try again later"), so an open socket alone does not count.
+ * It tries at once when the browser is online again or the person comes
+ * back to the page.
  * When the server ends the connection for good (not signed in, no such
- * table, the table closed), it stops and says why.
+ * table, the table closed, open in too many other tabs), it stops and
+ * says why.
+ *
+ * The first connection is made a moment after `new`, not in it. A
+ * socket that is made and closed in one go (React does that with every
+ * effect while the app is developed) never reaches the server, so it
+ * takes no place of this person there.
  */
 export class LiveSocket<In, Out = never> {
   private socket: WebSocket | null = null;
@@ -58,9 +76,15 @@ export class LiveSocket<In, Out = never> {
 
   constructor(options: LiveSocket<In, Out>["options"]) {
     this.options = options;
-    window.addEventListener("online", this.retryNow);
-    document.addEventListener("visibilitychange", this.retryNow);
-    this.connect();
+    this.startListening();
+    this.connectSoon();
+  }
+
+  private connectSoon(): void {
+    this.timer = setTimeout(() => {
+      this.timer = undefined;
+      this.connect();
+    }, 0);
   }
 
   private setStatus(status: SocketStatus, reason: EndReason | null = null) {
@@ -73,11 +97,12 @@ export class LiveSocket<In, Out = never> {
     this.socket = socket;
     socket.onopen = () => {
       if (this.socket !== socket) return;
-      this.tries = 0;
       this.setStatus("open");
     };
     socket.onmessage = (event) => {
       if (this.socket !== socket) return;
+      // The server talks: the next break starts with the short wait.
+      this.tries = 0;
       let json: unknown;
       try {
         json = JSON.parse(String(event.data));
@@ -118,11 +143,29 @@ export class LiveSocket<In, Out = never> {
     this.connect();
   };
 
+  /**
+   * Connect again after the server closed this page as `replaced`. Only
+   * for a person who asks for it: the server then closes the oldest of
+   * the other pages.
+   */
+  reopen(): void {
+    if (this.status !== "closed" || this.socket !== null) return;
+    this.tries = 0;
+    this.startListening();
+    this.setStatus("connecting");
+    this.connect();
+  }
+
   /** Send a message. `false` when the connection is not open now. */
   send(message: Out): boolean {
     if (this.socket?.readyState !== WebSocket.OPEN) return false;
     this.socket.send(JSON.stringify(message));
     return true;
+  }
+
+  private startListening(): void {
+    window.addEventListener("online", this.retryNow);
+    document.addEventListener("visibilitychange", this.retryNow);
   }
 
   private stopListening(): void {

@@ -155,6 +155,25 @@ describe("who may see what", () => {
     await heading("Sign in");
   });
 
+  test("open in too many other tabs: the lobby says so, stays quiet, and one button takes it back", async () => {
+    fakeServer(signedIn(person(), [table()]));
+    open("/");
+    await heading("Tables");
+    const sockets = () =>
+      FakeSocket.all.filter((socket) => socket.path === "/api/lobby/ws").length;
+    const before = sockets();
+    act(() => FakeSocket.to("/api/lobby/ws")!.drop(4409));
+    await heading("Charbarg is open in other tabs");
+    expect(
+      screen.getByText(/Only 5 can be open at the same time/),
+    ).toBeTruthy();
+    await new Promise((done) => setTimeout(done, 1200));
+    expect(sockets()).toBe(before);
+    await press("Use this page");
+    await heading("Tables");
+    expect(sockets()).toBe(before + 1);
+  });
+
   test("with no connection the page says so and can try again", async () => {
     const server = fakeServer({});
     open("/");
@@ -1041,6 +1060,42 @@ describe("a game at the table", () => {
       expect(screen.queryByText("Connection lost")).toBeNull(),
     );
     expect(await screen.findByText("You are back")).toBeTruthy();
+  });
+
+  test("open in too many other tabs: the table says so, stays quiet, and one button takes it back", async () => {
+    const server = await openTable();
+    act(() => server.tell(SOCKET, step(4)));
+    const sockets = () =>
+      FakeSocket.all.filter((socket) => socket.path === SOCKET).length;
+    const before = sockets();
+    act(() => FakeSocket.to(SOCKET)!.drop(4409));
+    const layer = within(
+      document.querySelector<HTMLElement>(".table-body__layer")!,
+    );
+    expect(
+      layer.getByRole("heading", { name: "This table is open in another tab" }),
+    ).toBeTruthy();
+    expect(layer.getByText(/Only 3 can be open at the same time/)).toBeTruthy();
+    // It is not a lost connection, and not a table that is gone.
+    expect(screen.queryByText("Connection lost")).toBeNull();
+    expect(path()).toBe("/tables/t9");
+    // No new socket by itself: not after the longest wait of a lost
+    // connection would have passed its first tries.
+    await new Promise((done) => setTimeout(done, 1200));
+    expect(sockets()).toBe(before);
+
+    await userEvent.click(layer.getByRole("button", { name: "Use this page" }));
+    await waitFor(() => expect(sockets()).toBe(before + 1));
+    await waitFor(() =>
+      expect(document.querySelector(".table-body__layer")).toBeNull(),
+    );
+  });
+
+  test("a login that ends while a table is open leads to sign in, not to the lobby", async () => {
+    await openTable();
+    act(() => FakeSocket.to(SOCKET)!.drop(4401));
+    await heading("Sign in");
+    expect(screen.queryByText("This table is not there any more.")).toBeNull();
   });
 
   test("after the match, another match leads back to the table before a game", async () => {

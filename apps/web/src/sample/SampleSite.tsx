@@ -28,6 +28,7 @@ import { DEBTS_PATH, DebtsScreen } from "../screens/debts/DebtsScreen.tsx";
 import { GoodbyeScreen } from "../screens/auth/GoodbyeScreen.tsx";
 import { GuestJoinScreen } from "../screens/auth/GuestJoinScreen.tsx";
 import { NewPasswordScreen } from "../screens/auth/NewPasswordScreen.tsx";
+import { ElsewhereScreen } from "../screens/auth/ElsewhereScreen.tsx";
 import { ServerDownScreen } from "../screens/auth/ServerDownScreen.tsx";
 import { SignInScreen } from "../screens/auth/SignInScreen.tsx";
 import { SignUpScreen } from "../screens/auth/SignUpScreen.tsx";
@@ -366,6 +367,10 @@ function SampleAuthRoutes() {
       <Route path="/bad-link" element={<BadLinkScreen kind="signup" />} />
       <Route path="/bad-link-reset" element={<BadLinkScreen kind="reset" />} />
       <Route path="/bad-link-guest" element={<BadLinkScreen kind="guest" />} />
+      <Route
+        path="/elsewhere"
+        element={<ElsewhereScreen what="site" onTakeBack={() => {}} />}
+      />
       <Route
         path="/server-down"
         element={<ServerDownScreen onRetry={() => {}} />}

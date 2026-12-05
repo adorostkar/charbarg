@@ -34,6 +34,7 @@ import { BeforeGameCloth } from "./moments/BeforeGame.tsx";
 import { TableGuestProvider } from "./moments/Guest.tsx";
 import { leaveKind, LeaveQuestion } from "./moments/Leave.tsx";
 import {
+  ElsewhereLayer,
   NoticeSlip,
   OfflineLayer,
   SEAT_KEPT_SECONDS,
@@ -161,7 +162,9 @@ export function TableShell(
 
   // A person with no seat at the table watches: no chat, no reactions.
   const watching = table.you.seat === null;
-  const offline = notice?.kind === "offline";
+  // Open in too many other tabs: that says more than "Connection lost".
+  const elsewhere = props.elsewhere ?? null;
+  const offline = elsewhere === null && notice?.kind === "offline";
   const guest = props.me.role === "guest";
   const tableGuest = useMemo(
     () => (guest ? { email: guestEmail ?? null, onLeave: leaveNow } : null),
@@ -337,7 +340,7 @@ export function TableShell(
       className={cx(
         "table-screen",
         barOpen && "is-open",
-        offline && "is-offline",
+        (offline || elsewhere) && "is-offline",
       )}
     >
       <div className="table-panel" id={panelId}>
@@ -433,6 +436,11 @@ export function TableShell(
                 />
               ))}
         </TableGuestProvider>
+        {elsewhere && (
+          <div className="table-body__layer">
+            <ElsewhereLayer onTakeBack={elsewhere} />
+          </div>
+        )}
         {offline && (
           // My connection is lost: a layer over the cloth, for every game.
           <div className="table-body__layer">
@@ -457,7 +465,7 @@ export function TableShell(
             />
           </div>
         )}
-        {!offline && props.awayEnd && props.cloth === null && (
+        {!offline && !elsewhere && props.awayEnd && props.cloth === null && (
           // My match ended while I was away: a layer over the table.
           <div className="table-body__layer">
             <TableGuestProvider guest={tableGuest}>

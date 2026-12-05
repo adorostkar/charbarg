@@ -25,12 +25,22 @@ interface Held<T> {
  * when no connection could be made before any data came.
  *
  * `live` says if the connection is open now. `retry` tries at once.
+ *
+ * `replaced` is true when the server closed this page because the
+ * person has the same thing open in too many other tabs. The data
+ * stays, and nothing connects by itself. `takeBack` connects again.
  */
 function useLive<In, T>(
   path: string,
   parse: (json: unknown) => In | null,
   take: (data: T | null, message: In) => T | null,
-): { state: Loaded<T>; live: boolean; retry: () => void } {
+): {
+  state: Loaded<T>;
+  live: boolean;
+  retry: () => void;
+  replaced: boolean;
+  takeBack: () => void;
+} {
   const [held, setHeld] = useState<Held<T>>({
     path,
     data: null,
@@ -79,8 +89,9 @@ function useLive<In, T>(
     held.path === path
       ? held
       : { data: null, status: "connecting" as const, reason: null };
+  const replaced = status === "closed" && reason === "replaced";
   const state: Loaded<T> =
-    status === "closed"
+    status === "closed" && reason !== "replaced"
       ? { status: "failed", code: reason ?? "internal" }
       : data !== null
         ? { status: "ok", data }
@@ -91,6 +102,8 @@ function useLive<In, T>(
     state,
     live: status === "open",
     retry: useCallback(() => socket.current?.retryNow(), []),
+    replaced,
+    takeBack: useCallback(() => socket.current?.reopen(), []),
   };
 }
 

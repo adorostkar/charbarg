@@ -108,6 +108,13 @@ export interface TableShellProps {
   seatGraceSeconds?: number;
   /** Try to connect again now, while my connection is lost. */
   onRetry?: () => void;
+  /**
+   * The server closed the connection of this page, because I have the
+   * table open in too many other tabs. The frame says so in a layer
+   * over the cloth, in place of "Connection lost". This connects again
+   * here. `null` or left out: it is not so.
+   */
+  elsewhere?: (() => void) | null;
   /** Give up my seat, after I said yes to "Leave the table?". */
   onLeave: () => void;
 }

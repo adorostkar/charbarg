@@ -1,4 +1,4 @@
-import type { TableInfo } from "@charbarg/protocol";
+import { SOCKETS_PER_PERSON, type TableInfo } from "@charbarg/protocol";
 import { useEffect, useRef, useState } from "react";
 import { useI18n, type I18n } from "../../../i18n/I18n.tsx";
 import { Button } from "../../../ui/Button.tsx";
@@ -293,6 +293,27 @@ export function OfflineLayer(props: {
           </Button>
         </div>
       )}
+    </ResultLayer>
+  );
+}
+
+/**
+ * This table is open in too many other tabs or on too many other
+ * devices, and the server closed this page: the oldest one. A layer over
+ * the cloth says so. The page stays quiet: it connects again only with
+ * the button, and then the server closes the oldest of the other pages.
+ */
+export function ElsewhereLayer(props: { onTakeBack: () => void }) {
+  const { t } = useI18n();
+  return (
+    <ResultLayer title={t("el_tableT")}>
+      <p>{t("el_tableText", SOCKETS_PER_PERSON.table)}</p>
+      <div className="result__acts">
+        <Button kind="main" onClick={props.onTakeBack}>
+          {t("el_here")}
+        </Button>
+      </div>
+      <p className="result__small">{t("el_hereNote")}</p>
     </ResultLayer>
   );
 }

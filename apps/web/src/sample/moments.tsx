@@ -61,6 +61,8 @@ interface Moment {
   guest?: string;
   /** My match ended while I was away: what it added to who owes whom. */
   awayEnd?: readonly Debt[];
+  /** The table is open in too many other tabs: this page was closed. */
+  elsewhere?: boolean;
   /** I watch, and a seat is free for me. */
   canSit?: boolean;
   /** The table where I sit now, when a bot holds my seat at this one. */
@@ -516,6 +518,12 @@ const MOMENTS: Record<string, (lang: Lang) => Moment> = {
     frame: framesOf(afterMyCard())[0]!,
     notice: { kind: "offline", seconds: 96 },
   }),
+  /** The table is open in too many other tabs, and this page stopped. */
+  elsewhere: (lang) => ({
+    table: sampleTableInPlay(lang),
+    frame: framesOf(afterMyCard())[0]!,
+    elsewhere: true,
+  }),
 };
 
 export const SAMPLE_MOMENTS = Object.keys(MOMENTS);
@@ -555,6 +563,7 @@ function MomentView(props: { moment: Moment }) {
       }
       onLeave={() => {}}
       onRetry={() => {}}
+      elsewhere={props.moment.elsewhere ? () => {} : null}
       awayEnd={
         props.moment.awayEnd && {
           stake: table.stake,

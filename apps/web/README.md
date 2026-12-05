@@ -70,6 +70,18 @@ How the code is laid out:
   `useLive.ts` keeps the tables of the lobby and a table fresh over it.
   The server counts a seated person as there only while such a socket is
   open, so a page with a table on it must keep one open.
+  A page holds one socket: the page of a table holds the socket of that
+  table, and every other page behind the sign-in holds the lobby socket.
+  The phone preview is the same page in a narrow box, so it holds the
+  same one socket. The server keeps 3 sockets of one person at a table
+  and 5 at the lobby (`SOCKETS_PER_PERSON`). One more closes the oldest
+  with the close code 4409. That page then stops: it does not connect
+  again by itself, because that would close the next page, and so on in
+  turns. It says that the table (or Charbarg) is open in another tab,
+  with one button that connects again here. A server that is full
+  closes a new socket with 1013; the page then tries again by itself,
+  with a longer wait each time. A login that ends closes the socket
+  with 4401, and the page goes to the sign-in.
 - `src/session/` knows who is signed in.
 - `src/sample/` has sample data. The pages under `/sample` use it: the
   lobby, the stats page, the Hokm table in the middle of a hand, and the
@@ -133,6 +145,8 @@ are for review and for the comparison with the mockup. Their names:
 - `lost-connection`, `lost-connection-bots`: another player lost the
   connection, and the slip counts down the seat.
 - `offline`: my own connection is lost.
+- `elsewhere`: the table is open in too many other tabs, and this page
+  stopped. `/sample/elsewhere` is the same for the lobby.
 - `back`: my connection is back.
 - `away-end`: I was away too long at a table with no bots, and the
   match ended.

@@ -253,3 +253,55 @@ test("a player who leaves a match with bots gives the seat to a bot, and takes i
     cloth(omid).getByText(`for ${LEILA.name}`, { exact: true }),
   ).toHaveCount(0);
 });
+
+test("four tabs of one table: the oldest says it is open elsewhere, stays quiet, and takes it back with one button", async () => {
+  // The server keeps three sockets of one person at one table. Omid
+  // opens the table of the story before in three more tabs.
+  const address = omid.url();
+  const elsewhere = (page: Page) =>
+    page.getByRole("heading", { name: "This table is open in another tab" });
+  const atTable = (page: Page) =>
+    expect(cloth(page).getByText("Partner", { exact: true })).toBeVisible();
+  const tabs = [omid];
+  for (let more = 0; more < 2; more += 1) {
+    const tab = await omid.context().newPage();
+    await tab.goto(address);
+    await atTable(tab);
+    tabs.push(tab);
+  }
+  // Three tabs are fine: nobody is closed.
+  for (const tab of tabs) await expect(elsewhere(tab)).toHaveCount(0);
+
+  // The fourth tab closes the oldest one, and only that one.
+  const fourth = await omid.context().newPage();
+  await fourth.goto(address);
+  await atTable(fourth);
+  tabs.push(fourth);
+  await expect(elsewhere(omid)).toBeVisible();
+  await expect(
+    omid.getByText(/Only 3 can be open at the same time/),
+  ).toBeVisible();
+
+  // It stays quiet. If it connected again by itself, it would close
+  // the next tab, that one the next, and so on in turns.
+  let sockets = 0;
+  for (const tab of tabs) tab.on("websocket", () => (sockets += 1));
+  await omid.waitForTimeout(3000);
+  expect(sockets).toBe(0);
+  for (const tab of tabs.slice(1)) {
+    await expect(elsewhere(tab)).toHaveCount(0);
+    await expect(tab.getByText("Connection lost")).toHaveCount(0);
+  }
+
+  // The button takes the table back here. Now the second tab is the
+  // oldest of the others, and it stops.
+  await omid.getByRole("button", { name: "Use this page" }).click();
+  await expect(elsewhere(omid)).toHaveCount(0);
+  await atTable(omid);
+  await expect(elsewhere(tabs[1]!)).toBeVisible();
+  await expect(elsewhere(tabs[2]!)).toHaveCount(0);
+  await expect(elsewhere(tabs[3]!)).toHaveCount(0);
+  expect(sockets).toBe(1);
+
+  for (const tab of tabs.slice(1)) await tab.close();
+});

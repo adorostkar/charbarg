@@ -19,6 +19,7 @@ import {
   GoodbyeScreen,
   type GoodbyeKind,
 } from "../screens/auth/GoodbyeScreen.tsx";
+import { ElsewhereScreen } from "../screens/auth/ElsewhereScreen.tsx";
 import { ServerDownScreen } from "../screens/auth/ServerDownScreen.tsx";
 import { DEBTS_PATH, DebtsScreen } from "../screens/debts/DebtsScreen.tsx";
 import type { InviteDraft } from "../screens/lobby/InviteForm.tsx";
@@ -91,6 +92,10 @@ export function LobbyPage() {
   const shell = useShell(list);
   const { accounts } = useAccounts();
 
+  if (tables.replaced) {
+    // The list would go stale without a word: the page says why.
+    return <ElsewhereScreen what="site" onTakeBack={tables.takeBack} />;
+  }
   if (tables.state.status === "failed") {
     return <ServerDownScreen onRetry={tables.retry} />;
   }
@@ -237,7 +242,7 @@ export function TablePage() {
   const navigate = useNavigate();
   const toast = useToast();
   const sendInvite = useSendInvite();
-  const { live, act, sendChat, react, forgetGame, retry } =
+  const { live, act, sendChat, react, forgetGame, retry, takeBack } =
     useTableSocket(tableId);
   const voice = useTableVoice(me, live.table);
   const guest = me.role === "guest";
@@ -299,8 +304,13 @@ export function TablePage() {
       ? missed.state.data
       : null;
 
+  // The table is open in too many other tabs, and the server closed this
+  // page. It stays as it is and does not connect by itself.
+  const replaced = live.status === "closed" && live.reason === "replaced";
   // A table that is gone, or that I may not see: back to the lobby.
-  const gone = live.status === "closed";
+  // A login that ended is not that: the session leads to the sign-in.
+  const gone =
+    live.status === "closed" && !replaced && live.reason !== "unauthorized";
   useEffect(() => {
     if (!gone || guest) return;
     toast(t("tb_gone"));
@@ -332,6 +342,7 @@ export function TablePage() {
   const { table } = live;
   const slip = accounts.state.status === "ok" ? accounts.state.data : null;
   if (!table) {
+    if (replaced) return <ElsewhereScreen what="table" onTakeBack={takeBack} />;
     return live.status === "lost" ? <ServerDownScreen onRetry={retry} /> : null;
   }
 
@@ -426,6 +437,7 @@ export function TablePage() {
       onSit={table.you.canSit ? () => void sit() : null}
       otherTable={otherTable}
       onRetry={retry}
+      elsewhere={replaced ? takeBack : null}
       seatGraceSeconds={site.seatGraceSeconds}
       awayEnd={
         missedGame && {

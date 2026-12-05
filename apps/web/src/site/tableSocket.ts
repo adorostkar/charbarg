@@ -121,6 +121,9 @@ function reduce(live: TableLive, change: Change): TableLive {
  * `act`, `sendChat` and `react` send to the server. They return `false`
  * when there is no connection now. `forgetGame` puts a finished game
  * away, so the page shows the table before the next game.
+ *
+ * `takeBack` connects again after the server closed this page because
+ * the table is open in too many other tabs (`reason` is `replaced`).
  */
 export function useTableSocket(tableId: string): {
   live: TableLive;
@@ -129,6 +132,7 @@ export function useTableSocket(tableId: string): {
   react: (reaction: Reaction) => boolean;
   forgetGame: () => void;
   retry: () => void;
+  takeBack: () => void;
 } {
   const [live, change] = useReducer(reduce, NO_TABLE);
   const socket = useRef<LiveSocket<
@@ -186,5 +190,6 @@ export function useTableSocket(tableId: string): {
     ),
     forgetGame: useCallback(() => change({ kind: "forget" }), []),
     retry: useCallback(() => socket.current?.retryNow(), []),
+    takeBack: useCallback(() => socket.current?.reopen(), []),
   };
 }

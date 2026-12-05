@@ -24,6 +24,8 @@ function connect() {
     onMessage: (message) => messages.push(message),
     onStatus: (status, reason) => statuses.push([status, reason]),
   });
+  // The first connection is made a moment after `new`.
+  vi.advanceTimersByTime(0);
   return { live, messages, statuses };
 }
 const newest = () => FakeSocket.all.at(-1)!;
@@ -72,16 +74,33 @@ describe("a connection that breaks", () => {
     }
   });
 
-  test("starts with the short wait again after it was open", () => {
+  test("starts with the short wait again after the server talked", () => {
     connect();
     newest().drop();
     vi.advanceTimersByTime(500);
     newest().drop();
     vi.advanceTimersByTime(1000);
     newest().open();
+    newest().message({ hello: "again" });
     newest().drop();
     vi.advanceTimersByTime(500);
     expect(FakeSocket.all).toHaveLength(4);
+  });
+
+  test("a full server (1013) is asked again by itself, with a longer wait each time", () => {
+    const { statuses } = connect();
+    // A full server accepts the socket and closes it at once, with no
+    // message. An open socket alone must not start the waits anew.
+    for (const wait of [500, 1000, 2000, 4000, 8000, 8000]) {
+      const before = FakeSocket.all.length;
+      newest().open();
+      newest().drop(1013);
+      expect(statuses.at(-1)).toEqual(["lost", null]);
+      vi.advanceTimersByTime(wait - 1);
+      expect(FakeSocket.all).toHaveLength(before);
+      vi.advanceTimersByTime(1);
+      expect(FakeSocket.all).toHaveLength(before + 1);
+    }
   });
 
   test("is made again at once when the browser is online again", () => {
@@ -103,6 +122,66 @@ describe("a connection that breaks", () => {
     vi.advanceTimersByTime(1);
     expect(FakeSocket.all).toHaveLength(2);
   });
+});
+
+describe("open in too many other tabs (4409)", () => {
+  test("the page stops and does not connect again by itself", () => {
+    const { statuses } = connect();
+    newest().open();
+    newest().message({ hello: "you" });
+    newest().drop(4409);
+    expect(statuses.at(-1)).toEqual(["closed", "replaced"]);
+    // Not after a wait, not when the browser is online again, and not
+    // when the person comes back to the tab.
+    vi.advanceTimersByTime(60_000);
+    window.dispatchEvent(new Event("online"));
+    document.dispatchEvent(new Event("visibilitychange"));
+    expect(FakeSocket.all).toHaveLength(1);
+  });
+
+  test("it connects again when the person asks, and works as before", () => {
+    const { live, messages, statuses } = connect();
+    newest().open();
+    newest().drop(4409);
+    live.reopen();
+    expect(statuses.at(-1)).toEqual(["connecting", null]);
+    expect(FakeSocket.all).toHaveLength(2);
+    newest().open();
+    newest().message({ hello: "back" });
+    expect(messages).toEqual([{ hello: "back" }]);
+    expect(statuses.at(-1)).toEqual(["open", null]);
+    // A break after that is a lost connection again: it tries by itself.
+    newest().drop();
+    vi.advanceTimersByTime(500);
+    expect(FakeSocket.all).toHaveLength(3);
+    // Asked twice, or while it is not closed: nothing more is made.
+    live.reopen();
+    expect(FakeSocket.all).toHaveLength(3);
+  });
+
+  test("replaced a second time, it stops again", () => {
+    const { live, statuses } = connect();
+    newest().open();
+    newest().drop(4409);
+    live.reopen();
+    newest().open();
+    newest().drop(4409);
+    expect(statuses.at(-1)).toEqual(["closed", "replaced"]);
+    vi.advanceTimersByTime(60_000);
+    expect(FakeSocket.all).toHaveLength(2);
+  });
+});
+
+test("a socket that is made and closed in one go never reaches the server", () => {
+  const live = new LiveSocket<Hello>({
+    path: "/api/lobby/ws",
+    parse: () => null,
+    onMessage: () => {},
+    onStatus: () => {},
+  });
+  live.close();
+  vi.advanceTimersByTime(60_000);
+  expect(FakeSocket.all).toHaveLength(0);
 });
 
 test.each([
