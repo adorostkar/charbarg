@@ -5,13 +5,8 @@ import { Button } from "../../../ui/Button.tsx";
 import { freeSeats } from "../../lobby/lobby.ts";
 import { seatAt } from "../common.ts";
 import { MySeat, Seat } from "../Seat.tsx";
-import type { SeatFace } from "../seats.ts";
+import { viewerTableSeat, type SeatFace } from "../seats.ts";
 import { TableCloth } from "../TableCloth.tsx";
-
-/** The seat the cloth is drawn from, before a game: mine, or seat 0. */
-export function viewerTableSeat(table: TableInfo): number {
-  return table.you.seat ?? 0;
-}
 
 /**
  * Before the game: who sits at the table, how many players are missing,

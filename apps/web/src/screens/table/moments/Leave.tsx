@@ -1,4 +1,5 @@
 import type { TableInfo } from "@charbarg/protocol";
+import type { ReactNode } from "react";
 import { useI18n } from "../../../i18n/I18n.tsx";
 import { Button } from "../../../ui/Button.tsx";
 
@@ -31,6 +32,11 @@ export function LeaveQuestion(props: {
   guest: boolean;
   /** My partner, when a person sits there. */
   partner: string | null;
+  /**
+   * What leaving means now, when the game says it itself. It takes the
+   * place of the words that come from `kind`.
+   */
+  info?: ReactNode;
   onStay: () => void;
   onLeave: () => void;
 }) {
@@ -41,7 +47,8 @@ export function LeaveQuestion(props: {
   );
   return (
     <div className="leave">
-      {kind === "free" && (
+      {props.info}
+      {!props.info && kind === "free" && (
         <>
           <h3>{t("lv_freeT")}</h3>
           <p>{t("lv_pre")}</p>
@@ -52,7 +59,7 @@ export function LeaveQuestion(props: {
           )}
         </>
       )}
-      {kind === "bot" && (
+      {!props.info && kind === "bot" && (
         <>
           <h3>{t("lv_botT")}</h3>
           <p>{t("lv_bot")}</p>
@@ -63,7 +70,7 @@ export function LeaveQuestion(props: {
           </p>
         </>
       )}
-      {kind === "end" && (
+      {!props.info && kind === "end" && (
         <>
           <h3>{t("lv_endT")}</h3>
           <p>{t("lv_end")}</p>

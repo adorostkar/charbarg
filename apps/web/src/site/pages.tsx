@@ -15,11 +15,10 @@ import { LobbyScreen, tablePath } from "../screens/lobby/LobbyScreen.tsx";
 import { SiteShell } from "../screens/shell/SiteShell.tsx";
 import { StatsScreen } from "../screens/stats/StatsScreen.tsx";
 import { NO_STATS } from "../screens/stats/stats.ts";
-import { HokmTableScreen } from "../screens/table/HokmTableScreen.tsx";
-import type { HokmGameMessage } from "../screens/table/hokmTable.ts";
 import { TableRoomScreen } from "../screens/table/TableRoomScreen.tsx";
 import { useMe, useSession } from "../session/Session.tsx";
 import { useToast } from "../ui/Toast.tsx";
+import { TABLE_SCREENS } from "./tableScreens.tsx";
 import { useTableSocket } from "./tableSocket.ts";
 
 /*
@@ -196,8 +195,9 @@ export function TablePage() {
     navigate("/", { replace: true });
   };
 
-  // A table of a game other than Hokm has no table screen yet.
-  if (table.game !== "hokm") {
+  // A game with no table screen yet shows the plain page of the table.
+  const Screen = TABLE_SCREENS[table.game];
+  if (!Screen) {
     return (
       <TableRoomScreen
         me={me}
@@ -211,11 +211,10 @@ export function TablePage() {
     );
   }
   return (
-    <HokmTableScreen
+    <Screen
       me={me}
       table={table}
-      // The view of a Hokm table is the Hokm view of the engine.
-      game={live.game as HokmGameMessage | null}
+      game={live.game}
       connected={live.status === "open"}
       end={
         live.over && {

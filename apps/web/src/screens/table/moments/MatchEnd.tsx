@@ -7,24 +7,6 @@ import { ResultLayer, ResultNumbers } from "./Result.tsx";
 import { DebtLines, Slip } from "./Slip.tsx";
 
 /**
- * How a game ended: the `gameOver` message of the table socket, with two
- * things the protocol does not carry yet.
- */
-export interface GameEnd {
-  reason: "finished" | "player_left" | "table_closed";
-  /**
-   * What this game added to who owes whom. `null` when it is not known:
-   * the server does not keep these accounts yet.
-   */
-  debts: readonly Debt[] | null;
-  /**
-   * The name of the player who left, when the game ended because of that.
-   * `null` when it is not known.
-   */
-  leftBy: string | null;
-}
-
-/**
  * The end of the match, as a layer over the cloth: who won, the match
  * points, what it means for who owes whom, and what to do next.
  */

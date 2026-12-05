@@ -113,9 +113,32 @@ are for review and for the comparison with the mockup. Their names:
 - `lost-connection`: another player lost the connection.
 - `offline`: my own connection is lost.
 
-In the code, `src/screens/table/` has the table. `TableCloth.tsx` says
-where things lie on the cloth. Each moment has its parts and its look in
-its own files in `src/screens/table/moments/`.
+In the code, `src/screens/table/` has the table. Each moment has its
+parts and its look in its own files in `src/screens/table/moments/`.
+
+### The parts every game shares
+
+A table screen of another game is built from these, and adds its own
+folder under `src/screens/table/`:
+
+- `tableScreen.ts`: `TableScreenProps`, what the page of a table gives to
+  the screen of a game. Every screen takes the same props.
+- `TableShell.tsx`: the frame around the cloth: the top bar, the panel
+  behind the handle, the side boxes, the bottom row of the phone, the
+  sheets (chat, invite, "Leave the table?") and the stamp of a reaction.
+  The game gives it the score line, the score sheet and the cloth.
+- `TableCloth.tsx`: where things lie on a cloth with up to four sides.
+  A game with another layout builds its cloth from `ui/Cloth.tsx`.
+- `Seat.tsx`: a seat at a side, and my own row at the bottom.
+- `common.ts`: the sides for 2, 3 or 4 seats, the order of a hand, the
+  countdown.
+- `FramePlayer.ts`: shows the pictures of a game one after the other.
+  Each game gives the function that makes its pictures.
+- `moments/BeforeGame.tsx` (the table before a game), `moments/Notice.tsx`
+  (a lost connection, a player who left), `moments/Result.tsx` and
+  `moments/Slip.tsx` (a result layer and a slip on the cloth).
+- `src/site/tableScreens.tsx`: one line for each game that has a table
+  screen. A game with no line shows the plain page of the table.
 
 ## Check it
 

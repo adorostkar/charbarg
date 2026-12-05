@@ -1,4 +1,5 @@
 import type { TableInfo } from "@charbarg/protocol";
+import { useEffect, useState } from "react";
 import { useI18n } from "../../../i18n/I18n.tsx";
 import { Slip } from "./Slip.tsx";
 
@@ -44,6 +45,33 @@ export function tableNews(
     }
   }
   return null;
+}
+
+/** `true` for `ms` after `key` changed to a new value that is not `null`. */
+function useFresh(key: string | null, ms: number): boolean {
+  const [stale, setStale] = useState<string | null>(null);
+  useEffect(() => {
+    if (key === null) return;
+    const timer = setTimeout(() => setStale(key), ms);
+    return () => clearTimeout(timer);
+  }, [key, ms]);
+  return key !== null && key !== stale;
+}
+
+/**
+ * The news to show at a table now, for every game. That my own
+ * connection is lost shows as long as it is lost. News about another
+ * player shows for a while, and only while a game is in play.
+ */
+export function useTableNotice(
+  table: TableInfo,
+  connected: boolean,
+  playing: boolean,
+): TableNotice | null {
+  const news = tableNews(table, playing);
+  const fresh = useFresh(news?.key ?? null, NOTICE_MS);
+  if (!connected) return { kind: "offline" };
+  return news && fresh ? news.notice : null;
 }
 
 /**

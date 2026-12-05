@@ -1,0 +1,91 @@
+import type {
+  GameMessage,
+  Me,
+  Reaction,
+  ReactionServerMessage,
+  TableInfo,
+} from "@charbarg/protocol";
+import type { InviteDraft } from "../lobby/InviteForm.tsx";
+import type { Debt } from "../lobby/lobby.ts";
+import type { ChatLine } from "./Chat.tsx";
+
+/*
+ * What the page of a table gives to the screen of a game. Every game has
+ * the same frame around its cloth (`TableShell`), so every screen takes
+ * the same props. The page picks the screen by the game of the table.
+ */
+
+/**
+ * Voice at the table, as the voice layer reports it. Seats are table seats.
+ * `null` in place of this means the table has no voice.
+ */
+export interface TableVoice {
+  micOn: boolean;
+  /** The seats that talk right now. */
+  talking: readonly number[];
+  /** The seats I muted. This is for me only. */
+  muted: readonly number[];
+}
+
+/** How a game ended: the `gameOver` message, with what the server says about it. */
+export interface GameEnd {
+  reason: "finished" | "player_left" | "table_closed";
+  /**
+   * What this game added to who owes whom, as the server says it.
+   * `null` when it is not known.
+   */
+  debts: readonly Debt[] | null;
+  /**
+   * The name of the player who left, when the game ended because of that.
+   * `null` when it is not known.
+   */
+  leftBy: string | null;
+}
+
+/** What the frame around the cloth shows and sends out, for every game. */
+export interface TableShellProps {
+  me: Me;
+  table: TableInfo;
+  chat: readonly ChatLine[];
+  /** The last reaction that was sent at the table. */
+  reaction: ReactionServerMessage | null;
+  voice: TableVoice | null;
+  onSendChat: (text: string) => void;
+  onReact: (reaction: Reaction) => void;
+  onToggleMic: () => void;
+  /** Mute or unmute the player at a table seat, for me only. */
+  onToggleMute: (tableSeat: number) => void;
+  /** Invite someone by email. A refusal is thrown and shown in the form. */
+  onSendInvite: (invite: InviteDraft) => void | Promise<void>;
+  /** Start the game. The button is dimmed until the server says I may. */
+  onStart: () => void;
+  /** Put bots in the empty seats, before the game. `null` hides the button. */
+  onFillBots: (() => void) | null;
+  /** Take a seat. `null` when I sit already or may not sit. */
+  onSit: (() => void) | null;
+  /** Give up my seat, after I said yes to "Leave the table?". */
+  onLeave: () => void;
+}
+
+/**
+ * What the screen of a game takes from the page of its table.
+ * The screen knows the types of the view and the actions of its game.
+ */
+export interface TableScreenProps extends TableShellProps {
+  /**
+   * The newest step of the game in play, as the socket sent it. After
+   * the game is over it stays, so the screen can show how it ended.
+   * `null` when no game is in play: the table before a game.
+   */
+  game: GameMessage | null;
+  /** The connection to the server is open. */
+  connected: boolean;
+  /** How the game ended, once it is over. */
+  end: GameEnd | null;
+  /** Send one action of the game. */
+  onAction: (action: unknown) => void;
+  /** Put the finished game away and go back to the table before a game. */
+  onPlayAgain: () => void;
+  /** Open the page of who owes whom. */
+  onSeeAccounts: () => void;
+}

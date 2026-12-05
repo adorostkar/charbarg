@@ -13,7 +13,7 @@ import { Navigate, useParams } from "react-router";
 import { useI18n } from "../i18n/I18n.tsx";
 import type { Lang } from "../i18n/format.ts";
 import { HokmTableView } from "../screens/table/HokmTableScreen.tsx";
-import type { GameEnd } from "../screens/table/moments/MatchEnd.tsx";
+import type { GameEnd } from "../screens/table/tableScreen.ts";
 import type { TableNotice } from "../screens/table/moments/Notice.tsx";
 import {
   framesFor,

@@ -7,10 +7,8 @@ import { useState } from "react";
 import type { Lang } from "../i18n/format.ts";
 import type { Debt } from "../screens/lobby/lobby.ts";
 import type { ChatLine } from "../screens/table/Chat.tsx";
-import type {
-  HokmTableProps,
-  TableVoice,
-} from "../screens/table/HokmTableScreen.tsx";
+import type { HokmTableProps } from "../screens/table/HokmTableScreen.tsx";
+import type { TableVoice } from "../screens/table/tableScreen.ts";
 import {
   sampleChat,
   sampleGameInPlay,

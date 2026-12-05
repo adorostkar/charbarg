@@ -1,0 +1,27 @@
+import type { GameId } from "@charbarg/protocol";
+import type { ComponentType } from "react";
+import { HokmTableScreen } from "../screens/table/HokmTableScreen.tsx";
+import type { HokmGameMessage } from "../screens/table/hokmTable.ts";
+import type { TableScreenProps } from "../screens/table/tableScreen.ts";
+
+/*
+ * The table screen of each game. The page of a table picks its screen
+ * here, by the game of the table. A game with no line here shows the
+ * plain page with the people and the terms of the table.
+ *
+ * To add a game: write its screen on `TableShell`, with the props of
+ * `TableScreenProps`, and add one line below.
+ */
+
+/** The view of a Hokm table is the Hokm view of the engine. */
+function HokmTable(props: TableScreenProps) {
+  return (
+    <HokmTableScreen {...props} game={props.game as HokmGameMessage | null} />
+  );
+}
+
+export const TABLE_SCREENS: Partial<
+  Record<GameId, ComponentType<TableScreenProps>>
+> = {
+  hokm: HokmTable,
+};
