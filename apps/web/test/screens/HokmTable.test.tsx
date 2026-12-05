@@ -59,7 +59,7 @@ function table(
     end: null,
     onPlayAgain: () => {},
     onSeeAccounts: () => {},
-    accounts: true,
+    connected: true,
     onLeave: () => {},
     ...over,
   };
@@ -363,21 +363,16 @@ describe("leaving the table", () => {
     expect(onLeave).toHaveBeenCalledTimes(1);
   });
 
-  test("in a match with no bots the match ends, and it says what I will owe", async () => {
+  test("in a match with no bots the match ends, and it says the rule in words", async () => {
     render(table());
     await userEvent.click(leaveButton());
     expect(sheet().getByText("The match ends for everyone")).toBeTruthy();
-    expect(sheet().getByText("You owe Babak")).toBeTruthy();
-    expect(sheet().getByText("You owe Mina")).toBeTruthy();
-    expect(sheet().getAllByText("€20")).toHaveLength(2);
+    expect(
+      sheet().getByText("Who owes whom · stake €20 a player"),
+    ).toBeTruthy();
     expect(sheet().getByText(/Shirin owes nothing/)).toBeTruthy();
-  });
-
-  test("with no accounts on the site it says nothing about owing", async () => {
-    render(table({ accounts: false }));
-    await userEvent.click(leaveButton());
-    expect(sheet().getByText("The match ends for everyone")).toBeTruthy();
-    expect(sheet().queryByText(/owe/)).toBeNull();
+    // The page works out no amounts.
+    expect(sheet().queryByText(/You owe/)).toBeNull();
   });
 
   test("in a match with bots a bot takes the seat", async () => {
@@ -678,6 +673,143 @@ describe("the end of the match", () => {
     expect(document.querySelector(".result")).toBeNull();
     act(() => vi.advanceTimersByTime(1600));
     expect(document.querySelector(".result")).toBeTruthy();
+  });
+});
+
+describe("news about the people at the table", () => {
+  const base = sampleTables("en")[0]!;
+  const withSeat = (index: number, seat: (typeof base.seats)[number]) => ({
+    ...base,
+    seats: base.seats.map((old, at) => (at === index ? seat : old)),
+  });
+  const mina = base.seats[3]!;
+  const minaAway =
+    mina.kind === "person" ? withSeat(3, { ...mina, connected: false }) : base;
+  const slip = () => document.querySelector(".hokm-cloth__mid .slip");
+
+  test("a player who lost the connection: the game goes on, and the slip says what follows", () => {
+    vi.useFakeTimers();
+    const { rerender } = render(table());
+    expect(slip()).toBeNull();
+    rerender(table({ table: minaAway }));
+    expect(slip()!.textContent).toBe(
+      "Mina lost the connectionThe game goes on. If Mina stays away, the match ends.",
+    );
+    // My cards can still be played: the game does not pause.
+    expect(card("A Clubs").classList.contains("is-ok")).toBe(true);
+    // The slip goes after a while. The seat still says that she is away.
+    act(() => vi.advanceTimersByTime(8000));
+    expect(slip()).toBeNull();
+    expect(cloth().getByText("Reconnecting")).toBeTruthy();
+  });
+
+  test("at a table with bots the slip says that a bot takes the seat", () => {
+    render(table({ table: { ...minaAway, botsAllowed: true } }));
+    expect(slip()!.textContent).toMatch(/a bot takes the seat\.$/);
+  });
+
+  test("a player who left: a bot plays in the seat, and the score sheet keeps the name", () => {
+    const left = withSeat(3, {
+      kind: "bot",
+      standsInFor: { id: "mina", name: "Mina" },
+      chips: null,
+    });
+    render(table({ table: left }));
+    expect(slip()!.textContent).toBe(
+      "Mina left the tableA bot plays in Mina’s seat. The result of the match still counts for Mina.",
+    );
+    // Mina was the Hakem of three hands. Her name stays in those rows.
+    const sheet = within(document.querySelector<HTMLElement>(".score-box")!);
+    expect(sheet.getAllByText("Mina")).toHaveLength(3);
+  });
+
+  test("my own lost connection stays on the cloth, and no card can be played", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const onAction = vi.fn();
+    render(table({ connected: false, onAction }));
+    expect(slip()!.textContent).toMatch(/^You lost the connection/);
+    expect(document.querySelector(".hand .is-ok")).toBeNull();
+    await userEvent.click(card("A Clubs"));
+    expect(onAction).not.toHaveBeenCalled();
+    act(() => vi.advanceTimersByTime(60_000));
+    expect(slip()).toBeTruthy();
+  });
+
+  test("before the game nobody is announced as away", () => {
+    const waiting = { ...minaAway, status: "waiting" as const };
+    render(table({ table: waiting, game: null }));
+    expect(document.querySelector(".slip")).toBeNull();
+  });
+});
+
+describe("a match that ended because a player left", () => {
+  const base = sampleTables("en")[0]!;
+  const table4 = {
+    ...base,
+    seats: base.seats.map((seat, at) =>
+      at === 3 ? ({ kind: "empty" } as const) : seat,
+    ),
+  };
+  const end = {
+    reason: "player_left" as const,
+    leftBy: "Mina",
+    debts: [
+      {
+        from: { id: "mina", name: "Mina" },
+        to: { id: "ali", name: "Ali" },
+        amount: 2000,
+      },
+      {
+        from: { id: "mina", name: "Mina" },
+        to: { id: "shirin", name: "Shirin" },
+        amount: 2000,
+      },
+    ],
+  };
+  const layer = () => within(document.querySelector<HTMLElement>(".result")!);
+
+  test("says who left, the score and what the server added to who owes whom", async () => {
+    const onPlayAgain = vi.fn();
+    render(table({ table: table4, end, onPlayAgain }));
+    expect(layer().getByText("Match ended")).toBeTruthy();
+    expect(
+      layer().getByRole("heading", { name: "Mina left the table" }),
+    ).toBeTruthy();
+    expect(layer().getByText(/The score was/).textContent).toBe(
+      "This table has no bots, so the match cannot go on. The score was 4 – 5.",
+    );
+    expect(layer().getByText("Mina owes you")).toBeTruthy();
+    expect(layer().getByText("Mina owes Shirin")).toBeTruthy();
+    // The rule names the partner of the player who left.
+    expect(layer().getByText(/Babak owes nothing/)).toBeTruthy();
+    // The last picture of the game stays under the layer, and is not live.
+    expect(document.querySelector(".hand .is-ok")).toBeNull();
+
+    await userEvent.click(
+      layer().getByRole("button", { name: "Stay and wait for a player" }),
+    );
+    expect(onPlayAgain).toHaveBeenCalledTimes(1);
+    expect(
+      layer()
+        .getByRole("link", { name: "Back to the lobby" })
+        .getAttribute("href"),
+    ).toBe("/");
+  });
+
+  test("with nothing from the server it names nobody and lists nothing", () => {
+    render(
+      table({
+        table: table4,
+        end: { reason: "player_left", leftBy: null, debts: null },
+      }),
+    );
+    expect(
+      layer().getByRole("heading", { name: "A player left the table" }),
+    ).toBeTruthy();
+    expect(layer().queryByText(/owes/)).toBeNull();
+    expect(
+      layer().queryByRole("button", { name: "See all accounts" }),
+    ).toBeNull();
   });
 });
 

@@ -175,6 +175,7 @@ export function SampleTablePage() {
       me={sampleMe(lang)}
       {...table}
       {...talk}
+      connected
       // The page of who owes whom is not built yet.
       onSeeAccounts={() => {}}
       onLeave={() => {

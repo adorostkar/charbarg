@@ -173,7 +173,6 @@ export function useSampleTable(
   | "onSendInvite"
   | "end"
   | "onPlayAgain"
-  | "accounts"
 > & { game: ReturnType<typeof useSampleHokm>["message"] } {
   const waiting = tableId === NEW_TABLE_ID;
   const [bots, setBots] = useState(false);
@@ -200,8 +199,6 @@ export function useSampleTable(
     // At my own table the next match waits for my start. At the table
     // of the design the host starts it at once.
     onPlayAgain: waiting ? game.clear : begin,
-    // The sample site keeps who owes whom, as the design shows it.
-    accounts: true,
     onAction: game.act,
     onStart: begin,
     onFillBots: () => setBots(true),

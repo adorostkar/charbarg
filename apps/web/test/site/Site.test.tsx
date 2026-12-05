@@ -531,11 +531,19 @@ describe("a game at the table", () => {
     expect(screen.getByText("The rules do not allow this now.")).toBeTruthy();
   });
 
-  test("with no connection a card is not lost in silence", async () => {
+  test("with no connection no card can be played, and a chat line is not lost in silence", async () => {
     const server = await openTable();
     act(() => server.tell(SOCKET, step(4)));
     act(() => FakeSocket.to(SOCKET)!.drop());
-    await userEvent.click(screen.getByRole("button", { name: "A Clubs" }));
+    expect(
+      screen
+        .getByRole("button", { name: "A Clubs" })
+        .getAttribute("aria-disabled"),
+    ).toBe("true");
+    await userEvent.type(
+      screen.getByPlaceholderText("Write a message"),
+      "Hello{Enter}",
+    );
     expect(
       screen.getByText(
         "No connection to the site. Check your internet and try again.",
@@ -581,10 +589,24 @@ describe("a game at the table", () => {
     );
   });
 
-  test("a match that ended because a player left leads back to the table before a game", async () => {
+  test("when a player left, the page asks the server who, and shows it", async () => {
     const server = await openTable();
+    server.set("GET /api/games/g1/accounts", {
+      gameId: "g1",
+      game: "hokm",
+      tableName: "Evening Hokm",
+      stake: 1000,
+      reason: "player_left",
+      leftBy: { id: "u-Mina", name: "Mina", guest: false },
+      lines: [
+        {
+          from: { id: "u-Mina", name: "Mina", guest: false },
+          to: { id: "u-sara", name: "Sara", guest: false },
+          amount: 1000,
+        },
+      ],
+    });
     act(() => server.tell(SOCKET, step(4)));
-    expect(screen.getByRole("button", { name: "A Clubs" })).toBeTruthy();
     act(() =>
       server.tell(SOCKET, {
         type: "gameOver",
@@ -593,12 +615,40 @@ describe("a game at the table", () => {
         result: null,
       }),
     );
-    expect(screen.queryByRole("button", { name: "A Clubs" })).toBeNull();
+    await heading("Mina left the table");
+    expect(screen.getByText("Mina owes you")).toBeTruthy();
+    await press("Stay and wait for a player");
     expect(screen.getByText("Before the game")).toBeTruthy();
+  });
+
+  test("a lost connection shows on the table, and goes when it is back", async () => {
+    const server = await openTable();
+    act(() => server.tell(SOCKET, step(4)));
+    act(() => FakeSocket.to(SOCKET)!.drop());
+    expect(screen.getByText("You lost the connection")).toBeTruthy();
+    // The page connects again by itself after half a second.
+    await waitFor(() =>
+      expect(screen.queryByText("You lost the connection")).toBeNull(),
+    );
   });
 
   test("after the match, another match leads back to the table before a game", async () => {
     const server = await openTable();
+    server.set("GET /api/games/g1/accounts", {
+      gameId: "g1",
+      game: "hokm",
+      tableName: "Evening Hokm",
+      stake: 1000,
+      reason: "finished",
+      leftBy: null,
+      lines: [
+        {
+          from: { id: "u-Babak", name: "Babak", guest: false },
+          to: { id: "u-sara", name: "Sara", guest: false },
+          amount: 1000,
+        },
+      ],
+    });
     const done = {
       ...step(30),
       view: {
@@ -621,8 +671,9 @@ describe("a game at the table", () => {
     expect(
       screen.getByRole("heading", { name: "Your team won the match" }),
     ).toBeTruthy();
-    // The server keeps no accounts yet: the page claims nothing.
-    expect(screen.queryByText(/Added to the accounts/)).toBeNull();
+    // The slip of the game comes from the server.
+    expect(await screen.findByText("Babak owes you")).toBeTruthy();
+    expect(screen.getByText(/Added to the accounts/)).toBeTruthy();
     await press("Play another match");
     expect(screen.getByText("Before the game")).toBeTruthy();
   });

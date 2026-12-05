@@ -162,6 +162,11 @@ test("a player who leaves a match with bots gives the seat to a bot", async () =
   await expect(question.getByText("A bot takes your seat")).toBeVisible();
   await question.getByRole("button", { name: "Leave the table" }).click();
   await expect(lobby(leila)).toBeVisible();
-  // Omid sees a bot in her seat, playing for her.
-  await expect(cloth(omid).getByText(`for ${LEILA.name}`)).toBeVisible();
+  // Omid sees a bot in her seat, playing for her, and a slip that says so.
+  await expect(
+    cloth(omid).getByText(`for ${LEILA.name}`, { exact: true }),
+  ).toBeVisible();
+  await expect(
+    cloth(omid).getByText(`${LEILA.name} left the table`),
+  ).toBeVisible();
 });

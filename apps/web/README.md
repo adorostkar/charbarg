@@ -108,6 +108,10 @@ are for review and for the comparison with the mockup. Their names:
 - `trump-wait`: another player is the Hakem and chooses.
 - `hand-end`, `hand-end-kot`, `hand-end-hakem-koti`: the end of a hand.
 - `match-end`, `match-end-no-stake`: the end of the match.
+- `left-bot`: a player left, and a bot plays in the seat.
+- `left-end`: a player left a table with no bots, and the match ended.
+- `lost-connection`: another player lost the connection.
+- `offline`: my own connection is lost.
 
 In the code, `src/screens/table/` has the table. `TableCloth.tsx` says
 where things lie on the cloth. Each moment has its parts and its look in

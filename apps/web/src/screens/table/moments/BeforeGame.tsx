@@ -35,6 +35,8 @@ export function BeforeGameCloth(props: {
   faceOf: (tableSeat: number) => SeatFace;
   /** The speaker mark of the player at a table seat, if the table has voice. */
   voiceOf?: (tableSeat: number) => ReactNode;
+  /** News about the people at the table: a slip on the cloth. */
+  slip?: ReactNode;
   onInvite: () => void;
   /** Put bots in the empty seats. `null`: this cannot be done here. */
   onFillBots: (() => void) | null;
@@ -99,6 +101,7 @@ export function BeforeGameCloth(props: {
           <span>{`${t(table.botsAllowed ? "botsOk" : "botsNo")} · ${timer}`}</span>
         </div>
       }
+      slip={props.slip}
       mine={
         <MySeat
           face={props.faceOf(viewer)}

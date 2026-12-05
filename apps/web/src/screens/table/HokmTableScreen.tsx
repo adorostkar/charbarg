@@ -42,7 +42,14 @@ import {
 } from "./hokmTable.ts";
 import { BeforeGameCloth, viewerTableSeat } from "./moments/BeforeGame.tsx";
 import { leaveKind, LeaveQuestion } from "./moments/Leave.tsx";
+import { LeftEnd } from "./moments/LeftEnd.tsx";
 import { MatchEnd, type GameEnd } from "./moments/MatchEnd.tsx";
+import {
+  NOTICE_MS,
+  NoticeSlip,
+  tableNews,
+  type TableNotice,
+} from "./moments/Notice.tsx";
 import { seatFace } from "./seats.ts";
 
 /**
@@ -55,6 +62,17 @@ export interface TableVoice {
   talking: readonly number[];
   /** The seats I muted. This is for me only. */
   muted: readonly number[];
+}
+
+/** `true` for `ms` after `key` changed to a new value that is not `null`. */
+function useFresh(key: string | null, ms: number): boolean {
+  const [stale, setStale] = useState<string | null>(null);
+  useEffect(() => {
+    if (key === null) return;
+    const timer = setTimeout(() => setStale(key), ms);
+    return () => clearTimeout(timer);
+  }, [key, ms]);
+  return key !== null && key !== stale;
 }
 
 /** A reaction is shown for a short time after it was sent. */
@@ -113,11 +131,6 @@ export interface HokmTableProps {
   onPlayAgain: () => void;
   /** Open the page of who owes whom. */
   onSeeAccounts: () => void;
-  /**
-   * The site keeps who owes whom. The server does not yet: then the
-   * table says nothing about what a player owes.
-   */
-  accounts: boolean;
   /** Give up my seat, after I said yes to "Leave the table?". */
   onLeave: () => void;
 }
@@ -132,10 +145,26 @@ export interface HokmTableProps {
  * itself.
  */
 export function HokmTableScreen(
-  props: HokmTableProps & { game: HokmGameMessage | null },
+  props: HokmTableProps & {
+    game: HokmGameMessage | null;
+    /** The connection to the server is open. */
+    connected: boolean;
+  },
 ) {
-  const { game, ...rest } = props;
+  const { game, connected, ...rest } = props;
   const { frame, clockOffset } = useTableFrame(game);
+  // News about another player shows for a while. That my own connection
+  // is lost shows as long as it is lost.
+  const news = tableNews(
+    rest.table,
+    frame !== null && frame.view.result === null && rest.end === null,
+  );
+  const fresh = useFresh(news?.key ?? null, NOTICE_MS);
+  const notice: TableNotice | null = !connected
+    ? { kind: "offline" }
+    : news && fresh
+      ? news.notice
+      : null;
   const me = frame ? viewerSeat(frame.view) : null;
   const watching = frame?.view.viewer === "spectator";
   const myDeadline =
@@ -147,6 +176,7 @@ export function HokmTableScreen(
       frame={frame}
       seatMap={game?.seatMap ?? null}
       secondsLeft={secondsLeft}
+      notice={notice}
     />
   );
 }
@@ -164,12 +194,21 @@ export function HokmTableView(
     seatMap: readonly number[] | null;
     /** Seconds left of my turn, or `null` when the table has no timer. */
     secondsLeft: number | null;
+    /** News about the people at the table, shown as a slip on the cloth. */
+    notice: TableNotice | null;
   },
 ) {
   const { t } = useI18n();
   const toast = useToast();
   const desktop = useLayoutMode() === "desktop";
-  const { table, frame, voice } = props;
+  const { table, voice, notice, end } = props;
+  // The match ended early because a player left: its last picture stays
+  // under the layer that says so. With no connection nobody can act.
+  const leftEnd = end?.reason === "player_left";
+  const frame =
+    props.frame && (leftEnd || notice?.kind === "offline")
+      ? { ...props.frame, live: false }
+      : props.frame;
 
   const view = frame?.view ?? null;
   // A person with no seat at the table watches: no chat, no reactions.
@@ -234,6 +273,13 @@ export function HokmTableView(
   const words = { bot: t("bot"), empty: t("emptySeat") };
   const faceAt = (tableSeat: number) => seatFace(table, tableSeat, words);
   const nameAt = (side: Side) => faceAt(tableSeatAt(side)).name;
+  // The score sheet names the player of a seat, also after they left: a
+  // bot plays for them, or the seat is empty because they left.
+  const sheetName = (tableSeat: number) => {
+    const face = faceAt(tableSeat);
+    if (face.kind === "bot") return face.standsInFor ?? face.name;
+    return face.kind === "empty" ? (end?.leftBy ?? face.name) : face.name;
+  };
   const personAt = (side: Side) => {
     const seat = table.seats[tableSeatAt(side)];
     return seat?.kind === "person" ? seat.user : null;
@@ -262,6 +308,17 @@ export function HokmTableView(
     <MicButton on={voice.micOn} onToggle={props.onToggleMic} />
   );
 
+  const slip = notice && (
+    <NoticeSlip notice={notice} bots={table.botsAllowed} />
+  );
+  // The seat of the player who left is empty now. The rule of the slip
+  // names the partner of that player.
+  const leftSide = (["s", "e", "n", "w"] as const).findIndex(
+    (side) => faceAt(tableSeatAt(side)).kind === "empty",
+  );
+  const sparedName =
+    leftSide === -1 ? null : nameAt((["n", "w", "s", "e"] as const)[leftSide]!);
+
   const react = (reaction: Reaction) => {
     setTrayOpen(false);
     setChatOpen(false);
@@ -275,11 +332,7 @@ export function HokmTableView(
   const tricks = weFirst(view?.tricksWon ?? [0, 0], we);
   const points = weFirst(view?.score ?? [0, 0], we);
   const hands = view
-    ? sheetHands(
-        view,
-        (seat) => faceAt(tableSeatOf(seat)).name,
-        frame?.handEnded,
-      )
+    ? sheetHands(view, (seat) => sheetName(tableSeatOf(seat)), frame?.handEnded)
     : [];
   const info = [
     t("g_hokm"),
@@ -377,21 +430,36 @@ export function HokmTableView(
             voiceOf={(seat) => voiceButton(tableSeatOf(seat), false)}
             onPlay={(card) => play({ type: "playCard", card })}
             onChooseTrump={(suit) => play({ type: "chooseTrump", suit })}
+            slip={slip}
             layer={
-              // The match is over, and its last trick was shown.
-              view?.result &&
-              frame.live && (
-                <MatchEnd
-                  won={view.result.winner === we}
-                  hands={view.history.length}
-                  points={weFirst(view.result.score, we)}
+              leftEnd ? (
+                <LeftEnd
+                  leftBy={end.leftBy}
+                  points={points}
                   stake={table.stake}
-                  debts={props.end?.debts ?? null}
+                  debts={end.debts}
+                  spared={sparedName}
                   meId={props.me.id}
                   lobby={props.me.role !== "guest"}
-                  onPlayAgain={props.onPlayAgain}
+                  onStay={props.onPlayAgain}
                   onSeeAccounts={props.onSeeAccounts}
                 />
+              ) : (
+                // The match is over, and its last trick was shown.
+                view?.result &&
+                frame.live && (
+                  <MatchEnd
+                    won={view.result.winner === we}
+                    hands={view.history.length}
+                    points={weFirst(view.result.score, we)}
+                    stake={table.stake}
+                    debts={props.end?.debts ?? null}
+                    meId={props.me.id}
+                    lobby={props.me.role !== "guest"}
+                    onPlayAgain={props.onPlayAgain}
+                    onSeeAccounts={props.onSeeAccounts}
+                  />
+                )
               )
             }
           />
@@ -400,6 +468,7 @@ export function HokmTableView(
             table={table}
             faceOf={faceAt}
             voiceOf={(tableSeat) => voiceButton(tableSeat, false)}
+            slip={slip}
             onInvite={() => setInviteOpen(true)}
             onFillBots={props.onFillBots}
             onStart={props.onStart}
@@ -502,11 +571,7 @@ export function HokmTableView(
           kind={leaveKind(table, playing)}
           meId={props.me.id}
           guest={props.me.role === "guest"}
-          accounts={props.accounts}
           partner={personAt("n")?.name ?? null}
-          opponents={[personAt("e"), personAt("w")].filter(
-            (person) => person !== null,
-          )}
           onStay={() => setLeaveOpen(false)}
           onLeave={() => {
             setLeaveOpen(false);

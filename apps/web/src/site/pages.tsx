@@ -140,6 +140,16 @@ export function TablePage() {
     useTableSocket(tableId);
   const guest = me.role === "guest";
 
+  // When a game is over, the server says what it added to who owes whom.
+  const overId = live.over?.gameId ?? null;
+  const accounts = useLoad(
+    async () =>
+      overId === null
+        ? null
+        : call(API.getGameAccounts, null, { gameId: overId }),
+    overId ?? "",
+  );
+
   // A table that is gone, or that I may not see: back to the lobby.
   const gone = live.status === "closed";
   useEffect(() => {
@@ -156,6 +166,7 @@ export function TablePage() {
 
   if (gone) return guest ? <BadLinkScreen reason="tb_gone" /> : null;
   const { table } = live;
+  const slip = accounts.state.status === "ok" ? accounts.state.data : null;
   if (!table) {
     return live.status === "lost" ? <ServerDownScreen onRetry={retry} /> : null;
   }
@@ -185,8 +196,6 @@ export function TablePage() {
     navigate("/", { replace: true });
   };
 
-  const endedEarly = live.over !== null && live.over.reason !== "finished";
-
   // A table of a game other than Hokm has no table screen yet.
   if (table.game !== "hokm") {
     return (
@@ -206,15 +215,14 @@ export function TablePage() {
       me={me}
       table={table}
       // The view of a Hokm table is the Hokm view of the engine.
-      // A game that ended early has no end to show yet: the table is
-      // back before a game.
-      game={endedEarly ? null : (live.game as HokmGameMessage | null)}
+      game={live.game as HokmGameMessage | null}
+      connected={live.status === "open"}
       end={
         live.over && {
           reason: live.over.reason,
-          // The server does not say these two yet.
-          debts: null,
-          leftBy: null,
+          // What the game added to who owes whom, once the server said it.
+          debts: slip?.lines ?? null,
+          leftBy: slip?.leftBy?.name ?? null,
         }
       }
       chat={live.chat.map((message) => ({ kind: "message", message }))}
@@ -232,8 +240,7 @@ export function TablePage() {
       onFillBots={null}
       onSit={table.you.canSit ? () => void sit() : null}
       onPlayAgain={forgetGame}
-      // The server keeps no accounts yet, and there is no page for them.
-      accounts={false}
+      // The page of who owes whom is not built yet.
       onSeeAccounts={() => {}}
       onLeave={() => void run(leave)}
     />

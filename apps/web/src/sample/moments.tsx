@@ -8,12 +8,13 @@ import {
   type HokmView,
   type Seat,
 } from "@charbarg/engine";
-import type { TableInfo } from "@charbarg/protocol";
+import type { SeatInfo, TableInfo } from "@charbarg/protocol";
 import { Navigate, useParams } from "react-router";
 import { useI18n } from "../i18n/I18n.tsx";
 import type { Lang } from "../i18n/format.ts";
 import { HokmTableView } from "../screens/table/HokmTableScreen.tsx";
 import type { GameEnd } from "../screens/table/moments/MatchEnd.tsx";
+import type { TableNotice } from "../screens/table/moments/Notice.tsx";
 import {
   framesFor,
   HAND_RESULT_MS,
@@ -26,7 +27,7 @@ import {
   sampleMessage,
   type PastHand,
 } from "./hokm.ts";
-import { sampleMe } from "./people.ts";
+import { sampleMe, samplePeople } from "./people.ts";
 import {
   sampleMatchDebts,
   sampleTableInPlay,
@@ -48,6 +49,8 @@ interface Moment {
   frame: TableFrame | null;
   /** How the game ended, for the moments after a game. */
   end?: GameEnd;
+  /** News on the cloth. */
+  notice?: TableNotice;
 }
 
 /** The pictures a step of the game gives, as the table screen makes them. */
@@ -99,6 +102,14 @@ function handEndFrame(
     nextHakem,
     holdMs: HAND_RESULT_MS,
     live: false,
+  };
+}
+
+/** The same table with another person, a bot or nobody in one seat. */
+function withSeat(table: TableInfo, index: number, seat: SeatInfo): TableInfo {
+  return {
+    ...table,
+    seats: table.seats.map((old, at) => (at === index ? seat : old)),
   };
 }
 
@@ -230,6 +241,57 @@ const MOMENTS: Record<string, (lang: Lang) => Moment> = {
     ]),
     end: { reason: "finished", debts: null, leftBy: null },
   }),
+  /** Mina left a table with bots: a bot plays in her seat. */
+  "left-bot": (lang) => {
+    const p = samplePeople(lang);
+    return {
+      table: withSeat(sampleTableInPlay(lang), 3, {
+        kind: "bot",
+        standsInFor: p.mina,
+        chips: null,
+      }),
+      frame: framesOf(sampleHokmState())[0]!,
+      notice: { kind: "left", name: p.mina.name },
+    };
+  },
+  /** Mina left a table without bots: the match ended there. */
+  "left-end": (lang) => {
+    const p = samplePeople(lang);
+    const table = withSeat(sampleTableInPlay(lang), 3, { kind: "empty" });
+    return {
+      table,
+      frame: framesOf(sampleHokmState())[0]!,
+      end: {
+        reason: "player_left",
+        leftBy: p.mina.name,
+        debts: [
+          { from: p.mina, to: p.ali, amount: table.stake },
+          { from: p.mina, to: p.shirin, amount: table.stake },
+        ],
+      },
+    };
+  },
+  /** Mina lost the connection. The game goes on. */
+  "lost-connection": (lang) => {
+    const p = samplePeople(lang);
+    return {
+      table: withSeat(sampleTableInPlay(lang), 3, {
+        kind: "person",
+        user: p.mina,
+        guest: false,
+        connected: false,
+        chips: null,
+      }),
+      frame: framesOf(sampleHokmState())[0]!,
+      notice: { kind: "away", name: p.mina.name },
+    };
+  },
+  /** My own connection is lost. The page tries again. */
+  offline: (lang) => ({
+    table: sampleTableInPlay(lang),
+    frame: framesOf(sampleHokmState())[0]!,
+    notice: { kind: "offline" },
+  }),
 };
 
 export const SAMPLE_MOMENTS = Object.keys(MOMENTS);
@@ -254,7 +316,7 @@ function MomentView(props: { moment: Moment }) {
       end={end ?? null}
       onPlayAgain={() => {}}
       onSeeAccounts={() => {}}
-      accounts
+      notice={props.moment.notice ?? null}
       onLeave={() => {}}
     />
   );

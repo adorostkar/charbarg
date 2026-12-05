@@ -40,6 +40,8 @@ export function HokmCloth(props: {
   voiceOf?: (seat: GameSeat) => ReactNode;
   onPlay: (card: Card) => void;
   onChooseTrump: (suit: Suit) => void;
+  /** News about the people at the table: a slip on the cloth. */
+  slip?: ReactNode;
   /** A layer over the cloth, such as the end of the match. */
   layer?: ReactNode;
 }) {
@@ -114,6 +116,7 @@ export function HokmCloth(props: {
           </div>
         )
       }
+      slip={props.slip}
       mine={
         <MySeat
           face={faceOf(me)}

@@ -46,7 +46,8 @@ export function MatchEnd(props: {
   onSeeAccounts: () => void;
 }) {
   const { t, money } = useI18n();
-  const { debts } = props;
+  // The lines show only when the server sent some.
+  const debts = props.debts && props.debts.length > 0 ? props.debts : null;
   return (
     <ResultLayer
       label={t("e_lbl", props.hands)}

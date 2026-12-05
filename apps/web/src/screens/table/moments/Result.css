@@ -114,3 +114,6 @@
 .result .linkbtn {
   color: var(--gach);
 }
+.result__score {
+  white-space: nowrap;
+}
