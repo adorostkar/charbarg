@@ -397,7 +397,11 @@ npm run shots -w @charbarg/web
   - `checks` looks at the gallery and the sample pages: they open with no
     errors, the language switch, the phone and desktop layout, the phone
     preview, keyboard use and focus marks, reduced motion, and one card
-    played at the Hokm table.
+    played at the Hokm table. It also builds the app and opens the built
+    page under a page policy that allows only the site's own scripts
+    (`script-src 'self'`): the app must run with no `eval` and no
+    `new Function`. `src/zodConfig.ts` is why it does: it tells zod not
+    to make its parsers with `new Function`.
   - `site` plays the real site against the real server: sign in, invite a
     member, sign up from the link in the mail, open a table, sit down from
     a second browser, leave, join as a guest, set a new password, the

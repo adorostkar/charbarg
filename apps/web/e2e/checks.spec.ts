@@ -1,4 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
+import {
+  PAGE_POLICY,
+  POLICY_PROBE,
+  serveBuiltPage,
+  type BuiltPage,
+} from "./builtPage.ts";
 import { DESKTOP, PHONE } from "./sizes.ts";
 
 /** The 2 px saffron focus mark with a 2 px gap, as the design asks. */
@@ -190,4 +196,66 @@ test.describe("the pages, with sample data", () => {
     await form.getByRole("button", { name: "Open the table" }).click();
     await expect(page.getByText("Host: you", { exact: true })).toBeVisible();
   });
+});
+
+test.describe("the built page under a page policy with no eval", () => {
+  // One build for all of them.
+  test.describe.configure({ mode: "serial" });
+  let site: BuiltPage;
+  test.beforeAll(async () => {
+    site = await serveBuiltPage();
+  });
+  test.afterAll(async () => {
+    await site?.close();
+  });
+
+  // A page that reads a reply of the server, the design system, and
+  // pages with the sample data and the rules of a game.
+  for (const [path, heading] of [
+    ["/signin", "Sign in"],
+    ["/gallery", "Design system"],
+    ["/sample", "Tables"],
+    ["/sample/stats", "Your numbers"],
+    ["/sample/tables/t1", "Friday night Hokm"],
+  ] as const) {
+    test(`${path} runs with no eval and no new Function`, async ({ page }) => {
+      const refused: string[] = [];
+      // The browser tells the page about everything the policy refused.
+      await page.exposeFunction("policyRefused", (what: string) =>
+        refused.push(what),
+      );
+      await page.addInitScript(() => {
+        document.addEventListener("securitypolicyviolation", (event) => {
+          const tell = (
+            window as unknown as { policyRefused: (what: string) => void }
+          ).policyRefused;
+          tell(`${event.violatedDirective}: ${event.blockedURI}`);
+        });
+      });
+      const errors: string[] = [];
+      page.on("pageerror", (error) => errors.push(error.message));
+      page.on("console", (message) => {
+        if (message.type() === "error") errors.push(message.text());
+      });
+
+      const reply = await page.goto(`${site.url}${path}?lang=en`);
+      expect(reply!.headers()["content-security-policy"]).toBe(PAGE_POLICY);
+      await expect(
+        page.getByRole("heading", { name: heading }).first(),
+      ).toBeVisible();
+      // The policy is at work: the browser refuses the `new Function`
+      // of a small script of the check. It must come from the site: what
+      // Playwright runs in a page by itself is not held to the policy.
+      await page.addScriptTag({ url: `${site.url}${POLICY_PROBE}` });
+      const probe = await page.evaluate(
+        () => (window as unknown as { policyProbe: string }).policyProbe,
+      );
+      expect(probe).toBe("refused");
+      expect(refused).toEqual(["script-src: eval"]);
+      // And that was the only thing it refused, with no error of the app.
+      expect(errors.filter((text) => !text.includes("unsafe-eval"))).toEqual(
+        [],
+      );
+    });
+  }
 });
