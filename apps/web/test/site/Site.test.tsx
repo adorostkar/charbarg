@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { App } from "../../src/App.tsx";
@@ -9,6 +9,7 @@ import {
   SITE,
   table,
 } from "../support/fakeServer.ts";
+import { FakeSocket } from "../support/fakeSocket.ts";
 
 function open(path: string) {
   window.history.replaceState(null, "", path);
@@ -79,6 +80,14 @@ describe("who may see what", () => {
       status: 401,
     });
     await press("Sit down");
+    await heading("Sign in");
+  });
+
+  test("when the socket says the login is gone, the page goes to sign in", async () => {
+    fakeServer(signedIn(person(), [table()]));
+    open("/");
+    await heading("Tables");
+    act(() => FakeSocket.to("/api/lobby/ws")!.drop(4401));
     await heading("Sign in");
   });
 
@@ -245,6 +254,24 @@ describe("what the server cannot tell yet", () => {
 });
 
 describe("the lobby", () => {
+  test("keeps a socket open and shows what the server sends, with no asking", async () => {
+    const server = fakeServer(signedIn(person(), []));
+    open("/");
+    await heading("Tables");
+    expect(screen.getByText("No table is open yet.")).toBeTruthy();
+    // The list comes over the socket: the page never asks for it.
+    expect(server.sent("GET /api/tables")).toHaveLength(0);
+
+    act(() =>
+      server.tell("/api/lobby/ws", { type: "tables", tables: [table()] }),
+    );
+    expect(screen.getByRole("heading", { name: "Evening Hokm" })).toBeTruthy();
+
+    // A lost connection keeps the list on the page.
+    act(() => FakeSocket.to("/api/lobby/ws")!.drop());
+    expect(screen.getByRole("heading", { name: "Evening Hokm" })).toBeTruthy();
+  });
+
   test("sit down asks the server and goes to the table", async () => {
     const seated = table({ you: { ...table().you, seat: 1, canSit: false } });
     const server = fakeServer({
@@ -388,6 +415,36 @@ describe("a table", () => {
     await heading("Tables");
     expect(server.sent("POST /api/tables/t9/leave")).toHaveLength(1);
     expect(screen.getByText("You left the table.")).toBeTruthy();
+  });
+
+  test("the table page keeps a socket open and follows the table", async () => {
+    const server = fakeServer({
+      ...signedIn(person(), []),
+      "GET /api/tables/t9": { table: seated },
+    });
+    open("/tables/t9");
+    await heading("Evening Hokm");
+    expect(server.sent("GET /api/tables/t9")).toHaveLength(0);
+    const full = table({
+      ...seated,
+      seats: seated.seats.map((seat) =>
+        seat.kind === "empty" ? { kind: "bot", standsInFor: null } : seat,
+      ),
+    });
+    act(() => server.tell("/api/tables/t9/ws", { type: "table", table: full }));
+    expect(screen.getByText("Everyone is here")).toBeTruthy();
+  });
+
+  test("a table that closes leads back to the lobby", async () => {
+    fakeServer({
+      ...signedIn(person(), []),
+      "GET /api/tables/t9": { table: seated },
+    });
+    open("/tables/t9");
+    await heading("Evening Hokm");
+    act(() => FakeSocket.to("/api/tables/t9/ws")!.drop(4410));
+    await heading("Tables");
+    expect(screen.getByText("This table is not there any more.")).toBeTruthy();
   });
 
   test("a table that is gone leads back to the lobby", async () => {

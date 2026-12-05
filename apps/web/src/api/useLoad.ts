@@ -9,41 +9,36 @@ export type Loaded<T> =
 
 /**
  * Asks the server for data when the page opens, and again when `key`
- * changes. With `everyMs` it asks again in that rhythm, and when the
- * person comes back to the page. A failure of such a later ask keeps the
- * data that is there, unless `dropOn` says the code means the data is gone.
+ * changes. A later ask that fails keeps the data that is there.
+ * Data that changes by itself comes over a socket: see `useLive.ts`.
  *
  * `reload` asks again now.
  */
 export function useLoad<T>(
   load: () => Promise<T>,
   key: string,
-  options: { everyMs?: number; dropOn?: readonly FailureCode[] } = {},
 ): { state: Loaded<T>; reload: () => Promise<void> } {
   // The data is kept with the key it was asked for.
   const [held, setHeld] = useState<{ key: string; state: Loaded<T> }>({
     key,
     state: { status: "loading" },
   });
-  const { everyMs, dropOn } = options;
 
-  // The newest `load` and options, without making the effect run again.
-  const latest = useRef({ load, dropOn });
+  // The newest `load`, without making the effect run again.
+  const latest = useRef(load);
   useEffect(() => {
-    latest.current = { load, dropOn };
+    latest.current = load;
   });
 
   const ask = useCallback(async (forKey: string, isStale: () => boolean) => {
     try {
-      const data = await latest.current.load();
+      const data = await latest.current();
       if (!isStale()) setHeld({ key: forKey, state: { status: "ok", data } });
     } catch (error) {
       if (isStale()) return;
       const code = failureCode(error);
       setHeld((old) =>
-        old.key === forKey &&
-        old.state.status === "ok" &&
-        !latest.current.dropOn?.includes(code)
+        old.key === forKey && old.state.status === "ok"
           ? old
           : { key: forKey, state: { status: "failed", code } },
       );
@@ -52,23 +47,11 @@ export function useLoad<T>(
 
   useEffect(() => {
     let stale = false;
-    const again = () => {
-      if (document.visibilityState === "visible") void ask(key, () => stale);
-    };
     void ask(key, () => stale);
-    const timer =
-      everyMs === undefined ? undefined : setInterval(again, everyMs);
-    if (everyMs !== undefined) {
-      document.addEventListener("visibilitychange", again);
-      window.addEventListener("focus", again);
-    }
     return () => {
       stale = true;
-      clearInterval(timer);
-      document.removeEventListener("visibilitychange", again);
-      window.removeEventListener("focus", again);
     };
-  }, [ask, key, everyMs]);
+  }, [ask, key]);
 
   return {
     // Data of another key is not shown: it belongs to another page.

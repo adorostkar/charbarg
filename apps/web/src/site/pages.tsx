@@ -3,6 +3,7 @@ import { useEffect } from "react";
 import { useNavigate, useParams } from "react-router";
 import { call, failureCode } from "../api/client.ts";
 import { errorKeyOf } from "../api/errorText.ts";
+import { useLiveTable, useLobbyTables } from "../api/useLive.ts";
 import { useLoad } from "../api/useLoad.ts";
 import { useI18n } from "../i18n/I18n.tsx";
 import { AdminScreen } from "../screens/admin/AdminScreen.tsx";
@@ -22,9 +23,6 @@ import { useToast } from "../ui/Toast.tsx";
  * The pages behind the sign-in, wired to the server.
  * Each one gives a screen of src/screens its data and its callbacks.
  */
-
-/** How often a page asks the server again, in milliseconds. */
-const REFRESH_MS = 4000;
 
 /** Send an invite: to the site, or to a table. */
 function useSendInvite(): (invite: InviteDraft) => Promise<void> {
@@ -61,26 +59,17 @@ function useShell(tables: readonly TableInfo[]) {
   };
 }
 
-/** The tables I may see. The page asks again every few seconds. */
-function useTables() {
-  return useLoad(
-    async () => (await call(API.listTables, null)).tables,
-    "tables",
-    { everyMs: REFRESH_MS },
-  );
-}
-
 export function LobbyPage() {
   const { me, site } = useMe();
   const { t } = useI18n();
   const navigate = useNavigate();
   const toast = useToast();
-  const tables = useTables();
+  const tables = useLobbyTables();
   const list = tables.state.status === "ok" ? tables.state.data : [];
   const shell = useShell(list);
 
   if (tables.state.status === "failed") {
-    return <ServerDownScreen onRetry={() => void tables.reload()} />;
+    return <ServerDownScreen onRetry={tables.retry} />;
   }
   return (
     <SiteShell {...shell}>
@@ -96,7 +85,6 @@ export function LobbyPage() {
               navigate(tablePath(table));
             } catch (error) {
               toast(t(errorKeyOf(error)));
-              void tables.reload();
             }
           }}
           onWatch={(table) => navigate(tablePath(table))}
@@ -118,7 +106,7 @@ export function LobbyPage() {
  */
 export function StatsPage() {
   const { me, site } = useMe();
-  const tables = useTables();
+  const tables = useLobbyTables();
   const shell = useShell(tables.state.status === "ok" ? tables.state.data : []);
   return (
     <SiteShell {...shell}>
@@ -141,11 +129,7 @@ export function TablePage() {
   const navigate = useNavigate();
   const toast = useToast();
   const sendInvite = useSendInvite();
-  const table = useLoad(
-    async () => (await call(API.getTable, null, { tableId })).table,
-    tableId,
-    { everyMs: REFRESH_MS, dropOn: ["not_found", "table_closed"] },
-  );
+  const table = useLiveTable(tableId);
   const guest = me.role === "guest";
 
   // A table that is gone, or that I may not see: back to the lobby.
@@ -160,7 +144,7 @@ export function TablePage() {
   if (table.state.status === "loading") return null;
   if (table.state.status === "failed") {
     if (table.state.code === "network") {
-      return <ServerDownScreen onRetry={() => void table.reload()} />;
+      return <ServerDownScreen onRetry={table.retry} />;
     }
     return guest ? <BadLinkScreen reason="tb_gone" /> : null;
   }
@@ -169,11 +153,7 @@ export function TablePage() {
       me={me}
       table={table.state.data}
       onSit={async () => {
-        try {
-          await call(API.sitDown, {}, { tableId });
-        } finally {
-          await table.reload();
-        }
+        await call(API.sitDown, {}, { tableId });
       }}
       onLeave={async () => {
         try {
@@ -182,7 +162,7 @@ export function TablePage() {
           // No seat any more counts as left.
           if (failureCode(error) !== "not_seated") throw error;
         }
-        if (guest) return table.reload();
+        if (guest) return;
         toast(t("tb_left"));
         navigate("/", { replace: true });
       }}
@@ -194,7 +174,7 @@ export function TablePage() {
 /** The admin settings. Only the admin gets here. */
 export function AdminPage() {
   const { reload } = useSession();
-  const tables = useTables();
+  const tables = useLobbyTables();
   const shell = useShell(tables.state.status === "ok" ? tables.state.data : []);
   const admin = useLoad(async () => {
     const [settings, { members }] = await Promise.all([

@@ -65,6 +65,10 @@ How the code is laid out:
 - `src/api/` makes the calls. `call()` takes a call of `@charbarg/protocol`
   and checks the reply against its shape. A refusal has the code of the
   server, and `errorText.ts` has a text for every code, in both languages.
+  `socket.ts` is a WebSocket that makes itself again when it breaks, and
+  `useLive.ts` keeps the tables of the lobby and a table fresh over it.
+  The server counts a seated person as there only while such a socket is
+  open, so a page with a table on it must keep one open.
 - `src/session/` knows who is signed in.
 - `src/sample/` has sample data. The pages under `/sample` use it: the
   lobby, the stats page, the Hokm table in the middle of a hand, and the

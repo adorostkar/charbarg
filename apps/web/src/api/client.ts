@@ -45,6 +45,11 @@ export function onLoggedOut(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
+/** Tell everyone who listens that the server says "not logged in". */
+export function tellLoggedOut(): void {
+  listeners.forEach((listener) => listener());
+}
+
 /**
  * Make one call of the protocol.
  *
@@ -84,7 +89,7 @@ export async function call<E extends Endpoint>(
   if (!response.ok) {
     const failure = ApiError.safeParse(json);
     const code = failure.success ? failure.data.error.code : "internal";
-    if (code === "unauthorized") listeners.forEach((listener) => listener());
+    if (code === "unauthorized") tellLoggedOut();
     throw new ApiRefusal(
       code,
       failure.success ? failure.data.error.message : undefined,

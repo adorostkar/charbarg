@@ -1,16 +1,56 @@
 import type { Me, SiteInfo, TableInfo } from "@charbarg/protocol";
 import { vi } from "vitest";
+import { FakeSocket } from "./fakeSocket.ts";
 
 /** What a fake call answers: a body for a success, or a refusal. */
 type Answer = unknown | { refuse: string; status?: number };
 type Handler = (body: unknown) => Answer | Promise<Answer>;
 
+/** The close code of a socket for a refusal of the server. */
+const CLOSE_CODE: Record<string, number> = {
+  unauthorized: 4401,
+  forbidden: 4403,
+  not_found: 4404,
+  table_closed: 4410,
+};
+
 /**
  * A stand-in for the server, for tests. `routes` maps "METHOD /path" to
  * the answer, or to a function that makes it from the request body.
  * A call with no route fails the test.
+ *
+ * The sockets answer from the same routes. The lobby socket opens and
+ * sends the tables of "GET /api/tables". The socket of a table opens and
+ * sends the table of "GET /api/tables/<id>". A refusal there closes the
+ * socket with its close code. A socket with no route does not connect.
  */
 export function fakeServer(routes: Record<string, Answer | Handler>) {
+  FakeSocket.reset();
+  FakeSocket.onCreate = (socket) =>
+    // The page sets its handlers right after it makes the socket.
+    queueMicrotask(() => {
+      const table = /^\/api\/tables\/([^/]+)\/ws$/.exec(socket.path);
+      const route =
+        socket.path === "/api/lobby/ws"
+          ? "GET /api/tables"
+          : table
+            ? `GET /api/tables/${table[1]}`
+            : null;
+      const answer = route === null ? undefined : routes[route];
+      if (answer === undefined || typeof answer === "function") {
+        return socket.drop();
+      }
+      if (answer && typeof answer === "object" && "refuse" in answer) {
+        return socket.drop(CLOSE_CODE[(answer as { refuse: string }).refuse]);
+      }
+      socket.open();
+      socket.message(
+        table
+          ? { type: "table", ...(answer as object) }
+          : { type: "tables", ...(answer as object) },
+      );
+    });
+  vi.stubGlobal("WebSocket", FakeSocket);
   const calls: { route: string; body: unknown }[] = [];
   const fetch = vi.fn(async (path: string, init?: RequestInit) => {
     const route = `${init?.method ?? "GET"} ${path}`;
@@ -41,6 +81,12 @@ export function fakeServer(routes: Record<string, Answer | Handler>) {
     /** Change or add an answer while the test runs. */
     set: (route: string, answer: Answer | Handler) => {
       routes[route] = answer;
+    },
+    /** Send a message over the open socket to a path. */
+    tell: (path: string, message: unknown) => {
+      const socket = FakeSocket.to(path);
+      if (!socket) throw new Error(`no open socket to ${path}`);
+      socket.message(message);
     },
   };
 }
