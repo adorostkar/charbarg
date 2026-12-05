@@ -117,10 +117,13 @@ describe("the 4 cards", () => {
     const onAction = cloth(frameOf(sampleShelemWidow()));
     expect(screen.getByText("You won the bidding with 120")).toBeTruthy();
     expect(screen.getByText("0 of 4 chosen")).toBeTruthy();
-    expect(document.querySelectorAll(".hand__pick")).toHaveLength(16);
+    // Every card can be chosen, and none is chosen yet.
+    expect(
+      document.querySelectorAll('.hand .playing-card[aria-pressed="false"]'),
+    ).toHaveLength(16);
     // The cards that came from the 4 cards are marked.
     expect(
-      [...document.querySelectorAll(".hand__pick.is-widow [role=img]")].map(
+      [...document.querySelectorAll(".hand .playing-card.is-widow")].map(
         (card) => card.getAttribute("aria-label"),
       ),
     ).toEqual(["6 Spades", "7 Hearts", "2 Clubs", "K Diamonds"]);
@@ -155,7 +158,7 @@ describe("the 4 cards", () => {
     cloth(frameOf(sampleShelemWidow(), 1));
     expect(screen.getByText("Ali won the bidding with 120")).toBeTruthy();
     expect(screen.getByText("Ali is putting 4 cards down")).toBeTruthy();
-    expect(document.querySelector(".hand__pick")).toBeNull();
+    expect(document.querySelector(".hand [aria-pressed]")).toBeNull();
     expect(document.querySelectorAll(".hand .playing-card")).toHaveLength(12);
   });
 });

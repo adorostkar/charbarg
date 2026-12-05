@@ -85,6 +85,9 @@ export function SpadesCloth(props: {
   const playerOf = props.nameOf ?? nameOf;
   /** In a list the players read, my own row says "You". */
   const whoOf = (seat: GameSeat) => (mine(seat) ? t("you") : playerOf(seat));
+  /** In the pad of the bids, so does the row of a person whose seat a bot holds. */
+  const rowOf = (seat: GameSeat) =>
+    seat === me && standIn !== null ? t("you") : whoOf(seat);
 
   const bidding = view.phase === "bidding";
   const playing = view.phase === "play";
@@ -188,7 +191,7 @@ export function SpadesCloth(props: {
         </div>
       );
     }
-    if (bidding) return <BidsPad view={view} nameOf={whoOf} />;
+    if (bidding) return <BidsPad view={view} nameOf={rowOf} />;
     return (
       <div className="trick">
         {view.trick.map((play, index) => (

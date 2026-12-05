@@ -5,7 +5,7 @@ import {
   type ShelemEvent,
   type ShelemState,
 } from "@charbarg/engine";
-import { act, render, screen, within } from "@testing-library/react";
+import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, test, vi } from "vitest";
@@ -621,6 +621,22 @@ describe("a bot plays in my seat", () => {
       screen.getByRole("button", { name: "Take my seat back" }),
     );
     expect(onSit).toHaveBeenCalledTimes(1);
+
+    // In the bidding, the row of my seat says "You": the calls are mine,
+    // or the bot made them for me.
+    const bidding = sampleMessageOf(
+      shelem,
+      { id: "g", state: sampleShelemBidding(), seq: 0, events: [], now: 0 },
+      null,
+      "spectator",
+    );
+    cleanup();
+    render(table({ table: held, game: bidding }));
+    expect(
+      cloth()
+        .getAllByRole("rowheader")
+        .map((head) => head.textContent),
+    ).toEqual(["You", "Kaveh", "Farhad", "Ali"]);
   });
 });
 

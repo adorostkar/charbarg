@@ -5,8 +5,12 @@ import { expect, type Page } from "@playwright/test";
  * one step at a time.
  */
 
-/** The cards I can choose while I put 4 down. */
-export const pickCards = (page: Page) => page.locator(".hand__pick");
+/**
+ * The cards I can choose while I put 4 down. Only then a card of my
+ * hand says if it is chosen.
+ */
+export const pickCards = (page: Page) =>
+  page.locator(".hand .playing-card[aria-pressed]");
 /** The button that sends my bid in points: "Bid 120". */
 const bidButton = (page: Page) =>
   page.getByRole("button", { name: /^Bid \d+$/ });
@@ -23,7 +27,7 @@ export type Calling = "bid" | "pass";
 
 /** Choose the first cards of my hand until 4 are chosen. */
 export async function chooseFour(page: Page): Promise<void> {
-  const chosen = page.locator('.hand__pick[aria-pressed="true"]');
+  const chosen = page.locator('.hand .playing-card[aria-pressed="true"]');
   for (let at = 0; (await chosen.count()) < 4; at++) {
     await pickCards(page).nth(at).click();
   }

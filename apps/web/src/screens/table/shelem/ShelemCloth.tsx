@@ -28,7 +28,7 @@ import {
   widowCards,
   type ShelemFrame,
 } from "./shelemTable.ts";
-import { DiscardControls, DiscardHand } from "./ShelemWidow.tsx";
+import { DiscardControls } from "./ShelemWidow.tsx";
 
 /**
  * The cloth of the Shelem table while a game is in play: the trump mark,
@@ -82,7 +82,9 @@ export function ShelemCloth(props: {
   const nameOf = (seat: GameSeat) => faceOf(seat).name;
   const playerOf = props.nameOf ?? nameOf;
   /** In a list the players read, my own row says "You". */
-  const whoOf = (seat: GameSeat) => (mine(seat) ? t("you") : playerOf(seat));
+  // So does the row of a person whose seat a bot holds.
+  const whoOf = (seat: GameSeat) =>
+    seat === me && (!watching || standIn !== null) ? t("you") : playerOf(seat);
 
   // The cards I chose to put down, for the hand they were chosen in.
   const [picked, setPicked] = useState<{ hand: number; cards: Card[] }>({
@@ -241,11 +243,16 @@ export function ShelemCloth(props: {
             chosen={chosen}
             onPutDown={() => props.onAction({ type: "discard", cards: chosen })}
           />
-          <DiscardHand
+          {/* My 16 cards: a tap chooses a card, a second tap puts it
+              back. A card that came from the 4 cards has a saffron bar.
+              On the phone the cards lie in two rows. */}
+          <Hand
+            className="hand--two-rows"
             cards={hand}
-            chosen={chosen}
-            widow={widowCards(view)}
-            onToggle={toggle}
+            playable={hand}
+            picked={chosen}
+            cardClass={(card) => widowCards(view).includes(card) && "is-widow"}
+            onPlay={toggle}
           />
         </>
       );

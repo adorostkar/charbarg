@@ -5,7 +5,7 @@ import {
   type SpadesEvent,
   type SpadesState,
 } from "@charbarg/engine";
-import { act, render, screen, within } from "@testing-library/react";
+import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, test, vi } from "vitest";
@@ -571,6 +571,21 @@ describe("a bot plays in my seat", () => {
       screen.getByRole("button", { name: "Take my seat back" }),
     );
     expect(onSit).toHaveBeenCalledTimes(1);
+
+    // In the bidding, the row of my seat says "You": the bid is mine, or
+    // the bot made it for me.
+    cleanup();
+    render(
+      table({
+        table: held,
+        game: message(sampleSpadesBidding(), [], 0, "spectator"),
+      }),
+    );
+    expect(
+      cloth()
+        .getAllByRole("rowheader")
+        .map((head) => head.textContent),
+    ).toContain("You");
   });
 });
 

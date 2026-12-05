@@ -123,7 +123,7 @@ test("the bidding: a person bids, a person passes, and the winner takes the 4 ca
   // She holds 16 cards and must put 4 down. Four of them have the mark of
   // the 4 cards. Nobody else sees a card more.
   await expect(pickCards(roya)).toHaveCount(16);
-  await expect(roya.locator(".hand__pick.is-widow")).toHaveCount(4);
+  await expect(roya.locator(".hand .playing-card.is-widow")).toHaveCount(4);
   await expect(turnLine(roya)).toContainText("Put 4 cards down");
   await expect(turnLine(farhad)).toContainText(
     `${ROYA.name} is putting 4 cards down`,
@@ -141,7 +141,7 @@ test("the bidding: a person bids, a person passes, and the winner takes the 4 ca
   await roya.goto("about:blank");
   await roya.goto(address);
   await expect(pickCards(roya)).toHaveCount(16);
-  await expect(roya.locator(".hand__pick.is-widow")).toHaveCount(4);
+  await expect(roya.locator(".hand .playing-card.is-widow")).toHaveCount(4);
   await expect(turnLine(roya)).toContainText("0 of 4 chosen");
   await expect(tag(roya)).toHaveText(bid);
 
