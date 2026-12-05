@@ -207,7 +207,7 @@ export const pokerFa: Record<keyof typeof pokerEn, string> = {
   pk_wins: "{0} · {1}",
   pk_next: "دست بعد تا {0} ثانیهٔ دیگر",
   pk_next1: "دست بعد تا ۱ ثانیهٔ دیگر",
-  pk_leave: "بلند شدن از میز",
+  pk_leave: "ترک میز",
   pk_broke: "ژتون شما تمام شد",
   pk_brokeText: "تا اینجا سر این میز {0} ورودی داده‌اید.",
   pk_rebuy: "ورودی دوباره · {0}",

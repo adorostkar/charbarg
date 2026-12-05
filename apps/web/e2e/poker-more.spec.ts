@@ -154,7 +154,7 @@ test("in Persian: a person plays a hand of Hold'em and reads the result", async 
   expect(await myCards(sepehr)).toEqual(cardNames("AS 4D"));
 
   // She leaves, in Persian.
-  await nahid.getByRole("button", { name: "بلند شدن از میز" }).first().click();
+  await nahid.getByRole("button", { name: "ترک میز" }).first().click();
   const question = nahid.getByRole("dialog");
   await expect(
     question.getByText("ژتون‌هایتان را با خودتان می‌برید"),
@@ -162,7 +162,7 @@ test("in Persian: a person plays a hand of Hold'em and reads the result", async 
   await expect(
     question.getByText(/با ۵۰ نشستید و با [۰-۹]+ بلند می‌شوید\./),
   ).toBeVisible();
-  await question.getByRole("button", { name: "بلند شدن از میز" }).click();
+  await question.getByRole("button", { name: "ترک میز" }).click();
   await expect(nahid.getByRole("heading", { name: "میزها" })).toBeVisible();
   // Back to English for the next stories.
   await nahid.getByRole("button", { name: "English" }).first().click();

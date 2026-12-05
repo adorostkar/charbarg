@@ -436,10 +436,10 @@ test("in Persian: a person plays a hand against a bot and reads the count", asyn
 
   // She leaves the table, in Persian.
   await expect(counted).toBeHidden({ timeout: 10_000 });
-  await golnar.getByRole("button", { name: "بلند شدن از میز" }).click();
+  await golnar.getByRole("button", { name: "ترک میز" }).click();
   await golnar
-    .getByRole("dialog", { name: "از میز بلند می‌شوید؟" })
-    .getByRole("button", { name: "بلند شدن از میز" })
+    .getByRole("dialog", { name: "میز را ترک می‌کنید؟" })
+    .getByRole("button", { name: "ترک میز" })
     .click();
   await expect(golnar.getByRole("heading", { name: "میزها" })).toBeVisible();
 });

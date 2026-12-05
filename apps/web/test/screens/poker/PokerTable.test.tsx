@@ -498,7 +498,7 @@ describe("the end of a hand", () => {
   test("in Persian the leave question says when the result is counted", async () => {
     render(moment("play", { table: withBotsOnly("play", "fa") }, "fa"));
     await userEvent.click(
-      screen.getAllByRole("button", { name: "بلند شدن از میز" })[0]!,
+      screen.getAllByRole("button", { name: "ترک میز" })[0]!,
     );
     const question = within(screen.getByRole("dialog"));
     expect(
