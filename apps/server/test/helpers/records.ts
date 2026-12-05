@@ -164,13 +164,19 @@ export const teamWon = (winner: 0 | 1, loserScore = 3) => ({
 
 /**
  * One stay of a person at a poker table, as the table host writes it
- * when the person leaves. The default is one buy-in of 10000.
+ * when the person leaves. The default is one buy-in of 10000. With
+ * `boughtIn`, that is what all buy-ins of the stay were together.
  */
 export async function addPokerVisit(
   db: Db,
   table: TableRow,
   user: UserRow,
-  stay: { leftWith: number; buyIns?: number; leftAt?: number },
+  stay: {
+    leftWith: number;
+    buyIns?: number;
+    boughtIn?: number;
+    leftAt?: number;
+  },
 ): Promise<string> {
   const id = newId();
   const buyIns = stay.buyIns ?? 1;
@@ -181,7 +187,7 @@ export async function addPokerVisit(
       table_id: table.id,
       user_id: user.id,
       buy_ins: buyIns,
-      bought_in: buyIns * 10000,
+      bought_in: stay.boughtIn ?? buyIns * 10000,
       left_with: stay.leftWith,
       left_at: stay.leftAt ?? (clock += 1000),
     })

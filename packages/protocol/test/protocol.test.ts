@@ -20,7 +20,9 @@ import {
   seatRange,
   SignUpRequest,
   StatsResponse,
+  TableAccountsResponse,
   TableClientMessage,
+  TablePlayer,
   TableName,
   TableServerMessage,
   type TableInfo,
@@ -325,6 +327,20 @@ describe("who owes whom", () => {
     ];
     const account = { user: nima, balance: 1500, lines };
     expect(AccountResponse.parse(account)).toEqual(account);
+    // A line from a poker table has the table, and no game.
+    const fromTable = {
+      kind: "table",
+      id: "l3",
+      at: 7,
+      amount: -4000,
+      tableId: "t1",
+      game: "poker",
+      tableName: "Slow Hold'em",
+    };
+    expect(AccountLine.parse(fromTable)).toEqual(fromTable);
+    expect(
+      AccountLine.safeParse({ ...fromTable, tableId: undefined }).success,
+    ).toBe(false);
     for (const line of [
       { ...lines[0], kind: "gift" },
       { ...lines[0], markedBy: undefined },
@@ -365,6 +381,67 @@ describe("who owes whom", () => {
     expect(fillPath(API.getGameAccounts.path, { gameId: "g1" })).toBe(
       "/api/games/g1/accounts",
     );
+  });
+});
+
+describe("the slip of a poker table", () => {
+  const ali = { id: "u1", name: "Ali", guest: false };
+  const nima = { id: "u2", name: "Nima", guest: true };
+  const slip = {
+    tableId: "t1",
+    game: "poker",
+    tableName: "Slow Hold'em",
+    closedAt: 9,
+    chipValue: 100,
+    players: [
+      {
+        user: ali,
+        buyIns: 2,
+        boughtIn: 20000,
+        leftWith: 26000,
+        net: 6000,
+        settled: 4500,
+      },
+      {
+        user: nima,
+        buyIns: 1,
+        boughtIn: 10000,
+        leftWith: 5500,
+        net: -4500,
+        settled: -4500,
+      },
+    ],
+    lines: [{ from: nima, to: ali, amount: 4500 }],
+  };
+
+  it("reads who won and lost, and who owes whom", () => {
+    expect(TableAccountsResponse.parse(slip)).toEqual(slip);
+    // Play chips: a chip is worth nothing, and nothing is owed.
+    expect(
+      TableAccountsResponse.parse({ ...slip, chipValue: 0, lines: [] }).lines,
+    ).toEqual([]);
+    expect(fillPath(API.getTableAccounts.path, { tableId: "t1" })).toBe(
+      "/api/tables/t1/accounts",
+    );
+  });
+
+  it("refuses a player with a part of a unit, or a buy-in below zero", () => {
+    const [player] = slip.players;
+    for (const change of [
+      { net: 0.5 },
+      { settled: "4500" },
+      { boughtIn: -1 },
+      { leftWith: -1 },
+      { buyIns: 1.5 },
+      { user: { id: "u1", name: "Ali" } },
+    ]) {
+      expect(TablePlayer.safeParse({ ...player, ...change }).success).toBe(
+        false,
+      );
+    }
+    expect(
+      TableAccountsResponse.safeParse({ ...slip, closedAt: undefined }).success,
+    ).toBe(false);
   });
 });
 

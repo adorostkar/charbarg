@@ -18,7 +18,7 @@ import { stakeOf } from "./rules.ts";
  * What a line does to the account between two people, as `me` sees it.
  * Above zero: the other person owes me more, or I owe them less.
  *
- * - A game line: `from` owes `to`.
+ * - A line from a game or from a table: `from` owes `to`.
  * - A payment: `from` paid `to`, so `from` owes `to` less.
  *
  * What the other person owes me is the sum of this over all lines
@@ -29,8 +29,8 @@ export function signedFor(
   line: Pick<AccountLineRow, "kind" | "to_id" | "amount">,
 ): number {
   const toMe = line.to_id === me;
-  if (line.kind === "game") return toMe ? line.amount : -line.amount;
-  return toMe ? -line.amount : line.amount;
+  if (line.kind === "payment") return toMe ? -line.amount : line.amount;
+  return toMe ? line.amount : -line.amount;
 }
 
 /** What the other person owes `me`: the sum over the lines between us. */
@@ -88,7 +88,7 @@ export async function listAccounts(
       const other = sum.from_id === me.id ? sum.to_id : sum.from_id;
       const account = mine.get(other) ?? { balance: 0, games: 0, lastAt: 0 };
       account.balance += signedFor(me.id, sum);
-      if (sum.kind === "game") account.games += Number(sum.lines);
+      if (sum.kind !== "payment") account.games += Number(sum.lines);
       account.lastAt = Math.max(account.lastAt, Number(sum.last_at));
       mine.set(other, account);
     } else {
@@ -169,25 +169,20 @@ export async function getAccount(
     otherId,
     ...rows.flatMap((row) => (row.marked_by ? [row.marked_by] : [])),
   ]);
-  const lines: AccountLine[] = rows.map((row) =>
-    row.kind === "game"
-      ? {
-          kind: "game",
-          id: row.id,
-          at: row.at,
-          amount: signedFor(me.id, row),
-          gameId: row.game_id!,
-          game: row.table_game!,
-          tableName: row.table_name!,
-        }
-      : {
-          kind: "payment",
-          id: row.id,
-          at: row.at,
-          amount: signedFor(me.id, row),
-          markedBy: person.get(row.marked_by!)!,
-        },
-  );
+  const lines: AccountLine[] = rows.map((row) => {
+    const line = { id: row.id, at: row.at, amount: signedFor(me.id, row) };
+    if (row.kind === "payment") {
+      return {
+        kind: "payment",
+        ...line,
+        markedBy: person.get(row.marked_by!)!,
+      };
+    }
+    const from = { game: row.table_game!, tableName: row.table_name! };
+    return row.kind === "game"
+      ? { kind: "game", ...line, gameId: row.game_id!, ...from }
+      : { kind: "table", ...line, tableId: row.table_id!, ...from };
+  });
   return {
     user: person.get(otherId)!,
     balance: owedTo(me.id, rows),

@@ -267,6 +267,8 @@ export interface GameResultRow {
 /**
  * One line of who owes whom.
  * - `game`: `from_id` owes `amount` to `to_id`, from a game with a stake.
+ * - `table`: `from_id` owes `amount` to `to_id`, from a whole table that
+ *   was settled when it closed: a poker table.
  * - `payment`: `from_id` paid `amount` to `to_id`. No real money moves:
  *   `marked_by` said so.
  *
@@ -275,7 +277,7 @@ export interface GameResultRow {
  */
 export interface AccountLineRow {
   id: string;
-  kind: "game" | "payment";
+  kind: "game" | "table" | "payment";
   from_id: string;
   to_id: string;
   /** Above 0. In the smallest unit of the site currency. */
@@ -286,7 +288,10 @@ export interface AccountLineRow {
   table_id: string | null;
   /** For a payment: the person who marked it. */
   marked_by: string | null;
-  /** When: the end of the game, or when the payment was marked. */
+  /**
+   * When: the end of the game, the time the table closed, or when the
+   * payment was marked.
+   */
   at: number;
 }
 
@@ -309,6 +314,16 @@ export interface PokerVisitRow {
   left_at: number;
 }
 
+/**
+ * A closed table that was settled for who owes whom: a poker table. One
+ * row per table: a table with a row here is never settled again. The
+ * row is also there when the table added nothing.
+ */
+export interface TableRecordRow {
+  table_id: string;
+  recorded_at: number;
+}
+
 export interface Schema {
   users: UserRow;
   sessions: SessionRow;
@@ -324,6 +339,7 @@ export interface Schema {
   game_results: GameResultRow;
   account_lines: AccountLineRow;
   poker_visits: PokerVisitRow;
+  table_records: TableRecordRow;
 }
 
 /**
@@ -345,6 +361,7 @@ export const TABLES_IN_COPY_ORDER = [
   "game_results",
   "account_lines",
   "poker_visits",
+  "table_records",
 ] as const satisfies readonly (keyof Schema)[];
 
 export type Db = Kysely<Schema>;

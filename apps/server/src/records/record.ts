@@ -8,6 +8,11 @@ import type {
 import { checkThenWrite } from "../db/transaction.ts";
 import { newId } from "../util/secrets.ts";
 import { type EndedGame, readEndedGame, UnreadableGame } from "./ended-game.ts";
+import {
+  recordPokerTable,
+  UnreadableTable,
+  unsettledPokerTables,
+} from "./poker-table.ts";
 import { linesOf, resultsOf } from "./rules.ts";
 
 /** Everything that is written for one ended game. */
@@ -102,17 +107,24 @@ export function recordGame(
 }
 
 /**
- * Keeps the records up to date with the games that are over.
+ * Keeps the records up to date with the games that are over and the
+ * poker tables that are closed.
  *
- * The table host writes the end of a game to `games`. That row is the
- * truth. Before anything is read from the records, `catchUp` counts
- * every ended game that was not counted yet. So nothing is lost if the
- * server stops right after a game ends: the game is counted at the next
- * read. And nothing is counted twice: see `recordGame`.
+ * The table host writes the end of a game to `games`, and the close of
+ * a table to `tables`. Those rows are the truth. Before anything is
+ * read from the records, `catchUp` counts every ended game that was not
+ * counted yet, and settles every closed poker table that was not
+ * settled yet. So nothing is lost if the server stops right after a
+ * game ends or a table closes: it is counted at the next read, also
+ * after a restart. And nothing is counted twice: see `recordGame` and
+ * `recordPokerTable`.
  */
 export class Records {
   readonly #ctx: Context;
-  /** Games that cannot be read. They are tried again after a restart. */
+  /**
+   * Games and tables that cannot be read. They are tried again after a
+   * restart.
+   */
   readonly #unreadable = new Set<string>();
   #queue: Promise<void> = Promise.resolve();
 
@@ -121,9 +133,10 @@ export class Records {
   }
 
   /**
-   * Count every game that is over and not counted yet. Calls run one
-   * after the other, and each one looks anew, so a game that ended just
-   * before the call is in.
+   * Count every game that is over and not counted yet, and settle every
+   * closed poker table that is not settled yet. Calls run one after the
+   * other, and each one looks anew, so a game that ended just before
+   * the call is in.
    */
   catchUp(): Promise<void> {
     const run = this.#queue.then(() => this.#sweep());
@@ -152,6 +165,16 @@ export class Records {
         // is not lost: it is tried again.
         if (error instanceof UnreadableGame) this.#unreadable.add(id);
         log.error(`Could not count game ${id}: ${String(error)}`);
+      }
+    }
+    for (const id of await unsettledPokerTables(db)) {
+      if (this.#unreadable.has(id)) continue;
+      try {
+        await recordPokerTable(db, id, this.#ctx.now());
+      } catch (error) {
+        // As for a game: the table stays unsettled and is tried again.
+        if (error instanceof UnreadableTable) this.#unreadable.add(id);
+        log.error(`Could not settle poker table ${id}: ${String(error)}`);
       }
     }
   }

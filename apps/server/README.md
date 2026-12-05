@@ -555,6 +555,8 @@ amounts stay as they are.
   the check for it and the writes are one check-then-write step.
 - A game whose rows make no sense is skipped and named in the log. It
   is tried again after the next start.
+- A poker table gets into the records the same way, once, when it is
+  closed. See "Poker" below.
 
 **The rules for money.** They are in `src/records/rules.ts`, one
 function per rule.
@@ -572,22 +574,58 @@ function per rule.
   owes nothing.
 - A match that ends because the table closed adds nothing.
 - 21 is for fun. It never adds anything.
-- Poker has no rule yet. The table host writes one row to
-  `poker_visits` for each stay of a person at a poker table. The stats
-  and the history read it. `pokerLines` is the empty place for the rule
-  that turns it into who owes whom.
+- One hand of poker adds nothing. A poker table is settled as a whole
+  when it closes: see "Poker" below.
+
+**Poker.** A poker table is settled once, when it closes. A table
+closes when its last person leaves. Until then it adds nothing, however
+long it is open and whoever left it.
+
+- The table host writes one row to `poker_visits` for each stay of a
+  person. The last stays are written in the same change that closes the
+  table. So a closed table has all its stays.
+- The money of a person is what they left with minus what they bought
+  in for, over all their stays at that table together. Members and
+  guests count. Bots have no stays.
+- A table with play chips adds nothing.
+- Bots are outside the count. If bots won or lost, the gains and the
+  losses of the people do not add up to zero. Then only what people
+  lost to people is settled. The amount that moves is the smaller of
+  all gains and all losses of the people. Each winner gets a share of
+  it by the size of their gain, and each loser pays a share by the size
+  of their loss. So when the bots won, the losers pay less than they
+  lost. When the bots lost, the winners get less than they won.
+- Shares are whole units. Each share is rounded down first. The units
+  that are left go one each to the people who lost the most by the
+  rounding, the larger amount first, then the smaller id. Nobody gets
+  more than they won or pays more than they lost.
+- That becomes the fewest payments. The people are split into as many
+  groups as there can be that are even by themselves. In a group, the
+  one who pays the most pays the one who gets the most, and so on. With
+  more than 16 people it is one group.
+- Each payment is one line in `account_lines` of the kind `table`. It
+  belongs to the table, not to one hand, and has the time the table
+  closed.
+- A table is settled once. Its row in `table_records` is the mark, as
+  `game_records` is for a game. The server looks for closed poker
+  tables with no mark before every read. So a table that closed just
+  before the server stopped is settled at the first read after the
+  start. A poker table that closed before the server had this rule is
+  settled then too.
+- `getTableAccounts` gives the slip of a closed poker table: what each
+  person won or lost, what they get or pay, and who owes whom.
 
 **Accounts**
 
 - What one person owes another is the sum of the lines between them in
-  `account_lines`: a line per game, and a line per payment. A line is
-  never changed and never removed.
+  `account_lines`: a line per game, a line per poker table, and a line
+  per payment. A line is never changed and never removed.
 - Only the person who is owed can mark a debt as paid. A part is fine,
   and the rest stays open. More than is owed is refused
   (`more_than_owed`). Marking as paid only adds a line.
 - A person sees their own accounts. A member also sees who owes whom
   among the others. A guest sees only their own accounts, and the slip
-  of a game only if they played in it.
+  of a game or of a poker table only if they played in it.
 - A guest is shown by name, with a mark that they are a guest. The
   email address is not sent.
 
@@ -605,6 +643,13 @@ function per rule.
   - Not counted: a match that ended because the table closed.
 - The history lists matches and poker stays, newest first, 20 at a
   time. Rounds of 21 are in the stats only.
+- Poker money in the stats and in the history is a person's own gain or
+  loss: what they left with minus what they bought in for. It is there
+  as soon as a stay is over. The accounts say what people owe each
+  other, and only once the table is closed. The two are the same when
+  no bot played. They differ when bots won or lost: a person who won
+  1000, 400 of it from bots, has 1000 in the stats and is owed 600. A
+  share can also be one unit off by the rounding.
 - The leaderboard is for members. Guests are not on it. It has all
   games with a stake, so not 21. It is sorted by wins, then by the share
   of wins, then by money. It gives the first ten and the row of the

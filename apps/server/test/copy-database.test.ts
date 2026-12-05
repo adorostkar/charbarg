@@ -7,7 +7,12 @@ import {
   createSqliteTestDatabase,
   createTestDatabase,
 } from "./helpers/database.ts";
-import { addEndedGame, addTable, teamWon } from "./helpers/records.ts";
+import {
+  addEndedGame,
+  addPokerVisit,
+  addTable,
+  teamWon,
+} from "./helpers/records.ts";
 import { ADMIN, startTestServer } from "./helpers/server.ts";
 
 describe("copy to another database", () => {
@@ -35,8 +40,17 @@ describe("copy to another database", () => {
         { result: teamWon(0) },
       );
       await admin.ok(API.markPaid, { amount: 500 }, { userId: sara!.id });
+      // A poker table that closed: Sara lost 1000 to the admin there.
+      const poker = await addTable(old.db, ali!, {
+        game: "poker",
+        variant: "holdem",
+        stake: 10000,
+        chip_value: 100,
+      });
+      await addPokerVisit(old.db, poker, ali!, { leftWith: 11000 });
+      await addPokerVisit(old.db, poker, sara!, { leftWith: 9000 });
       const accounts = await admin.ok(API.getAccounts);
-      expect(accounts.owedToMe).toBe(1500);
+      expect(accounts.owedToMe).toBe(2500);
       await old.stop();
 
       const counts = await copyDatabase(source.url, target.url);
@@ -47,7 +61,9 @@ describe("copy to another database", () => {
         games: 1,
         game_records: 1,
         game_results: 2,
-        account_lines: 2,
+        account_lines: 3,
+        poker_visits: 2,
+        table_records: 1,
       });
 
       const moved = await startTestServer({ database: target });

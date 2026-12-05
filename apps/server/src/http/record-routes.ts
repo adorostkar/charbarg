@@ -9,6 +9,7 @@ import {
   markPaid,
 } from "../records/accounts.ts";
 import { listHistory } from "../records/history.ts";
+import { getTableAccounts } from "../records/poker-table.ts";
 import type { Records } from "../records/record.ts";
 import { getLeaderboard, getStats } from "../records/stats.ts";
 import { route } from "./route.ts";
@@ -41,6 +42,11 @@ export function recordRoutes(
   route(app, API.getGameAccounts, "user", async ({ user, params }) => {
     await records.catchUp();
     return getGameAccounts(ctx.db, user, params.gameId!);
+  });
+
+  route(app, API.getTableAccounts, "user", async ({ user, params }) => {
+    await records.catchUp();
+    return getTableAccounts(ctx.db, user, params.tableId!);
   });
 
   route(app, API.getHistory, "user", async ({ user }) => {

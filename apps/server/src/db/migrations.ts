@@ -374,6 +374,29 @@ const migrations: Record<string, Migration> = {
         .execute();
     },
   },
+
+  "011_table_records": {
+    async up(db: Kysely<unknown>) {
+      // One row per closed table that was settled. The primary key makes
+      // sure that no table is settled twice.
+      await db.schema
+        .createTable("table_records")
+        .addColumn("table_id", "text", (c) =>
+          c.primaryKey().references("tables.id"),
+        )
+        .addColumn("recorded_at", "bigint", (c) => c.notNull())
+        .execute();
+      // One line per table from one person to another, for the lines
+      // that come from a whole table.
+      await db.schema
+        .createIndex("account_lines_table_pair")
+        .unique()
+        .on("account_lines")
+        .columns(["table_id", "from_id", "to_id"])
+        .where(sql.ref("kind"), "=", "table")
+        .execute();
+    },
+  },
 };
 
 /**

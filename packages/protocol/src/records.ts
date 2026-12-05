@@ -42,7 +42,10 @@ export const AccountSummary = z.object({
    * are even. It is the sum of the `amount` of all lines of the account.
    */
   balance: SignedAmount,
-  /** How many games are in this account. */
+  /**
+   * How many games are in this account. A poker table that was settled
+   * counts as one.
+   */
   games: z.int().nonnegative(),
   /** When the newest line of the account was added. */
   lastAt: Timestamp,
@@ -75,6 +78,8 @@ export type AccountsResponse = z.infer<typeof AccountsResponse>;
  * way: they owe me more, or I owe them less. Below zero moves it their
  * way.
  * - `game`: above zero if I won the stake from them, below if I lost it.
+ * - `table`: a poker table that was settled when it closed. Above zero
+ *   if they owe me from it, below if I owe them.
  * - `payment`: below zero if they paid me, above zero if I paid them.
  */
 export const AccountLine = z.discriminatedUnion("kind", [
@@ -85,6 +90,17 @@ export const AccountLine = z.discriminatedUnion("kind", [
     at: Timestamp,
     amount: SignedAmount,
     gameId: Id,
+    game: GameId,
+    tableName: z.string(),
+  }),
+  z.object({
+    kind: z.literal("table"),
+    id: Id,
+    /** When the table closed. */
+    at: Timestamp,
+    amount: SignedAmount,
+    /** Give it to `getTableAccounts` to see the whole table. */
+    tableId: Id,
     game: GameId,
     tableName: z.string(),
   }),
@@ -139,6 +155,48 @@ export const GameAccountsResponse = z.object({
   lines: z.array(Debt),
 });
 export type GameAccountsResponse = z.infer<typeof GameAccountsResponse>;
+
+/** One person at a poker table that closed. */
+export const TablePlayer = z.object({
+  user: Person,
+  /** How many times they bought in, over all their stays. */
+  buyIns: z.int().nonnegative(),
+  /** All their buy-ins together. */
+  boughtIn: z.int().nonnegative(),
+  /** What their chips were worth when they left, over all their stays. */
+  leftWith: z.int().nonnegative(),
+  /** `leftWith` minus `boughtIn`: what they won or lost at the table. */
+  net: SignedAmount,
+  /**
+   * What `lines` give them (above zero) or cost them (below). It is the
+   * same as `net` when no bot played. When bots won or lost, it is
+   * smaller: only what people lost to people is owed.
+   */
+  settled: SignedAmount,
+});
+export type TablePlayer = z.infer<typeof TablePlayer>;
+
+/**
+ * What one poker table added to who owes whom. A poker table is settled
+ * once, when it closes: the gains and losses of its people become the
+ * fewest payments. Before that, this call answers `not_found`.
+ */
+export const TableAccountsResponse = z.object({
+  tableId: Id,
+  game: GameId,
+  tableName: z.string(),
+  closedAt: Timestamp,
+  /**
+   * What one chip was worth, as in `TableInfo`. 0 for play chips: then
+   * all amounts are 0 and there are no lines.
+   */
+  chipValue: z.int().nonnegative().nullable(),
+  /** Everyone who played, the one who won the most first. No bots. */
+  players: z.array(TablePlayer),
+  /** Who owes whom from this table. The largest amount first. */
+  lines: z.array(Debt),
+});
+export type TableAccountsResponse = z.infer<typeof TableAccountsResponse>;
 
 /*
  * Game history.

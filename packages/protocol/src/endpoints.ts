@@ -29,6 +29,7 @@ import {
   LeaderboardResponse,
   MarkPaidRequest,
   StatsResponse,
+  TableAccountsResponse,
 } from "./records.ts";
 import {
   CreateTableRequest,
@@ -318,6 +319,17 @@ export const API = {
     path: "/api/games/:gameId/accounts",
     request: null,
     response: GameAccountsResponse,
+  }),
+  /**
+   * What one closed poker table added to who owes whom, and what each
+   * person won or lost there. A guest may ask only about a table they
+   * played at.
+   */
+  getTableAccounts: endpoint({
+    method: "GET",
+    path: "/api/tables/:tableId/accounts",
+    request: null,
+    response: TableAccountsResponse,
   }),
 
   // ---- Game history.

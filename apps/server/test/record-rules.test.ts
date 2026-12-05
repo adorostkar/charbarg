@@ -457,6 +457,16 @@ describe("the account between two people", () => {
       owed: -1000,
     },
     {
+      // A line from a poker table counts like a line from a game.
+      name: "a poker table, a match the other way, and a part payment",
+      lines: [
+        { ...game("Omid", "Ali", 4000), kind: "table" as const },
+        game("Ali", "Omid", 2000),
+        paid("Omid", "Ali", 500),
+      ],
+      owed: 1500,
+    },
+    {
       name: "payments both ways",
       lines: [
         lost,
