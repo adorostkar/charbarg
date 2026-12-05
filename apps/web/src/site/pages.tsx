@@ -1,19 +1,19 @@
 import { API, type TableInfo } from "@charbarg/protocol";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { useNavigate, useParams } from "react-router";
 import { call, failureCode } from "../api/client.ts";
 import { errorKeyOf } from "../api/errorText.ts";
 import { useLoad } from "../api/useLoad.ts";
 import { useI18n } from "../i18n/I18n.tsx";
-import { sampleDebts } from "../sample/lobby.ts";
-import { sampleStats } from "../sample/stats.ts";
 import { AdminScreen } from "../screens/admin/AdminScreen.tsx";
 import { BadLinkScreen } from "../screens/auth/BadLinkScreen.tsx";
 import { ServerDownScreen } from "../screens/auth/ServerDownScreen.tsx";
 import type { InviteDraft } from "../screens/lobby/InviteForm.tsx";
+import type { Debt } from "../screens/lobby/lobby.ts";
 import { LobbyScreen, tablePath } from "../screens/lobby/LobbyScreen.tsx";
 import { SiteShell } from "../screens/shell/SiteShell.tsx";
 import { StatsScreen } from "../screens/stats/StatsScreen.tsx";
+import { NO_STATS } from "../screens/stats/stats.ts";
 import { TableRoomScreen } from "../screens/table/TableRoomScreen.tsx";
 import { useMe, useSession } from "../session/Session.tsx";
 import { useToast } from "../ui/Toast.tsx";
@@ -43,17 +43,18 @@ function useSendInvite(): (invite: InviteDraft) => Promise<void> {
 }
 
 /**
- * What the frame of the main pages needs.
- * Who owes whom has no calls on the server yet, so it shows sample data,
- * with the signed-in person in the place of the sample person.
+ * Who owes whom has no calls on the server yet. Until it has, the real
+ * site shows that nothing is owed. It never shows made-up names or money.
  */
+const NO_DEBTS: readonly Debt[] = [];
+
+/** What the frame of the main pages needs. */
 function useShell(tables: readonly TableInfo[]) {
   const { me } = useMe();
-  const { lang } = useI18n();
   const { signOut } = useSession();
   return {
     me,
-    debts: sampleDebts(lang, me),
+    debts: NO_DEBTS,
     inviteTable: tables.find((table) => table.you.canInvite) ?? null,
     onSendInvite: useSendInvite(),
     onSignOut: () => void signOut(),
@@ -111,19 +112,20 @@ export function LobbyPage() {
   );
 }
 
-/** The stats page. The server has no calls for it yet: it shows sample data. */
+/**
+ * The stats page. The server has no calls for it yet. Until it has, the
+ * page shows that no game is finished: zeros, and no made-up people.
+ */
 export function StatsPage() {
   const { me, site } = useMe();
-  const { lang } = useI18n();
   const tables = useTables();
   const shell = useShell(tables.state.status === "ok" ? tables.state.data : []);
-  const [now] = useState(() => Date.now());
   return (
     <SiteShell {...shell}>
       <StatsScreen
         me={me}
         site={site}
-        stats={sampleStats(lang, now, me)}
+        stats={NO_STATS}
         // The page with all games is not designed yet.
         onSeeAllGames={() => {}}
       />

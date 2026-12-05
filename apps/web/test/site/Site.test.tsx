@@ -213,6 +213,37 @@ describe("the admin settings", () => {
   });
 });
 
+describe("what the server cannot tell yet", () => {
+  test("who owes whom says that nothing is owed, with no made-up people", async () => {
+    fakeServer(signedIn(person(), [table()]));
+    open("/");
+    await heading("Tables");
+    const ledger = within(
+      screen
+        .getByRole("heading", { name: "Who owes whom" })
+        .closest("section")!,
+    );
+    expect(ledger.getByText("Nobody owes anything yet.")).toBeTruthy();
+    expect(ledger.queryByRole("listitem")).toBeNull();
+    expect(ledger.queryByRole("button")).toBeNull();
+  });
+
+  test("the stats page shows zeros and no games, with no made-up people", async () => {
+    fakeServer(signedIn(person(), []));
+    open("/stats");
+    await heading("Your numbers");
+    const summary = document.querySelector(".stats-summary")!;
+    expect(summary.textContent).toBe(
+      "0matches played0won (0%)€0won and lost, in total",
+    );
+    expect(screen.getByText("You have not finished a game yet.")).toBeTruthy();
+    expect(screen.getByText("Nobody has finished a game yet.")).toBeTruthy();
+    expect(screen.getByText("Your finished games show here.")).toBeTruthy();
+    expect(screen.queryByRole("table")).toBeNull();
+    expect(screen.queryByRole("button", { name: "See all games" })).toBeNull();
+  });
+});
+
 describe("the lobby", () => {
   test("sit down asks the server and goes to the table", async () => {
     const seated = table({ you: { ...table().you, seat: 1, canSit: false } });

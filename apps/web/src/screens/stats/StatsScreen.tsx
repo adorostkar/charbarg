@@ -23,6 +23,7 @@ import {
 /**
  * The stats and leaderboard page: my summary, my games, the leaderboard
  * with its game filter, my recent games and my best partner.
+ * A panel with nothing to show says so in one line.
  * It goes inside a `SiteShell`.
  */
 export function StatsScreen(props: {
@@ -42,6 +43,7 @@ export function StatsScreen(props: {
   const staked = games.filter(hasStake);
   const total = sumTotals(stats.mine, games);
   const board = leaderboard(stats.players, filter, games);
+  const mine = games.filter((game) => stats.mine[game]);
 
   const head = (first: ReactNode) => (
     <thead>
@@ -115,116 +117,136 @@ export function StatsScreen(props: {
         </div>
 
         <Panel title={t("yourGames")}>
-          <table className="stats-table">
-            {head(
-              <th className="label" scope="col">
-                {t("c_game")}
-              </th>,
-            )}
-            <tbody>
-              {games.map((game) => {
-                const totals = stats.mine[game];
-                if (!totals) return null;
-                return (
-                  <tr key={game}>
-                    <td>
-                      <span className="stats-name">
-                        <Emblem game={game} />
-                        {t(`g_${game}`)}
-                      </span>
-                    </td>
-                    {cells(
-                      totals,
-                      hasStake(game) ? (
-                        <SignedMoney amount={totals.net} />
-                      ) : (
-                        "–"
-                      ),
-                    )}
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+          {mine.length === 0 ? (
+            <p className="panel__text">{t("st_none")}</p>
+          ) : (
+            <table className="stats-table">
+              {head(
+                <th className="label" scope="col">
+                  {t("c_game")}
+                </th>,
+              )}
+              <tbody>
+                {mine.map((game) => {
+                  const totals = stats.mine[game]!;
+                  return (
+                    <tr key={game}>
+                      <td>
+                        <span className="stats-name">
+                          <Emblem game={game} />
+                          {t(`g_${game}`)}
+                        </span>
+                      </td>
+                      {cells(
+                        totals,
+                        hasStake(game) ? (
+                          <SignedMoney amount={totals.net} />
+                        ) : (
+                          "–"
+                        ),
+                      )}
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          )}
           {stats.mine["twenty-one"] && <p className="note">{t("n21")}</p>}
         </Panel>
 
         <Panel title={t("lbH")}>
-          <p className="panel__text">
-            {t("lbSub", stats.players.length, stats.memberCount)}
-          </p>
-          <Chips
-            label={t("nt_game")}
-            value={filter}
-            onChange={setFilter}
-            options={[
-              { value: "all" as const, label: t("all") },
-              ...staked.map((game) => ({
-                value: game,
-                label: t(`g_${game}`),
-                emblem: game,
-              })),
-            ]}
-          />
-          <table className="stats-table">
-            {head(
-              <>
-                <th className="label is-rank" scope="col">
-                  #
-                </th>
-                <th className="label" scope="col">
-                  {t("c_player")}
-                </th>
-              </>,
-            )}
-            <tbody>
-              {board.map((row, index) => {
-                const self = row.user.id === me.id;
-                return (
-                  <tr key={row.user.id} className={cx(self && "is-self")}>
-                    <td className="is-rank">{num(index + 1)}</td>
-                    <td>
-                      <span className="stats-name">
-                        <Monogram name={row.user.name} />
-                        {row.user.name}
-                        {self && (
-                          <>
-                            {" "}
-                            <i>{t("youTag")}</i>
-                          </>
+          {board.length === 0 ? (
+            <p className="panel__text">{t("lbNone")}</p>
+          ) : (
+            <>
+              <p className="panel__text">
+                {t("lbSub", stats.players.length, stats.memberCount)}
+              </p>
+              <Chips
+                label={t("nt_game")}
+                value={filter}
+                onChange={setFilter}
+                options={[
+                  { value: "all" as const, label: t("all") },
+                  ...staked.map((game) => ({
+                    value: game,
+                    label: t(`g_${game}`),
+                    emblem: game,
+                  })),
+                ]}
+              />
+              <table className="stats-table">
+                {head(
+                  <>
+                    <th className="label is-rank" scope="col">
+                      #
+                    </th>
+                    <th className="label" scope="col">
+                      {t("c_player")}
+                    </th>
+                  </>,
+                )}
+                <tbody>
+                  {board.map((row, index) => {
+                    const self = row.user.id === me.id;
+                    return (
+                      <tr key={row.user.id} className={cx(self && "is-self")}>
+                        <td className="is-rank">{num(index + 1)}</td>
+                        <td>
+                          <span className="stats-name">
+                            <Monogram name={row.user.name} />
+                            {row.user.name}
+                            {self && (
+                              <>
+                                {" "}
+                                <i>{t("youTag")}</i>
+                              </>
+                            )}
+                          </span>
+                        </td>
+                        {cells(
+                          row.totals,
+                          <SignedMoney amount={row.totals.net} />,
                         )}
-                      </span>
-                    </td>
-                    {cells(row.totals, <SignedMoney amount={row.totals.net} />)}
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </>
+          )}
         </Panel>
       </div>
 
       <aside>
         <Panel title={t("recH")}>
-          <ul className="recent">
-            {stats.recent.map((game) => (
-              <li key={game.id}>
-                <Emblem game={game.game} />
-                <div className="recent__text">
-                  <b>{game.tableName}</b>
-                  <span className="recent__result">
-                    {agoText(game.endedAt, now, lang, t)} ·{" "}
-                    {t(game.won ? "r_won" : "r_lost")}
-                    {game.score &&
-                      ` ${num(game.score[0])} – ${num(game.score[1])}`}
-                  </span>
-                  <span>{withWhom(game)}</span>
-                </div>
-                <SignedMoney amount={game.net} />
-              </li>
-            ))}
-          </ul>
-          <LinkButton onClick={props.onSeeAllGames}>{t("seeGames")}</LinkButton>
+          {stats.recent.length === 0 ? (
+            <p className="panel__text">{t("recNone")}</p>
+          ) : (
+            <>
+              <ul className="recent">
+                {stats.recent.map((game) => (
+                  <li key={game.id}>
+                    <Emblem game={game.game} />
+                    <div className="recent__text">
+                      <b>{game.tableName}</b>
+                      <span className="recent__result">
+                        {agoText(game.endedAt, now, lang, t)} ·{" "}
+                        {t(game.won ? "r_won" : "r_lost")}
+                        {game.score &&
+                          ` ${num(game.score[0])} – ${num(game.score[1])}`}
+                      </span>
+                      <span>{withWhom(game)}</span>
+                    </div>
+                    <SignedMoney amount={game.net} />
+                  </li>
+                ))}
+              </ul>
+              <LinkButton onClick={props.onSeeAllGames}>
+                {t("seeGames")}
+              </LinkButton>
+            </>
+          )}
           {stats.bestPartner && (
             <FlatNote label={t("palL")}>
               {t(

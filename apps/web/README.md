@@ -72,8 +72,9 @@ How the code is laid out:
 
 Not wired yet:
 
-- Who owes whom and the stats have no calls on the server. They show
-  sample data, with the signed-in person in the place of the sample person.
+- Who owes whom and the stats have no calls on the server. On the real
+  site they say that nothing is owed and that no game is finished. Made-up
+  people and money show only under `/sample`.
   Their shapes are in `src/screens/lobby/lobby.ts` and
   `src/screens/stats/stats.ts`.
 - Live play. A table page shows who sits at the table, and lets a person

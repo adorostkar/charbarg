@@ -51,6 +51,15 @@ export interface StatsData {
   bestPartner: { user: PublicUser; won: number; played: number } | null;
 }
 
+/** The stats of a site where no game is finished yet. */
+export const NO_STATS: StatsData = {
+  mine: {},
+  players: [],
+  memberCount: 0,
+  recent: [],
+  bestPartner: null,
+};
+
 /** A game with a stake counts for money and for the leaderboard. 21 does not. */
 export function hasStake(game: GameId): boolean {
   return GAME_RULES[game].stake !== "none";

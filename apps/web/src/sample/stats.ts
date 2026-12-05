@@ -1,4 +1,4 @@
-import type { GameId, PublicUser } from "@charbarg/protocol";
+import type { GameId } from "@charbarg/protocol";
 import type { Lang } from "../i18n/format.ts";
 import type {
   GameTotals,
@@ -101,12 +101,8 @@ function totalsOf(id: SampleId): GameTotals {
 const DAY = 24 * 60 * 60 * 1000;
 
 /** The sample stats. `now` sets when the recent games ended. */
-export function sampleStats(
-  lang: Lang,
-  now: number,
-  me?: PublicUser,
-): StatsData {
-  const p = samplePeople(lang, me);
+export function sampleStats(lang: Lang, now: number): StatsData {
+  const p = samplePeople(lang);
   const fa = lang === "fa";
   const players: PlayerStats[] = ACTIVE.map((id) => ({
     user: p[id],

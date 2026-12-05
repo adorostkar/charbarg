@@ -210,8 +210,8 @@ export function sampleNewTable(
   };
 }
 
-export function sampleDebts(lang: Lang, me?: PublicUser): Debt[] {
-  const p = samplePeople(lang, me);
+export function sampleDebts(lang: Lang): Debt[] {
+  const p = samplePeople(lang);
   return [
     { from: p.kaveh, to: p.ali, amount: 4000 },
     { from: p.babak, to: p.ali, amount: 4500 },

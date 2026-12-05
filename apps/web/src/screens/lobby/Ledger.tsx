@@ -9,7 +9,7 @@ import type { Debt } from "./lobby.ts";
  * Owed to me is turquoise, owed by me is red.
  *
  * `full` also lists the lines between other people. Without it, a link
- * leads to the full list.
+ * leads to the full list. With no lines at all, it says so in one line.
  */
 export function Ledger(props: {
   debts: readonly Debt[];
@@ -19,6 +19,9 @@ export function Ledger(props: {
 }) {
   const { t, lang, currency, money } = useI18n();
   const { debts, meId } = props;
+  if (debts.length === 0) {
+    return <p className="panel__text">{t("ledgerNone")}</p>;
+  }
   const mine = debts.filter((d) => d.to.id === meId || d.from.id === meId);
   const rest = debts.filter((d) => d.to.id !== meId && d.from.id !== meId);
   const net = mine.reduce(
