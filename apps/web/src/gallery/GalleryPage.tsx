@@ -13,6 +13,7 @@ import { BarsAndSheets } from "./Chrome.tsx";
 import "./gallery.css";
 import { SAMPLE_NAMES } from "./parts.tsx";
 import { SeatAndVoice } from "./Seats.tsx";
+import { Score } from "./Scores.tsx";
 
 /**
  * Every component of the design system in every state.
@@ -43,6 +44,7 @@ export function GalleryPage() {
       <BarsAndSheets userName={names.ali} />
       <CardsAndCloth />
       <SeatAndVoice names={names} />
+      <Score names={names} />
     </main>
   );
 }

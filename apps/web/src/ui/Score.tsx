@@ -1,0 +1,228 @@
+import type { Suit } from "@charbarg/engine";
+import { useI18n } from "../i18n/I18n.tsx";
+import { cx } from "./cx.ts";
+import { isRedSuit, SuitIcon } from "./Icon.tsx";
+
+/** A pair of numbers: first "We", then "They". */
+export type Pair = readonly [we: number, they: number];
+
+/**
+ * The strokes of a tally for `count` tricks: four upright marks, and the
+ * fifth mark is struck across them. The drawing is only as wide as its
+ * marks, so it sits right beside the team name.
+ */
+export function tallyMarks(count: number): { width: number; paths: string[] } {
+  if (count <= 0) return { width: 0, paths: [] };
+  const groups = Math.floor((count - 1) / 5);
+  const last = (count - 1) % 5;
+  const width = groups * 31 + (last === 4 ? 27 : 7 + last * 6);
+  const paths = Array.from({ length: count }, (_, i) => {
+    const x = Math.floor(i / 5) * 31;
+    const mark = i % 5;
+    return mark < 4
+      ? `M${x + 4 + mark * 6} 2.5v14`
+      : `M${x + 0.5} 14 ${x + 25.5} 5`;
+  });
+  return { width, paths };
+}
+
+/** Tricks as tally marks. It shows nothing for zero. */
+export function Tally(props: { count: number }) {
+  const { width, paths } = tallyMarks(props.count);
+  if (width === 0) return null;
+  return (
+    <svg
+      className="tally"
+      viewBox={`0 0 ${width} 19`}
+      width={width}
+      height={19}
+      aria-hidden="true"
+    >
+      {paths.map((d) => (
+        <path key={d} d={d} />
+      ))}
+    </svg>
+  );
+}
+
+function useTricksLabel(): (team: string, tricks: number) => string {
+  const { t } = useI18n();
+  return (team, tricks) =>
+    t(tricks === 1 ? "tricksA1" : "tricksA", team, tricks);
+}
+
+/**
+ * The match points: only the two numbers, such as "4 – 5".
+ * The word "Points" is not shown. Screen readers get it from the label.
+ */
+export function MatchPoints(props: { points: Pair }) {
+  const { t, num } = useI18n();
+  const [we, they] = props.points;
+  const label = `${t("points")}: ${t("we")} ${num(we)}${t("sep")}${t("they")} ${num(they)}`;
+  return (
+    <span className="match-points" role="img" aria-label={label}>
+      <b>{num(we)}</b>
+      <i>–</i>
+      <b>{num(they)}</b>
+    </span>
+  );
+}
+
+/**
+ * The slim score line above the cloth: "We" with its tricks, the match
+ * points, the tricks of "They" with "They".
+ * In Persian "We" is on the right, and the tally marks mirror with it.
+ */
+export function ScoreLine(props: { tricks: Pair; points: Pair }) {
+  const { t } = useI18n();
+  const tricksLabel = useTricksLabel();
+  const side = (kind: "we" | "they", tricks: number) => (
+    <div
+      className={`score-line__team score-line__team--${kind}`}
+      role="img"
+      aria-label={tricksLabel(t(kind), tricks)}
+    >
+      <b className="score-line__name">{t(kind)}</b>
+      <Tally count={tricks} />
+    </div>
+  );
+  return (
+    <div className="panel score-line">
+      {side("we", props.tricks[0])}
+      <div className="score-line__points">
+        <MatchPoints points={props.points} />
+      </div>
+      {side("they", props.tricks[1])}
+    </div>
+  );
+}
+
+/** One hand of the match, for the score sheet. */
+export interface SheetHand {
+  number: number;
+  /** The name of the Hakem of this hand. */
+  hakem: string;
+  trump: Suit;
+  tricks: Pair;
+  /** The hand in play now. It is the marked row and has no winner yet. */
+  current?: boolean;
+}
+
+/**
+ * The score sheet: the title, one line with the terms of the match, and
+ * the list of hands as given (newest first). The winner's number is bold.
+ *
+ * With `teams` it also shows both teams by name, with their tally and the
+ * match points in large numbers. The phone panel uses that.
+ */
+export function ScoreSheet(props: {
+  /** The match points to win the match. */
+  target: number;
+  /** The stake of the match, in the smallest unit of the site currency. */
+  stake: number;
+  hands: readonly SheetHand[];
+  teams?: {
+    we: readonly [string, string];
+    they: readonly [string, string];
+    tricks: Pair;
+    points: Pair;
+  };
+}) {
+  const { t, num, money } = useI18n();
+  const tricksLabel = useTricksLabel();
+  const { teams } = props;
+
+  const team = (
+    kind: "we" | "they",
+    names: readonly [string, string],
+    tricks: number,
+  ) => {
+    const pair = t("and", names[0], names[1]);
+    return (
+      <div
+        className={cx(
+          "score-sheet__team",
+          kind === "they" && "score-sheet__team--end",
+        )}
+        role="img"
+        aria-label={`${pair}${t("sep")}${tricksLabel(t(kind), tricks)}`}
+      >
+        <span className="label">{t(kind)}</span>
+        <b>{pair}</b>
+        <span className="score-sheet__tally">
+          <Tally count={tricks} />
+        </span>
+      </div>
+    );
+  };
+
+  return (
+    <div className="score-sheet">
+      <h2 className="heading score-sheet__title">{t("scoreTitle")}</h2>
+      <p className="score-sheet__sub">
+        {t("scoreSub", props.target, money(props.stake))}
+      </p>
+      {teams && (
+        <div className="score-sheet__teams">
+          {team("we", teams.we, teams.tricks[0])}
+          <MatchPoints points={teams.points} />
+          {team("they", teams.they, teams.tricks[1])}
+        </div>
+      )}
+      <table className="score-sheet__hands">
+        <thead>
+          <tr>
+            <th className="label" scope="col">
+              {t("colHand")}
+            </th>
+            <th className="label" scope="col">
+              {t("hakem")}
+            </th>
+            <th className="label" scope="col">
+              {t("trump")}
+            </th>
+            <th className="label is-num" scope="col">
+              {t("we")}
+            </th>
+            <th className="label is-num" scope="col">
+              {t("they")}
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {props.hands.map((hand) => {
+            const [we, they] = hand.tricks;
+            const winner = hand.current ? null : we > they ? "we" : "they";
+            return (
+              <tr
+                key={hand.number}
+                className={cx(hand.current && "is-current")}
+              >
+                <td>{num(hand.number)}</td>
+                <td>{hand.hakem}</td>
+                <td>
+                  <span
+                    className={cx(
+                      "score-sheet__suit",
+                      isRedSuit(hand.trump) && "score-sheet__suit--red",
+                    )}
+                    role="img"
+                    aria-label={t(`s_${hand.trump}`)}
+                  >
+                    <SuitIcon suit={hand.trump} />
+                  </span>
+                </td>
+                <td className={cx("is-num", winner === "we" && "is-win")}>
+                  {num(we)}
+                </td>
+                <td className={cx("is-num", winner === "they" && "is-win")}>
+                  {num(they)}
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}

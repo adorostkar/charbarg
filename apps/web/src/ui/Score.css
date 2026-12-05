@@ -1,0 +1,184 @@
+/* Score line: each team with its tricks as tally marks, the match points
+   in the middle. It is a quiet panel. */
+.score-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  min-height: 34px;
+  padding: 3px 12px 4px;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.score-line__team {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.score-line__team--they {
+  flex-direction: row-reverse;
+}
+.score-line__name {
+  font-size: 14.5px;
+  font-weight: 700;
+}
+.tally {
+  flex: none;
+  fill: none;
+  stroke: var(--lajvard);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+/* The tally mirrors on the "They" side, and both sides swap in Persian. */
+.score-line__team--they .tally,
+html[dir="rtl"] .score-line__team--we .tally {
+  transform: scaleX(-1);
+}
+html[dir="rtl"] .score-line__team--they .tally {
+  transform: none;
+}
+.score-line__points {
+  flex: none;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  line-height: 1.2;
+}
+.match-points {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  font-size: 20px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.match-points i {
+  font-style: normal;
+  font-weight: 400;
+  color: var(--ink-2);
+}
+
+/* Score sheet */
+.score-sheet__title {
+  font-size: 19px;
+  line-height: 1.3;
+}
+.score-sheet__sub {
+  font-size: 12.5px;
+  color: var(--ink-2);
+}
+.score-sheet__teams {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  margin: 12px 0 6px;
+  padding: 8px 0;
+  border-block: 1px solid var(--hair);
+}
+.score-sheet__team {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.35;
+}
+.score-sheet__team--end {
+  align-items: flex-end;
+  text-align: end;
+}
+.score-sheet__tally {
+  display: flex;
+  min-height: 19px;
+  margin-top: 4px;
+}
+.score-sheet__team b {
+  font-size: 14.5px;
+}
+.score-sheet__teams .match-points {
+  font-size: 28px;
+}
+.score-sheet__hands {
+  width: 100%;
+  margin-top: 8px;
+  border-collapse: collapse;
+  font-size: 13.5px;
+  line-height: 1.3;
+}
+.score-sheet__hands th,
+.score-sheet__hands td {
+  padding: 3px 6px;
+  text-align: start;
+  font-weight: 400;
+  white-space: nowrap;
+}
+.score-sheet__hands thead th {
+  padding-bottom: 5px;
+  border-bottom: 1px solid var(--khat);
+  font-weight: 700;
+}
+.score-sheet__hands td {
+  border-bottom: 1px solid var(--hair);
+  font-variant-numeric: tabular-nums;
+}
+.score-sheet__hands td:first-child {
+  color: var(--ink-2);
+}
+.score-sheet__hands .is-num {
+  text-align: center;
+  width: 3.2em;
+}
+.score-sheet__hands td.is-num {
+  color: var(--ink-2);
+}
+.score-sheet__hands td.is-win {
+  color: var(--ink);
+  font-weight: 700;
+}
+.score-sheet__suit {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  vertical-align: -2px;
+  color: var(--lajvard);
+}
+.score-sheet__suit--red {
+  color: var(--lak);
+}
+.score-sheet__suit svg {
+  width: 100%;
+  height: 100%;
+}
+/* The current hand is the marked row, with a saffron bar at its start. */
+.score-sheet__hands tr.is-current td {
+  background: rgba(224, 161, 31, 0.2);
+  color: var(--ink);
+  font-weight: 700;
+}
+.score-sheet__hands tr.is-current td:first-child {
+  box-shadow: inset 3px 0 0 var(--zaferan);
+}
+html[dir="rtl"] .score-sheet__hands tr.is-current td:first-child {
+  box-shadow: inset -3px 0 0 var(--zaferan);
+}
+
+:where(.is-desktop) .score-line {
+  justify-content: center;
+  gap: 44px;
+  padding: 5px 18px 6px;
+}
+:where(.is-desktop) .score-line__team {
+  flex: 0 1 auto;
+  gap: 11px;
+}
+:where(.is-desktop) .score-line__name {
+  font-size: 16px;
+}
+:where(.is-desktop) .tally {
+  height: 23px;
+  width: auto;
+}
+:where(.is-desktop) .match-points {
+  font-size: 24px;
+}
