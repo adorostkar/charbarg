@@ -23,6 +23,7 @@ import { SAMPLE_SITE } from "../../src/sample/site.ts";
 import { sampleTableWaiting, withBots } from "../../src/sample/table.tsx";
 import { HokmTableScreen } from "../../src/screens/table/HokmTableScreen.tsx";
 import { type HokmGameMessage } from "../../src/screens/table/hokmTable.ts";
+import { TIMEOUT_SLIP_MS } from "../../src/screens/table/moments/Timeout.tsx";
 import { ToastProvider } from "../../src/ui/Toast.tsx";
 
 type Props = Parameters<typeof HokmTableScreen>[0];
@@ -945,6 +946,51 @@ describe("the turn timer", () => {
     render(table({ game }));
     act(() => vi.advanceTimersByTime(60_000));
     expect(document.querySelector(".my-seat.is-count")).toBeNull();
+  });
+});
+
+describe("a player whose time ran out", () => {
+  /** The step after seat `seat` played `card`, which the server did for it. */
+  function lateStep(seat: number, card: "7C" | "4C"): HokmGameMessage {
+    return {
+      ...startMessage(),
+      seq: 1,
+      events: [{ type: "cardPlayed", seat, card }],
+      timedOut: [seat],
+    };
+  }
+  const slip = () => document.querySelector(".slip");
+
+  test("a slip says who, and which card the game played for them", () => {
+    vi.useFakeTimers();
+    const { rerender } = render(table({ game: startMessage() }));
+    expect(slip()).toBeNull();
+
+    rerender(table({ game: lateStep(3, "4C") }));
+    expect(slip()!.textContent).toBe(
+      "Mina ran out of timeThe game played 4 for Mina.",
+    );
+    expect(
+      within(slip() as HTMLElement).getByRole("img", { name: "4 Clubs" }),
+    ).toBeTruthy();
+
+    // A step of another player a moment later does not take it away.
+    rerender(table({ game: { ...startMessage(), seq: 2 } }));
+    expect(slip()).not.toBeNull();
+    act(() => vi.advanceTimersByTime(TIMEOUT_SLIP_MS));
+    expect(slip()).toBeNull();
+  });
+
+  test("my own time: the slip speaks to me", () => {
+    render(table({ game: lateStep(0, "7C") }));
+    expect(slip()!.textContent).toBe(
+      "You ran out of timeThe game played 7 for you.",
+    );
+  });
+
+  test("a step the server played for a player who left is no time-out", () => {
+    render(table({ game: { ...lateStep(3, "4C"), timedOut: [] } }));
+    expect(slip()).toBeNull();
   });
 });
 

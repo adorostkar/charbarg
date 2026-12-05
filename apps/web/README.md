@@ -109,6 +109,8 @@ are for review and for the comparison with the mockup. Their names:
 - `trump-wait`: another player is the Hakem and chooses.
 - `hand-end`, `hand-end-kot`, `hand-end-hakem-koti`: the end of a hand.
 - `match-end`, `match-end-no-stake`: the end of the match.
+- `timeout-you`, `timeout-other`: the time of a player ran out, and the
+  game played a card for them.
 - `left-bot`: a player left, and a bot plays in the seat.
 - `left-end`: a player left a table with no bots, and the match ended.
 - `lost-connection`: another player lost the connection.
@@ -142,7 +144,9 @@ folder under `src/screens/table/`:
   Each game gives the function that makes its pictures.
 - `moments/BeforeGame.tsx` (the table before a game), `moments/Watch.tsx`
   (what a person who watches reads), `moments/Notice.tsx` (a lost
-  connection, a player who left), `moments/Result.tsx` and
+  connection, a player who left), `moments/Timeout.tsx` (the slip for a
+  player whose time ran out: `useTimedOutStep` and `TimeoutSlip`, with
+  the sentence of the game inside), `moments/Result.tsx` and
   `moments/Slip.tsx` (a result layer and a slip on the cloth).
 - `src/site/tableScreens.tsx`: one line for each game that has a table
   screen. A game with no line shows the plain page of the table.

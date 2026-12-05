@@ -160,3 +160,19 @@
 :where(.is-desktop) .card-backs {
   padding-left: 9px;
 }
+
+/* The name of a card in a line of text: rank and suit. */
+.card-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.card-name svg {
+  width: 0.82em;
+  height: 0.82em;
+}
+.card-name--red {
+  color: var(--lak);
+}

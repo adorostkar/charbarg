@@ -52,6 +52,10 @@ interface Moment {
   end?: GameEnd;
   /** News on the cloth. */
   notice?: TableNotice;
+  /** The time of a player ran out: the seat, and the card the game played. */
+  timedOut?: { seat: Seat; card: Card };
+  /** The seconds left of my turn, when the countdown shows. */
+  seconds?: number;
   /** I watch, and a seat is free for me. */
   canSit?: boolean;
 }
@@ -313,6 +317,34 @@ const MOMENTS: Record<string, (lang: Lang) => Moment> = {
     ]),
     end: { reason: "finished", debts: null, leftBy: null },
   }),
+  /** My time ran out: the game played a card for me, and Babak is next. */
+  "timeout-you": (lang) => {
+    const state = sampleHokmState();
+    const [mine, ...others] = state.hands;
+    return {
+      table: sampleTableInPlay(lang),
+      frame: framesOf({
+        ...state,
+        turn: 1,
+        hands: [mine!.filter((card) => card !== "7C"), ...others].map(
+          (hand, seat) => (seat === 1 ? [...hand, "TC" as const] : hand),
+        ),
+        trick: [
+          { seat: 2, card: "KC" },
+          { seat: 3, card: "4C" },
+          { seat: 0, card: "7C" },
+        ],
+      })[0]!,
+      timedOut: { seat: 0, card: "7C" },
+    };
+  },
+  /** The time of Mina ran out: the game played her card, and it is my turn. */
+  "timeout-other": (lang) => ({
+    table: sampleTableInPlay(lang),
+    frame: framesOf(sampleHokmState())[0]!,
+    timedOut: { seat: 3, card: "4C" },
+    seconds: 6,
+  }),
   /** Mina left a table with bots: a bot plays in her seat. */
   "left-bot": (lang) => {
     const p = samplePeople(lang);
@@ -371,7 +403,7 @@ export const SAMPLE_MOMENTS = Object.keys(MOMENTS);
 
 function MomentView(props: { moment: Moment }) {
   const { lang } = useI18n();
-  const { table, frame, end } = props.moment;
+  const { table, frame, end, timedOut } = props.moment;
   const talk = useSampleTalk(lang, table);
   return (
     <HokmTableView
@@ -379,7 +411,7 @@ function MomentView(props: { moment: Moment }) {
       table={table}
       frame={frame}
       seatMap={null}
-      secondsLeft={null}
+      secondsLeft={props.moment.seconds ?? null}
       {...talk}
       onAction={() => {}}
       onSendInvite={() => {}}
@@ -390,6 +422,12 @@ function MomentView(props: { moment: Moment }) {
       onPlayAgain={() => {}}
       onSeeAccounts={() => {}}
       notice={props.moment.notice ?? null}
+      timedOut={
+        timedOut && {
+          seat: timedOut.seat,
+          events: [{ type: "cardPlayed", ...timedOut }],
+        }
+      }
       onLeave={() => {}}
     />
   );

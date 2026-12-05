@@ -1,8 +1,12 @@
 import {
   HOKM_POINTS_TO_WIN,
   type HokmAction,
+  type HokmEvent,
   type Seat as GameSeat,
 } from "@charbarg/engine";
+import { Filled } from "../../i18n/Filled.tsx";
+import { useI18n } from "../../i18n/I18n.tsx";
+import { CardName } from "../../ui/PlayingCard.tsx";
 import { ScoreLine, ScoreSheet } from "../../ui/Score.tsx";
 import { weFirst, type Side } from "./common.ts";
 import { useSecondsLeft, useTableFrame } from "./FramePlayer.ts";
@@ -19,6 +23,7 @@ import {
 import { LeftEnd } from "./moments/LeftEnd.tsx";
 import { MatchEnd } from "./moments/MatchEnd.tsx";
 import { useTableNotice, type TableNotice } from "./moments/Notice.tsx";
+import { TimeoutSlip, useTimedOutStep } from "./moments/Timeout.tsx";
 import {
   tableSeatAt,
   useGameFaces,
@@ -72,12 +77,19 @@ export function HokmTableScreen(
   const myDeadline =
     game?.turn.find((turn) => turn.seat === me)?.deadline ?? null;
   const secondsLeft = useSecondsLeft(watching ? null : myDeadline, clockOffset);
+  const late = useTimedOutStep(game);
+  const lateSeat = late?.timedOut[0];
   return (
     <HokmTableView
       {...rest}
       frame={frame}
       seatMap={game?.seatMap ?? null}
       players={game?.players}
+      timedOut={
+        late && lateSeat !== undefined
+          ? { seat: lateSeat, events: late.events }
+          : null
+      }
       secondsLeft={secondsLeft}
       notice={notice}
     />
@@ -100,12 +112,18 @@ export function HokmTableView(
     seatMap: readonly number[] | null;
     /** Who started the game in each game seat, and who left since. */
     players?: HokmGameMessage["players"];
+    /**
+     * The time of a player ran out a moment ago: the game seat, and
+     * what the server did for it.
+     */
+    timedOut?: { seat: GameSeat; events: readonly HokmEvent[] } | null;
     /** Seconds left of my turn, or `null` when the table has no timer. */
     secondsLeft: number | null;
     /** News about the people at the table, shown as a slip on the cloth. */
     notice: TableNotice | null;
   },
 ) {
+  const { t } = useI18n();
   const { table, notice, end } = props;
   const faceAt = useSeatFaces(table);
   // The match ended early because a player left: its last picture stays
@@ -171,6 +189,35 @@ export function HokmTableView(
     [playerAt("e"), playerAt("w")],
   ]);
 
+  // The time of a player ran out: who, and what the game did for them.
+  const late = props.timedOut ?? null;
+  const lateMine =
+    late !== null && !watching && late.seat === viewerSeat(view!);
+  const lateName = late && !lateMine ? playerOf(late.seat).name : "";
+  const lateCard = late?.events.find(
+    (event) => event.type === "cardPlayed" && event.seat === late.seat,
+  );
+  const lateTrump = late?.events.find(
+    (event) => event.type === "trumpChosen" && event.seat === late.seat,
+  );
+  const lateSlip = late && view && (lateCard || lateTrump) && (
+    <TimeoutSlip name={lateMine ? null : lateName}>
+      {lateCard?.type === "cardPlayed" ? (
+        <Filled
+          text={lateMine ? "tu_playedYou" : "tu_played"}
+          parts={[<CardName card={lateCard.card} colour />, lateName]}
+        />
+      ) : (
+        lateTrump?.type === "trumpChosen" &&
+        t(
+          lateMine ? "tu_trumpYou" : "tu_trump",
+          t(`s_${lateTrump.suit}`),
+          lateName,
+        )
+      )}
+    </TimeoutSlip>
+  );
+
   const we = view ? ourTeam(view) : 0;
   const tricks = weFirst(view?.tricksWon ?? [0, 0], we);
   const points = weFirst(view?.score ?? [0, 0], we);
@@ -226,7 +273,7 @@ export function HokmTableView(
             }}
             onPlay={(card) => play({ type: "playCard", card })}
             onChooseTrump={(suit) => play({ type: "chooseTrump", suit })}
-            slip={parts.slip}
+            slip={lateSlip || parts.slip}
             watchBrief={parts.watchBrief}
             words={words}
             layer={

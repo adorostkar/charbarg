@@ -30,6 +30,31 @@ function useCardName(): (card: Card) => string {
   return (card) => `${rankText(card)} ${t(`s_${suitOf(card)}`)}`;
 }
 
+/**
+ * The name of a card inside a line of text: the rank and the suit mark,
+ * such as "7♣". Ranks are Latin and the card reads left to right, also
+ * in Persian. `colour` shows hearts and diamonds in red, for a line on
+ * an ivory ground.
+ */
+export function CardName(props: { card: Card; colour?: boolean }) {
+  const name = useCardName();
+  const suit = suitOf(props.card);
+  return (
+    <bdi
+      className={cx(
+        "card-name",
+        props.colour && isRedSuit(suit) && "card-name--red",
+      )}
+      dir="ltr"
+      role="img"
+      aria-label={name(props.card)}
+    >
+      {rankText(props.card)}
+      <SuitIcon suit={suit} />
+    </bdi>
+  );
+}
+
 /** The drawing on a card: rank and suit in two corners, one large suit. */
 function CardFace(props: { card: Card }) {
   const suit = suitOf(props.card);
