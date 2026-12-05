@@ -1,3 +1,4 @@
+import { useI18n } from "../i18n/I18n.tsx";
 import { LangButton } from "../ui/Button.tsx";
 import {
   Buttons,
@@ -7,6 +8,7 @@ import {
   Panels,
   TextBoxes,
 } from "./Basics.tsx";
+import { BarsAndSheets } from "./Chrome.tsx";
 import "./gallery.css";
 
 /**
@@ -15,6 +17,8 @@ import "./gallery.css";
  * The names above the specimens are for developers and stay in English.
  */
 export function GalleryPage() {
+  const { lang } = useI18n();
+  const userName = lang === "fa" ? "علی" : "Ali";
   return (
     <main className="gallery">
       <div className="specimen__box specimen__box--bar">
@@ -33,6 +37,7 @@ export function GalleryPage() {
       <TextBoxes />
       <OptionPickers />
       <EmblemsAndIcons />
+      <BarsAndSheets userName={userName} />
     </main>
   );
 }

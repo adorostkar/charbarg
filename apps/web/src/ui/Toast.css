@@ -1,0 +1,23 @@
+.toast {
+  position: fixed;
+  z-index: 20;
+  left: 50%;
+  bottom: 76px;
+  transform: translateX(-50%);
+  max-width: calc(var(--vw) * 100 - 32px);
+  padding: 10px 16px;
+  background: var(--lajvard-d);
+  color: var(--gach);
+  border: 1px solid var(--zaferan);
+  font-size: 14px;
+  text-align: center;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s;
+}
+.toast.is-on {
+  opacity: 1;
+}
+:where(.is-desktop) .toast {
+  bottom: 32px;
+}

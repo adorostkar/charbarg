@@ -133,3 +133,19 @@
 .emblem-row .icon {
   font-size: 22px;
 }
+
+/* Holds a part that is fixed to the screen in the app, so the gallery can
+   show it in place. */
+.fixed-host {
+  position: relative;
+  height: 46px;
+  transform: translateZ(0);
+}
+.fixed-host .tabbar {
+  display: grid;
+  padding-bottom: 0;
+}
+.toast--still {
+  position: static;
+  transform: none;
+}
