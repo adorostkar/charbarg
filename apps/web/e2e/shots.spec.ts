@@ -71,6 +71,8 @@ const PAGES = [
   { name: "poker-omaha", path: "/sample/poker/moments/omaha" },
   { name: "poker-draw", path: "/sample/poker/moments/draw" },
   { name: "poker-before", path: "/sample/poker/moments/before" },
+  { name: "poker-late", path: "/sample/poker/moments/late" },
+  { name: "poker-lost", path: "/sample/poker/moments/lost" },
   { name: "poker-seats-2", path: "/sample/poker/moments/seats-2" },
   { name: "poker-seats-3", path: "/sample/poker/moments/seats-3" },
   { name: "poker-seats-4", path: "/sample/poker/moments/seats-4" },

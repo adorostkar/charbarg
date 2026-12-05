@@ -10,7 +10,7 @@ import { PlayingCard } from "../../../ui/PlayingCard.tsx";
 import { SeatMark } from "../../../ui/SeatMark.tsx";
 import { freeSeats } from "../../lobby/lobby.ts";
 import { COUNTDOWN_SECONDS } from "../common.ts";
-import { personFace, type SeatFace } from "../seats.ts";
+import type { GameFace, SeatFace } from "../seats.ts";
 import {
   BetControls,
   Controls,
@@ -40,7 +40,6 @@ import {
   wonBy,
   type Place,
   type PokerFrame,
-  type HandPlayers,
 } from "./pokerTable.ts";
 
 /**
@@ -101,11 +100,10 @@ export function PokerCloth(props: {
   /** `seatMap[gameSeat]` is the table seat. `null`: they are the same. */
   seatMap: readonly number[] | null;
   /**
-   * Who plays the hand of `frame`, by game seat. The cards of a seat
-   * belong to this player, also after they left the table. `null`: not
-   * known, the people at the table play.
+   * Who plays a game seat of the hand of `frame`: the player the cards
+   * of that seat belong to, also after they left the table.
    */
-  players: HandPlayers | null;
+  playerOf: (gameSeat: number) => GameFace;
   /** Who is in a table seat. */
   faceOf: (tableSeat: number) => SeatFace;
   /** The speaker mark of the player at a table seat, if the table has voice. */
@@ -157,21 +155,10 @@ export function PokerCloth(props: {
     const there = table.seats[tableSeat];
     // The cards at this seat belong to the player who started the hand
     // there. That player may have left, and another may sit there now.
-    const player = gameSeat === null ? null : props.players?.[gameSeat];
-    const left =
-      seat !== null &&
-      player !== null &&
-      player !== undefined &&
-      (player.left ||
-        (player.user === null
-          ? there?.kind !== "bot"
-          : there?.kind !== "person" || there.user.id !== player.user.id));
-    const face =
-      left && player
-        ? player.user === null
-          ? { ...personFace(t("bot")), kind: "bot" as const }
-          : personFace(player.user.name)
-        : props.faceOf(tableSeat);
+    const player =
+      seat !== null && gameSeat !== null ? props.playerOf(gameSeat) : null;
+    const left = player !== null && player.tableSeat === null;
+    const face: SeatFace = player ?? props.faceOf(tableSeat);
     const tableChips = there && there.kind !== "empty" ? there.chips : null;
     const tags: SeatTag[] = [];
     if (view && seat && gameSeat !== null) {

@@ -25,6 +25,7 @@ import {
   playersAt,
   type PokerGameMessage,
 } from "../../../src/screens/table/poker/pokerTable.ts";
+import { TIMEOUT_SLIP_MS } from "../../../src/screens/table/moments/Timeout.tsx";
 import { ToastProvider } from "../../../src/ui/Toast.tsx";
 
 type ViewProps = Parameters<typeof PokerTableView>[0];
@@ -90,6 +91,7 @@ function moment(
       secondsLeft={made.secondsLeft}
       nextHandIn={made.nextHandIn}
       notice={made.notice ?? null}
+      timedOut={made.timedOut}
       freed={made.freed}
       {...over}
     />,
@@ -284,6 +286,64 @@ describe("the seats around the board", () => {
     const seat = within(cloth().getByRole("group", { name: "Dariush" }));
     expect(seat.getByText("(left)")).toBeTruthy();
     expect(seat.getByText("40")).toBeTruthy();
+  });
+});
+
+describe("a time that ran out, and a player who is away", () => {
+  const slip = () => within(document.querySelector<HTMLElement>(".slip")!);
+
+  test("my own time ran out: the slip says what the game did for me", () => {
+    render(moment("late"));
+    expect(slip().getByText("You ran out of time")).toBeTruthy();
+    expect(slip().getByText("The game checked for you.")).toBeTruthy();
+    // My own line still says what happened and whose turn it is.
+    expect(cloth().getByText("You checked")).toBeTruthy();
+    expect(cloth().getByText("Neda’s turn")).toBeTruthy();
+  });
+
+  test("the time of another player ran out: the slip names them", () => {
+    render(moment("play", { timedOut: { seat: 5, did: "fold" } }));
+    expect(slip().getByText("Sara ran out of time")).toBeTruthy();
+    expect(slip().getByText("The game folded for Sara.")).toBeTruthy();
+  });
+
+  test("in the draw the slip says that the game kept the cards", () => {
+    render(moment("draw", { timedOut: { seat: 0, did: "keep" } }));
+    expect(slip().getByText("The game kept all 5 cards for you.")).toBeTruthy();
+    render(moment("draw", { timedOut: { seat: 3, did: "keep" } }, "fa"));
+    expect(screen.getByText("بازی هر ۵ برگِ حمید را نگه داشت.")).toBeTruthy();
+  });
+
+  test("another player is away: the slip counts the seat down and says it becomes free", () => {
+    render(moment("lost"));
+    expect(slip().getByText("Sara lost the connection")).toBeTruthy();
+    expect(
+      slip().getByText(
+        "The game goes on. The seat is kept for 96 more seconds. If Sara’s time runs out, the game plays for Sara. After that, the seat is free again.",
+      ),
+    ).toBeTruthy();
+    // Nothing of a match: no bot sits in, and no match ends.
+    expect(slip().queryByText(/bot|match/)).toBeNull();
+    expect(
+      within(cloth().getByRole("group", { name: "Sara" })).getByText(
+        "Reconnecting",
+      ),
+    ).toBeTruthy();
+  });
+
+  test("with no time from the server the slip says what follows in other words", () => {
+    render(moment("lost", { notice: { kind: "away", name: "Sara" } }));
+    expect(
+      slip().getByText(
+        "The game goes on. If Sara stays away, the seat becomes free.",
+      ),
+    ).toBeTruthy();
+  });
+
+  test("a time that ran out comes before the news of a player who is away", () => {
+    render(moment("lost", { timedOut: { seat: 5, did: "fold" } }));
+    expect(document.querySelectorAll(".slip")).toHaveLength(1);
+    expect(slip().getByText("Sara ran out of time")).toBeTruthy();
   });
 });
 
@@ -815,5 +875,105 @@ describe("the table driven by the messages of the server", () => {
     expect(
       cloth().getAllByText("The next hand starts soon").length,
     ).toBeGreaterThan(0);
+  });
+
+  test("a step that the server took for a player whose time ran out shows a slip for a while", () => {
+    vi.useFakeTimers();
+    const hand = liveHand([50, 50]);
+    const page = render(live({ game: hand.message() }));
+    hand.play({ type: "call" });
+    page.rerender(live({ game: hand.message() }));
+    expect(document.querySelector(".slip")).toBeNull();
+    // The other player does not act: the server checks for them.
+    hand.play({ type: "check" });
+    page.rerender(live({ game: { ...hand.message(), timedOut: [1] } }));
+    const slip = within(document.querySelector<HTMLElement>(".slip")!);
+    expect(slip.getByText("Dariush ran out of time")).toBeTruthy();
+    expect(slip.getByText("The game checked for Dariush.")).toBeTruthy();
+    // A step that comes after it does not take the slip away.
+    hand.play({ type: "check" });
+    page.rerender(live({ game: hand.message() }));
+    expect(document.querySelector(".slip")).toBeTruthy();
+    act(() => void vi.advanceTimersByTime(TIMEOUT_SLIP_MS));
+    expect(document.querySelector(".slip")).toBeNull();
+  });
+
+  test("a player who is away: the slip counts down to the time the server gave", () => {
+    vi.useFakeTimers();
+    const hand = liveHand([50, 50]);
+    const seated = tableOfTwo();
+    const [mine, other] = seated.seats;
+    const now = Date.now();
+    const away: TableInfo = {
+      ...seated,
+      seats: [
+        mine!,
+        other!.kind === "person"
+          ? { ...other, connected: false, keptUntil: now + 90_000 }
+          : other!,
+      ],
+    };
+    // The clock of the server is 5 seconds ahead of this computer.
+    const page = render(live({ game: hand.message(now + 5000), table: away }));
+    const text = () => document.querySelector(".slip")?.textContent ?? "";
+    expect(text()).toContain("Dariush lost the connection");
+    expect(text()).toContain("The seat is kept for 85 more seconds.");
+    expect(text()).toContain("After that, the seat is free again.");
+    act(() => void vi.advanceTimersByTime(10_000));
+    expect(text()).toContain("The seat is kept for 75 more seconds.");
+    // They come back: the slip goes away.
+    page.rerender(live({ game: hand.message(now + 5000), table: seated }));
+    expect(document.querySelector(".slip")).toBeNull();
+  });
+
+  test("before the first hand a player who is away is no news", () => {
+    const seated = tableOfTwo();
+    const [mine, other] = seated.seats;
+    render(
+      live({
+        table: {
+          ...seated,
+          status: "waiting",
+          seats: [
+            mine!,
+            other!.kind === "person" ? { ...other, connected: false } : other!,
+          ],
+        },
+      }),
+    );
+    expect(document.querySelector(".slip")).toBeNull();
+  });
+
+  test("two bots in a hand have numbers, and a bot that is gone keeps its cards", () => {
+    const hand = liveHand([50, 50, 50].slice(0, 2));
+    const seated = tableOfTwo();
+    const bot = { kind: "bot", standsInFor: null, chips: 50 } as const;
+    const table: TableInfo = {
+      ...seated,
+      seats: [seated.seats[0]!, bot, bot],
+    };
+    const game = {
+      ...hand.message(),
+      players: [
+        { user: sampleMe("en"), left: false },
+        { user: null, left: false },
+      ],
+    };
+    const page = render(live({ game, table }));
+    expect(cloth().getByRole("group", { name: "Bot 1" })).toBeTruthy();
+    expect(cloth().getByRole("group", { name: "Bot 2" })).toBeTruthy();
+    // The host takes the first bot off in the hand. Its cards play on.
+    page.rerender(
+      live({
+        game,
+        table: { ...table, seats: [table.seats[0]!, { kind: "empty" }, bot] },
+      }),
+    );
+    // The bot that is left at the table is the only one: it has no number.
+    const bots = cloth().getAllByRole("group", { name: "Bot" });
+    expect(bots).toHaveLength(2);
+    expect(
+      bots.map((one) => within(one).queryByText("(left)") !== null),
+    ).toEqual([true, false]);
   });
 });

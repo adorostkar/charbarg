@@ -27,6 +27,7 @@ import {
   seatsAround,
   sheetRows,
   termsOf,
+  timedOutMove,
   wasShowdown,
   wonBy,
   type PokerGameMessage,
@@ -310,6 +311,51 @@ describe("the pictures of a hand", () => {
     expect(view.hand?.category).toBe("two-pair");
     expect(next.hand?.category).toBe("full-house");
     expect(next.board).toHaveLength(5);
+  });
+});
+
+describe("a time that ran out", () => {
+  const acted = (seat: number, action: "check" | "fold" | "call") =>
+    ({ type: "acted", seat, action, added: 0, bet: 0, allIn: false }) as const;
+
+  test("the step says for whom the game checked or folded", () => {
+    expect(
+      timedOutMove({ timedOut: [2], events: [acted(2, "check")] }),
+    ).toEqual({ seat: 2, did: "check" });
+    // The fold ended the round: more events come after it.
+    expect(
+      timedOutMove({
+        timedOut: [1],
+        events: [acted(1, "fold"), { type: "betsCollected", pots: [] }],
+      }),
+    ).toEqual({ seat: 1, did: "fold" });
+  });
+
+  test("in the draw the game keeps all cards", () => {
+    expect(
+      timedOutMove({
+        timedOut: [3],
+        events: [{ type: "drew", seat: 3, count: 0 }],
+      }),
+    ).toEqual({ seat: 3, did: "keep" });
+  });
+
+  test("a step of a player who acted in time says nothing", () => {
+    expect(
+      timedOutMove({ timedOut: [], events: [acted(2, "check")] }),
+    ).toBeNull();
+    // The server names a seat, but the step holds no move of that seat.
+    expect(
+      timedOutMove({ timedOut: [2], events: [acted(1, "call")] }),
+    ).toBeNull();
+  });
+
+  test("the real engine: the default action of a seat that must call is a fold", () => {
+    const game = hand([100, 100, 100]);
+    const seat = game.turn()!;
+    game.play(poker.defaultAction(game.state(), seat));
+    const step = { ...game.message("spectator"), timedOut: [seat] };
+    expect(timedOutMove(step)).toEqual({ seat, did: "fold" });
   });
 });
 

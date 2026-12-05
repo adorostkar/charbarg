@@ -17,7 +17,10 @@ import type {
 import type { Lang } from "../../i18n/format.ts";
 import type { ChatLine } from "../../screens/table/Chat.tsx";
 import type { TableNotice } from "../../screens/table/moments/Notice.tsx";
-import type { PokerFrame } from "../../screens/table/poker/pokerTable.ts";
+import type {
+  PokerFrame,
+  TimedOutMove,
+} from "../../screens/table/poker/pokerTable.ts";
 import { samplePeople, type SampleId } from "../people.ts";
 
 /*
@@ -36,6 +39,8 @@ export interface PokerMoment {
   /** Seconds until the next hand. */
   nextHandIn: number | null;
   notice?: TableNotice;
+  /** The time of a player ran out: what the game did for them. */
+  timedOut?: TimedOutMove;
   /** The layer "You were away too long" shows. */
   freed?: boolean;
 }
@@ -711,6 +716,46 @@ export const POKER_MOMENTS: Record<string, (lang: Lang) => PokerMoment> = {
       frame: null,
       secondsLeft: null,
       nextHandIn: null,
+    };
+  },
+
+  /** My time ran out: the game checked for me, and Dariush must act. */
+  late: (lang) => {
+    const made = POKER_MOMENTS.nine!(lang);
+    return {
+      ...made,
+      frame: made.frame && {
+        ...made.frame,
+        view: { ...made.frame.view, turn: 1, legalActions: [] },
+        said: {
+          type: "acted",
+          seat: 0,
+          action: "check",
+          added: 0,
+          bet: 0,
+          allIn: false,
+        },
+      },
+      secondsLeft: null,
+      timedOut: { seat: 0, did: "check" },
+    };
+  },
+
+  /** Another player lost the connection: the seat is kept for a while. */
+  lost: (lang) => {
+    const made = POKER_MOMENTS.play!(lang);
+    const sara = samplePeople(lang).sara;
+    return {
+      ...made,
+      table: {
+        ...made.table,
+        seats: made.table.seats.map((seat) =>
+          seat.kind === "person" && seat.user.id === sara.id
+            ? { ...seat, connected: false }
+            : seat,
+        ),
+      },
+      notice: { kind: "away", name: sara.name, seconds: 96 },
     };
   },
 

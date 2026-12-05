@@ -559,6 +559,41 @@ export function lastHands(table: TableInfo): LastHand[] {
     .reverse();
 }
 
+// --------------------------------------------------- a time that ran out
+
+/** What the game did for a seat whose time ran out. */
+export interface TimedOutMove {
+  /** The game seat. */
+  seat: number;
+  /** It checked, it folded, or in the draw it kept all cards. */
+  did: "check" | "fold" | "keep";
+}
+
+/**
+ * The move the server made in a step because the time of a player ran
+ * out: it checks when it can and folds when it cannot, and in the draw
+ * it keeps the cards. `null` when the step is not of that kind.
+ */
+export function timedOutMove(
+  step: Pick<PokerGameMessage, "timedOut" | "events">,
+): TimedOutMove | null {
+  const seat = step.timedOut[0];
+  if (seat === undefined) return null;
+  for (const event of step.events) {
+    if (event.type === "drew" && event.seat === seat) {
+      return { seat, did: "keep" };
+    }
+    if (
+      event.type === "acted" &&
+      event.seat === seat &&
+      (event.action === "check" || event.action === "fold")
+    ) {
+      return { seat, did: event.action };
+    }
+  }
+  return null;
+}
+
 // ------------------------------------------------- who plays the hand
 
 /** Who plays a hand: one entry per game seat, as the server sends it. */

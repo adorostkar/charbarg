@@ -19,7 +19,16 @@ function problemsOf(page: Page): string[] {
   return problems;
 }
 
-for (const moment of ["play", "nine", "show", "sit", "omaha", "draw"]) {
+for (const moment of [
+  "play",
+  "nine",
+  "show",
+  "sit",
+  "omaha",
+  "draw",
+  "late",
+  "lost",
+]) {
   test(`the moment "${moment}" fits the window and the cloth, in both languages`, async ({
     page,
   }) => {

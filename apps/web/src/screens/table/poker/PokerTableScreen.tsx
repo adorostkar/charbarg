@@ -7,6 +7,8 @@ import { useSecondsLeft, useTableFrame } from "../FramePlayer.ts";
 import { useTableNotice, type TableNotice } from "../moments/Notice.tsx";
 import { ResultLayer } from "../moments/Result.tsx";
 import { Slip } from "../moments/Slip.tsx";
+import { TimeoutSlip, useTimedOutStep } from "../moments/Timeout.tsx";
+import { useGameFaces } from "../seats.ts";
 import type { TableScreenProps } from "../tableScreen.ts";
 import { TableShell } from "../TableShell.tsx";
 import { PokerCloth } from "./PokerCloth.tsx";
@@ -16,10 +18,12 @@ import {
   gameSeatOf,
   handNumber,
   myLine,
+  timedOutMove,
   viewerSeat,
+  type HandPlayers,
   type PokerFrame,
   type PokerGameMessage,
-  type HandPlayers,
+  type TimedOutMove,
 } from "./pokerTable.ts";
 
 /** The pictures of a step of a hand, from the step before it. */
@@ -65,9 +69,15 @@ export function PokerTableScreen(
 ) {
   const { game, connected, ...rest } = props;
   const { frame, clockOffset } = useTableFrame(game, pokerFrames);
-  // The news of a match (a bot takes the seat, the match ends) is not
-  // true at a table of hands. Only my own lost connection shows.
-  const notice = useTableNotice(rest.table, connected, false);
+  // A table of hands is in play from the first hand on, also between
+  // two hands: a player who is away is news all that time.
+  const notice = useTableNotice(
+    rest.table,
+    connected,
+    rest.table.status === "playing",
+    clockOffset,
+  );
+  const late = useTimedOutStep(game);
   const mine = game ? viewerSeat(game.view) : null;
   const myDeadline =
     game?.turn.find((turn) => turn.seat === mine)?.deadline ?? null;
@@ -84,6 +94,7 @@ export function PokerTableScreen(
       secondsLeft={secondsLeft}
       nextHandIn={nextHandIn}
       notice={notice}
+      timedOut={late && timedOutMove(late)}
     />
   );
 }
@@ -104,6 +115,8 @@ export function PokerTableView(
     secondsLeft: number | null;
     nextHandIn: number | null;
     notice: TableNotice | null;
+    /** The time of a player ran out: what the game did for them. */
+    timedOut?: TimedOutMove | null;
     /**
      * Start with the layer "You were away too long", for a fixed picture.
      * On the real page the screen finds it out itself.
@@ -144,6 +157,46 @@ export function PokerTableView(
     });
   }
   const freed = seat.freed && mySeat === null;
+
+  // The cards of a game seat belong to the player who started the hand
+  // there, whoever sits in that seat of the table now.
+  const playerOf = useGameFaces(
+    table,
+    props.frame && {
+      seatMap: props.seatMap ?? table.seats.map((_, seat) => seat),
+      players: props.players ?? undefined,
+    },
+  );
+
+  // The time of a player ran out: who, and what the game did for them.
+  const late = props.timedOut ?? null;
+  const lateMine = late !== null && view?.viewer === late.seat;
+  const lateName = late ? playerOf(late.seat).name : "";
+  const lateText = { check: "Check", fold: "Fold", keep: "Keep" } as const;
+  const lateSlip = late && (
+    <TimeoutSlip name={lateMine ? null : lateName}>
+      {lateMine
+        ? t(`pk_to${lateText[late.did]}You`)
+        : t(`pk_to${lateText[late.did]}`, lateName)}
+    </TimeoutSlip>
+  );
+  // Another player is away. The slip of the frame says what follows in
+  // a match (a bot sits in, or the match ends). At a table of hands the
+  // seat becomes free.
+  const awaySlip = notice?.kind === "away" && (
+    <Slip status>
+      <b>{t("r_T", notice.name)}</b>
+      {notice.seconds == null
+        ? t("pk_awayStay", notice.name)
+        : [
+            t("rc_goes", notice.seconds),
+            table.turnSeconds !== null && t("rc_timer", notice.name),
+            t("pk_awayThen"),
+          ]
+            .filter(Boolean)
+            .join(" ")}
+    </Slip>
+  );
 
   const line = myLine(table, me.id);
   const there = mySeat === null ? null : table.seats[mySeat];
@@ -211,7 +264,7 @@ export function PokerTableView(
           frame={frame}
           handKey={props.handKey}
           seatMap={props.seatMap}
-          players={props.players}
+          playerOf={playerOf}
           faceOf={parts.faceOf}
           voiceOf={parts.voiceOf}
           secondsLeft={props.secondsLeft}
@@ -224,7 +277,7 @@ export function PokerTableView(
           onStart={props.onStart}
           onInvite={parts.openInvite}
           onLeave={parts.openLeave}
-          slip={parts.slip}
+          slip={lateSlip || awaySlip || parts.slip}
           layer={
             freed && (
               <ResultLayer label={t("pk_awLabel")} title={t("pk_awT")}>
