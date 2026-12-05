@@ -14,6 +14,7 @@ import {
 } from "@charbarg/engine";
 import type { GameId, GameOptions, SeatRange } from "@charbarg/protocol";
 import { TIMING } from "../timing.ts";
+import { hostedTwentyOne } from "./twenty-one.ts";
 
 /** Who holds a seat when a game starts. */
 export interface SeatedPlayer {
@@ -261,5 +262,6 @@ export function defaultGames(shorter: Partial<GameWaits> = {}): GameRegistry {
               )
             ? waits.afterCaptureMs
             : 0,
-    });
+    })
+    .register(hostedTwentyOne);
 }

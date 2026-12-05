@@ -11,12 +11,9 @@ import {
 } from "@charbarg/engine";
 import { API, type CreateTableRequest, type GameId } from "@charbarg/protocol";
 import { afterEach, describe, expect, it } from "vitest";
-import {
-  defaultGames,
-  GameRegistry,
-  type GameWaits,
-} from "../src/tables/registry.ts";
+import { defaultGames, type GameWaits } from "../src/tables/registry.ts";
 import { gamesOf, isGame, playFor } from "./helpers/play.ts";
+import { watched as watchedGames } from "./helpers/watched.ts";
 import { type Client, startTestServer } from "./helpers/server.ts";
 import { TableSocket } from "./helpers/socket.ts";
 
@@ -30,6 +27,7 @@ const SHORT: GameWaits = {
   afterCaptureMs: 2,
   afterCountMs: 4,
 };
+const watched = () => watchedGames(SHORT);
 const base: CreateTableRequest = {
   game: "shelem",
   variant: null,
@@ -41,38 +39,6 @@ const base: CreateTableRequest = {
   stake: 1500,
   options: {},
 };
-
-/**
- * The games the real server hosts, with a note of every state. The test
- * reads the notes after the match, to know for each step what was
- * hidden from whom: the cards of the other seats, also of the bots, and
- * the cards that lie face down.
- */
-function watched(waits: Partial<GameWaits> = SHORT) {
-  const states: unknown[] = [];
-  const real = defaultGames(waits);
-  const games = new GameRegistry();
-  for (const id of real.ids()) {
-    const entry = real.get(id)!;
-    games.register({
-      ...entry,
-      game: {
-        ...entry.game,
-        apply(state, seat, action) {
-          const step = entry.game.apply(state, seat, action);
-          states.push(structuredClone(step.state));
-          return step;
-        },
-      },
-      start(input) {
-        const started = entry.start(input);
-        states.push(structuredClone(started.step.state));
-        return started;
-      },
-    });
-  }
-  return { games, states };
-}
 
 /** One game to play through, and what is special about it. */
 interface Match {

@@ -59,3 +59,49 @@ export async function playFor(
     if (sent % 30 === 0) advance(11_000);
   }
 }
+
+/**
+ * Play hand after hand for a person over their socket, until `stop` is
+ * called: whenever their newest picture of a game that is not over
+ * lists something they may do, send what `choose` picks.
+ */
+export function playHands(
+  socket: TableSocket,
+  advance: (ms: number) => void,
+  choose: (view: never) => unknown,
+): { stop(): Promise<void>; sent(): number } {
+  let stopped = false;
+  let sent = 0;
+  let answered = "";
+  const loop = (async () => {
+    while (!stopped) {
+      const newest = socket.last("game");
+      const key = newest ? `${newest.gameId}:${newest.seq}` : "";
+      if (
+        newest &&
+        key !== answered &&
+        socket.last("gameOver")?.gameId !== newest.gameId &&
+        legalOf(newest).length > 0
+      ) {
+        answered = key;
+        socket.send({
+          type: "action",
+          id: `a${sent}`,
+          gameId: newest.gameId,
+          seq: newest.seq,
+          action: choose(newest.view as never),
+        });
+        sent += 1;
+        if (sent % 30 === 0) advance(11_000);
+      }
+      await new Promise((resolve) => setTimeout(resolve, 2));
+    }
+  })();
+  return {
+    stop: async () => {
+      stopped = true;
+      await loop;
+    },
+    sent: () => sent,
+  };
+}

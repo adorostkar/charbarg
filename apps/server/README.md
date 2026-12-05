@@ -146,8 +146,8 @@ TEST_DATABASE_URL=postgres://user@localhost:5432/postgres npm test -w @charbarg/
 ## Games at a table
 
 - The server hosts Hokm, Shelem, Spades and Charbarg, each with its own
-  bot. A game is added in `src/tables/registry.ts`; the table host needs
-  nothing else.
+  bot, and 21. A game is added in `src/tables/registry.ts`; the table
+  host needs nothing else.
 - The settings of a table are the settings of its game (Shelem: strict
   mode, triple penalty). The game refuses settings it does not know.
 - A table has as many seats as its game has. Where the game has a
@@ -225,6 +225,12 @@ game goes on from hand to hand.
   time, the others move the game on while a person thinks: the action
   of that person still counts, as long as their own turn is the same.
 - The waits for people are in one place: `src/timing.ts`.
+
+21 (`src/tables/twenty-one.ts`): a table has 5 seats, and one person is
+enough to play. Each person plays against the dealer with play chips:
+1000 to start, and 1000 again when they run out, which the sheet counts
+as one more buy-in. There is no stake and there are no bots. The shoe
+of cards goes from round to round on the server and is never sent.
 
 ## A player who is not there
 
