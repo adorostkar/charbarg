@@ -23,6 +23,9 @@ export function SignUpScreen(props: {
   const [name, setName] = useState("");
   const [password, setPassword] = useState("");
   const { busy, error, setError, run } = useSubmit();
+  // The server gives a name to one person only. That refusal is about
+  // the name box, so it stands there and not under the button.
+  const nameTaken = error === "err_name_taken";
   const [beforeEmail, afterEmail] = t("a_invFor", "\u0000").split("\u0000");
 
   const submit = (event: FormEvent) => {
@@ -53,6 +56,7 @@ export function SignUpScreen(props: {
           autoComplete="name"
           maxLength={40}
           hint={t("a_nameHint")}
+          error={nameTaken ? t("err_name_taken") : undefined}
           value={name}
           onChange={(event) => setName(event.target.value)}
         />
@@ -78,7 +82,9 @@ export function SignUpScreen(props: {
         <Button kind="main" type="submit" busy={busy}>
           {t("a_create")}
         </Button>
-        <FormResult bad>{error && t(error, PASSWORD_MIN_LENGTH)}</FormResult>
+        <FormResult bad>
+          {error && !nameTaken && t(error, PASSWORD_MIN_LENGTH)}
+        </FormResult>
       </form>
       <AuthLinks>
         <HaveAccount />

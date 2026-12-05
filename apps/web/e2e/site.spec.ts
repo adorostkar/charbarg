@@ -64,8 +64,14 @@ test("the admin signs in and invites a member, who signs up from the mail", asyn
     sara.getByText(`${ADMIN.name} invited you to Charbarg`),
   ).toBeVisible();
   await expect(sara.getByLabel("Email address")).toHaveValue(SARA.email);
-  await sara.getByLabel("Your name").fill(claimName(SARA.name));
+  // A name belongs to one person. Capitals make no other name. The
+  // refusal stands at the name box, and it does not use up the link.
+  await sara.getByLabel("Your name").fill(ADMIN.name.toLowerCase());
   await sara.getByLabel("Password").fill(SARA.password);
+  await sara.getByRole("button", { name: "Create account" }).click();
+  await expect(sara.getByRole("alert")).toHaveText("This name is taken.");
+  await expect(sara.getByLabel("Your name")).toBeFocused();
+  await sara.getByLabel("Your name").fill(claimName(SARA.name));
   await sara.getByRole("button", { name: "Create account" }).click();
   await expect(lobby(sara)).toBeVisible();
   await expect(sara.getByText("Welcome to Charbarg.")).toBeVisible();
@@ -182,6 +188,10 @@ test("a guest joins from a guest link and cannot reach the lobby", async ({
   ).toBeVisible();
   await expect(guest.getByText(/^Match to 7 points · /)).toBeVisible();
   await expect(guest.getByLabel("Email address")).toHaveValue(GUEST.email);
+  // The name of the host is taken, for a guest too.
+  await guest.getByLabel("Your name").fill(SARA.name);
+  await guest.getByRole("button", { name: "Sit down at the table" }).click();
+  await expect(guest.getByRole("alert")).toHaveText("This name is taken.");
   await guest.getByLabel("Your name").fill(claimName(GUEST.name));
   await guest.getByRole("button", { name: "Sit down at the table" }).click();
 

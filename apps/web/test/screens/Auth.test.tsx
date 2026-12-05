@@ -172,6 +172,89 @@ describe("sign up from an invite", () => {
   });
 });
 
+describe("a name that another person has", () => {
+  const taken = async (): Promise<void> => {
+    throw new ApiRefusal("name_taken");
+  };
+  const nameBox = () => screen.getByLabelText("Your name") as HTMLInputElement;
+
+  test("sign up: the refusal stands at the name box, which takes the focus", async () => {
+    const onCreate = vi.fn(taken);
+    show(
+      <SignUpScreen
+        invite={{ email: "sina@example.com", invitedBy: "Shirin" }}
+        onCreate={onCreate}
+      />,
+    );
+    await type("Your name", "Shirin");
+    await type("Password", "12345678");
+    expect(nameBox().getAttribute("aria-invalid")).toBeNull();
+    await press("Create account");
+
+    expect(screen.getByRole("alert").textContent).toBe("This name is taken.");
+    expect(nameBox().getAttribute("aria-invalid")).toBe("true");
+    expect(nameBox().getAttribute("aria-describedby")).toBe(
+      screen.getByRole("alert").id,
+    );
+    expect(document.activeElement).toBe(nameBox());
+    // It is said once: not under the button too.
+    expect(result()).toBe("");
+    // What was typed stays, and the hint is back with the next try.
+    expect(nameBox().value).toBe("Shirin");
+    onCreate.mockImplementation(async () => {});
+    await userEvent.clear(nameBox());
+    await type("Your name", "Sina");
+    await press("Create account");
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(
+      screen.getByText("Other players see this name at the table."),
+    ).toBeTruthy();
+    expect(onCreate).toHaveBeenLastCalledWith({
+      name: "Sina",
+      password: "12345678",
+    });
+  });
+
+  test("a guest: the same, in Persian too", async () => {
+    show(
+      <GuestJoinScreen
+        invite={{
+          email: "sina@example.com",
+          table: sampleTables("fa")[0]!,
+          invitedBy: "شیرین",
+        }}
+        onJoin={taken}
+      />,
+      "fa",
+    );
+    const box = screen.getByLabelText("نام شما");
+    await userEvent.type(box, "شیرین");
+    await userEvent.click(screen.getByRole("button", { name: "نشستن سر میز" }));
+    expect(screen.getByRole("alert").textContent).toBe(
+      "این نام را کس دیگری برداشته است.",
+    );
+    expect(box.getAttribute("aria-invalid")).toBe("true");
+    expect(document.activeElement).toBe(box);
+    expect(result()).toBe("");
+  });
+
+  test("another refusal stays under the button", async () => {
+    show(
+      <SignUpScreen
+        invite={{ email: "sina@example.com", invitedBy: "Shirin" }}
+        onCreate={async () => {
+          throw new ApiRefusal("rate_limited");
+        }}
+      />,
+    );
+    await type("Your name", "Sina");
+    await type("Password", "12345678");
+    await press("Create account");
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(result()).not.toBe("");
+  });
+});
+
 describe("a link that does not work", () => {
   test("a reset link offers a new one", () => {
     show(<BadLinkScreen kind="reset" />);

@@ -24,6 +24,9 @@ export function GuestJoinScreen(props: {
   const { table, invitedBy } = props.invite;
   const [name, setName] = useState("");
   const { busy, error, setError, run } = useSubmit();
+  // The server gives a name to one person only. That refusal is about
+  // the name box, so it stands there and not under the button.
+  const nameTaken = error === "err_name_taken";
   const terms = useTerms(table);
 
   const submit = (event: FormEvent) => {
@@ -52,6 +55,7 @@ export function GuestJoinScreen(props: {
           autoComplete="name"
           maxLength={40}
           hint={t("a_nameHint")}
+          error={nameTaken ? t("err_name_taken") : undefined}
           value={name}
           onChange={(event) => setName(event.target.value)}
         />
@@ -68,7 +72,7 @@ export function GuestJoinScreen(props: {
         <Button kind="main" type="submit" busy={busy}>
           {t("a_gJoin")}
         </Button>
-        <FormResult bad>{error && t(error)}</FormResult>
+        <FormResult bad>{error && !nameTaken && t(error)}</FormResult>
       </form>
       <AuthLinks>
         <HaveAccount />

@@ -1,4 +1,10 @@
-import { useId, type InputHTMLAttributes, type ReactNode } from "react";
+import {
+  useEffect,
+  useId,
+  useRef,
+  type InputHTMLAttributes,
+  type ReactNode,
+} from "react";
 import { cx } from "./cx.ts";
 
 /**
@@ -6,30 +12,47 @@ import { cx } from "./cx.ts";
  * The label is the name of the box. The hint is read after it.
  * Text boxes are square with a lapis line, so they stand out from the
  * quiet panels. They use 16 px text, so Mobile Safari does not zoom in.
+ *
+ * `error` is a refusal that is about this box alone, such as a name
+ * that another person has. It stands in the place of the hint, in red,
+ * and the box takes the focus, so the person can type again at once.
  */
 export function TextField(
   props: InputHTMLAttributes<HTMLInputElement> & {
     label: ReactNode;
     hint?: ReactNode;
+    error?: ReactNode;
   },
 ) {
-  const { label, hint, className, ...input } = props;
+  const { label, hint, error, className, ...input } = props;
   const id = useId();
   const hintId = `${id}-hint`;
+  const box = useRef<HTMLInputElement>(null);
+  const bad = error !== undefined && error !== null && error !== false;
+  useEffect(() => {
+    if (bad) box.current?.focus();
+  }, [bad]);
+  const below = bad ? error : hint;
   return (
     <div className="field">
       <label className="label" htmlFor={id}>
         {label}
       </label>
       <input
+        ref={box}
         id={id}
         className={cx("textbox", className)}
-        aria-describedby={hint !== undefined ? hintId : undefined}
+        aria-describedby={below !== undefined ? hintId : undefined}
+        aria-invalid={bad || undefined}
         {...input}
       />
-      {hint !== undefined && (
-        <small className="field__hint" id={hintId}>
-          {hint}
+      {below !== undefined && (
+        <small
+          className={cx("field__hint", bad && "is-bad")}
+          id={hintId}
+          role={bad ? "alert" : undefined}
+        >
+          {below}
         </small>
       )}
     </div>

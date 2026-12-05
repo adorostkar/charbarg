@@ -182,6 +182,17 @@ export function TextBoxes() {
             />
           </div>
         </Specimen>
+        <Specimen name="TextField with a refusal of its own">
+          <div className="grow">
+            <TextField
+              label={t("a_name")}
+              defaultValue="Ali"
+              hint={t("a_nameHint")}
+              error={t("err_name_taken")}
+              autoComplete="off"
+            />
+          </div>
+        </Specimen>
         <Specimen name="FormResult good, bad">
           <div className="grow">
             <FormResult>{t("sent", "name@example.com")}</FormResult>

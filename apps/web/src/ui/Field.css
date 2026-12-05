@@ -24,6 +24,11 @@
   font-size: 12.5px;
   color: var(--ink-2);
 }
+/* A refusal that is about this box alone, in the place of the hint. */
+.field__hint.is-bad {
+  font-weight: 600;
+  color: var(--lak);
+}
 .form-result {
   min-height: 1.5em;
   margin-top: 12px;
