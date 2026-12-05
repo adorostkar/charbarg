@@ -20,6 +20,7 @@ import { SAMPLE_NAMES } from "./parts.tsx";
 import { SeatAndVoice } from "./Seats.tsx";
 import { Score } from "./Scores.tsx";
 import { Reactions } from "./Shouts.tsx";
+import { TableStates } from "./TableStates.tsx";
 
 /**
  * Every component of the design system in every state.
@@ -66,6 +67,7 @@ export function GalleryPage() {
       <SeatAndVoice names={names} />
       <Score names={names} />
       <Reactions names={names} />
+      <TableStates names={names} />
     </main>
   );
 }

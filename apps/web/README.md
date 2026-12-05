@@ -15,6 +15,31 @@ npm run dev -w @charbarg/web
 
 Then open the address that Vite prints.
 
+## The pages
+
+| Address      | Page                               |
+| ------------ | ---------------------------------- |
+| `/`          | The lobby.                         |
+| `/stats`     | The stats and leaderboard page.    |
+| `/tables/t1` | The Hokm table.                    |
+| `/gallery`   | Every component in every state.    |
+| `/phone/...` | Any of these in the phone preview. |
+
+The pages show sample data for now. The site is not wired to the server yet.
+
+- The screens are in `src/screens/`. A screen takes all it shows as props
+  and sends all the person does out through callbacks. It does not know
+  where the data comes from.
+- The props have the shapes of `@charbarg/protocol` (`TableInfo`, `Me`,
+  `SiteInfo`, `CreateTableRequest`, the `game` message) and of
+  `@charbarg/engine` (`HokmView`, `HokmAction`). Who owes whom and the
+  stats are not in the protocol yet. Their shapes are in
+  `src/screens/lobby/lobby.ts` and `src/screens/stats/stats.ts`.
+- The sample data is in `src/sample/`. `SampleSite.tsx` feeds the screens.
+  To wire the site to the server, replace that file.
+- The sample Hokm table runs the real rules of the engine in the browser,
+  with the engine's bot for the other three seats.
+
 ## Check it
 
 ```sh
@@ -42,7 +67,8 @@ npm run shots -w @charbarg/web
 
 - `e2e` runs a few light checks: the pages open with no errors, the
   language switch, the phone and desktop layout, the phone preview,
-  keyboard use and focus marks, reduced motion.
+  keyboard use and focus marks, reduced motion, and one card played at
+  the Hokm table.
 - `shots` saves a picture of every page in `apps/web/shots/`, at phone and
   desktop size, in English and in Persian. Use them to compare with the
   mockup. The pictures are not compared with anything and are not in git.

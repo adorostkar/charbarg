@@ -198,3 +198,8 @@
   width: 100%;
   min-height: 44px;
 }
+.gallery-table {
+  display: grid;
+  grid-template-rows: 0 minmax(0, 1fr);
+  height: 600px;
+}
