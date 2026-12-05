@@ -11,3 +11,4 @@ test-results/
 playwright-report/
 apps/web/shots/
 apps/web/.e2e-data/
+backups/
