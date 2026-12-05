@@ -1,5 +1,5 @@
 import { CreateTableRequest, GAME_IDS, type GameId } from "@charbarg/protocol";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, test, vi } from "vitest";
 import { orderGames } from "../../src/games.ts";
@@ -97,6 +97,46 @@ describe("what the form sends", () => {
       voice: false,
       turnSeconds: 20,
       stake: 2500,
+    });
+  });
+
+  test("a game with a choice of seats asks for the players and sends the number", async () => {
+    const onCreate = open();
+    // Hokm always has four seats: no question, and nothing is sent.
+    expect(group("Players")).toBeNull();
+    await choose("Open the table");
+    expect("seats" in sent(onCreate)).toBe(false);
+
+    await choose("Charbarg");
+    const players = within(group("Players")!);
+    expect(
+      players.getAllByRole("button").map((button) => button.textContent),
+    ).toEqual(["2", "3", "4"]);
+    // It starts with the most seats, as the server does.
+    expect(
+      players.getByRole("button", { name: "4" }).getAttribute("aria-pressed"),
+    ).toBe("true");
+    await userEvent.click(players.getByRole("button", { name: "2" }));
+    await choose("Open the table");
+    expect(sent(onCreate)).toMatchObject({ game: "charbarg", seats: 2 });
+  });
+
+  test("a number of seats that another variant does not allow falls back to its most", async () => {
+    const onCreate = open();
+    await choose("Poker");
+    await userEvent.click(
+      within(group("Players")!).getByRole("button", { name: "9" }),
+    );
+    await choose("Five-Card Draw");
+    expect(
+      within(group("Players")!)
+        .getAllByRole("button")
+        .map((button) => button.textContent),
+    ).toEqual(["2", "3", "4", "5", "6"]);
+    await choose("Open the table");
+    expect(sent(onCreate)).toMatchObject({
+      variant: "five-card-draw",
+      seats: 6,
     });
   });
 

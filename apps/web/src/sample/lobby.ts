@@ -203,7 +203,7 @@ export function sampleNewTable(
     id,
     host: { id: me.id, name: me.name },
     status: "waiting",
-    seats: free(SEATS[request.game]),
+    seats: free(request.seats ?? SEATS[request.game]),
     sheet: null,
     watchers: [],
     createdAt: Date.now(),

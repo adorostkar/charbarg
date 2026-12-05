@@ -12,6 +12,8 @@ import { FieldGroup, TextField } from "../../ui/Field.tsx";
 import { Segmented, Tiles } from "../../ui/Pickers.tsx";
 import {
   fieldsFor,
+  seatChoices,
+  seatsOf,
   startDraft,
   toRequest,
   withGame,
@@ -34,7 +36,7 @@ export function NewTableForm(props: {
   onCreate: (request: CreateTableRequest) => void | Promise<void>;
   onCancel: () => void;
 }) {
-  const { t, lang, currency } = useI18n();
+  const { t, num, lang, currency } = useI18n();
   const defaultName = t("nt_nameDefault", props.ownerName);
   const [draft, setDraft] = useState<NewTableDraft>(() => ({
     ...startDraft(props.games),
@@ -43,6 +45,7 @@ export function NewTableForm(props: {
   const set = (change: Partial<NewTableDraft>) =>
     setDraft((old) => ({ ...old, ...change }));
   const fields = fieldsFor(draft.game);
+  const seats = seatChoices(draft);
 
   const { busy, error, run } = useSubmit();
 
@@ -74,6 +77,20 @@ export function NewTableForm(props: {
             options={fields.variants.map((variant) => ({
               value: variant,
               label: t(`v_${variant}` as "v_holdem"),
+            }))}
+          />
+        </FieldGroup>
+      )}
+
+      {/* Some games can have more or fewer seats. */}
+      {seats.length > 1 && (
+        <FieldGroup label={t("nt_seats")}>
+          <Segmented
+            value={String(seatsOf(draft))}
+            onChange={(value) => set({ seats: Number(value) })}
+            options={seats.map((count) => ({
+              value: String(count),
+              label: num(count),
             }))}
           />
         </FieldGroup>

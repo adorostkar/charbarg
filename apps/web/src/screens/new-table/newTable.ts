@@ -1,6 +1,7 @@
 import {
   DEFAULT_TURN_SECONDS,
   GAME_RULES,
+  seatRange,
   type CreateTableRequest,
   type GameId,
 } from "@charbarg/protocol";
@@ -18,6 +19,11 @@ export interface NewTableDraft {
   timer: boolean;
   /** The stake or buy-in as typed, in whole units of the currency. */
   stakeText: string;
+  /**
+   * How many seats the table has, for a game that can have more or
+   * fewer. `null`: the most seats the game allows.
+   */
+  seats: number | null;
 }
 
 /**
@@ -32,6 +38,26 @@ export function fieldsFor(game: GameId) {
   return { variants: rules.variants, bots: rules.bots, stake: rules.stake };
 }
 
+/**
+ * The numbers of seats to choose from, for the game and variant of a
+ * draft. One number means that the game has no choice: no "Players" field.
+ */
+export function seatChoices(draft: NewTableDraft): number[] {
+  const { min, max } = seatRange(draft.game, draft.variant);
+  return Array.from({ length: max - min + 1 }, (_, index) => min + index);
+}
+
+/**
+ * The number of seats of a draft: what was chosen if the game allows it,
+ * else the most seats, as the server does when nothing is sent.
+ */
+export function seatsOf(draft: NewTableDraft): number {
+  const choices = seatChoices(draft);
+  return draft.seats !== null && choices.includes(draft.seats)
+    ? draft.seats
+    : choices.at(-1)!;
+}
+
 /** The form as it opens: the first game, open to all, bots, voice, no timer. */
 export function startDraft(games: readonly GameId[]): NewTableDraft {
   const game = games[0] ?? "hokm";
@@ -44,6 +70,7 @@ export function startDraft(games: readonly GameId[]): NewTableDraft {
     voice: true,
     timer: false,
     stakeText: "10",
+    seats: null,
   };
 }
 
@@ -99,5 +126,7 @@ export function toRequest(
     turnSeconds: draft.timer ? DEFAULT_TURN_SECONDS : null,
     stake: fields.stake === "none" ? 0 : amountFrom(draft.stakeText, currency),
     options: {},
+    // Only a game with a choice of seats sends the number.
+    ...(seatChoices(draft).length > 1 ? { seats: seatsOf(draft) } : {}),
   };
 }
