@@ -142,7 +142,7 @@ export const twentyOneFa: Record<keyof typeof twentyOneEn, string> = {
   t21_cHands: "دست",
   t21_cBet: "شرط",
   t21_cRes: "نتیجه",
-  t21_left: "رفته",
+  t21_left: "میز را ترک کرد",
   t21_lvText:
     "با {0} چیپ بلند می‌شوید. بیست‌ویک برای سرگرمی است و چیزی به حساب‌ها اضافه نمی‌شود.",
   t21_next1: "دور بعد تا ۱ ثانیهٔ دیگر",

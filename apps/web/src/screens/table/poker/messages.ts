@@ -240,7 +240,7 @@ export const pokerFa: Record<keyof typeof pokerEn, string> = {
   pk_cIn: "ورودی",
   pk_cChips: "چیپ",
   pk_cNet: "برد و باخت",
-  pk_leftTag: "رفته",
+  pk_leftTag: "میز را ترک کرد",
   pk_startNote: "چیپ‌ها همان است که در شروع این دست بود.",
   pk_nowNote: "چیپ‌ها همان است که بعد از این دست مانده.",
   pk_last: "دست‌های آخر",
