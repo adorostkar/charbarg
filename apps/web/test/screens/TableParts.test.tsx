@@ -5,6 +5,7 @@ import { describe, expect, test } from "vitest";
 import { I18nProvider } from "../../src/i18n/I18n.tsx";
 import { sampleTableWaiting } from "../../src/sample/table.tsx";
 import { BeforeGameCloth } from "../../src/screens/table/moments/BeforeGame.tsx";
+import { LeftEnd } from "../../src/screens/table/moments/LeftEnd.tsx";
 import { MatchEnd } from "../../src/screens/table/moments/MatchEnd.tsx";
 import { MySeat, Seat } from "../../src/screens/table/Seat.tsx";
 import { personFace, seatFace } from "../../src/screens/table/seats.ts";
@@ -127,6 +128,29 @@ describe("a seat, for another game", () => {
 });
 
 describe("a result, for a game with players who play alone", () => {
+  test("a match that ended early takes the points of three players", () => {
+    render(
+      within(
+        <MemoryRouter>
+          <LeftEnd
+            leftBy="Mina"
+            points={[41, 64, 37]}
+            stake={0}
+            debts={null}
+            spared={null}
+            meId="ali"
+            lobby
+            onStay={() => {}}
+            onSeeAccounts={() => {}}
+          />
+        </MemoryRouter>,
+      ),
+    );
+    expect(screen.getByText(/The score was/).textContent).toMatch(
+      /The score was 41 – 64 – 37\.$/,
+    );
+  });
+
   test("the end of the match takes its title and one number for each side", () => {
     render(
       within(

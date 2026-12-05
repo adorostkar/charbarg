@@ -1,7 +1,6 @@
 import { Link } from "react-router";
 import { useI18n } from "../../../i18n/I18n.tsx";
 import { Button, buttonClass, LinkButton } from "../../../ui/Button.tsx";
-import type { Pair } from "../../../ui/Score.tsx";
 import type { Debt } from "../../lobby/lobby.ts";
 import { ResultLayer } from "./Result.tsx";
 import { DebtLines, Slip } from "./Slip.tsx";
@@ -13,8 +12,11 @@ import { DebtLines, Slip } from "./Slip.tsx";
 export function LeftEnd(props: {
   /** The name of the player who left, when it is known. */
   leftBy: string | null;
-  /** The match points when it ended, "We" first. */
-  points: Pair;
+  /**
+   * The points when it ended, mine first: two numbers for two teams, or
+   * one for each player who plays alone.
+   */
+  points: readonly number[];
   /** The stake of the table. */
   stake: number;
   /** What the game added to who owes whom, if that is known. */
@@ -32,7 +34,6 @@ export function LeftEnd(props: {
 }) {
   const { t, num, money } = useI18n();
   const { debts } = props;
-  const [we, they] = props.points;
   // The score stays in one piece and in this order in both languages.
   const [before, after] = t("l_endText", "\u0000").split("\u0000");
   const listed = props.stake > 0 && debts !== null && debts.length > 0;
@@ -43,7 +44,9 @@ export function LeftEnd(props: {
     >
       <p>
         {before}
-        <span className="result__score">{`${num(we)} – ${num(they)}`}</span>
+        <span className="result__score">
+          {props.points.map((points) => num(points)).join(" – ")}
+        </span>
         {after}
       </p>
       {listed && (
