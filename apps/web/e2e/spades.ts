@@ -23,10 +23,23 @@ const playable = (page: Page) =>
  * start at.
  * - `nil`: they bid Nil when they see their cards.
  * - `blindNil`: they bid Blind Nil when the table offers it.
+ * - `tricks`: they bid this number of tricks.
  */
 export interface Bidding {
   nil?: boolean;
   blindNil?: boolean;
+  tricks?: number;
+}
+
+/** Bring the number of my bid to `tricks` with the two step buttons. */
+async function stepTo(page: Page, tricks: number): Promise<void> {
+  const shown = async () =>
+    Number(/\d+/.exec((await bidButton(page).textContent()) ?? "")?.[0]);
+  for (let now = await shown(); now !== tricks; now = await shown()) {
+    await page
+      .getByRole("button", { name: now < tricks ? "One more" : "One less" })
+      .click();
+  }
 }
 
 /** What a person did in a turn. */
@@ -48,6 +61,7 @@ export async function takeSpadesTurn(
     return bidding.blindNil ? "blindNil" : "look";
   }
   if (await bidButton(page).isVisible()) {
+    if (bidding.tricks !== undefined) await stepTo(page, bidding.tricks);
     await (bidding.nil ? nilButton(page) : bidButton(page)).click();
     await expect(bidButton(page)).toBeHidden();
     return bidding.nil ? "nil" : "bid";

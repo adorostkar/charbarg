@@ -79,7 +79,11 @@ export default defineConfig({
     // Spades: the same as for Shelem.
     {
       name: "spades",
-      testMatch: ["spades.spec.ts", "spades-sample.spec.ts"],
+      testMatch: [
+        "spades.spec.ts",
+        "spades-sample.spec.ts",
+        "spades-stories.spec.ts",
+      ],
       fullyParallel: false,
       dependencies: ["site"],
     },
