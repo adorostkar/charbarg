@@ -76,6 +76,8 @@ export async function openCharbargTable(
   name: string,
   seats: 2 | 3 | 4,
   bots: boolean,
+  /** A turn timer of 20 seconds. Without it the table has no timer. */
+  timer = false,
 ): Promise<void> {
   await page.getByRole("button", { name: "New table" }).click();
   const form = page.getByRole("dialog", { name: "New table" });
@@ -88,6 +90,9 @@ export async function openCharbargTable(
   await form
     .getByRole("button", { name: bots ? "Bots may fill them" : "People only" })
     .click();
+  if (timer) {
+    await form.getByRole("button", { name: "20 seconds a turn" }).click();
+  }
   await form.getByRole("button", { name: "Open the table" }).click();
   await expect(cloth(page).getByText("Before the game")).toBeVisible();
 }

@@ -126,6 +126,8 @@ export async function playUntil(
 export async function openTwentyOneTable(
   page: Page,
   name: string,
+  /** A turn timer of 20 seconds. Without it the table has no timer. */
+  timer = false,
 ): Promise<void> {
   await page.getByRole("button", { name: "New table" }).click();
   const form = page.getByRole("dialog", { name: "New table" });
@@ -134,6 +136,9 @@ export async function openTwentyOneTable(
   await expect(form.getByText("Empty seats")).toHaveCount(0);
   await expect(form.getByText(/^21 is played for fun/)).toBeVisible();
   await form.getByLabel("Table name").fill(name);
+  if (timer) {
+    await form.getByRole("button", { name: "20 seconds a turn" }).click();
+  }
   await form.getByRole("button", { name: "Open the table" }).click();
   await expect(nowLine(page)).toContainText("Before the game");
 }

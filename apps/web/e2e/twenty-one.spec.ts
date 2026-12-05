@@ -336,6 +336,58 @@ test("the table in Persian, and leaving with the chips", async () => {
   await expect(lobby(yasaman)).toBeVisible();
 });
 
+test("a turn timer runs out: the game stands for the person, and the slip says so", async () => {
+  test.setTimeout(3 * 60_000);
+  await openTwentyOneTable(yasaman, "21 with a timer", true);
+  await yasaman.getByRole("button", { name: "Start the game" }).click();
+  const slip = cloth(yasaman).locator(".slip");
+  const stand = yasaman.getByRole("button", { name: "Stand", exact: true });
+
+  // She bets, and then does nothing when it is her turn. (A round can
+  // end with no turn for her, with a blackjack: then she bets again.)
+  const place = yasaman.getByRole("button", { name: /^Bet \d+$/ });
+  const noInsurance = yasaman.getByRole("button", { name: "No insurance" });
+  await expect(async () => {
+    for (const button of [place, noInsurance]) {
+      if (await button.isVisible()) {
+        await button.click();
+        await expect(button).toBeHidden();
+      }
+    }
+    await expect(stand).toBeVisible({ timeout: 1000 });
+  }).toPass({ timeout: 90_000 });
+  const round = await roundNumber(yasaman);
+  const cards = await myHands(yasaman).locator(".playing-card").count();
+
+  // After 20 seconds the game stands for her: she gets no more cards.
+  await expect(slip).toHaveText(
+    /^You ran out of time\s*The game stood for you\.$/,
+    { timeout: 40_000 },
+  );
+  await expect(stand).toBeHidden();
+  expect(await roundNumber(yasaman)).toBe(round);
+  expect(await myHands(yasaman).locator(".playing-card").count()).toBe(cards);
+
+  // In the next round she places no bet in time: she sits out.
+  await expect(nowLine(yasaman)).toContainText("Place your bet", {
+    timeout: 15_000,
+  });
+  await expect(slip).toHaveText(
+    /^You ran out of time\s*You sit out this round\.$/,
+    { timeout: 40_000 },
+  );
+
+  await yasaman
+    .getByRole("button", { name: "Leave the table" })
+    .first()
+    .click();
+  await yasaman
+    .getByRole("dialog", { name: "Leave the table?" })
+    .getByRole("button", { name: "Leave the table" })
+    .click();
+  await expect(lobby(yasaman)).toBeVisible();
+});
+
 test.describe("the sample pages", () => {
   test("a round is played with the controls of the page", async ({ page }) => {
     const problems: string[] = [];

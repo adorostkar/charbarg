@@ -291,6 +291,55 @@ test("three players: two people and a bot, each alone", async () => {
   }
 });
 
+test("a turn timer runs out: the game plays a card, and both players read which", async () => {
+  test.setTimeout(2 * 60_000);
+  const name = "Charbarg with a timer";
+  await openCharbargTable(golnar, name, 2, true, true);
+  await expect(cloth(golnar).getByText(/20 seconds a turn/)).toBeVisible();
+  await sitDownAt(kaveh, name);
+  await expect(
+    cloth(golnar).getByText(KAVEH.name, { exact: true }),
+  ).toBeVisible();
+  await golnar.getByRole("button", { name: "Start the game" }).click();
+  for (const page of [golnar, kaveh]) {
+    await expect(handCards(page)).toHaveCount(4);
+  }
+
+  // One of them must play, and does nothing. The seconds count down.
+  const golnarFirst = (await turnLine(golnar).innerText()).startsWith(
+    "Your turn",
+  );
+  const [late, other] = golnarFirst ? [golnar, kaveh] : [kaveh, golnar];
+  const lateName = golnarFirst ? GOLNAR.name : KAVEH.name;
+  await expect(turnLine(late)).toContainText("Your turn");
+
+  // After 20 seconds the game plays a card for that person. The slip
+  // says so, with the card, on both pages.
+  const card = "(10|[2-9AKQJ])";
+  await expect(cloth(late).locator(".slip")).toHaveText(
+    new RegExp(`^You ran out of time\\s*The game played ${card} for you\\.$`),
+    { timeout: 40_000 },
+  );
+  await expect(cloth(other).locator(".slip")).toHaveText(
+    new RegExp(
+      `^${lateName} ran out of time\\s*The game played ${card} for ${lateName}\\.$`,
+    ),
+  );
+  // The card is gone from the hand, and the turn went on.
+  await expect(handCards(late)).toHaveCount(3);
+  await expect(turnLine(other)).toContainText("Your turn");
+  // The card on the slip is one the person held.
+  const played = await cloth(late)
+    .locator(".slip .card-name")
+    .getAttribute("aria-label");
+  expect(await handNames(late)).not.toContain(played);
+
+  for (const page of [kaveh, golnar]) {
+    await leaveTable(page);
+    await expect(lobby(page)).toBeVisible();
+  }
+});
+
 test("in Persian: a person plays a hand against a bot and reads the count", async () => {
   test.setTimeout(3 * 60_000);
   // Golnar switches the site to Persian. The page turns right to left.
