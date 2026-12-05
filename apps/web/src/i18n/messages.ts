@@ -1,3 +1,5 @@
+import { charbargEn, charbargFa } from "../screens/table/charbarg/messages.ts";
+
 /**
  * All text of the site, in English and in Persian.
  * `{0}`, `{1}` and so on are places for values.
@@ -385,6 +387,7 @@ export const en = {
   ad_first: "First account",
   ad_nolimit: "no limit",
   ad_all: "See all {0} members",
+  ...charbargEn,
 };
 
 export type MessageKey = keyof typeof en;
@@ -770,4 +773,5 @@ export const fa: Record<MessageKey, string> = {
   ad_first: "اولین حساب",
   ad_nolimit: "بدون سقف",
   ad_all: "دیدن هر {0} عضو",
+  ...charbargFa,
 };

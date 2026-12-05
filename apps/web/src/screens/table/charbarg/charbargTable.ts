@@ -1,0 +1,348 @@
+import {
+  type Card,
+  type CharbargEvent,
+  type CharbargHandSummary,
+  type CharbargSur,
+  type CharbargView,
+  type Seat,
+} from "@charbarg/engine";
+import type { GameMessage } from "@charbarg/protocol";
+
+/**
+ * The `game` message of the table socket, with the Charbarg types in
+ * place of `unknown`. This is what drives the table screen.
+ */
+export type CharbargGameMessage = Omit<GameMessage, "view" | "events"> & {
+  view: CharbargView;
+  events: CharbargEvent[];
+};
+
+/** Where a seat is drawn on the cloth: south is the bottom, the viewer. */
+export type Side = "s" | "e" | "n" | "w";
+
+/**
+ * The sides of the cloth that have a seat, in play order from the viewer.
+ * Play goes counter-clockwise: the next seat is on the right.
+ * - 2 seats: the other player sits across.
+ * - 3 seats: the two others sit right and left. The top stays empty.
+ * - 4 seats: right, across (my partner), left.
+ */
+const LAYOUTS: Record<number, readonly Side[]> = {
+  2: ["s", "n"],
+  3: ["s", "e", "w"],
+  4: ["s", "e", "n", "w"],
+};
+
+function layout(seatCount: number): readonly Side[] {
+  const sides = LAYOUTS[seatCount];
+  if (!sides) throw new Error(`Charbarg has no table of ${seatCount} seats`);
+  return sides;
+}
+
+/** The side of a game seat, seen from `viewer`. */
+export function sideOf(seat: Seat, viewer: Seat, seatCount: number): Side {
+  return layout(seatCount)[(seat - viewer + seatCount) % seatCount]!;
+}
+
+/** The game seat drawn at a side, seen from `viewer`. `null`: no seat there. */
+export function seatAt(
+  side: Side,
+  viewer: Seat,
+  seatCount: number,
+): Seat | null {
+  const index = layout(seatCount).indexOf(side);
+  return index === -1 ? null : (viewer + index) % seatCount;
+}
+
+/** The seat the cloth is drawn from. A person who watches sees it from seat 0. */
+export function viewerSeat(view: CharbargView): Seat {
+  return view.viewer === "spectator" ? 0 : view.viewer;
+}
+
+/** One side of the match: a player, or a team of two. */
+export interface SideInfo {
+  /** The number of the side in the engine. */
+  side: number;
+  /** The game seats of the side. The seat of the viewer comes first. */
+  seats: Seat[];
+  /** This is the side of the person who looks, and that person plays. */
+  mine: boolean;
+}
+
+/**
+ * The sides in the order the screen shows them: the side at the bottom
+ * of the cloth first, then the others in play order.
+ */
+export function sidesOf(view: CharbargView): SideInfo[] {
+  const seatCount = view.sides.length;
+  const viewer = viewerSeat(view);
+  const order = Array.from(
+    { length: seatCount },
+    (_, step) => (viewer + step) % seatCount,
+  );
+  const sides: SideInfo[] = [];
+  for (const seat of order) {
+    const side = view.sides[seat]!;
+    const known = sides.find((one) => one.side === side);
+    if (known) known.seats.push(seat);
+    else {
+      sides.push({
+        side,
+        seats: [seat],
+        mine: view.viewer !== "spectator" && side === view.sides[viewer],
+      });
+    }
+  }
+  return sides;
+}
+
+/** Numbers per engine side, put in the order of `sidesOf`. */
+export function bySide<T>(view: CharbargView, values: readonly T[]): T[] {
+  return sidesOf(view).map(({ side }) => values[side]!);
+}
+
+/**
+ * The groups of table cards a card of my hand may take now, from the
+ * legal actions of the view. Empty: the card takes nothing and stays on
+ * the table. A card I may not play at all gives `null`.
+ */
+export function capturesOf(view: CharbargView, card: Card): Card[][] | null {
+  const actions = view.legalActions.filter((action) => action.card === card);
+  if (actions.length === 0) return null;
+  return actions
+    .map((action) => action.capture)
+    .filter((capture) => capture.length > 0);
+}
+
+/** A card that was played, and the cards it took from the table. */
+export interface Play {
+  seat: Seat;
+  card: Card;
+  captured: Card[];
+  sur: CharbargSur;
+}
+
+/** The count at the end of a hand, as the layer over the cloth shows it. */
+export interface Count {
+  hand: CharbargHandSummary;
+  /**
+   * Who took the cards that were left on the table, and how many. This
+   * is the seat that made the last capture. If nobody captured in the
+   * whole hand, the dealer takes them: then `lastCapture` is `false`.
+   */
+  taken: { seat: Seat; cards: number; lastCapture: boolean } | null;
+  /** Another hand follows. `false`: this hand ended the match. */
+  next: boolean;
+}
+
+/**
+ * One picture of the table. Most of the time it is the view of the last
+ * message. Some moments get pictures of their own, held for a while:
+ * - A card that takes cards: the card lies on the table beside the cards
+ *   it takes, all of them marked.
+ * - The end of a hand: the count, before the next hand.
+ */
+export interface TableFrame {
+  view: CharbargView;
+  /** The capture that is held on the table. `null` if none is. */
+  taking: Play | null;
+  /** The last play, for the line beside my name. */
+  last: Play | null;
+  /** This card was just put on the table: it slides in. */
+  fresh: Card | null;
+  /** The count of the hand that just ended. The layer shows it. */
+  count: Count | null;
+  /**
+   * How long this picture stays before the next one may show, in
+   * milliseconds. 0 for the picture of the game as it is now.
+   */
+  holdMs: number;
+  /** The person may act on this picture. A held picture is not live. */
+  live: boolean;
+}
+
+/**
+ * How long a capture stays on the table, in milliseconds. The server
+ * waits a little longer than this before the next turn counts.
+ */
+export const CAPTURE_HOLD_MS = 1100;
+/** How long the last card of a hand lies on the table before the count. */
+export const LAST_CARD_HOLD_MS = 900;
+/**
+ * How long the count of a hand stays, in milliseconds. The server waits
+ * this long after a hand, and the layer counts these seconds down.
+ */
+export const COUNT_MS = 5000;
+
+/** A view that nobody can act on. */
+function still(view: CharbargView): CharbargView {
+  return { ...view, turn: null, legalActions: [] };
+}
+
+/** The view before a play, with the played card laid on the table. */
+function withCardLaid(before: CharbargView, play: Play): CharbargView {
+  const mine = before.viewer !== "spectator" && play.seat === before.viewer;
+  const cardCounts = [...before.cardCounts];
+  cardCounts[play.seat] = Math.max(0, (cardCounts[play.seat] ?? 1) - 1);
+  return still({
+    ...before,
+    hand: mine ? before.hand.filter((card) => card !== play.card) : before.hand,
+    cardCounts,
+    table: [...before.table, play.card],
+  });
+}
+
+/**
+ * The pictures to show for a new message, in order. `before` is the view
+ * of the message before it, or `null` for the first message.
+ */
+export function framesFor(
+  before: CharbargView | null,
+  message: CharbargGameMessage,
+): TableFrame[] {
+  const { view, events } = message;
+  let play: Play | null = null;
+  let taken: Count["taken"] = null;
+  let ended: CharbargHandSummary | null = null;
+  for (const event of events) {
+    if (event.type === "cardPlayed") {
+      const { seat, card, captured, sur } = event;
+      play = { seat, card, captured, sur };
+    } else if (event.type === "tableTaken") {
+      taken = {
+        seat: event.seat,
+        cards: event.cards.length,
+        lastCapture:
+          (play !== null && play.captured.length > 0) ||
+          before?.lastCapturer !== null,
+      };
+    } else if (event.type === "handEnded") {
+      // The event is the summary of the hand, plus its type.
+      ended = event;
+    }
+  }
+
+  const frames: TableFrame[] = [];
+  const quiet = { taking: null, last: null, fresh: null, count: null };
+  const captured = play !== null && play.captured.length > 0;
+  if (play && before && (captured || ended)) {
+    frames.push({
+      ...quiet,
+      view: withCardLaid(before, play),
+      taking: captured ? play : null,
+      last: play,
+      fresh: play.card,
+      holdMs: captured ? CAPTURE_HOLD_MS : LAST_CARD_HOLD_MS,
+      live: false,
+    });
+  }
+  if (ended) {
+    // The table of the hand that ended, cleared, with its final numbers.
+    const from = before ?? view;
+    const won = [...from.capturedCounts];
+    const add = (seat: Seat, cards: number) => {
+      const side = from.sides[seat]!;
+      won[side] = (won[side] ?? 0) + cards;
+    };
+    if (before && play && captured) add(play.seat, play.captured.length + 1);
+    if (before && taken) add(taken.seat, taken.cards);
+    frames.push({
+      ...quiet,
+      view: still({
+        ...from,
+        handNumber: ended.handNumber,
+        dealer: ended.dealer,
+        hand: [],
+        cardCounts: from.cardCounts.map(() => 0),
+        table: [],
+        stockCount: 0,
+        capturedCounts: won,
+        surs: ended.points.map((side) => side.surs),
+        score: ended.score,
+        history: view.history,
+        result: null,
+      }),
+      count: { hand: ended, taken, next: view.phase !== "finished" },
+      holdMs: COUNT_MS,
+      live: false,
+    });
+  }
+  frames.push({
+    ...quiet,
+    view,
+    // After the count, the last play of the old hand is no news.
+    last: ended ? null : play,
+    fresh: play && !captured && !ended ? play.card : null,
+    holdMs: 0,
+    live: true,
+  });
+  return frames;
+}
+
+/** What happens now, for the line beside my name. */
+export type NowLine =
+  /** I must play. `picked` is the card I chose, with what it can take. */
+  | { kind: "mine"; picked: { card: Card; ways: number } | null }
+  /** Another seat must play. `last` is what just happened, if anything. */
+  | { kind: "other"; seat: Seat; last: Play | null }
+  /** Nobody must play: a held picture, or the match is over. */
+  | { kind: "still"; last: Play | null };
+
+/**
+ * The line beside my name for a picture. `picked` is the card of my hand
+ * that I chose and did not play yet.
+ */
+export function nowLine(frame: TableFrame, picked: Card | null): NowLine {
+  const { view } = frame;
+  if (view.turn === null || !frame.live) {
+    return { kind: "still", last: frame.count ? null : frame.last };
+  }
+  if (view.viewer === "spectator" || view.turn !== view.viewer) {
+    return { kind: "other", seat: view.turn, last: frame.last };
+  }
+  const ways = picked === null ? null : capturesOf(view, picked);
+  return {
+    kind: "mine",
+    picked:
+      picked !== null && ways !== null
+        ? { card: picked, ways: ways.length }
+        : null,
+  };
+}
+
+/** A sur that shows on the empty table: who cleared it, and what it did. */
+export function surOf(frame: TableFrame): Play | null {
+  const { last, view } = frame;
+  return frame.live && last && last.sur !== "none" && view.table.length === 0
+    ? last
+    : null;
+}
+
+/** One finished hand on the score sheet. The values follow `sidesOf`. */
+export interface SheetRow {
+  number: number;
+  /** The points of each side in this hand. */
+  points: number[];
+  /** The surs of each side in this hand. */
+  surs: number[];
+  /** The match points of each side after this hand. */
+  score: number[];
+}
+
+/** The rows of the score sheet, newest first. */
+export function sheetRows(view: CharbargView): SheetRow[] {
+  return view.history
+    .map((hand) => ({
+      number: hand.handNumber,
+      points: bySide(
+        view,
+        hand.points.map((side) => side.total),
+      ),
+      surs: bySide(
+        view,
+        hand.points.map((side) => side.surs),
+      ),
+      score: bySide(view, hand.score),
+    }))
+    .reverse();
+}
