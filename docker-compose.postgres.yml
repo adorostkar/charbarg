@@ -16,6 +16,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+    networks:
+      - database
 
   postgres:
     # Stay on one main version. A newer main version cannot read the
@@ -23,13 +25,20 @@ services:
     image: postgres:17
     restart: unless-stopped
     environment:
-      POSTGRES_USER: charbarg
-      POSTGRES_DB: charbarg
-      # Used once, when the database is first made.
+      # Used once, when the database is first made. It is the password
+      # of the user "charbarg", which the site logs in as.
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
     volumes:
       - pgdata:/var/lib/postgresql/data
-    # No port is open on the machine. Only the site reaches the database.
+      # Runs once, when the database is first made: it makes the user
+      # "charbarg" and its database. This user is not a superuser.
+      - ./deploy/postgres-init.sh:/docker-entrypoint-initdb.d/10-charbarg.sh:ro
+    security_opt:
+      - no-new-privileges:true
+    # No port is open on the machine. Only the site reaches the
+    # database: the two share a network of their own, with no way out.
+    networks:
+      - database
     healthcheck:
       test:
         [
@@ -52,3 +61,7 @@ services:
 
 volumes:
   pgdata:
+
+networks:
+  database:
+    internal: true

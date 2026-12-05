@@ -47,7 +47,9 @@ trap '[ -z "$file" ] || rm -f "$file.part"' EXIT
 case "$DATABASE" in
   sqlite)
     file="$name.db.gz"
-    in_app node -e "$sqlite_copy" "$SQLITE_FILE" /tmp/charbarg-backup.db |
+    # The copy is made beside the database, on the volume. The /tmp of
+    # the container is small and is in memory.
+    in_app node -e "$sqlite_copy" "$SQLITE_FILE" "$SQLITE_FILE.backup" |
       gzip >"$file.part"
     ;;
   postgres)

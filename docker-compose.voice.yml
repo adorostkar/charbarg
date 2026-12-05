@@ -21,6 +21,8 @@ services:
       VOICE_API_URL: http://voice:7880
       VOICE_KEY: charbarg
       VOICE_SECRET: ${VOICE_SECRET:?Set VOICE_SECRET in .env}
+    networks:
+      - voice
 
   voice:
     # Stay on a fixed version, and change it when you choose to.
@@ -61,6 +63,16 @@ services:
       # The sound. These two are open to the world.
       - "7881:7881/tcp"
       - "7882:7882/udp"
+    # The world reaches this container, so it gets as little as it can:
+    # no root user, no extra rights, and a network with the site only.
+    # It cannot reach the database.
+    user: "65534:65534"
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    networks:
+      - voice
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:7880/"]
       interval: 15s
@@ -70,3 +82,6 @@ services:
       options:
         max-size: 10m
         max-file: "5"
+
+networks:
+  voice:

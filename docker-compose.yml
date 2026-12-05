@@ -28,6 +28,19 @@ services:
     volumes:
       # The SQLite database is the file /data/charbarg.db.
       - data:/data
+    # The container gets no more rights than the site needs. Nothing in
+    # it can be changed but the data folder and a small /tmp, and it
+    # cannot take more memory than this.
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m
+    mem_limit: 1g
+    networks:
+      - default
     logging:
       options:
         max-size: 10m
