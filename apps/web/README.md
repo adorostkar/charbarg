@@ -84,6 +84,11 @@ for another:
   "Sign out everywhere else".
 - The email address is shown and cannot be changed there.
 
+A guest has no such page. A guest changes their name at the table: the
+line that says where the result is kept ends with "Change my name",
+which opens a small sheet (`GuestRenameForm` in
+`screens/table/moments/Guest.tsx`, in the frame of every game).
+
 `/sample/account` is the page with no server: there the names of the
 other sample people are taken, and the current password is "charbarg".
 The story `e2e/account.spec.ts` does all of it on the real server.

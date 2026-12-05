@@ -18,6 +18,10 @@
   flex: 1 1 100%;
   margin: 0;
 }
+/* "Change my name" at the end of the line of a guest. */
+.leave-row .note .linkbtn {
+  font-size: inherit;
+}
 /* On desktop a guest reads the line in a strip under the bar. */
 :where(.is-desktop) .leave-row--guest {
   justify-content: center;

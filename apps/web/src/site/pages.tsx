@@ -319,7 +319,7 @@ export function StatsPage() {
 export function TablePage() {
   const { tableId = "" } = useParams();
   const { me, site } = useMe();
-  const { signOut } = useSession();
+  const { signOut, enter } = useSession();
   // A guest who left the table: the goodbye page, with what is kept.
   const [bye, setBye] = useState<{
     kind: GoodbyeKind;
@@ -340,6 +340,11 @@ export function TablePage() {
   const saidBye = bye !== null;
   useEffect(() => (saidBye ? holdLoggedOut() : undefined), [saidBye]);
   const voice = useTableVoice(me, live.table);
+  // A guest changes their name at the table: they have no account page.
+  const rename = async (name: string) => {
+    const { user } = await call(API.updateMe, { name });
+    await enter(user);
+  };
   const guest = me.role === "guest";
 
   // When a match is over, the server says what it added to who owes
@@ -559,6 +564,7 @@ export function TablePage() {
         }
       }
       guestEmail={guest ? guestEmailOf(me.id) : null}
+      onRename={guest ? rename : undefined}
       onPlayAgain={forgetGame}
       // The page of who owes whom is not built yet.
       onSeeAccounts={() => navigate(DEBTS_PATH)}

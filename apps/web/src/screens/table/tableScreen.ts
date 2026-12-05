@@ -97,6 +97,11 @@ export interface TableShellProps {
    */
   guestEmail?: string | null;
   /**
+   * Change my name. Only a guest gets it at the table: a guest has no
+   * account page. A refusal is thrown, such as `name_taken`.
+   */
+  onRename?: (name: string) => Promise<void>;
+  /**
    * A match of mine ended while I was away too long, at a table with no
    * bots. The frame lays a layer over the table before a game.
    */

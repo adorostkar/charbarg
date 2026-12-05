@@ -549,6 +549,8 @@ function MomentView(props: { moment: Moment }) {
     <HokmTableView
       me={me}
       guestEmail={guest ? "sina@example.com" : null}
+      // Only the server can change a name. The sheet then closes.
+      onRename={guest ? async () => {} : undefined}
       table={table}
       frame={frame}
       seatMap={null}

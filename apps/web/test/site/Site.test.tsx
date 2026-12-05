@@ -654,6 +654,64 @@ describe("my account", () => {
     expect(screen.getByRole("heading", { name: "My account" })).toBeTruthy();
     expect(path()).toBe("/account");
   });
+
+  test("a guest has no account page, and changes their name at the table", async () => {
+    const guest = person({
+      name: "Sina",
+      role: "guest",
+      email: null,
+      guestTableId: "t9",
+    });
+    // The guest has a seat: the line of a guest shows for a person who plays.
+    const seated = table({
+      seats: [
+        {
+          kind: "person",
+          user: { id: guest.id, name: guest.name },
+          guest: true,
+          connected: true,
+          keptUntil: null,
+          chips: null,
+        },
+        ...table().seats.slice(1),
+      ],
+      you: { ...table().you, seat: 0, canSit: false },
+    });
+    const server = fakeServer({
+      ...signedIn(guest),
+      "GET /api/tables/t9": { table: seated },
+      "PATCH /api/me": { refuse: "name_taken", status: 409 },
+    });
+    open("/account");
+    await heading("Evening Hokm");
+    expect(path()).toBe("/tables/t9");
+
+    await userEvent.click(
+      screen.getAllByRole("button", { name: "Change my name" })[0]!,
+    );
+    const form = within(
+      await screen.findByRole("dialog", { name: "Change my name" }),
+    );
+    const name = form.getByLabelText("Your name") as HTMLInputElement;
+    expect(name.value).toBe("Sina");
+    await userEvent.clear(name);
+    await userEvent.type(name, "Omid");
+    await userEvent.click(form.getByRole("button", { name: "Change name" }));
+    expect((await form.findByRole("alert")).textContent).toBe(
+      "This name is taken.",
+    );
+
+    server.set("PATCH /api/me", { user: { ...guest, name: "Sinbad" } });
+    await userEvent.clear(name);
+    await userEvent.type(name, "Sinbad");
+    await userEvent.click(form.getByRole("button", { name: "Change name" }));
+    expect(await screen.findByText("Your name is changed.")).toBeTruthy();
+    expect(screen.queryByRole("dialog", { name: "Change my name" })).toBeNull();
+    expect(server.sent("PATCH /api/me")).toEqual([
+      { name: "Omid" },
+      { name: "Sinbad" },
+    ]);
+  });
 });
 
 describe("the invites I sent", () => {

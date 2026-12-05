@@ -11,7 +11,7 @@ import { Link } from "react-router";
 import { Filled } from "../../i18n/Filled.tsx";
 import { useI18n } from "../../i18n/I18n.tsx";
 import { useLayoutMode } from "../../layout/LayoutMode.tsx";
-import { BarButton, Button, LangButton } from "../../ui/Button.tsx";
+import { BarButton, Button, LangButton, LinkButton } from "../../ui/Button.tsx";
 import { Ltr } from "../../ui/ContextBox.tsx";
 import { cx } from "../../ui/cx.ts";
 import { Icon } from "../../ui/Icon.tsx";
@@ -31,7 +31,7 @@ import { Chat } from "./Chat.tsx";
 import { isHandsTable, turnsAreTimed, type Side } from "./common.ts";
 import { AwayEndLayer } from "./moments/AwayEnd.tsx";
 import { BeforeGameCloth } from "./moments/BeforeGame.tsx";
-import { TableGuestProvider } from "./moments/Guest.tsx";
+import { GuestRenameForm, TableGuestProvider } from "./moments/Guest.tsx";
 import { leaveKind, LeaveQuestion } from "./moments/Leave.tsx";
 import {
   ElsewhereLayer,
@@ -180,6 +180,7 @@ export function TableShell(
   const stamp = useFor(props.reaction, STAMP_MS);
   const [inviteOpen, setInviteOpen] = useState(false);
   const [leaveOpen, setLeaveOpen] = useState(false);
+  const [renameOpen, setRenameOpen] = useState(false);
 
   // The panel with the top bar: open at the start on desktop, closed on
   // the phone. After that the person decides.
@@ -390,6 +391,14 @@ export function TableShell(
                   ) : (
                     t("gs_noteAny")
                   )}
+                  {props.onRename && (
+                    <>
+                      {" "}
+                      <LinkButton onClick={() => setRenameOpen(true)}>
+                        {t("acc_guestName")}
+                      </LinkButton>
+                    </>
+                  )}
                 </p>
               )}
               {!desktop && (
@@ -586,6 +595,22 @@ export function TableShell(
             onSend={props.onSendInvite}
           />
         </Sheet>
+        {props.onRename && (
+          <Sheet
+            open={renameOpen}
+            onClose={() => setRenameOpen(false)}
+            title={t("acc_guestName")}
+          >
+            <GuestRenameForm
+              name={props.me.name}
+              onRename={props.onRename}
+              onDone={() => {
+                setRenameOpen(false);
+                toast(t("acc_nameDone"));
+              }}
+            />
+          </Sheet>
+        )}
         <Sheet
           open={leaveOpen}
           onClose={() => setLeaveOpen(false)}
