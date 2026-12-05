@@ -4,6 +4,7 @@ import {
   nextPokerButton,
   poker,
   POKER_MAX_SEATS,
+  POKER_MAX_STACK,
   POKER_MIN_SEATS,
   pokerBot,
   type PokerTypes,
@@ -33,6 +34,19 @@ export function pokerChipValue(
  * Each player gets this many big blinds.
  */
 export const POKER_PLAY_CHIPS_BIG_BLINDS = 100;
+
+/**
+ * The most chips of one buy-in. A seat can hold `POKER_MAX_STACK` chips
+ * and no more: with more, the next hand cannot start. One buy-in is a
+ * thousandth of that at most, so a seat would have to win a thousand
+ * whole buy-ins to get there.
+ *
+ * This is also the most that a buy-in in money can be (see `Amount` in
+ * the protocol) in a currency with no decimals, so no table with a real
+ * buy-in is refused for it. It limits the big blind of a table with
+ * play chips.
+ */
+export const POKER_MAX_BUY_IN = POKER_MAX_STACK / 1000;
 
 /** What a poker table keeps from hand to hand. Nothing of it is secret. */
 export interface PokerCarry {
@@ -96,7 +110,17 @@ const hostedHand: Omit<Poker, "finish"> = {
     buyIn(table) {
       const { bigBlind } = tableOptions(table);
       // Play chips: no money moves.
-      if (!table.chipValue) return POKER_PLAY_CHIPS_BIG_BLINDS * bigBlind;
+      if (!table.chipValue) {
+        const chips = POKER_PLAY_CHIPS_BIG_BLINDS * bigBlind;
+        if (chips > POKER_MAX_BUY_IN) {
+          throw new Error(
+            "the big blind is too large: with play chips each player gets " +
+              `${POKER_PLAY_CHIPS_BIG_BLINDS} big blinds, and that may be ` +
+              `${POKER_MAX_BUY_IN} chips at the most`,
+          );
+        }
+        return chips;
+      }
       const chips = table.stake / table.chipValue;
       if (!Number.isInteger(chips)) {
         throw new Error(
@@ -106,6 +130,11 @@ const hostedHand: Omit<Poker, "finish"> = {
       }
       if (chips < bigBlind) {
         throw new Error("the buy-in must be at least the big blind");
+      }
+      if (chips > POKER_MAX_BUY_IN) {
+        throw new Error(
+          `the buy-in is too large: ${POKER_MAX_BUY_IN} chips at the most`,
+        );
       }
       return chips;
     },

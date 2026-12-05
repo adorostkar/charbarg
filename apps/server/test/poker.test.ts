@@ -16,6 +16,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   hostedPoker,
   hostPoker,
+  POKER_MAX_BUY_IN,
   type PokerCarry,
 } from "../src/tables/poker.ts";
 import { defaultGames, type GameWaits } from "../src/tables/registry.ts";
@@ -538,6 +539,20 @@ describe("poker at a table", () => {
       expect(await refused({ stake: 20 * CHIP + 50 })).toContain(
         "the buy-in must be a whole number of chips",
       );
+      // Chips that could fill a seat to the most it can hold. With play
+      // chips each player gets 100 big blinds.
+      expect(
+        await refused({
+          stake: 0,
+          options: { smallBlind: 1, bigBlind: 10_000_000_000 },
+        }),
+      ).toContain("the big blind is too large");
+      expect(
+        await refused({
+          stake: 0,
+          options: { smallBlind: 1, bigBlind: POKER_MAX_BUY_IN / 100 + 1 },
+        }),
+      ).toContain("the big blind is too large");
       await refused({ variant: "five-card-draw", seats: 7 });
       await refused({ seats: 10 });
       expect(
@@ -835,6 +850,46 @@ describe("poker at a table", () => {
       expect(
         (await ali.ok(API.getTable, undefined, at(table))).table.nextHandAt,
       ).toBeNull();
+    });
+
+    it("plays hand after hand at the table with the most play chips there can be", async () => {
+      await start();
+      const bigBlind = POKER_MAX_BUY_IN / 100;
+      const table = await open({
+        stake: 0,
+        options: { smallBlind: bigBlind / 2, bigBlind },
+      });
+      await sara.ok(API.sitDown, {}, at(table));
+      expect(await chipsOf(table)).toEqual([
+        POKER_MAX_BUY_IN,
+        POKER_MAX_BUY_IN,
+        ...Array(4).fill(null),
+      ]);
+      await ali.ok(API.startGame, undefined, at(table));
+      // Three hands. A table that held too many chips was stuck after
+      // the first: the next hand could not start.
+      for (let hand = 0; hand < 3; hand++) {
+        await vi.waitFor(() => expect(table.game).not.toBeNull());
+        await finishHand(table);
+      }
+      const chips = (await chipsOf(table)).slice(0, 2) as number[];
+      expect(chips[0]! + chips[1]!).toBe(2 * POKER_MAX_BUY_IN);
+      expect(table.status).toBe("playing");
+    });
+
+    it("takes the largest buy-in in money that the site allows", async () => {
+      await start();
+      // A currency with no decimals: one chip is one unit. The largest
+      // amount of the protocol is then the largest buy-in in chips.
+      await ali.ok(API.updateAdminSettings, { currency: "JPY" });
+      const table = await open({
+        stake: 1_000_000_000,
+        options: { smallBlind: 500, bigBlind: 1000 },
+      });
+      expect(await chipsOf(table)).toEqual([
+        POKER_MAX_BUY_IN,
+        ...Array(5).fill(null),
+      ]);
     });
 
     it("plays for nothing at a table with no buy-in", async () => {

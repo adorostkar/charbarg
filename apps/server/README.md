@@ -366,6 +366,11 @@ the table).
   left. The buy-in must be a whole number of chips and at least the big
   blind. With a buy-in of 0 the table plays for nothing: everyone gets
   100 big blinds of play chips, worth 0.
+- One buy-in is 1 000 000 000 chips at the most (`POKER_MAX_BUY_IN`),
+  with money and with play chips. So the big blind of a table with play
+  chips is 10 000 000 at the most. A seat can hold a thousand times
+  that and no more, and a table that could fill a seat is refused when
+  it is opened.
 - The table tells what a chip is worth (`chipValue`), so a page can show
   the chips of the sheet as money.
 - Money stays in the smallest unit everywhere: the stake of the table,
