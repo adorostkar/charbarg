@@ -106,6 +106,9 @@ TEST_DATABASE_URL=postgres://user@localhost:5432/postgres npm test -w @charbarg/
 - A link works once. A sign-up link works for 7 days and a reset link for
   60 minutes. A newer reset link makes the older ones useless.
 - Tries of links are counted: 20 per address in 10 minutes.
+- A page can check a sign-up link or a reset link before it shows the
+  form. The check does not use the link up and counts as a try. A link
+  that is unknown, used or too old gets one and the same answer.
 - Asking for a reset gives the same answer for every email, and as fast:
   the server looks the account up and sends the mail after the reply.
   One account gets at most 3 reset mails an hour, one address may ask 10

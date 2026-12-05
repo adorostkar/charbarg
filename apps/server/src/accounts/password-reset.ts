@@ -51,6 +51,34 @@ export async function requestPasswordReset(
   );
 }
 
+const BAD_LINK = "This link is wrong, too old, or was used before";
+
+/**
+ * What the page of a reset link shows: whose account it is for and when
+ * the link stops working. This does not use the link up.
+ *
+ * A link can be bad in three ways: unknown, used, or too old. All three
+ * are one and the same query that finds nothing, so they take the same
+ * time and get the same answer.
+ */
+export async function checkPasswordReset(
+  ctx: Context,
+  token: string,
+): Promise<{ email: string; expiresAt: number }> {
+  const row = await ctx.db
+    .selectFrom("password_resets")
+    .innerJoin("users", "users.id", "password_resets.user_id")
+    .select(["users.email", "password_resets.expires_at"])
+    .where("password_resets.token_hash", "=", hashToken(token))
+    .where("password_resets.used_at", "is", null)
+    .where("password_resets.expires_at", ">", ctx.now())
+    .executeTakeFirst();
+  if (!row || row.email === null) {
+    throw new ApiFailure("invalid_token", BAD_LINK);
+  }
+  return { email: row.email, expiresAt: row.expires_at };
+}
+
 /**
  * Set a new password from a reset link. The link works once. Every
  * device of the account is logged out, in case someone else was in.
@@ -83,10 +111,7 @@ export async function resetPassword(
           .executeTakeFirst()
       : undefined;
     if (!reset || taken?.numUpdatedRows === 0n) {
-      throw new ApiFailure(
-        "invalid_token",
-        "This link is wrong, too old, or was used before",
-      );
+      throw new ApiFailure("invalid_token", BAD_LINK);
     }
     await trx
       .updateTable("users")

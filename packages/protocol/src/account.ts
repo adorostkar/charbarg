@@ -67,6 +67,15 @@ export type SignUpRequest = z.infer<typeof SignUpRequest>;
 export const ForgotPasswordRequest = z.object({ email: Email });
 export type ForgotPasswordRequest = z.infer<typeof ForgotPasswordRequest>;
 
+/** What the "set a new password" page shows before the form. */
+export const ResetCheckResponse = z.object({
+  /** The email of the account the link is for. */
+  email: z.string(),
+  /** When the link stops working. */
+  expiresAt: Timestamp,
+});
+export type ResetCheckResponse = z.infer<typeof ResetCheckResponse>;
+
 export const ResetPasswordRequest = z.object({
   token: Token,
   password: NewPassword,

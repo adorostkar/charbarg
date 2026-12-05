@@ -1,6 +1,7 @@
 import { API } from "@charbarg/protocol";
 import type { FastifyInstance, FastifyReply } from "fastify";
 import {
+  checkPasswordReset,
   requestPasswordReset,
   resetPassword,
 } from "../accounts/password-reset.ts";
@@ -73,6 +74,11 @@ export function authRoutes(app: FastifyInstance, ctx: Context): void {
       ctx.later("password reset", () => requestPasswordReset(ctx, body.email));
     }
     return {};
+  });
+
+  route(app, API.checkPasswordReset, "public", ({ body, request }) => {
+    limit(ctx.limits.tokenIp, request.ip);
+    return checkPasswordReset(ctx, body.token);
   });
 
   route(app, API.resetPassword, "public", async ({ body, request }) => {

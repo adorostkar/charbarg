@@ -10,6 +10,7 @@ import {
   InvitesResponse,
   LoginRequest,
   MembersResponse,
+  ResetCheckResponse,
   ResetPasswordRequest,
   SessionResponse,
   SignUpRequest,
@@ -93,6 +94,17 @@ export const API = {
     path: "/api/auth/password/forgot",
     request: ForgotPasswordRequest,
     response: Empty,
+  }),
+  /**
+   * Check a reset link. It does not use the link up. A link that is
+   * wrong, too old or used gets `invalid_token`, so the page can say so
+   * before the person types a new password.
+   */
+  checkPasswordReset: endpoint({
+    method: "POST",
+    path: "/api/auth/password/reset/check",
+    request: TokenRequest,
+    response: ResetCheckResponse,
   }),
   /** Set a new password from a reset link. It logs out all devices. */
   resetPassword: endpoint({

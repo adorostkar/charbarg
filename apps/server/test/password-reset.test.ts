@@ -45,6 +45,104 @@ describe("password reset", () => {
     expect(mail!.subject).toBe("رمز عبور تازه برای چهاربرگ");
   });
 
+  describe("checking a link before the form is shown", () => {
+    const check = (token: string, ip?: string) =>
+      server.client(ip).raw(API.checkPasswordReset, { token });
+
+    it("tells whose account the link is for and when it stops working", async () => {
+      const asked = Date.now();
+      const token = linkToken(await forgot());
+      // No login is needed: the person has forgotten the password.
+      const reply = await server.client().ok(API.checkPasswordReset, { token });
+      expect(reply.email).toBe(ADMIN.email);
+      expect(reply.expiresAt).toBeGreaterThanOrEqual(asked + 60 * MINUTE);
+      expect(reply.expiresAt).toBeLessThan(Date.now() + 60 * MINUTE + 1000);
+      // Nothing else is told: no name, no id, nothing of the link.
+      const raw = await check(token);
+      expect(Object.keys(raw.json()).sort()).toEqual(["email", "expiresAt"]);
+      expect(raw.body).not.toContain(token);
+    });
+
+    it("does not use the link up", async () => {
+      const token = linkToken(await forgot());
+      for (let i = 0; i < 3; i++) {
+        expect((await check(token)).statusCode).toBe(200);
+      }
+      await server
+        .client()
+        .ok(API.resetPassword, { token, password: "a brand new password" });
+      await login("a brand new password");
+      // Now it is used, and the check says so.
+      expect((await check(token)).statusCode).toBe(400);
+    });
+
+    it("gives the same answer for every link that does not work", async () => {
+      const used = linkToken(await forgot());
+      await server
+        .client()
+        .ok(API.resetPassword, { token: used, password: "first new password" });
+      const replaced = linkToken(await forgot());
+      const newest = linkToken(await forgot());
+      expect((await check(newest)).statusCode).toBe(200);
+      const tooOld = newest;
+      const madeUp = "x".repeat(43);
+
+      const replies = [];
+      for (const token of [used, replaced, madeUp])
+        replies.push(await check(token));
+      server.advance(61 * MINUTE);
+      replies.push(await check(tooOld));
+      for (const reply of replies) {
+        expect(reply.statusCode).toBe(400);
+        // The very same body: nobody learns why a link does not work.
+        expect(reply.body).toBe(replies[0]!.body);
+        expect(reply.json().error.code).toBe("invalid_token");
+        expect(reply.body).not.toContain(ADMIN.email);
+      }
+    });
+
+    it("counts as a try of a link, together with the reset itself", async () => {
+      const token = linkToken(await forgot());
+      const attacker = "10.9.9.9";
+      // 12 bad checks and 8 bad resets from one address: 20 tries.
+      for (let i = 0; i < 12; i++) {
+        expect(
+          (await check(`${i}`.padStart(43, "g"), attacker)).statusCode,
+        ).toBe(400);
+      }
+      for (let i = 0; i < 8; i++) {
+        await server.client(attacker).fail(API.resetPassword, {
+          token: `${i}`.padStart(43, "h"),
+          password: "a new password",
+        });
+      }
+      // Blocked now, even with the real link, for the check and the reset.
+      const blocked = await check(token, attacker);
+      expect(blocked.statusCode).toBe(429);
+      expect(blocked.json().error.code).toBe("rate_limited");
+      expect(
+        (
+          await server
+            .client(attacker)
+            .fail(API.resetPassword, { token, password: "a new password" })
+        ).code,
+      ).toBe("rate_limited");
+      // The owner, at another address, is not touched.
+      expect((await check(token, "10.1.1.1")).statusCode).toBe(200);
+    });
+
+    it("refuses a body with no link in it", async () => {
+      expect(
+        (await server.client().raw(API.checkPasswordReset, {})).statusCode,
+      ).toBe(400);
+      expect(
+        (
+          await server.client().raw(API.checkPasswordReset, { token: "short" })
+        ).json().error.code,
+      ).toBe("bad_request");
+    });
+  });
+
   it("lets a reset link work only once", async () => {
     const token = linkToken(await forgot());
     await server
