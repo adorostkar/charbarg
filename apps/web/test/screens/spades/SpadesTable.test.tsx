@@ -367,16 +367,17 @@ describe("who plays, from the message of the server", () => {
     }));
     const game = { ...message(sampleSpadesBidding()), players };
     render(table({ table: withBot, game }));
-    expect(seatText("e")).toBe("Bot");
+    // Two bots sit at the table now: they are numbered by their seats.
+    expect(seatText("e")).toBe("Bot 1");
     expect(
       cloth()
         .getAllByRole("row")
         .map((row) => row.textContent),
-    ).toEqual(["Nasrin3", "Bot2", "You", "Saman"]);
+    ).toEqual(["Nasrin3", "Bot 22", "You", "Saman"]);
     // The team of the score sheet: Saman and the bot that held seat 3.
     expect(
       within(document.querySelector<HTMLElement>(".score-box")!).getByText(
-        "Saman & Bot",
+        "Saman & Bot 2",
       ),
     ).toBeTruthy();
   });
