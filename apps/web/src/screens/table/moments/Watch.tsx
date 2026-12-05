@@ -1,5 +1,6 @@
 import { useI18n } from "../../../i18n/I18n.tsx";
 import { Link } from "react-router";
+import { seatKeptWords } from "./Notice.tsx";
 import { Button, buttonClass } from "../../../ui/Button.tsx";
 
 /**
@@ -51,6 +52,8 @@ export function SeatBackBrief(props: {
   onTake: (() => void) | null;
   /** The table where I sit now, if that is why I cannot take it back. */
   otherTable?: { id: string; name: string } | null;
+  /** How long a seat is kept, in seconds (`SiteInfo.seatGraceSeconds`). */
+  seatGraceSeconds?: number;
 }) {
   const { t, dir } = useI18n();
   const { otherTable } = props;
@@ -60,13 +63,9 @@ export function SeatBackBrief(props: {
       <p>
         {otherTable
           ? t("ot_brief", otherTable.name)
-          : t(
-              props.why === "away"
-                ? "sb_away"
-                : props.why === "left"
-                  ? "sb_left"
-                  : "sb_any",
-            )}
+          : props.why === "away"
+            ? t("sb_away", seatKeptWords(t, props.seatGraceSeconds))
+            : t(props.why === "left" ? "sb_left" : "sb_any")}
       </p>
       {(otherTable || props.onTake) && (
         <div className="table-brief__acts">

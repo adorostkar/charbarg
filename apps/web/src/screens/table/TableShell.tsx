@@ -317,6 +317,7 @@ export function TableShell(
         why={table.you.left?.why}
         onTake={props.onSit}
         otherTable={props.otherTable}
+        seatGraceSeconds={props.seatGraceSeconds}
       />
     ) : (
       <WatchBrief
@@ -465,6 +466,7 @@ export function TableShell(
                 meId={props.me.id}
                 lobby={!guest}
                 onSit={props.onSit}
+                seatGraceSeconds={props.seatGraceSeconds}
               />
             </TableGuestProvider>
           </div>

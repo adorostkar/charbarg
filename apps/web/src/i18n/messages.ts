@@ -422,13 +422,16 @@ export const en = {
   sb_T: "A bot plays in your seat",
   sb_any: "The match goes on, and the result still counts for you.",
   sb_away:
-    "You were away for more than 2 minutes. The match went on, and the result still counts for you.",
+    "You were away for more than {0}. The match went on, and the result still counts for you.",
   sb_left:
     "You left this match. It goes on, and the result still counts for you.",
   ae_T: "You were away too long",
   ae_text:
-    "Your connection was lost for more than 2 minutes. This table has no bots, so the match ended.",
+    "Your connection was lost for more than {0}. This table has no bots, so the match ended.",
   ae_sit: "Sit down again",
+  time_min1: "1 minute",
+  time_min: "{0} minutes",
+  time_sec: "{0} seconds",
   sb_take: "Take my seat back",
   sb_done: "You have your seat back.",
   sb_lobby: "A bot plays in your seat. The result still counts for you.",
@@ -986,13 +989,16 @@ export const fa: Record<MessageKey, string> = {
   sb_T: "ربات جای شما بازی می‌کند",
   sb_any: "بازی ادامه دارد و نتیجه همچنان به حساب شماست.",
   sb_away:
-    "بیشتر از ۲ دقیقه نبودید. بازی ادامه پیدا کرد و نتیجه همچنان به حساب شماست.",
+    "بیشتر از {0} نبودید. بازی ادامه پیدا کرد و نتیجه همچنان به حساب شماست.",
   sb_left:
     "شما از این بازی بلند شدید. بازی ادامه دارد و نتیجه همچنان به حساب شماست.",
   ae_T: "غیبت شما طولانی شد",
   ae_text:
-    "ارتباط شما بیشتر از ۲ دقیقه قطع بود. این میز ربات ندارد و بازی تمام شد.",
+    "ارتباط شما بیشتر از {0} قطع بود. این میز ربات ندارد و بازی تمام شد.",
   ae_sit: "دوباره می‌نشینم",
+  time_min1: "۱ دقیقه",
+  time_min: "{0} دقیقه",
+  time_sec: "{0} ثانیه",
   sb_take: "صندلی‌ام را پس می‌گیرم",
   sb_done: "صندلی‌تان را پس گرفتید.",
   sb_lobby: "ربات جای شما بازی می‌کند. نتیجه همچنان به حساب شماست.",

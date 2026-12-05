@@ -1,5 +1,6 @@
 import { Link } from "react-router";
 import { useI18n } from "../../../i18n/I18n.tsx";
+import { seatKeptWords } from "./Notice.tsx";
 import { Button, buttonClass, LinkButton } from "../../../ui/Button.tsx";
 import type { Debt } from "../../lobby/lobby.ts";
 import { GuestKept } from "./Guest.tsx";
@@ -31,13 +32,15 @@ export function AwayEndLayer(props: {
   lobby: boolean;
   /** Sit down again. `null`: no seat is free for me. */
   onSit: (() => void) | null;
+  /** How long a seat is kept, in seconds (`SiteInfo.seatGraceSeconds`). */
+  seatGraceSeconds?: number;
 }) {
   const { t, money } = useI18n();
   const { end } = props;
   const listed = end.stake > 0 && end.debts.length > 0;
   return (
     <ResultLayer label={t("l_endLbl")} title={t("ae_T")}>
-      <p>{t("ae_text")}</p>
+      <p>{t("ae_text", seatKeptWords(t, props.seatGraceSeconds))}</p>
       {listed && (
         <Slip>
           <span className="label">{t("e_slip", money(end.stake))}</span>

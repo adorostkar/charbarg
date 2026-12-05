@@ -1,6 +1,6 @@
 import type { TableInfo } from "@charbarg/protocol";
 import { useEffect, useRef, useState } from "react";
-import { useI18n } from "../../../i18n/I18n.tsx";
+import { useI18n, type I18n } from "../../../i18n/I18n.tsx";
 import { Button } from "../../../ui/Button.tsx";
 import { ResultLayer } from "./Result.tsx";
 import { Slip } from "./Slip.tsx";
@@ -32,6 +32,20 @@ export const NOTICE_MS = 8000;
  * seconds, when the site does not say (`SiteInfo.seatGraceSeconds`).
  */
 export const SEAT_KEPT_SECONDS = 120;
+
+/**
+ * How long a seat is kept, in words, for a sentence such as "You were
+ * away for more than 2 minutes": whole minutes when the time divides,
+ * else seconds. `seconds` is `SiteInfo.seatGraceSeconds`.
+ */
+export function seatKeptWords(
+  t: I18n["t"],
+  seconds: number = SEAT_KEPT_SECONDS,
+): string {
+  if (seconds === 60) return t("time_min1");
+  if (seconds % 60 === 0) return t("time_min", seconds / 60);
+  return t("time_sec", seconds);
+}
 
 /**
  * The news that the table itself tells: a player with no connection, or a

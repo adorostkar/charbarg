@@ -468,6 +468,23 @@ describe("a bot plays in my seat: why", () => {
     expect(text()).toBe(
       "You were away for more than 2 minutes. The match went on, and the result still counts for you.",
     );
+    // The site says how long a seat is kept: whole minutes when the
+    // time divides, else seconds.
+    const away = (seconds: number) => {
+      rerender(
+        within(
+          <SeatBackBrief
+            why="away"
+            onTake={() => {}}
+            seatGraceSeconds={seconds}
+          />,
+        ),
+      );
+      return text()!.split(".")[0];
+    };
+    expect(away(60)).toBe("You were away for more than 1 minute");
+    expect(away(300)).toBe("You were away for more than 5 minutes");
+    expect(away(90)).toBe("You were away for more than 90 seconds");
     rerender(within(<SeatBackBrief why="left" onTake={() => {}} />));
     expect(text()).toBe(
       "You left this match. It goes on, and the result still counts for you.",
