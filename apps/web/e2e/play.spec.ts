@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { adminPage, lobby, newMember, type Person } from "./people.ts";
 import {
+  chooseTrump,
   cloth,
   handCards,
   playUntil,
@@ -123,11 +124,15 @@ test("they play a hand, with chat, a reaction, a new connection, and a watcher w
   test.setTimeout(150_000);
   const players = [omid, leila];
 
-  // Up to the first trick: the Hakem chooses the trump, then cards go down.
-  await playUntil(players, () =>
-    cloth(omid)
-      .getByRole("img", { name: /^Trump:/ })
-      .isVisible(),
+  // Up to the first trick: the Hakem chooses the trump. Nobody plays a
+  // card yet, so each player ends the deal with a whole hand.
+  await playUntil(
+    players,
+    () =>
+      cloth(omid)
+        .getByRole("img", { name: /^Trump:/ })
+        .isVisible(),
+    chooseTrump,
   );
   for (const page of players) await expect(handCards(page)).toHaveCount(13);
   // The watcher sees the trump too, and holds no cards.

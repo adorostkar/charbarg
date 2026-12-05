@@ -18,18 +18,25 @@ const playable = (page: Page) =>
   page.locator('.hand button[aria-disabled="false"]');
 
 /**
+ * Choose the trump, if the table asks this person for it. It waits until
+ * the server took the choice. Returns `true` when the person chose.
+ */
+export async function chooseTrump(page: Page): Promise<boolean> {
+  const suits = page.getByRole("group", { name: "Choose the trump" });
+  if (!(await suits.isVisible())) return false;
+  await suits.getByRole("button", { name: "Spades" }).click();
+  await page.getByRole("button", { name: "Spades is trump" }).click();
+  await expect(suits).toBeHidden();
+  return true;
+}
+
+/**
  * Do what the table asks of this person now, if it asks anything: choose
  * the trump, or play the first card the rules allow. It waits until the
  * server took the step. Returns `true` when the person acted.
  */
 export async function takeTurn(page: Page): Promise<boolean> {
-  const suits = page.getByRole("group", { name: "Choose the trump" });
-  if (await suits.isVisible()) {
-    await suits.getByRole("button", { name: "Spades" }).click();
-    await page.getByRole("button", { name: "Spades is trump" }).click();
-    await expect(suits).toBeHidden();
-    return true;
-  }
+  if (await chooseTrump(page)) return true;
   const card = playable(page).first();
   if (await card.isVisible()) {
     const name = await card.getAttribute("aria-label");
@@ -46,14 +53,16 @@ export async function takeTurn(page: Page): Promise<boolean> {
 /**
  * The people at these pages play, each when it is their turn, until
  * `done` says so. Nobody plays faster than a person would.
+ * `step` is what a person does on a turn: all of it, or one kind of step.
  */
 export async function playUntil(
   pages: readonly Page[],
   done: () => Promise<boolean>,
+  step: (page: Page) => Promise<boolean> = takeTurn,
 ): Promise<void> {
   while (!(await done())) {
     let acted = false;
-    for (const page of pages) acted = (await takeTurn(page)) || acted;
+    for (const page of pages) acted = (await step(page)) || acted;
     // Nothing to do: a bot plays, or a trick or a result is shown.
     if (!acted) await pages[0]!.waitForTimeout(200);
   }
