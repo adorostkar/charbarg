@@ -1,4 +1,10 @@
-import { aceHighValue, rankOf, suitOf, type Card } from "../../core/cards.ts";
+import {
+  aceHighValue,
+  rankOf,
+  RANKS,
+  suitOf,
+  type Card,
+} from "../../core/cards.ts";
 
 /** The kinds of poker hand, from the weakest to the strongest. */
 export const POKER_HAND_CATEGORIES = [
@@ -86,15 +92,26 @@ function scoreFive(
   return pack(flush ? 5 : 0, a, b, c, d, e);
 }
 
+/** The ace-high value of a card, by the character code of its rank. */
+const VALUE_BY_CODE: number[] = [];
+RANKS.forEach((rank, i) => (VALUE_BY_CODE[rank.charCodeAt(0)] = i + 2));
+
+function valueOf(card: Card): number {
+  return VALUE_BY_CODE[card.charCodeAt(0)]!;
+}
+
 function scoreCards(c0: Card, c1: Card, c2: Card, c3: Card, c4: Card): number {
-  const suit = c0[1];
+  const suit = c0.charCodeAt(1);
   return scoreFive(
-    aceHighValue(c0),
-    aceHighValue(c1),
-    aceHighValue(c2),
-    aceHighValue(c3),
-    aceHighValue(c4),
-    c1[1] === suit && c2[1] === suit && c3[1] === suit && c4[1] === suit,
+    valueOf(c0),
+    valueOf(c1),
+    valueOf(c2),
+    valueOf(c3),
+    valueOf(c4),
+    c1.charCodeAt(1) === suit &&
+      c2.charCodeAt(1) === suit &&
+      c3.charCodeAt(1) === suit &&
+      c4.charCodeAt(1) === suit,
   );
 }
 
@@ -139,25 +156,42 @@ export function evaluateFive(cards: readonly Card[]): PokerHand {
 }
 
 /** Every way to pick `size` items from the list, in list order. */
-export function choose<T>(items: readonly T[], size: number): T[][] {
+function choose<T>(items: readonly T[], size: number): T[][] {
   if (size === 0) return [[]];
   return items.flatMap((item, i) =>
     choose(items.slice(i + 1), size - 1).map((rest) => [item, ...rest]),
   );
 }
 
-/** The strongest of some five-card hands. */
-function strongest(fives: readonly Card[][]): PokerHand {
-  let bestScore = -1;
-  let best: Card[] = [];
-  for (const five of fives) {
-    const score = scoreCards(five[0]!, five[1]!, five[2]!, five[3]!, five[4]!);
-    if (score > bestScore) {
-      bestScore = score;
-      best = five;
+/** Every way to pick `size` places out of `count`, as lists of indexes. */
+function places(count: number, size: number): number[][] {
+  return choose([...Array(count).keys()], size);
+}
+
+/** The ways to pick five cards out of five, six or seven. */
+const FIVE_OF = [5, 6, 7].map((count) => places(count, 5));
+
+/** The best five cards out of five or more, as places in the list. */
+function bestFive(cards: readonly Card[]): { score: number; pick: number[] } {
+  if (cards.length < 5) {
+    throw new Error(`a poker hand needs 5 cards, got ${cards.length}`);
+  }
+  let score = -1;
+  let pick: number[] = [];
+  for (const five of FIVE_OF[cards.length - 5] ?? places(cards.length, 5)) {
+    const found = scoreCards(
+      cards[five[0]!]!,
+      cards[five[1]!]!,
+      cards[five[2]!]!,
+      cards[five[3]!]!,
+      cards[five[4]!]!,
+    );
+    if (found > score) {
+      score = found;
+      pick = five;
     }
   }
-  return handOf(best, bestScore);
+  return { score, pick };
 }
 
 /**
@@ -165,8 +199,14 @@ function strongest(fives: readonly Card[][]): PokerHand {
  * hole cards and the board together.
  */
 export function bestHand(cards: readonly Card[]): PokerHand {
-  if (cards.length < 5) {
-    throw new Error(`a poker hand needs 5 cards, got ${cards.length}`);
-  }
-  return strongest(choose(cards, 5));
+  const { score, pick } = bestFive(cards);
+  return handOf(
+    pick.map((place) => cards[place]!),
+    score,
+  );
+}
+
+/** The score of `bestHand`, for when the cards themselves are not needed. */
+export function bestScore(cards: readonly Card[]): number {
+  return bestFive(cards).score;
 }

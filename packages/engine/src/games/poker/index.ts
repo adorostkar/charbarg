@@ -1,3 +1,4 @@
+export * from "./bot.ts";
 export * from "./hand.ts";
 export * from "./poker.ts";
 export * from "./pots.ts";
