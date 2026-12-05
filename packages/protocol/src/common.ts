@@ -81,6 +81,8 @@ export const ERROR_CODES = [
   "illegal_action",
   /** The game moved on before this action arrived. */
   "stale_action",
+  /** This is more than this person owes you. Nothing was marked as paid. */
+  "more_than_owed",
   /** The email could not be sent. Nothing was saved. Try again later. */
   "mail_failed",
   /** Something broke on the server. */

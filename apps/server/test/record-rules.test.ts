@@ -1,6 +1,7 @@
 import type { GameId } from "@charbarg/protocol";
 import { describe, expect, it } from "vitest";
 import type { GameRow, GameSeatRow } from "../src/db/schema.ts";
+import { mayMarkPaid, owedTo } from "../src/records/accounts.ts";
 import {
   type EndedGame,
   type EndedSeat,
@@ -409,5 +410,81 @@ describe("reading an ended game from its rows", () => {
     expect(() =>
       readEndedGame(row(changes), seatRows(["Ali", "Babak", "Shirin", "Mina"])),
     ).toThrow(UnreadableGame);
+  });
+});
+
+describe("the account between two people", () => {
+  /** "Omid owes Ali 2000" from a game, or "Omid paid Ali 500". */
+  const game = (from: string, to: string, amount: number) => ({
+    kind: "game" as const,
+    from_id: from,
+    to_id: to,
+    amount,
+  });
+  const paid = (from: string, to: string, amount: number) => ({
+    kind: "payment" as const,
+    from_id: from,
+    to_id: to,
+    amount,
+  });
+  const lost = game("Omid", "Ali", 2000);
+
+  it.each([
+    { name: "no lines", lines: [], owed: 0 },
+    { name: "one game lost to me", lines: [lost], owed: 2000 },
+    {
+      name: "a part payment: the rest stays open",
+      lines: [lost, paid("Omid", "Ali", 500)],
+      owed: 1500,
+    },
+    {
+      name: "paid in two parts: even",
+      lines: [lost, paid("Omid", "Ali", 500), paid("Omid", "Ali", 1500)],
+      owed: 0,
+    },
+    {
+      name: "one game each way: even",
+      lines: [lost, game("Ali", "Omid", 2000)],
+      owed: 0,
+    },
+    {
+      name: "a debt that turned around after a payment",
+      lines: [
+        lost,
+        paid("Omid", "Ali", 2000),
+        game("Ali", "Omid", 500),
+        game("Ali", "Omid", 500),
+      ],
+      owed: -1000,
+    },
+    {
+      name: "payments both ways",
+      lines: [
+        lost,
+        game("Ali", "Omid", 3000),
+        paid("Ali", "Omid", 1000),
+        game("Omid", "Ali", 700),
+        paid("Omid", "Ali", 200),
+      ],
+      owed: 500,
+    },
+  ])("$name", ({ lines, owed }) => {
+    expect(owedTo("Ali", lines)).toBe(owed);
+    // The other person sees the same account, turned around.
+    expect(owedTo("Omid", lines) + owed).toBe(0);
+  });
+
+  it.each([
+    { name: "all of it", owed: 2000, amount: 2000, ok: true },
+    { name: "a part of it", owed: 2000, amount: 1, ok: true },
+    { name: "more than is owed", owed: 2000, amount: 2001, ok: false },
+    { name: "when the two are even", owed: 0, amount: 1, ok: false },
+    // The wrong person: the one who owes sees a debt below zero.
+    { name: "by the one who owes", owed: -2000, amount: 2000, ok: false },
+    { name: "nothing", owed: 2000, amount: 0, ok: false },
+    { name: "less than nothing", owed: 2000, amount: -5, ok: false },
+    { name: "a part of the smallest unit", owed: 2000, amount: 0.5, ok: false },
+  ])("marking as paid: $name", ({ owed, amount, ok }) => {
+    expect(mayMarkPaid(owed, amount)).toBe(ok);
   });
 });

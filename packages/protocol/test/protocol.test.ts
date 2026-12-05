@@ -1,9 +1,16 @@
 import { describe, expect, it } from "vitest";
 import {
+  AccountLine,
+  AccountResponse,
+  AccountsResponse,
   API,
   CreateTableRequest,
+  Debt,
   fillPath,
+  GameAccountsResponse,
   LoginRequest,
+  MarkPaidRequest,
+  Person,
   seatRange,
   SignUpRequest,
   TableClientMessage,
@@ -209,6 +216,85 @@ describe("table socket", () => {
       now: 5,
     };
     expect(TableServerMessage.parse(game)).toEqual(game);
+  });
+});
+
+describe("who owes whom", () => {
+  const ali = { id: "u1", name: "Ali", guest: false };
+  const nima = { id: "u2", name: "Nima", guest: true };
+
+  it("reads my accounts, with a guest among the people", () => {
+    const accounts = {
+      owedToMe: 2000,
+      iOwe: 500,
+      net: 1500,
+      accounts: [
+        { user: nima, balance: 2000, games: 1, lastAt: 9 },
+        { user: ali, balance: -500, games: 3, lastAt: 5 },
+        { user: ali, balance: 0, games: 2, lastAt: 1 },
+      ],
+      others: [{ from: nima, to: ali, amount: 700 }],
+    };
+    expect(AccountsResponse.parse(accounts)).toEqual(accounts);
+    // A person in the records always says if they are a guest.
+    expect(Person.safeParse({ id: "u1", name: "Ali" }).success).toBe(false);
+  });
+
+  it("reads a game line and a payment line, with their signs", () => {
+    const lines = [
+      { kind: "payment", id: "l2", at: 9, amount: -500, markedBy: ali },
+      {
+        kind: "game",
+        id: "l1",
+        at: 5,
+        amount: 2000,
+        gameId: "g1",
+        game: "hokm",
+        tableName: "Friday night",
+      },
+    ];
+    const account = { user: nima, balance: 1500, lines };
+    expect(AccountResponse.parse(account)).toEqual(account);
+    for (const line of [
+      { ...lines[0], kind: "gift" },
+      { ...lines[0], markedBy: undefined },
+      { ...lines[1], game: "bridge" },
+      { ...lines[1], amount: 0.5 },
+    ]) {
+      expect(AccountLine.safeParse(line).success).toBe(false);
+    }
+  });
+
+  it("takes only a whole amount above zero as paid, and as a debt", () => {
+    expect(MarkPaidRequest.parse({ amount: 1 })).toEqual({ amount: 1 });
+    for (const amount of [0, -1, 1.5, "10", null, undefined]) {
+      expect(MarkPaidRequest.safeParse({ amount }).success).toBe(false);
+      expect(Debt.safeParse({ from: ali, to: nima, amount }).success).toBe(
+        false,
+      );
+    }
+  });
+
+  it("reads the slip of a game that a player left", () => {
+    const slip = {
+      gameId: "g1",
+      game: "hokm",
+      tableName: "Friday night",
+      stake: 2000,
+      reason: "player_left",
+      leftBy: nima,
+      lines: [{ from: nima, to: ali, amount: 2000 }],
+    };
+    expect(GameAccountsResponse.parse(slip)).toEqual(slip);
+    expect(
+      GameAccountsResponse.safeParse({ ...slip, reason: "bored" }).success,
+    ).toBe(false);
+    expect(fillPath(API.markPaid.path, { userId: "u2" })).toBe(
+      "/api/accounts/u2/payments",
+    );
+    expect(fillPath(API.getGameAccounts.path, { gameId: "g1" })).toBe(
+      "/api/games/g1/accounts",
+    );
   });
 });
 

@@ -34,7 +34,7 @@ export interface PlayerResult {
  * the table. Only Hokm, Shelem, Spades and Charbarg have it. 21 is for
  * fun, and a hand of poker is not settled by itself.
  */
-export function stakeOf(game: EndedGame): number {
+export function stakeOf(game: Pick<EndedGame, "game" | "stake">): number {
   return GAME_RULES[game.game].stake === "match" ? game.stake : 0;
 }
 

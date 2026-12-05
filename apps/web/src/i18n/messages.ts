@@ -230,6 +230,7 @@ export const en = {
   err_game_unavailable: "This game cannot be played here yet.",
   err_illegal_action: "The rules do not allow this now.",
   err_stale_action: "The game moved on. Try again.",
+  err_more_than_owed: "This is more than this person owes you.",
   err_mail_failed: "The email could not be sent. Try again in a moment.",
   err_internal: "Something went wrong on our side. Try again.",
   err_network: "No connection to the site. Check your internet and try again.",
@@ -580,6 +581,7 @@ export const fa: Record<MessageKey, string> = {
   err_game_unavailable: "این بازی هنوز اینجا راه نیفتاده است.",
   err_illegal_action: "قانون بازی الان این اجازه را نمی‌دهد.",
   err_stale_action: "بازی جلو رفته است. دوباره امتحان کنید.",
+  err_more_than_owed: "این مبلغ از بدهی این شخص به شما بیشتر است.",
   err_mail_failed: "ایمیل فرستاده نشد. کمی بعد دوباره امتحان کنید.",
   err_internal: "مشکلی از طرف ما پیش آمد. دوباره امتحان کنید.",
   err_network:

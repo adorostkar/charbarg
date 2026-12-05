@@ -22,6 +22,12 @@ import {
 } from "./account.ts";
 import { Empty } from "./common.ts";
 import {
+  AccountResponse,
+  AccountsResponse,
+  GameAccountsResponse,
+  MarkPaidRequest,
+} from "./records.ts";
+import {
   CreateTableRequest,
   SitRequest,
   TableInviteRequest,
@@ -231,6 +237,42 @@ export const API = {
     path: "/api/tables/:tableId/invites",
     request: TableInviteRequest,
     response: Empty,
+  }),
+
+  // ---- Who owes whom. No real money moves: these are records.
+  /**
+   * My totals and my account with each person. A member also gets who
+   * owes whom among the others.
+   */
+  getAccounts: endpoint({
+    method: "GET",
+    path: "/api/accounts",
+    request: null,
+    response: AccountsResponse,
+  }),
+  /** My account with one person: the games and payments behind it. */
+  getAccount: endpoint({
+    method: "GET",
+    path: "/api/accounts/:userId",
+    request: null,
+    response: AccountResponse,
+  }),
+  /** Mark that this person paid me. The reply is the account after it. */
+  markPaid: endpoint({
+    method: "POST",
+    path: "/api/accounts/:userId/payments",
+    request: MarkPaidRequest,
+    response: AccountResponse,
+  }),
+  /**
+   * What one ended game added to who owes whom. A guest may ask only
+   * about a game they played in.
+   */
+  getGameAccounts: endpoint({
+    method: "GET",
+    path: "/api/games/:gameId/accounts",
+    request: null,
+    response: GameAccountsResponse,
   }),
 } as const;
 

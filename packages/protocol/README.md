@@ -29,6 +29,7 @@ const url = fillPath(API.sitDown.path, { tableId });
 | `src/games.ts`     | The game ids, the table rules per game, the six reactions.                                                                          |
 | `src/account.ts`   | Login, sign-up, invites, password reset, guests, site settings.                                                                     |
 | `src/tables.ts`    | The new-table form and a table as the lobby shows it.                                                                               |
+| `src/records.ts`   | Who owes whom: my accounts, the lines behind them, mark as paid.                                                                    |
 | `src/endpoints.ts` | `API`: every HTTP call with its method, path, request and reply. Also the socket addresses and the pages that email links point to. |
 | `src/ws.ts`        | The messages of the lobby socket and of a table socket.                                                                             |
 
