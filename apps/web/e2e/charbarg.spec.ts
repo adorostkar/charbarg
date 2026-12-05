@@ -313,8 +313,10 @@ test("in Persian: a person plays a hand against a bot and reads the count", asyn
   await expect(
     cloth(golnar).getByText("چاربرگ ۲ بازیکن می‌خواهد."),
   ).toBeVisible();
+  // The stake is in the currency of the site, which another story may
+  // have changed: only the number is checked.
   await expect(
-    golnar.locator(".score-box").getByText("بازی تا ۶۲ امتیاز · شرط ۱۰ یورو"),
+    golnar.locator(".score-box").getByText(/^بازی تا ۶۲ امتیاز · شرط ۱۰ /),
   ).toBeVisible();
 
   // She starts, and a bot takes the other seat. The deck and the turn
