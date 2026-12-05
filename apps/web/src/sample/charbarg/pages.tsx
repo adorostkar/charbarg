@@ -203,6 +203,8 @@ interface Moment {
   end?: GameEnd;
   /** The time of a player ran out: the game played a card for them. */
   timedOut?: TimedOutPlay;
+  /** I may sit down: the page has the button for it. */
+  canSit?: boolean;
 }
 
 /** The pictures of a sample game at its newest step. */
@@ -392,6 +394,26 @@ const MOMENTS: Record<string, (lang: Lang) => Moment> = {
   "timeout-you": (lang) => timedOutMoment(lang, 1),
   /** The time of the next player ran out too. */
   "timeout-other": (lang) => timedOutMoment(lang, 2),
+  /** A bot plays in my seat: I was away too long. I can take it back. */
+  "seat-bot": (lang) => {
+    const table = sampleFourTable(lang);
+    const me = sampleMe(lang);
+    return {
+      table: {
+        ...table,
+        seats: table.seats.map((seat, index) =>
+          index === ME ? { kind: "bot", standsInFor: me, chips: null } : seat,
+        ),
+        watchers: [me, ...table.watchers],
+        you: { ...table.you, seat: null, canSit: true, canInvite: false },
+      },
+      frame: framesFor(
+        null,
+        sampleMessage(sampleGame(sampleFourState()), null, "spectator"),
+      ).at(-1)!,
+      canSit: true,
+    };
+  },
   /** Before the match: only I am here, three seats are empty. */
   wait: (lang) => ({ table: sampleWaitingTable(lang, 4), frame: null }),
   /** Before a match for two: a bot took the other seat, I can start. */
@@ -427,7 +449,7 @@ function MomentView(props: { moment: Moment }) {
       onSendInvite={() => {}}
       onStart={() => {}}
       onFillBots={() => {}}
-      onSit={null}
+      onSit={props.moment.canSit ? () => {} : null}
       end={end ?? null}
       onPlayAgain={() => {}}
       onSeeAccounts={() => {}}

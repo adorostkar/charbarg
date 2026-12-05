@@ -1,12 +1,14 @@
-import {
-  CHARBARG_POINTS_TO_WIN,
-  type CharbargView,
-  type Seat,
-} from "@charbarg/engine";
+import { CHARBARG_POINTS_TO_WIN, type Seat } from "@charbarg/engine";
 import { useI18n } from "../../../i18n/I18n.tsx";
 import { cx } from "../../../ui/cx.ts";
 import { useTeamWords } from "../teams.ts";
-import { bySide, sheetRows, sidesOf } from "./charbargTable.ts";
+import {
+  bySide,
+  hasSide,
+  sheetRows,
+  sidesOf,
+  type SeenView,
+} from "./charbargTable.ts";
 
 /** The name of a game seat, as the table shows it. */
 export type NameOf = (seat: Seat) => string;
@@ -28,12 +30,12 @@ export interface SideWords {
   won: (index: number) => string;
 }
 
-export function useSideWords(view: CharbargView, nameOf: NameOf): SideWords {
+export function useSideWords(view: SeenView, nameOf: NameOf): SideWords {
   const { t } = useI18n();
   const sides = sidesOf(view);
   const names = sides.map((side) => side.seats.map(nameOf));
-  const watching = view.viewer === "spectator";
-  const teams = useTeamWords(watching, [names[0] ?? [], names[1] ?? []]);
+  // A person whose seat a bot plays still has a team: "We" and "They".
+  const teams = useTeamWords(!hasSide(view), [names[0] ?? [], names[1] ?? []]);
   if (sides.length === 2 && sides.every((side) => side.seats.length === 2)) {
     return {
       short: [...teams.short],
@@ -107,10 +109,7 @@ function SurMarks(props: { count: number }) {
  * Two sides stand left and right of the points, as at the Hokm table.
  * Three sides stand in a row, each with its own points.
  */
-export function CharbargScoreLine(props: {
-  view: CharbargView;
-  nameOf: NameOf;
-}) {
+export function CharbargScoreLine(props: { view: SeenView; nameOf: NameOf }) {
   const { t, num } = useI18n();
   const counts = useCounts();
   const { view, nameOf } = props;
@@ -173,7 +172,7 @@ export function CharbargScoreLine(props: {
  * panel uses that.
  */
 export function CharbargScoreSheet(props: {
-  view: CharbargView | null;
+  view: SeenView | null;
   nameOf: NameOf;
   /** The stake of the match, in the smallest unit of the site currency. */
   stake: number;
@@ -204,11 +203,7 @@ export function CharbargScoreSheet(props: {
 }
 
 /** The sides and the hands of the score sheet, once a match is known. */
-function SheetBody(props: {
-  view: CharbargView;
-  nameOf: NameOf;
-  full?: boolean;
-}) {
+function SheetBody(props: { view: SeenView; nameOf: NameOf; full?: boolean }) {
   const { t, num } = useI18n();
   const counts = useCounts();
   const { view, nameOf } = props;

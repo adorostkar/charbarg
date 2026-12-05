@@ -16,7 +16,12 @@ import { LeftEnd } from "../moments/LeftEnd.tsx";
 import { MatchEnd } from "../moments/MatchEnd.tsx";
 import { useTableNotice, type TableNotice } from "../moments/Notice.tsx";
 import { TimeoutSlip, useTimedOutStep } from "../moments/Timeout.tsx";
-import { tableSeatAt, useGameFaces, useSeatFaces } from "../seats.ts";
+import {
+  standInGameSeat,
+  tableSeatAt,
+  useGameFaces,
+  useSeatFaces,
+} from "../seats.ts";
 import type { TableScreenProps } from "../tableScreen.ts";
 import { TableShell } from "../TableShell.tsx";
 import { CharbargCloth } from "./CharbargCloth.tsx";
@@ -28,6 +33,7 @@ import {
 import {
   bySide,
   framesFor,
+  seenFrom,
   sidesOf,
   timedOutPlay,
   viewerSeat,
@@ -157,10 +163,20 @@ export function CharbargTableView(
   // The match ended early because a player left: its last picture stays
   // under the layer that says so. With no connection nobody can act.
   const leftEnd = end?.reason === "player_left";
+  // A bot plays in my seat, and I watch: the table is drawn from the
+  // seat that was mine, and its side is still my side.
+  const standIn =
+    props.frame?.view.viewer === "spectator"
+      ? standInGameSeat(table, props.seatMap, props.me.id)
+      : null;
+  const given = props.frame && {
+    ...props.frame,
+    view: seenFrom(props.frame.view, standIn),
+  };
   const frame =
-    props.frame && (leftEnd || notice?.kind === "offline")
-      ? { ...props.frame, live: false }
-      : props.frame;
+    given && (leftEnd || notice?.kind === "offline")
+      ? { ...given, live: false }
+      : given;
 
   const view = frame?.view ?? null;
   const seats = view?.sides.length ?? table.seats.length;

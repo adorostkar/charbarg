@@ -17,9 +17,34 @@ export type CharbargGameMessage = Omit<GameMessage, "view" | "events"> & {
   events: CharbargEvent[];
 };
 
-/** The seat the cloth is drawn from. A person who watches sees it from seat 0. */
-export function viewerSeat(view: CharbargView): Seat {
-  return view.viewer === "spectator" ? 0 : view.viewer;
+/**
+ * A view as the screen draws it. For a person who watches because a bot
+ * plays in their seat, `standIn` is the game seat that was theirs: the
+ * table is drawn from it, and its side is still their side.
+ */
+export type SeenView = CharbargView & { standIn?: Seat | null };
+
+/** The view of a person who watches, drawn from the seat that was theirs. */
+export function seenFrom(view: CharbargView, standIn: Seat | null): SeenView {
+  return standIn === null || view.viewer !== "spectator"
+    ? view
+    : { ...view, standIn };
+}
+
+/**
+ * The seat the cloth is drawn from. A person who watches sees it from
+ * seat 0, or from their old seat when a bot plays in it for them.
+ */
+export function viewerSeat(view: SeenView): Seat {
+  return view.viewer === "spectator" ? (view.standIn ?? 0) : view.viewer;
+}
+
+/**
+ * The person who looks has a side in the match: they play, or a bot
+ * plays for them. Then the sides are "We" and "They", or "You".
+ */
+export function hasSide(view: SeenView): boolean {
+  return view.viewer !== "spectator" || (view.standIn ?? null) !== null;
 }
 
 /** One side of the match: a player, or a team of two. */
@@ -28,7 +53,10 @@ export interface SideInfo {
   side: number;
   /** The game seats of the side. The seat of the viewer comes first. */
   seats: Seat[];
-  /** This is the side of the person who looks, and that person plays. */
+  /**
+   * This is the side of the person who looks: that person plays, or a
+   * bot plays for them.
+   */
   mine: boolean;
 }
 
@@ -36,7 +64,7 @@ export interface SideInfo {
  * The sides in the order the screen shows them: the side at the bottom
  * of the cloth first, then the others in play order.
  */
-export function sidesOf(view: CharbargView): SideInfo[] {
+export function sidesOf(view: SeenView): SideInfo[] {
   const seatCount = view.sides.length;
   const viewer = viewerSeat(view);
   const order = Array.from(
@@ -52,7 +80,7 @@ export function sidesOf(view: CharbargView): SideInfo[] {
       sides.push({
         side,
         seats: [seat],
-        mine: view.viewer !== "spectator" && side === view.sides[viewer],
+        mine: hasSide(view) && side === view.sides[viewer],
       });
     }
   }
@@ -60,7 +88,7 @@ export function sidesOf(view: CharbargView): SideInfo[] {
 }
 
 /** Numbers per engine side, put in the order of `sidesOf`. */
-export function bySide<T>(view: CharbargView, values: readonly T[]): T[] {
+export function bySide<T>(view: SeenView, values: readonly T[]): T[] {
   return sidesOf(view).map(({ side }) => values[side]!);
 }
 
@@ -106,7 +134,7 @@ export interface Count {
  * - The end of a hand: the count, before the next hand.
  */
 export interface TableFrame {
-  view: CharbargView;
+  view: SeenView;
   /** The capture that is held on the table. `null` if none is. */
   taking: Play | null;
   /** The last play, for the line beside my name. */
@@ -316,7 +344,7 @@ export interface SheetRow {
 }
 
 /** The rows of the score sheet, newest first. */
-export function sheetRows(view: CharbargView): SheetRow[] {
+export function sheetRows(view: SeenView): SheetRow[] {
   return view.history
     .map((hand) => ({
       number: hand.handNumber,

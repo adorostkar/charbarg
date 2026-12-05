@@ -17,6 +17,7 @@ import {
 import { useSideWords } from "./CharbargScore.tsx";
 import {
   bySide,
+  hasSide,
   capturesOf,
   nowLine,
   surOf,
@@ -57,6 +58,9 @@ export function CharbargCloth(props: {
   const seats = view.sides.length;
   const me = viewerSeat(view);
   const watching = view.viewer === "spectator";
+  // A bot plays in my seat, and I watch: the cloth is drawn from that
+  // seat, with the bot at the bottom, "for you".
+  const standIn = watching && hasSide(view);
   const myTurn = frame.live && !watching && view.turn === me;
   const nameOf = (seat: GameSeat) => faceOf(seat).name;
   const labels = useSideWords(view, nameOf).short;
@@ -88,7 +92,7 @@ export function CharbargCloth(props: {
         hakem={false}
         note={view.dealer === gameSeat ? t("cb_dealer") : undefined}
         // Only at a table of four the player across is my partner.
-        partner={!watching && seats === 4 && side === "n"}
+        partner={hasSide(view) && seats === 4 && side === "n"}
         voice={props.voiceOf?.(gameSeat)}
       />
     );
@@ -170,7 +174,7 @@ export function CharbargCloth(props: {
         <MySeat
           face={faceOf(me)}
           tags={[
-            !watching && t("you"),
+            standIn ? t("botYou") : !watching && t("you"),
             view.dealer === me && t("cb_dealer"),
           ].filter((tag) => tag !== false)}
           hakem={false}

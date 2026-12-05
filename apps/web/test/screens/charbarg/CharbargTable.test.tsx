@@ -332,6 +332,94 @@ describe("another player's turn", () => {
   });
 });
 
+describe("a bot plays in my seat", () => {
+  const me = sampleMe("en");
+  /** The match points on the score line, as a screen reader says them. */
+  const points = () =>
+    document
+      .querySelector(".score-line .match-points")!
+      .getAttribute("aria-label");
+  /** I was away too long: a bot holds seat `at`, and I watch. */
+  const held = (base: TableInfo, at: number): TableInfo => ({
+    ...base,
+    botsAllowed: true,
+    seats: base.seats.map((seat, index) =>
+      index === at
+        ? {
+            kind: "bot",
+            standsInFor: { id: me.id, name: me.name },
+            chips: null,
+          }
+        : index === 0
+          ? { ...base.seats[at]! }
+          : seat,
+    ),
+    you: { ...base.you, seat: null, canSit: true, canInvite: false },
+  });
+
+  test("two teams: the table is drawn from the seat that was mine, and my team is still We", async () => {
+    const onSit = vi.fn();
+    // My seat was seat 1. Kaveh, who sat there in the sample, has seat 0.
+    render(
+      table({
+        table: held(sampleFourTable("en"), 1),
+        game: messageOf(sampleFourState(), "spectator"),
+        onSit,
+      }),
+    );
+    // The bot is at the bottom, "for you", and holds no cards I can see.
+    const mine = document.querySelector(".my-seat")!;
+    expect(mine.textContent).toContain("Bot");
+    expect(mine.textContent).toContain("for you");
+    expect(document.querySelector(".hand")).toBeNull();
+    // Seat 3 is across and is my partner. Seat 2 is on my right.
+    expect(document.querySelector(".seat--n")!.textContent).toContain("Babak");
+    expect(document.querySelector(".seat--n")!.textContent).toContain(
+      "Partner",
+    );
+    expect(document.querySelector(".seat--e")!.textContent).toContain("Leila");
+    expect(document.querySelector(".seat--w")!.textContent).toContain("Kaveh");
+    // The team of seats 1 and 3 has 22 points: it comes first, as "We".
+    expect(points()).toBe("Points: We 22, They 23");
+    expect(screen.queryByText("Team 1")).toBeNull();
+    // The brief offers the seat back.
+    expect(cloth().getByText("A bot plays in your seat")).toBeTruthy();
+    expect(cloth().queryByText("You are watching")).toBeNull();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Take my seat back" }),
+    );
+    expect(onSit).toHaveBeenCalledTimes(1);
+  });
+
+  test("two players: my side is still You", () => {
+    render(
+      table({
+        table: held(sampleTwoTable("en"), 1),
+        game: messageOf(sampleTwoState(), "spectator"),
+      }),
+    );
+    expect(document.querySelector(".my-seat")!.textContent).toContain(
+      "for you",
+    );
+    expect(cloth().queryByText("Partner")).toBeNull();
+    expect(points()).toMatch(/^Points: You \d+, \S+ \d+$/);
+  });
+
+  test("a person who only watches still sees the table from seat 0, with the names of the players", () => {
+    render(
+      table({
+        table: watched(sampleFourTable("en")),
+        game: messageOf(sampleFourState(), "spectator"),
+      }),
+    );
+    expect(document.querySelector(".my-seat")!.textContent).not.toContain(
+      "for you",
+    );
+    expect(cloth().queryByText("Partner")).toBeNull();
+    expect(points()).toBe("Points: Ali & Leila 23, Kaveh & Babak 22");
+  });
+});
+
 /** The pages a step of the game gives: the message before and after. */
 function stepOf(game: SampleGame, seat: number, action: CharbargAction) {
   const next = sampleStep(game, seat, action);

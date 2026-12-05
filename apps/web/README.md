@@ -180,8 +180,8 @@ and `?seed=abc` deals the same cards each time. The moments: `two`,
 `four`, `three`, `choose` (a card that captures in two ways), `stay` (a
 card that captures nothing), `capture`, `sur`, `count` (the end of a
 hand), `match-end`, `timeout-you` and `timeout-other` (the time of a
-player ran out, and the game played a card for them), `wait`,
-`wait-two`.
+player ran out, and the game played a card for them), `seat-bot` (a
+bot plays in my seat, and I watch from it), `wait`, `wait-two`.
 
 ### The 21 table
 
