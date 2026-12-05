@@ -518,7 +518,13 @@ export const twentyOne: Game<TwentyOneTypes> = {
   minSeats: 1,
   maxSeats: TWENTY_ONE_SEATS,
 
-  create({ seatCount, seed }) {
+  create({ seatCount, options, seed }) {
+    const isEmpty =
+      typeof options === "object" &&
+      options !== null &&
+      !Array.isArray(options) &&
+      Object.keys(options).length === 0;
+    if (!isEmpty) throw new Error("21 has no options");
     if (!Number.isInteger(seatCount) || seatCount < 1) {
       throw new Error(
         `21 needs 1 to ${TWENTY_ONE_SEATS} seats, got ${seatCount}`,

@@ -49,6 +49,27 @@ describe("21: a new table", () => {
     }
   });
 
+  it("takes no options", () => {
+    const bad = [
+      { decks: 8 },
+      { shoe: undefined },
+      [],
+      null,
+      undefined,
+      "none",
+    ];
+    for (const options of bad) {
+      expect(() =>
+        twentyOne.create({
+          seatCount: 2,
+          options: options as never,
+          seed: "s",
+        }),
+      ).toThrow("no options");
+    }
+    expect(newTable(2).state.seats).toHaveLength(2);
+  });
+
   it("gives every seat 1000 chips and shuffles a new shoe of 6 decks", () => {
     const { state, events } = newTable(3);
     expect(state.seats.map((player) => player!.stack)).toEqual([
