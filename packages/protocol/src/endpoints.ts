@@ -12,6 +12,7 @@ import {
   InvitesResponse,
   LoginRequest,
   MembersResponse,
+  OtherLoginsResponse,
   ResetCheckResponse,
   ResetPasswordRequest,
   SessionResponse,
@@ -173,6 +174,24 @@ export const API = {
     path: "/api/me/password",
     request: ChangePasswordRequest,
     response: Empty,
+  }),
+  /** How many other logins my account has. This one is not counted. */
+  getOtherLogins: endpoint({
+    method: "GET",
+    path: "/api/me/logins",
+    request: null,
+    response: OtherLoginsResponse,
+  }),
+  /**
+   * Sign out everywhere else: end every other login of my account and
+   * close its sockets. This login stays. The answer is the count after
+   * it: 0, unless a new login came in at the same moment.
+   */
+  endOtherLogins: endpoint({
+    method: "POST",
+    path: "/api/me/logins/end-others",
+    request: null,
+    response: OtherLoginsResponse,
   }),
   getSite: endpoint({
     method: "GET",

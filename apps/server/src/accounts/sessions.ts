@@ -83,6 +83,23 @@ export async function endSession(ctx: Context, token: string): Promise<void> {
   ctx.sockets.endSession(token);
 }
 
+/** How many live logins a user has besides the one of this cookie value. */
+export async function countOtherSessions(
+  ctx: Context,
+  userId: string,
+  token: string,
+): Promise<number> {
+  const { count } = await ctx.db
+    .selectFrom("sessions")
+    .select((eb) => eb.fn.countAll<number>().as("count"))
+    .where("user_id", "=", userId)
+    .where("token_hash", "!=", hashToken(token))
+    .where("expires_at", ">", ctx.now())
+    .executeTakeFirstOrThrow();
+  // PostgreSQL gives a count as text.
+  return Number(count);
+}
+
 /**
  * Log a user out everywhere but at the login of this cookie value. This
  * is the part for the database. When it is saved, the caller must close

@@ -217,6 +217,10 @@ the start.
   One account gets at most 3 reset mails an hour, one address may ask 10
   times an hour.
 - A new password logs the account out on every device.
+- A person can sign out everywhere else (`endOtherLogins`): every
+  other login of the account ends and its sockets close; this login
+  stays. `getOtherLogins` tells how many other logins there are. It is
+  a count only: the server keeps nothing about a device.
 - A person who is logged in changes their password with
   `changePassword`. It takes the password they have now: a login alone
   is not enough. A wrong one answers `wrong_password`, and after 10

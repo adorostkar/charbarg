@@ -83,6 +83,15 @@ export const ResetPasswordRequest = z.object({
 });
 export type ResetPasswordRequest = z.infer<typeof ResetPasswordRequest>;
 
+/**
+ * How many other logins my account has: other browsers and devices
+ * where I am logged in now. This login is not counted.
+ */
+export const OtherLoginsResponse = z.object({
+  others: z.int().nonnegative(),
+});
+export type OtherLoginsResponse = z.infer<typeof OtherLoginsResponse>;
+
 /** Change my password while I am logged in. */
 export const ChangePasswordRequest = z.object({
   /** The password I have now. */

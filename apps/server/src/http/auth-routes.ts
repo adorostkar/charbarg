@@ -7,7 +7,9 @@ import {
   resetPassword,
 } from "../accounts/password-reset.ts";
 import {
+  countOtherSessions,
   createSession,
+  endOtherSessions,
   endSession,
   SESSION_COOKIE,
 } from "../accounts/sessions.ts";
@@ -102,6 +104,18 @@ export function authRoutes(app: FastifyInstance, ctx: Context): void {
   route(app, API.changePassword, "member", async ({ body, user, request }) => {
     await changePassword(ctx, user, request.sessionToken!, body);
     return {};
+  });
+
+  route(app, API.getOtherLogins, "user", async ({ user, request }) => ({
+    others: await countOtherSessions(ctx, user.id, request.sessionToken!),
+  }));
+
+  route(app, API.endOtherLogins, "user", async ({ user, request }) => {
+    const token = request.sessionToken!;
+    await endOtherSessions(ctx.db, user.id, token);
+    // The sockets of those logins end with them.
+    ctx.sockets.endOthers(user.id, token);
+    return { others: await countOtherSessions(ctx, user.id, token) };
   });
 
   route(app, API.updateMe, "user", async ({ body, user }) => ({
