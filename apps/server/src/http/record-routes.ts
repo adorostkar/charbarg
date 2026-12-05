@@ -7,11 +7,12 @@ import {
   listAccounts,
   markPaid,
 } from "../records/accounts.ts";
+import { listHistory } from "../records/history.ts";
 import type { Records } from "../records/record.ts";
 import { route } from "./route.ts";
 
 /**
- * Who owes whom. Every call first counts the games that ended since the
+ * Who owes whom, and the game history. Every call first counts the games that ended since the
  * last look, so what it gives is up to date.
  */
 export function recordRoutes(
@@ -37,5 +38,15 @@ export function recordRoutes(
   route(app, API.getGameAccounts, "user", async ({ user, params }) => {
     await records.catchUp();
     return getGameAccounts(ctx.db, user, params.gameId!);
+  });
+
+  route(app, API.getHistory, "user", async ({ user }) => {
+    await records.catchUp();
+    return listHistory(ctx.db, user, null);
+  });
+
+  route(app, API.getHistoryBefore, "user", async ({ user, params }) => {
+    await records.catchUp();
+    return listHistory(ctx.db, user, params.before!);
   });
 }

@@ -139,3 +139,96 @@ export const GameAccountsResponse = z.object({
   lines: z.array(Debt),
 });
 export type GameAccountsResponse = z.infer<typeof GameAccountsResponse>;
+
+/*
+ * Game history.
+ */
+
+/** What a game was for one person. `even`: neither won nor lost. */
+export const Outcome = z.enum(["won", "lost", "even"]);
+export type Outcome = z.infer<typeof Outcome>;
+
+/** One seat of a match in the history. */
+export const HistoryPlayer = z.object({
+  /**
+   * The person the seat belonged to. `null` for a bot that held the seat
+   * from the start.
+   */
+  user: Person.nullable(),
+  /** Partners have the same side. */
+  side: z.int().nonnegative(),
+  /**
+   * Who played the seat at the end.
+   * - `person`: the person.
+   * - `bot`: a bot, from the start or for a person who left.
+   * - `nobody`: the person left a table with no bots.
+   */
+  playedBy: z.enum(["person", "bot", "nobody"]),
+});
+export type HistoryPlayer = z.infer<typeof HistoryPlayer>;
+
+/**
+ * One game of mine that is over.
+ * - `match`: a match of Hokm, Shelem, Spades or Charbarg that counts as
+ *   played: it was played to its end, or a player left it.
+ * - `poker`: one stay at a poker table, from sitting down to leaving.
+ *
+ * Rounds of 21 are in the stats, and not in this list.
+ */
+export const HistoryGame = z.discriminatedUnion("kind", [
+  z.object({
+    kind: z.literal("match"),
+    /** The id of the game. */
+    id: Id,
+    game: GameId,
+    tableName: z.string(),
+    endedAt: Timestamp,
+    outcome: Outcome,
+    /** The money this game gave me (above zero) or cost me (below). */
+    net: SignedAmount,
+    /** The stake per player. 0 for a game with no stake. */
+    stake: Amount,
+    /** `player_left`: the match ended because a player left. */
+    reason: z.enum(["finished", "player_left"]),
+    /** My side. */
+    side: z.int().nonnegative(),
+    /**
+     * The final score of each side: `score[side]`. `null` if the match
+     * was not played to its end.
+     */
+    score: z.array(z.number()).nullable(),
+    /** Everyone in the match, in the order of play. I am one of them. */
+    players: z.array(HistoryPlayer),
+  }),
+  z.object({
+    kind: z.literal("poker"),
+    /** The id of the stay. */
+    id: Id,
+    game: z.literal("poker"),
+    tableName: z.string(),
+    /** When I left the table, or the table closed. */
+    endedAt: Timestamp,
+    /** `won` if I left with more than I bought in for. */
+    outcome: Outcome,
+    /** `leftWith` minus `boughtIn`. */
+    net: SignedAmount,
+    /** How many times I bought in. */
+    buyIns: z.int().nonnegative(),
+    /** All my buy-ins together. */
+    boughtIn: z.int().nonnegative(),
+    /** What my chips were worth when I left. */
+    leftWith: z.int().nonnegative(),
+  }),
+]);
+export type HistoryGame = z.infer<typeof HistoryGame>;
+
+export const HistoryResponse = z.object({
+  /** Newest first. */
+  games: z.array(HistoryGame),
+  /**
+   * Where the older games start, or `null` if these were the oldest.
+   * Give it to `getHistoryBefore` to get the next part of the list.
+   */
+  next: z.string().nullable(),
+});
+export type HistoryResponse = z.infer<typeof HistoryResponse>;

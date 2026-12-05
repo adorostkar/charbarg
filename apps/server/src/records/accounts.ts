@@ -4,7 +4,6 @@ import type {
   AccountsResponse,
   Debt,
   GameAccountsResponse,
-  Person,
 } from "@charbarg/protocol";
 import { sql } from "kysely";
 import type { Context } from "../context.ts";
@@ -12,6 +11,7 @@ import type { AccountLineRow, Db, UserRow } from "../db/schema.ts";
 import { checkThenWrite } from "../db/transaction.ts";
 import { ApiFailure } from "../errors.ts";
 import { newId } from "../util/secrets.ts";
+import { people } from "./people.ts";
 import { stakeOf } from "./rules.ts";
 
 /**
@@ -50,23 +50,6 @@ export function owedTo(
  */
 export function mayMarkPaid(owed: number, amount: number): boolean {
   return Number.isSafeInteger(amount) && amount >= 1 && amount <= owed;
-}
-
-/** The people with these ids, as the records show them. */
-async function people(db: Db, ids: string[]): Promise<Map<string, Person>> {
-  const unique = [...new Set(ids)];
-  if (unique.length === 0) return new Map();
-  const rows = await db
-    .selectFrom("users")
-    .select(["id", "name", "role"])
-    .where("id", "in", unique)
-    .execute();
-  return new Map(
-    rows.map((row) => [
-      row.id,
-      { id: row.id, name: row.name, guest: row.role === "guest" },
-    ]),
-  );
 }
 
 /**

@@ -25,6 +25,7 @@ import {
   AccountResponse,
   AccountsResponse,
   GameAccountsResponse,
+  HistoryResponse,
   MarkPaidRequest,
 } from "./records.ts";
 import {
@@ -273,6 +274,22 @@ export const API = {
     path: "/api/games/:gameId/accounts",
     request: null,
     response: GameAccountsResponse,
+  }),
+
+  // ---- Game history.
+  /** My games that are over, newest first: the newest part of the list. */
+  getHistory: endpoint({
+    method: "GET",
+    path: "/api/history",
+    request: null,
+    response: HistoryResponse,
+  }),
+  /** The next part of the list. `before` is the `next` of the last reply. */
+  getHistoryBefore: endpoint({
+    method: "GET",
+    path: "/api/history/before/:before",
+    request: null,
+    response: HistoryResponse,
   }),
 } as const;
 

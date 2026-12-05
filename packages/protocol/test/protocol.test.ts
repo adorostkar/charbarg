@@ -8,6 +8,8 @@ import {
   Debt,
   fillPath,
   GameAccountsResponse,
+  HistoryGame,
+  HistoryResponse,
   LoginRequest,
   MarkPaidRequest,
   Person,
@@ -295,6 +297,65 @@ describe("who owes whom", () => {
     expect(fillPath(API.getGameAccounts.path, { gameId: "g1" })).toBe(
       "/api/games/g1/accounts",
     );
+  });
+});
+
+describe("game history", () => {
+  const ali = { id: "u1", name: "Ali", guest: false };
+  const match = {
+    kind: "match",
+    id: "g1",
+    game: "hokm",
+    tableName: "Friday night",
+    endedAt: 9,
+    outcome: "won",
+    net: 2000,
+    stake: 2000,
+    reason: "finished",
+    side: 0,
+    score: [7, 4],
+    players: [
+      { user: ali, side: 0, playedBy: "person" },
+      { user: null, side: 1, playedBy: "bot" },
+      { user: { ...ali, id: "u2" }, side: 0, playedBy: "bot" },
+      { user: { ...ali, id: "u3" }, side: 1, playedBy: "nobody" },
+    ],
+  };
+  const stay = {
+    kind: "poker",
+    id: "v1",
+    game: "poker",
+    tableName: "Slow Hold'em",
+    endedAt: 5,
+    outcome: "lost",
+    net: -6500,
+    buyIns: 2,
+    boughtIn: 20000,
+    leftWith: 13500,
+  };
+
+  it("reads a match and a stay at a poker table", () => {
+    const history = { games: [match, stay], next: "m.5.g1" };
+    expect(HistoryResponse.parse(history)).toEqual(history);
+    expect(
+      HistoryGame.parse({ ...match, reason: "player_left", score: null }),
+    ).toMatchObject({ score: null });
+    expect(fillPath(API.getHistoryBefore.path, { before: "m.5.a/b" })).toBe(
+      "/api/history/before/m.5.a%2Fb",
+    );
+  });
+
+  it("refuses a game of an unknown kind, outcome or player", () => {
+    for (const game of [
+      { ...match, kind: "round" },
+      { ...match, outcome: "draw" },
+      { ...match, reason: "table_closed" },
+      { ...match, players: [{ user: ali, side: 0, playedBy: "ghost" }] },
+      { ...stay, game: "hokm" },
+      { ...stay, leftWith: -1 },
+    ]) {
+      expect(HistoryGame.safeParse(game).success).toBe(false);
+    }
   });
 });
 
