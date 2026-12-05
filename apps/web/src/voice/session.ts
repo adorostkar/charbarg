@@ -225,7 +225,8 @@ export class VoiceSession {
     this.#stopped = true;
   }
 
-  async #connect(): Promise<void> {
+  /** `told`: the person knows already that voice is not available. */
+  async #connect(told = false): Promise<void> {
     const attempt = ++this.#attempt;
     const current = () => attempt === this.#attempt && !this.#stopped;
     if (this.#retry) clearTimeout(this.#retry);
@@ -242,15 +243,19 @@ export class VoiceSession {
         this.#set({ status: "idle", problem: null });
         return;
       }
-      this.#failed();
+      this.#failed(told);
       return;
     }
     if (!current()) return;
     if (reply.status === "unavailable") {
       if (reply.reason === "off") {
+        const asked = this.#micWanted;
+        this.#micWanted = false;
         this.#set({ status: "unavailable", problem: "off" });
+        // The person tapped "Mic" while this was on its way: tell them.
+        if (asked && !told) this.#note("off");
       } else {
-        this.#failed();
+        this.#failed(told);
       }
       return;
     }
@@ -274,7 +279,7 @@ export class VoiceSession {
         },
       });
     } catch {
-      if (current()) this.#failed();
+      if (current()) this.#failed(told);
       return;
     }
     if (!current()) {
@@ -303,11 +308,14 @@ export class VoiceSession {
   }
 
   /** A try to come in failed. Say so, and try again later. */
-  #failed(): void {
+  #failed(told = false): void {
     const wait = RETRY_MS[this.#failures] ?? RETRY_MS.at(-1)!;
     this.#failures += 1;
+    const asked = this.#micWanted;
     this.#micWanted = false;
     this.#set({ status: "unavailable", problem: "down" });
+    // The person tapped "Mic" while this was on its way: tell them.
+    if (asked && !told) this.#note("down");
     this.#retryIn(wait);
   }
 
@@ -389,8 +397,9 @@ export class VoiceSession {
     if (status === "unavailable") {
       if (problem) this.#note(problem);
       if (problem === "off") return;
-      // Try again now. The microphone opens if that works.
-      void this.#connect();
+      // Try again now. The microphone opens if that works. If it does
+      // not, the person was told already.
+      void this.#connect(true);
       this.#micWanted = true;
       this.#waitForMic();
       return;

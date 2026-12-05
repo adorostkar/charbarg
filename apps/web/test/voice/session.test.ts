@@ -156,6 +156,28 @@ describe("the voice of a table in a page", () => {
       expect(session.snapshot.status).toBe("on");
     });
 
+    it("tells a person who tapped Mic while it was still connecting", async () => {
+      voice.reply = { status: "unavailable", reason: "down" };
+      const session = page();
+      session.setPlace("seat");
+      // The answer of the server is not here yet.
+      session.toggleMic();
+      await settle();
+      expect(session.snapshot).toMatchObject({ problem: "down", micOn: false });
+      expect(notes).toEqual(["down"]);
+      // A tap while it is known to be down tells it once, not twice.
+      session.toggleMic();
+      await settle();
+      expect(notes).toEqual(["down", "down"]);
+      // The tap is forgotten: the microphone does not open by itself
+      // when voice comes back.
+      voice.reply = { status: "ready", url: "wss://voice.test", token: "t" };
+      voice.canTalk = true;
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(session.snapshot.status).toBe("on");
+      expect(voice.link.micOpened).toBe(0);
+    });
+
     it("stops when the table is gone", async () => {
       voice.reply = new VoiceGone("not_found");
       const session = page();
