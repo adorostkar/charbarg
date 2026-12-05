@@ -1,0 +1,182 @@
+/* The stats and leaderboard page. One column on the phone. */
+.stats {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 22px 16px 96px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 34px;
+}
+
+/* Money won is turquoise, money lost is red. */
+.money--plus {
+  color: var(--firuze);
+  font-weight: 700;
+}
+.money--minus {
+  color: var(--lak);
+  font-weight: 700;
+}
+
+/* Summary: three large numbers in one quiet panel. */
+.stats-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 16px 0 24px;
+  padding: 13px 16px;
+}
+.stats-summary div {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.3;
+}
+.stats-summary b {
+  font-size: 25px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.stats-summary span {
+  font-size: 12.5px;
+  color: var(--ink-2);
+}
+
+.stats-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  line-height: 1.35;
+}
+.stats-table th,
+.stats-table td {
+  padding: 8px 5px;
+  text-align: start;
+  font-weight: 400;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--hair);
+}
+.stats-table thead th {
+  padding: 2px 5px 6px;
+  border-bottom: 1px solid var(--khat);
+}
+.stats-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+.stats-table .is-num {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+/* Number columns stay as narrow as their content. The name column takes
+   the rest. */
+.stats-table .is-rank,
+.stats-table .is-num {
+  width: 0;
+}
+.stats-table .is-num {
+  padding-inline-start: 12px;
+}
+.stats-table td.is-rank {
+  color: var(--ink-2);
+}
+.stats-name {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-weight: 700;
+}
+.stats-name .emblem {
+  width: 26px;
+  height: 26px;
+}
+.stats-name .monogram {
+  width: 28px;
+  height: 28px;
+  font-size: 12.5px;
+  background: var(--lajvard);
+  color: var(--gach);
+}
+.stats-name i {
+  font-style: normal;
+  font-weight: 400;
+  color: var(--ink-2);
+}
+/* My own row is marked, with a saffron bar at its start. */
+.stats-table tr.is-self td {
+  background: rgba(224, 161, 31, 0.2);
+  font-weight: 700;
+}
+.stats-table tr.is-self td:first-child {
+  box-shadow: inset 3px 0 0 var(--zaferan);
+}
+html[dir="rtl"] .stats-table tr.is-self td:first-child {
+  box-shadow: inset -3px 0 0 var(--zaferan);
+}
+/* The win percentage is hidden on the phone. */
+.stats-table .is-wide {
+  display: none;
+}
+.stats .chips {
+  padding-top: 6px;
+}
+
+.recent {
+  list-style: none;
+  margin: 0 0 14px;
+  padding: 0;
+}
+.recent li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 0 11px;
+  padding: 11px 0;
+  border-bottom: 1px solid var(--hair);
+}
+.recent li:last-child {
+  border-bottom: 0;
+}
+.recent .emblem {
+  width: 30px;
+  height: 30px;
+  margin-top: 2px;
+}
+.recent__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.4;
+}
+.recent__text b {
+  font-size: 15px;
+}
+.recent__text span {
+  font-size: 13px;
+  color: var(--ink-2);
+}
+.recent__text .recent__result {
+  color: var(--ink);
+}
+.recent li > b {
+  font-size: 14.5px;
+  white-space: nowrap;
+}
+
+/* On desktop: two columns, recent games in a side column of 370 px. */
+:where(.is-desktop) .stats {
+  grid-template-columns: minmax(0, 1fr) 370px;
+  gap: 56px;
+  padding: 34px 28px 60px;
+}
+:where(.is-desktop) .stats-summary b {
+  font-size: 30px;
+}
+:where(.is-desktop) .stats-table .is-wide {
+  display: table-cell;
+}
+:where(.is-desktop) .stats-table th,
+:where(.is-desktop) .stats-table td {
+  padding: 9px 8px;
+}
+:where(.is-desktop) .stats-table .is-num {
+  padding-inline-start: 44px;
+}

@@ -8,11 +8,13 @@ import {
 } from "react";
 import { useI18n } from "../i18n/I18n.tsx";
 import { LobbyScreen } from "../screens/lobby/LobbyScreen.tsx";
+import { StatsScreen } from "../screens/stats/StatsScreen.tsx";
 import type { SiteShellData } from "../screens/shell/SiteShell.tsx";
 import { SiteShell } from "../screens/shell/SiteShell.tsx";
 import { useToast } from "../ui/Toast.tsx";
 import { sampleDebts, sampleNewTable, sampleTables } from "./lobby.ts";
 import { sampleMe } from "./people.ts";
+import { sampleStats } from "./stats.ts";
 import { SAMPLE_SITE } from "./site.ts";
 
 /*
@@ -100,6 +102,23 @@ export function SampleLobbyPage() {
           toast(t("created"));
         }}
         onSendInvite={shell.onSendInvite}
+      />
+    </SiteShell>
+  );
+}
+
+export function SampleStatsPage() {
+  const { lang } = useI18n();
+  const shell = useSampleShell();
+  const [now] = useState(() => Date.now());
+  return (
+    <SiteShell {...shell}>
+      <StatsScreen
+        me={shell.me}
+        site={SAMPLE_SITE}
+        stats={sampleStats(lang, now)}
+        // The page with all games is not designed yet.
+        onSeeAllGames={() => {}}
       />
     </SiteShell>
   );

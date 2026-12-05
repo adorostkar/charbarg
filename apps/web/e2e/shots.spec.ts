@@ -8,6 +8,7 @@ import { DESKTOP, LANGS, SIZES } from "./sizes.ts";
  */
 const PAGES = [
   { name: "lobby", path: "/" },
+  { name: "stats", path: "/stats" },
   { name: "gallery", path: "/gallery" },
 ];
 

@@ -9,7 +9,11 @@ import {
   PHONE_PREVIEW_BASE,
   PhonePreview,
 } from "./preview/PhonePreview.tsx";
-import { SampleLobbyPage, SampleSiteProvider } from "./sample/SampleSite.tsx";
+import {
+  SampleLobbyPage,
+  SampleSiteProvider,
+  SampleStatsPage,
+} from "./sample/SampleSite.tsx";
 import { SAMPLE_SITE } from "./sample/site.ts";
 import { ToastProvider } from "./ui/Toast.tsx";
 
@@ -32,6 +36,7 @@ export function App() {
           <ScrollToTop />
           <Routes>
             <Route path="/" element={<SampleLobbyPage />} />
+            <Route path="/stats" element={<SampleStatsPage />} />
             <Route path="/gallery" element={<GalleryPage />} />
           </Routes>
         </BrowserRouter>
