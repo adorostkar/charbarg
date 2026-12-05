@@ -211,10 +211,11 @@ Then, in the repo root:
 ```sh
 npm run e2e -w @charbarg/web
 npm run e2e:match -w @charbarg/web
+npm run e2e:shelem-match -w @charbarg/web
 npm run shots -w @charbarg/web
 ```
 
-- `e2e` runs three groups of checks. It takes about a minute.
+- `e2e` runs these groups of checks. It takes one to two minutes.
   - `checks` looks at the gallery and the sample pages: they open with no
     errors, the language switch, the phone and desktop layout, the phone
     preview, keyboard use and focus marks, reduced motion, and one card
@@ -227,9 +228,18 @@ npm run shots -w @charbarg/web
     two bots and a person who watches play a hand of Hokm. It has the
     first Hakem, the trump choice, the chat, a reaction, a page that is
     lost and comes back, the end of the hand, and leaving the table.
+  - `shelem` is live play of Shelem on the real server: two people, two
+    bots and a person who watches. One person bids and wins the bidding,
+    puts 4 cards down and leads. It has a page that is lost and comes
+    back while the 4 cards are chosen and again in the middle of the
+    hand, the end of the hand, and a watcher who never sees a card that
+    is not on the table.
 - `e2e:match` lets two people play a whole match of Hokm against each
   other, to the end, and start another. It takes about five minutes: a
   trick stays on the table for a moment, as it does for people.
+- `e2e:shelem-match` lets two people play a whole match of Shelem
+  against each other, to the end, and start another. A match goes to
+  1165 points. It takes three to ten minutes.
 - `shots` saves a picture of every sample page in `apps/web/shots/`, at
   phone and desktop size, in English and in Persian. Use them to compare
   with the mockup. The pictures are not compared with anything and are not

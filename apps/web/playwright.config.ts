@@ -35,6 +35,19 @@ export default defineConfig({
     },
     // A whole match. It takes minutes, so it has its own command.
     { name: "match", testMatch: "match.spec.ts", dependencies: ["play"] },
+    // Shelem: its sample pages, and a hand of live play on the server.
+    // A whole match takes minutes, so it has its own command.
+    {
+      name: "shelem",
+      testMatch: ["shelem.spec.ts", "shelem-sample.spec.ts"],
+      fullyParallel: false,
+      dependencies: ["site"],
+    },
+    {
+      name: "shelem-match",
+      testMatch: "shelem-match.spec.ts",
+      dependencies: ["site"],
+    },
     { name: "shots", testMatch: "shots.spec.ts" },
   ],
   webServer: [
