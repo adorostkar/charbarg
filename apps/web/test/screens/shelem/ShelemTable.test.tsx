@@ -537,6 +537,19 @@ describe("a person who watches", () => {
     ),
   });
 
+  test("reads the name of a player whose time ran out, also of the first seat", () => {
+    const late = {
+      ...game(),
+      seq: 1,
+      events: [{ type: "passed", seat: 0 }] satisfies ShelemEvent[],
+      timedOut: [0],
+    };
+    render(table({ table: watched, game: late }));
+    expect(document.querySelector(".slip")!.textContent).toBe(
+      "Ali ran out of timeThe game passed for Ali.",
+    );
+  });
+
   test("has no cards, reads the teams by their players, and can take a seat", async () => {
     const onSit = vi.fn();
     render(table({ table: watched, game: game(), onSit }));

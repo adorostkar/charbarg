@@ -460,6 +460,28 @@ describe("a player whose time ran out", () => {
 });
 
 describe("a person who watches", () => {
+  test("reads the name of a player whose time ran out, also of the first seat", () => {
+    const base = sampleSpadesTable("en");
+    const late = {
+      ...message(
+        sampleSpadesPlay(),
+        [{ type: "looked", seat: 0 }],
+        1,
+        "spectator",
+      ),
+      timedOut: [0],
+    };
+    render(
+      table({
+        table: { ...base, you: { ...base.you, seat: null } },
+        game: late,
+      }),
+    );
+    expect(document.querySelector(".slip")!.textContent).toBe(
+      "Ali ran out of timeThe game turned the cards of Ali face up.",
+    );
+  });
+
   test("has no cards, reads the teams by their players, and can take a seat", async () => {
     const onSit = vi.fn();
     const base = sampleSpadesTable("en");
