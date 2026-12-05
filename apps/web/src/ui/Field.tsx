@@ -3,6 +3,7 @@ import { cx } from "./cx.ts";
 
 /**
  * A text box with its label above and an optional hint below.
+ * The label is the name of the box. The hint is read after it.
  * Text boxes are square with a lapis line, so they stand out from the
  * quiet panels. They use 16 px text, so Mobile Safari does not zoom in.
  */
@@ -13,12 +14,25 @@ export function TextField(
   },
 ) {
   const { label, hint, className, ...input } = props;
+  const id = useId();
+  const hintId = `${id}-hint`;
   return (
-    <label className="field">
-      <span className="label">{label}</span>
-      <input className={cx("textbox", className)} {...input} />
-      {hint !== undefined && <small className="field__hint">{hint}</small>}
-    </label>
+    <div className="field">
+      <label className="label" htmlFor={id}>
+        {label}
+      </label>
+      <input
+        id={id}
+        className={cx("textbox", className)}
+        aria-describedby={hint !== undefined ? hintId : undefined}
+        {...input}
+      />
+      {hint !== undefined && (
+        <small className="field__hint" id={hintId}>
+          {hint}
+        </small>
+      )}
+    </div>
   );
 }
 

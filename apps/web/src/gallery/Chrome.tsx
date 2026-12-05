@@ -1,7 +1,9 @@
+import { GAME_IDS } from "@charbarg/protocol";
 import { useState } from "react";
+import { orderGames } from "../games.ts";
 import { useI18n } from "../i18n/I18n.tsx";
+import { NewTableForm } from "../screens/new-table/NewTableForm.tsx";
 import { Button } from "../ui/Button.tsx";
-import { TextField } from "../ui/Field.tsx";
 import { Monogram } from "../ui/Monogram.tsx";
 import { Sheet } from "../ui/Sheet.tsx";
 import { useToast } from "../ui/Toast.tsx";
@@ -51,7 +53,7 @@ export function BarsAndSheets(props: { userName: string }) {
           <Monogram name={props.userName} />
           <Monogram name={props.userName} small />
         </Specimen>
-        <Specimen name="Sheet (opens over the page)">
+        <Specimen name="Sheet with the new-table form (opens over the page)">
           <Button kind="dark" onClick={() => setSheetOpen(true)}>
             {t("newTable")}
           </Button>
@@ -60,18 +62,15 @@ export function BarsAndSheets(props: { userName: string }) {
             onClose={() => setSheetOpen(false)}
             title={t("newTable")}
           >
-            <TextField
-              label={t("nt_name")}
-              defaultValue={t("nt_nameDefault", props.userName)}
-              autoComplete="off"
+            <NewTableForm
+              games={orderGames(GAME_IDS)}
+              ownerName={props.userName}
+              onCancel={() => setSheetOpen(false)}
+              onCreate={() => {
+                setSheetOpen(false);
+                toast(t("created"));
+              }}
             />
-            <p className="note">{t("nt_voiceHint")}</p>
-            <div className="form-actions">
-              <Button onClick={() => setSheetOpen(false)}>{t("cancel")}</Button>
-              <Button kind="main" onClick={() => setSheetOpen(false)}>
-                {t("nt_go")}
-              </Button>
-            </div>
           </Sheet>
         </Specimen>
         <Specimen name="Toast (shows for 2.6 s at the bottom)">

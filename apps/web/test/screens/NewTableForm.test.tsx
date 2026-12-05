@@ -1,0 +1,179 @@
+import { CreateTableRequest, GAME_IDS, type GameId } from "@charbarg/protocol";
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, test, vi } from "vitest";
+import { orderGames } from "../../src/games.ts";
+import { I18nProvider } from "../../src/i18n/I18n.tsx";
+import {
+  amountFrom,
+  latinDigits,
+} from "../../src/screens/new-table/newTable.ts";
+import { NewTableForm } from "../../src/screens/new-table/NewTableForm.tsx";
+
+const euro = { code: "EUR", decimals: 2 };
+const games = orderGames(GAME_IDS);
+
+function open(onCreate = vi.fn()) {
+  render(
+    <I18nProvider currency={euro} lang="en">
+      <NewTableForm
+        games={games}
+        ownerName="Ali"
+        onCreate={onCreate}
+        onCancel={() => {}}
+      />
+    </I18nProvider>,
+  );
+  return onCreate;
+}
+
+const choose = (name: string) =>
+  userEvent.click(screen.getByRole("button", { name }));
+const group = (name: string) => screen.queryByRole("group", { name });
+const sent = (onCreate: ReturnType<typeof vi.fn>) =>
+  onCreate.mock.lastCall![0] as CreateTableRequest;
+
+describe("what the form shows for each game", () => {
+  const cases: [name: string, game: GameId, shows: Record<string, boolean>][] =
+    [
+      ["Hokm", "hokm", { variant: false, bots: true, stake: true }],
+      ["Shelem", "shelem", { variant: false, bots: true, stake: true }],
+      ["Spades", "spades", { variant: false, bots: true, stake: true }],
+      ["Charbarg", "charbarg", { variant: false, bots: true, stake: true }],
+      ["Poker", "poker", { variant: true, bots: true, stake: false }],
+      ["21", "twenty-one", { variant: false, bots: false, stake: false }],
+    ];
+
+  test.each(cases)("%s", async (name, game, shows) => {
+    open();
+    await choose(name);
+    expect(!!group("Variant")).toBe(shows.variant);
+    expect(!!group("Empty seats")).toBe(shows.bots);
+    expect(!!screen.queryByLabelText("Stake per match (€)")).toBe(shows.stake);
+    expect(!!screen.queryByLabelText("Buy-in (€)")).toBe(game === "poker");
+    expect(!!screen.queryByText(/21 is played for fun/)).toBe(
+      game === "twenty-one",
+    );
+    // These are asked for every game.
+    expect(screen.getByLabelText("Table name")).toBeTruthy();
+    expect(group("Who can sit down")).toBeTruthy();
+    expect(group("Voice at the table")).toBeTruthy();
+    expect(group("Turn timer")).toBeTruthy();
+  });
+});
+
+describe("what the form sends", () => {
+  test("a Hokm table with the starting choices", async () => {
+    const onCreate = open();
+    await choose("Open the table");
+    expect(sent(onCreate)).toEqual({
+      game: "hokm",
+      variant: null,
+      name: "Ali’s table",
+      visibility: "open",
+      botsAllowed: true,
+      voice: true,
+      turnSeconds: null,
+      stake: 1000,
+      options: {},
+    });
+  });
+
+  test("each choice goes into the request", async () => {
+    const onCreate = open();
+    await userEvent.clear(screen.getByLabelText("Table name"));
+    await userEvent.type(screen.getByLabelText("Table name"), "  Friday  ");
+    await choose("Only people I invite");
+    await choose("People only");
+    await choose("Off");
+    await choose("20 seconds a turn");
+    await userEvent.clear(screen.getByLabelText("Stake per match (€)"));
+    await userEvent.type(screen.getByLabelText("Stake per match (€)"), "25");
+    await choose("Open the table");
+    expect(sent(onCreate)).toMatchObject({
+      name: "Friday",
+      visibility: "private",
+      botsAllowed: false,
+      voice: false,
+      turnSeconds: 20,
+      stake: 2500,
+    });
+  });
+
+  test("poker sends its variant and the buy-in", async () => {
+    const onCreate = open();
+    await choose("Poker");
+    await choose("Pot-Limit Omaha");
+    await userEvent.clear(screen.getByLabelText("Buy-in (€)"));
+    await userEvent.type(screen.getByLabelText("Buy-in (€)"), "100");
+    await choose("Open the table");
+    expect(sent(onCreate)).toMatchObject({
+      game: "poker",
+      variant: "omaha",
+      stake: 10000,
+    });
+  });
+
+  test("a 21 table has no bots and no stake, whatever was chosen before", async () => {
+    const onCreate = open();
+    await userEvent.clear(screen.getByLabelText("Stake per match (€)"));
+    await userEvent.type(screen.getByLabelText("Stake per match (€)"), "50");
+    await choose("21");
+    await choose("Open the table");
+    expect(sent(onCreate)).toMatchObject({
+      game: "twenty-one",
+      variant: null,
+      botsAllowed: false,
+      stake: 0,
+    });
+  });
+
+  test("the server accepts the request of every game", async () => {
+    const onCreate = open();
+    for (const name of [
+      "Hokm",
+      "Shelem",
+      "Spades",
+      "Poker",
+      "Charbarg",
+      "21",
+    ]) {
+      await choose(name);
+      await choose("Open the table");
+      expect(CreateTableRequest.safeParse(sent(onCreate)).success, name).toBe(
+        true,
+      );
+    }
+  });
+
+  test("an empty name becomes the default name", async () => {
+    const onCreate = open();
+    await userEvent.clear(screen.getByLabelText("Table name"));
+    await choose("Open the table");
+    expect(sent(onCreate).name).toBe("Ali’s table");
+  });
+
+  test("Enter in a text box opens the table", async () => {
+    const onCreate = open();
+    await userEvent.type(screen.getByLabelText("Table name"), "{Enter}");
+    expect(onCreate).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("the amount typed", () => {
+  test("is read in the smallest unit of the currency", () => {
+    expect(amountFrom("10", euro)).toBe(1000);
+    expect(amountFrom(" 5 ", { code: "IRR", decimals: 0 })).toBe(5);
+  });
+
+  test("Persian and Arabic digits are read too", () => {
+    expect(latinDigits("۱۲۳ ٤٥٦")).toBe("123 456");
+    expect(amountFrom("۲۰", euro)).toBe(2000);
+  });
+
+  test("anything else counts as 0", () => {
+    expect(amountFrom("", euro)).toBe(0);
+    expect(amountFrom("abc", euro)).toBe(0);
+    expect(amountFrom("-5", euro)).toBe(0);
+  });
+});
