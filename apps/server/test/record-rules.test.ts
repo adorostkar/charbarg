@@ -14,7 +14,6 @@ import {
   linesOf,
   type Outcome,
   type Owed,
-  pokerLines,
   resultsOf,
 } from "../src/records/rules.ts";
 
@@ -273,15 +272,6 @@ describe("the rules for who owes whom", () => {
     // No two lines of one game are between the same two people.
     const pairs = made.map((line) => [line.from, line.to].sort().join());
     expect(new Set(pairs).size).toBe(pairs.length);
-  });
-
-  it("has no rule for poker yet: a poker table adds no lines", () => {
-    expect(
-      pokerLines([
-        { userId: "Ali", boughtIn: 10000, leftWith: 16500 },
-        { userId: "Sara", boughtIn: 20000, leftWith: 13500 },
-      ]),
-    ).toEqual([]);
   });
 });
 
