@@ -1045,11 +1045,11 @@ describe("per shodam", () => {
 
   test("in Persian", async () => {
     render(table({ game: sampleMessage(closeGame(), 20) }, "phone", "fa"));
-    expect(line()).toBe("نوبت شماستمی‌توانید بگویید پر شدم");
+    expect(line()).toBe("نوبت شماستمی‌توانید بگویید پُر شدم");
     await userEvent.click(screen.getByRole("button", { name: "4 گشنیز" }));
-    await userEvent.click(screen.getByRole("button", { name: "بگو پر شدم" }));
+    await userEvent.click(screen.getByRole("button", { name: "بگو پُر شدم" }));
     expect(
-      screen.getByRole("button", { name: "۱ برگ را بردار و بگو پر شدم" }),
+      screen.getByRole("button", { name: "۱ برگ را بردار و بگو پُر شدم" }),
     ).toBeTruthy();
   });
 });
