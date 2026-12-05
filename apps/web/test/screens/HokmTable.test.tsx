@@ -20,7 +20,11 @@ import {
 import { sampleTables } from "../../src/sample/lobby.ts";
 import { sampleMe, samplePeople } from "../../src/sample/people.ts";
 import { SAMPLE_SITE } from "../../src/sample/site.ts";
-import { sampleTableWaiting, withBots } from "../../src/sample/table.tsx";
+import {
+  sampleMatchDebts,
+  sampleTableWaiting,
+  withBots,
+} from "../../src/sample/table.tsx";
 import { HokmTableScreen } from "../../src/screens/table/HokmTableScreen.tsx";
 import { type HokmGameMessage } from "../../src/screens/table/hokmTable.ts";
 import { TIMEOUT_SLIP_MS } from "../../src/screens/table/moments/Timeout.tsx";
@@ -822,12 +826,59 @@ describe("the end of the match", () => {
     ).toBeTruthy();
   });
 
-  test("a guest has no way to the lobby", () => {
-    render(table({ game, me: { ...sampleMe("en"), role: "guest" } }));
+  test("a guest has no way to the lobby: the layer offers to leave, and says where the result is kept", async () => {
+    const onLeave = vi.fn();
+    const base = sampleTables("en")[0]!;
+    const end = {
+      reason: "finished" as const,
+      leftBy: null,
+      debts: sampleMatchDebts("en", base.stake, true),
+    };
+    render(
+      table({
+        game,
+        end,
+        me: { ...sampleMe("en"), role: "guest", email: null },
+        guestEmail: "sina@example.com",
+        onLeave,
+      }),
+    );
     expect(
       screen.queryByRole("link", { name: "Back to the lobby" }),
     ).toBeNull();
     expect(screen.queryByRole("link", { name: "Lobby" })).toBeNull();
+    expect(
+      layer().queryByRole("button", { name: "See all accounts" }),
+    ).toBeNull();
+    expect(layer().getByText(/^Kept under/).textContent).toBe(
+      "Kept under sina@example.com.",
+    );
+    // After a match there is nothing to ask: the button leaves at once.
+    await userEvent.click(
+      layer().getByRole("button", { name: "Leave the table" }),
+    );
+    expect(onLeave).toHaveBeenCalledTimes(1);
+  });
+
+  test('a guest reads "Guest" where the lobby button is, and where the result is kept', () => {
+    const { rerender } = render(
+      table({
+        me: { ...sampleMe("en"), role: "guest", email: null },
+        guestEmail: "sina@example.com",
+      }),
+    );
+    expect(screen.getByText("Guest")).toBeTruthy();
+    // The address is a part of its own, so that it reads left to right.
+    expect(document.querySelector(".leave-row .note")!.textContent).toBe(
+      "You are a guest at this table. What you win or lose is kept under sina@example.com.",
+    );
+    // When this browser does not know the address, the line names none.
+    rerender(table({ me: { ...sampleMe("en"), role: "guest", email: null } }));
+    expect(
+      screen.getByText(
+        "You are a guest at this table. What you win or lose is kept under the address of your invite.",
+      ),
+    ).toBeTruthy();
   });
 
   test("the last trick is held before the end shows", () => {

@@ -2,6 +2,7 @@ import { Link } from "react-router";
 import { useI18n } from "../../../i18n/I18n.tsx";
 import { Button, buttonClass, LinkButton } from "../../../ui/Button.tsx";
 import type { Debt } from "../../lobby/lobby.ts";
+import { GuestKept, GuestLeaveButton } from "./Guest.tsx";
 import { ResultLayer, ResultNumbers, type ResultSide } from "./Result.tsx";
 import { DebtLines, Slip } from "./Slip.tsx";
 
@@ -47,15 +48,21 @@ export function MatchEnd(props: {
         <Button kind="main" onClick={props.onPlayAgain}>
           {t("e_again")}
         </Button>
-        {props.lobby && (
+        {props.lobby ? (
           <Link className={buttonClass()} to="/">
             {t("e_lobby")}
           </Link>
+        ) : (
+          <GuestLeaveButton />
         )}
       </div>
-      {props.stake > 0 && debts && (
-        <LinkButton onClick={props.onSeeAccounts}>{t("seeAll")}</LinkButton>
-      )}
+      {props.stake > 0 &&
+        debts &&
+        (props.lobby ? (
+          <LinkButton onClick={props.onSeeAccounts}>{t("seeAll")}</LinkButton>
+        ) : (
+          <GuestKept />
+        ))}
     </ResultLayer>
   );
 }

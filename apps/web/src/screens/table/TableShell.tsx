@@ -1,9 +1,18 @@
 import type { Reaction } from "@charbarg/protocol";
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { Link } from "react-router";
+import { Filled } from "../../i18n/Filled.tsx";
 import { useI18n } from "../../i18n/I18n.tsx";
 import { useLayoutMode } from "../../layout/LayoutMode.tsx";
 import { BarButton, Button, LangButton } from "../../ui/Button.tsx";
+import { Ltr } from "../../ui/ContextBox.tsx";
 import { cx } from "../../ui/cx.ts";
 import { Icon } from "../../ui/Icon.tsx";
 import {
@@ -21,6 +30,7 @@ import { useGameName } from "../lobby/TableRow.tsx";
 import { Chat } from "./Chat.tsx";
 import type { Side } from "./common.ts";
 import { BeforeGameCloth } from "./moments/BeforeGame.tsx";
+import { TableGuestProvider } from "./moments/Guest.tsx";
 import { leaveKind, LeaveQuestion } from "./moments/Leave.tsx";
 import {
   NoticeSlip,
@@ -144,12 +154,17 @@ export function TableShell(
   const toast = useToast();
   const gameName = useGameName();
   const desktop = useLayoutMode() === "desktop";
-  const { table, voice, notice } = props;
+  const { table, voice, notice, guestEmail, onLeave: leaveNow } = props;
   const faceOf = useSeatFaces(table);
 
   // A person with no seat at the table watches: no chat, no reactions.
   const watching = table.you.seat === null;
   const offline = notice?.kind === "offline";
+  const guest = props.me.role === "guest";
+  const tableGuest = useMemo(
+    () => (guest ? { email: guestEmail ?? null, onLeave: leaveNow } : null),
+    [guest, guestEmail, leaveNow],
+  );
   // A bot plays in my seat: I was away too long, or I left the match.
   const standIn = watching && standInSeat(table, props.me.id) !== null;
   const stamp = useFor(props.reaction, STAMP_MS);
@@ -319,8 +334,11 @@ export function TableShell(
     >
       <div className="table-panel" id={panelId}>
         <header className="table-bar">
-          {/* A guest has only this table, so there is no way to the lobby. */}
-          {props.me.role !== "guest" && (
+          {/* A guest has only this table, so there is no way to the lobby:
+              the place of the button says "Guest". */}
+          {guest ? (
+            <span className="table-bar__guest">{t("gs_tag")}</span>
+          ) : (
             <Link className="cut barbtn barbtn--back" to="/">
               <Icon name="back" />
               <span>{t("lobby")}</span>
@@ -342,9 +360,24 @@ export function TableShell(
           <LangButton />
         </header>
         <div className="table-panel__score">{props.scoreSheet(true)}</div>
-        {!watching && !desktop && (
-          <div className="leave-row">
-            <Button onClick={parts.openLeave}>{t("tb_leave")}</Button>
+        {!watching && (!desktop || guest) && (
+          <div className={cx("leave-row", guest && "leave-row--guest")}>
+            {guest && (
+              // A guest reads where the result is kept.
+              <p className="note">
+                {props.guestEmail ? (
+                  <Filled
+                    text="gs_note"
+                    parts={[<Ltr key="email">{props.guestEmail}</Ltr>]}
+                  />
+                ) : (
+                  t("gs_noteAny")
+                )}
+              </p>
+            )}
+            {!desktop && (
+              <Button onClick={parts.openLeave}>{t("tb_leave")}</Button>
+            )}
           </div>
         )}
         <button
@@ -374,22 +407,24 @@ export function TableShell(
 
       <div className="table-body">
         {props.scoreLine}
-        {props.cloth
-          ? props.cloth(parts)
-          : (props.beforeGame?.(parts) ?? (
-              <BeforeGameCloth
-                table={table}
-                target={props.target}
-                faceOf={faceOf}
-                voiceOf={parts.voiceOf}
-                slip={parts.slip}
-                watchBrief={parts.watchBrief}
-                onInvite={parts.openInvite}
-                onFillBots={props.onFillBots}
-                onStart={props.onStart}
-                onSit={props.onSit}
-              />
-            ))}
+        <TableGuestProvider guest={tableGuest}>
+          {props.cloth
+            ? props.cloth(parts)
+            : (props.beforeGame?.(parts) ?? (
+                <BeforeGameCloth
+                  table={table}
+                  target={props.target}
+                  faceOf={faceOf}
+                  voiceOf={parts.voiceOf}
+                  slip={parts.slip}
+                  watchBrief={parts.watchBrief}
+                  onInvite={parts.openInvite}
+                  onFillBots={props.onFillBots}
+                  onStart={props.onStart}
+                  onSit={props.onSit}
+                />
+              ))}
+        </TableGuestProvider>
         {offline && (
           // My connection is lost: a layer over the cloth, for every game.
           <div className="table-body__layer">
@@ -508,7 +543,7 @@ export function TableShell(
           table={table}
           kind={leaveKind(table, props.playing)}
           meId={props.me.id}
-          guest={props.me.role === "guest"}
+          guest={guest}
           partner={partner?.kind === "person" ? partner.name : null}
           info={props.leaveInfo}
           onStay={() => setLeaveOpen(false)}

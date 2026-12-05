@@ -24,6 +24,7 @@ import {
   ForgotPasswordScreen,
   LinkSentScreen,
 } from "../screens/auth/ForgotPasswordScreen.tsx";
+import { GoodbyeScreen } from "../screens/auth/GoodbyeScreen.tsx";
 import { GuestJoinScreen } from "../screens/auth/GuestJoinScreen.tsx";
 import { NewPasswordScreen } from "../screens/auth/NewPasswordScreen.tsx";
 import { ServerDownScreen } from "../screens/auth/ServerDownScreen.tsx";
@@ -302,6 +303,35 @@ function SampleAuthRoutes() {
       <Route
         path="/signin-saved"
         element={<SignInScreen saved onSignIn={nothing} />}
+      />
+      <Route
+        path="/goodbye"
+        element={
+          <GoodbyeScreen
+            table={sampleTables(lang)[0]!}
+            kind="ended"
+            accounts={[p.babak, p.mina].map((user) => ({
+              user: { ...user, guest: false },
+              balance: -2000,
+              games: 1,
+              lastAt: 0,
+            }))}
+            email="sina@example.com"
+            onSignIn={() => {}}
+          />
+        }
+      />
+      <Route
+        path="/goodbye-bot"
+        element={
+          <GoodbyeScreen
+            table={sampleTables(lang)[0]!}
+            kind="bot"
+            accounts={[]}
+            email="sina@example.com"
+            onSignIn={() => {}}
+          />
+        }
       />
       <Route path="/bad-link" element={<BadLinkScreen kind="signup" />} />
       <Route path="/bad-link-reset" element={<BadLinkScreen kind="reset" />} />

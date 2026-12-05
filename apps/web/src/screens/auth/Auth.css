@@ -105,6 +105,18 @@ html[lang="fa"] .auth__brand {
   display: grid;
   margin: 4px 0 0;
 }
+/* A label of a list on a page with no form, not the label of a field. */
+.auth__main > .label {
+  display: block;
+  margin-bottom: 2px;
+}
+.auth__main .ledger__lines {
+  margin-bottom: 6px;
+}
+.auth__h2 {
+  margin: 26px 0 4px;
+  font: 700 17px/1.3 var(--f-body);
+}
 /* A text box that cannot be changed, such as the email of an invite. */
 .textbox[readonly] {
   border-color: var(--khat);

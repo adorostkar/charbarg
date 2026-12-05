@@ -208,6 +208,31 @@ test("a guest joins from a guest link and cannot reach the lobby", async ({
   await expect(
     guest.getByRole("heading", { name: "Sara’s Hokm" }),
   ).toBeVisible();
+  // The place of the lobby button says "Guest", and a line says where
+  // the result is kept: under the address of the invite.
+  await expect(guest.getByText("Guest", { exact: true })).toBeVisible();
+  await expect(
+    guest.getByText(`What you win or lose is kept under ${GUEST.email}.`, {
+      exact: false,
+    }),
+  ).toBeVisible();
+
+  // The guest leaves, and lands on the goodbye page.
+  await guest.getByRole("button", { name: "Leave the table" }).click();
+  await guest
+    .getByRole("dialog", { name: "Leave the table?" })
+    .getByRole("button", { name: "Leave the table" })
+    .click();
+  await expect(
+    guest.getByRole("heading", { name: "Thanks for playing" }),
+  ).toBeVisible();
+  await expect(guest.getByText("You left the table.")).toBeVisible();
+  await expect(
+    guest.getByText("You owe nothing, and nobody owes you."),
+  ).toBeVisible();
+  // The way to an account ends the visit as a guest.
+  await guest.getByRole("button", { name: "Have an account? Sign in" }).click();
+  await expect(guest.getByRole("heading", { name: "Sign in" })).toBeVisible();
 });
 
 test("a forgotten password is set again from the mail", async ({ browser }) => {

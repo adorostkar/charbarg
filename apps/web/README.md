@@ -105,6 +105,7 @@ are for review and for the comparison with the mockup. Their names:
 - `wait-seated`: before the game, I sat down at the table of another host.
 - `wait-watch`: before the game, I watch and can sit down.
 - `watch`: a game in play, I watch.
+- `guest`: I am a guest at the table.
 - `seat-bot`: a bot plays in my seat, and I can take it back.
 - `seat-busy`: a bot plays in my seat, and I sit at another table.
 - `deal`: the first Hakem is found.

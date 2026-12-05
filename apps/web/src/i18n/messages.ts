@@ -447,6 +447,30 @@ export const en = {
     "A player who leaves owes the stake to each player of the other team. {0} owes nothing.",
   lv_endRule1: "A player who leaves owes the stake to the other player.",
   lv_guest: "You are a guest here. To play again, ask {0} for a new invite.",
+  gs_tag: "Guest",
+  gs_note:
+    "You are a guest at this table. What you win or lose is kept under {0}.",
+  gs_noteAny:
+    "You are a guest at this table. What you win or lose is kept under the address of your invite.",
+  gs_kept: "Kept under {0}.",
+  by_h: "Thanks for playing",
+  by_left: "You left the table.",
+  by_owe:
+    "You left during a match. This table has no bots, so the match ended there.",
+  by_bot:
+    "You left during a match. A bot plays on in your seat, and the result still counts for you.",
+  by_botStake:
+    "The stake is {0} a player. If your team wins, you are owed {0}. If it loses, you owe {0}.",
+  by_none: "You owe nothing, and nobody owes you.",
+  by_res: "Your result · stake {0} a player",
+  by_resAny: "Your result",
+  by_kept:
+    "This is kept under {0}. No real money moves on Charbarg: you settle it yourselves, and the other player marks it as paid.",
+  by_keptAny:
+    "This is kept under the address of your invite. No real money moves on Charbarg: you settle it yourselves, and the other player marks it as paid.",
+  by_joinH: "Want to play again?",
+  by_join:
+    "Charbarg is invite-only. As a guest you could play at this one table. A member can invite you to the site.",
   tb_gone: "This table is not there any more.",
   a_gDebt: "What you win or lose is kept under this address.",
   helloSub0: "You are seated at one table. No other table is open.",
@@ -932,6 +956,29 @@ export const fa: Record<MessageKey, string> = {
   lv_endRule1: "کسی که وسط بازی می‌رود، یک شرط به بازیکن مقابل بدهکار می‌شود.",
   lv_guest:
     "شما مهمان این میز هستید. برای بازی دوباره، از {0} بخواهید دوباره دعوتتان کند.",
+  gs_tag: "مهمان",
+  gs_note: "شما مهمان این میز هستید. برد و باخت شما با نشانی {0} ثبت می‌شود.",
+  gs_noteAny:
+    "شما مهمان این میز هستید. برد و باخت شما با نشانی دعوت‌نامه‌تان ثبت می‌شود.",
+  gs_kept: "با نشانی {0} ثبت شد.",
+  by_h: "ممنون که بازی کردید",
+  by_left: "از میز بلند شدید.",
+  by_owe:
+    "وسط بازی از میز بلند شدید. این میز ربات ندارد و بازی همان‌جا تمام شد.",
+  by_bot:
+    "وسط بازی از میز بلند شدید. ربات به جای شما بازی را ادامه می‌دهد و نتیجه همچنان به حساب شماست.",
+  by_botStake:
+    "شرط نفری {0} است. اگر تیم شما ببرد، {0} طلبکار می‌شوید و اگر ببازد، {0} بدهکار.",
+  by_none: "نه بدهکارید، نه طلبکار.",
+  by_res: "نتیجهٔ شما · شرط نفری {0}",
+  by_resAny: "نتیجهٔ شما",
+  by_kept:
+    "این حساب با نشانی {0} ثبت شده است. در چاربرگ پولی جابه‌جا نمی‌شود: خودتان با هم تسویه می‌کنید و طرف مقابل آن را «پرداخت‌شده» علامت می‌زند.",
+  by_keptAny:
+    "این حساب با نشانی دعوت‌نامه‌تان ثبت شده است. در چاربرگ پولی جابه‌جا نمی‌شود: خودتان با هم تسویه می‌کنید و طرف مقابل آن را «پرداخت‌شده» علامت می‌زند.",
+  by_joinH: "می‌خواهید باز هم بازی کنید؟",
+  by_join:
+    "چاربرگ فقط با دعوت‌نامه عضو می‌گیرد. مهمان فقط سر همان یک میز بازی می‌کند. هر عضو می‌تواند شما را به سایت دعوت کند.",
   tb_gone: "این میز دیگر وجود ندارد.",
   a_gDebt: "برد و باخت شما با همین نشانی ثبت می‌شود.",
   helloSub0: "سر یک میز نشسته‌اید. میز دیگری باز نیست.",

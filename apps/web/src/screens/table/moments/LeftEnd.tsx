@@ -4,6 +4,7 @@ import { useI18n } from "../../../i18n/I18n.tsx";
 import { Button, buttonClass, LinkButton } from "../../../ui/Button.tsx";
 import { Num } from "../../../ui/Num.tsx";
 import type { Debt } from "../../lobby/lobby.ts";
+import { GuestKept, GuestLeaveButton } from "./Guest.tsx";
 import { ResultLayer } from "./Result.tsx";
 import { DebtLines, Slip } from "./Slip.tsx";
 
@@ -66,16 +67,21 @@ export function LeftEnd(props: {
         </Slip>
       )}
       <div className="result__acts">
-        {props.lobby && (
+        {props.lobby ? (
           <Link className={buttonClass("main")} to="/">
             {t("e_lobby")}
           </Link>
+        ) : (
+          <GuestLeaveButton main />
         )}
         <Button onClick={props.onStay}>{t("l_stay")}</Button>
       </div>
-      {listed && (
-        <LinkButton onClick={props.onSeeAccounts}>{t("seeAll")}</LinkButton>
-      )}
+      {listed &&
+        (props.lobby ? (
+          <LinkButton onClick={props.onSeeAccounts}>{t("seeAll")}</LinkButton>
+        ) : (
+          <GuestKept />
+        ))}
     </ResultLayer>
   );
 }

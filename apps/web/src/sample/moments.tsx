@@ -8,7 +8,7 @@ import {
   type HokmView,
   type Seat,
 } from "@charbarg/engine";
-import type { SeatInfo, TableInfo } from "@charbarg/protocol";
+import type { Me, SeatInfo, TableInfo } from "@charbarg/protocol";
 import { Navigate, useParams } from "react-router";
 import { useI18n } from "../i18n/I18n.tsx";
 import type { Lang } from "../i18n/format.ts";
@@ -56,6 +56,8 @@ interface Moment {
   timedOut?: { seat: Seat; card: Card };
   /** The seconds left of my turn, when the countdown shows. */
   seconds?: number;
+  /** I am a guest of this table, with this name. */
+  guest?: string;
   /** I watch, and a seat is free for me. */
   canSit?: boolean;
   /** The table where I sit now, when a bot holds my seat at this one. */
@@ -279,6 +281,24 @@ const MOMENTS: Record<string, (lang: Lang) => Moment> = {
     ...seatBotMoment(lang, false),
     otherTable: sampleTableInPlay(lang),
   }),
+  /** I am a guest at the table: no lobby, and a line about my result. */
+  guest: (lang) => {
+    const name = lang === "fa" ? "سینا" : "Sina";
+    const table = sampleTableInPlay(lang);
+    return {
+      table: withSeat(table, 0, {
+        kind: "person",
+        user: { ...samplePeople(lang).ali, name },
+        guest: true,
+        connected: true,
+        keptUntil: null,
+        chips: null,
+      }),
+      frame: framesOf(sampleHokmState())[0]!,
+      seconds: 6,
+      guest: name,
+    };
+  },
   /** The first Hakem is found: the ace lies in front of Babak. */
   deal: (lang) => ({
     table: sampleTableInPlay(lang),
@@ -470,9 +490,14 @@ function MomentView(props: { moment: Moment }) {
   const { lang } = useI18n();
   const { table, frame, end, timedOut } = props.moment;
   const talk = useSampleTalk(lang, table);
+  const { guest } = props.moment;
+  const me: Me = guest
+    ? { ...sampleMe(lang), name: guest, role: "guest", email: null }
+    : sampleMe(lang);
   return (
     <HokmTableView
-      me={sampleMe(lang)}
+      me={me}
+      guestEmail={guest ? "sina@example.com" : null}
       table={table}
       frame={frame}
       seatMap={null}

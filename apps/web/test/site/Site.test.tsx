@@ -72,6 +72,70 @@ describe("who may see what", () => {
     expect(screen.queryByRole("link", { name: "Lobby" })).toBeNull();
   });
 
+  test("a guest who leaves the table lands on the goodbye page, with what is kept", async () => {
+    const guest = person({
+      name: "Sina",
+      role: "guest",
+      email: null,
+      guestTableId: "t9",
+    });
+    const seated = table({
+      seats: [
+        {
+          kind: "person",
+          user: { id: guest.id, name: guest.name },
+          guest: true,
+          connected: true,
+          keptUntil: null,
+          chips: null,
+        },
+        ...table().seats.slice(1),
+      ],
+      you: { ...table().you, seat: 0, canSit: false },
+    });
+    const server = fakeServer({
+      ...signedIn(guest),
+      "GET /api/tables/t9": { table: seated },
+      "POST /api/tables/t9/leave": {},
+      "GET /api/accounts": {
+        owedToMe: 0,
+        iOwe: 1000,
+        net: -1000,
+        accounts: [
+          {
+            user: { id: "u-omid", name: "Omid", guest: false },
+            balance: -1000,
+            games: 1,
+            lastAt: 1,
+          },
+        ],
+        others: [],
+      },
+      "POST /api/auth/logout": {},
+    });
+    open("/tables/t9");
+    await heading("Evening Hokm");
+    expect(screen.getByText("Guest")).toBeTruthy();
+    await userEvent.click(
+      screen.getAllByRole("button", { name: "Leave the table" })[0]!,
+    );
+    const question = within(
+      await screen.findByRole("dialog", { name: "Leave the table?" }),
+    );
+    await userEvent.click(
+      question.getByRole("button", { name: "Leave the table" }),
+    );
+    await heading("Thanks for playing");
+    expect(screen.getByText("You left the table.")).toBeTruthy();
+    expect(screen.getByText("You owe Omid")).toBeTruthy();
+    expect(screen.getByText("Host: Omid")).toBeTruthy();
+    // The way to an account ends the visit as a guest first.
+    await press("Have an account? Sign in");
+    await waitFor(() =>
+      expect(server.sent("POST /api/auth/logout")).toHaveLength(1),
+    );
+  });
+
   test("when the login is lost, the page goes to sign in", async () => {
     const server = fakeServer(signedIn(person(), [table()]));
     open("/");

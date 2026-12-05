@@ -21,6 +21,7 @@ import { NewPasswordScreen } from "../screens/auth/NewPasswordScreen.tsx";
 import { ServerDownScreen } from "../screens/auth/ServerDownScreen.tsx";
 import { SignInScreen } from "../screens/auth/SignInScreen.tsx";
 import { SignUpScreen } from "../screens/auth/SignUpScreen.tsx";
+import { saveGuestEmail } from "../session/guestEmail.ts";
 import { useSession } from "../session/Session.tsx";
 import { useToast } from "../ui/Toast.tsx";
 import { homeOf } from "./guards.tsx";
@@ -172,15 +173,18 @@ export function GuestPage() {
   if (problem) return problem;
   if (check.state.status !== "ok") return null;
 
+  const invite = check.state.data;
   return (
     <GuestJoinScreen
-      invite={check.state.data}
+      invite={invite}
       onJoin={async (name) => {
         const { user } = await call(API.joinAsGuest, {
           token,
           name,
           locale: lang,
         });
+        // The table says later where the result of the guest is kept.
+        saveGuestEmail(user.id, invite.email);
         setDone(true);
         await enter(user);
         navigate(homeOf(user), { replace: true });

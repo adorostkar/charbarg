@@ -1,5 +1,10 @@
-import { API, GAME_RULES, type TableInfo } from "@charbarg/protocol";
-import { useEffect } from "react";
+import {
+  API,
+  GAME_RULES,
+  type AccountSummary,
+  type TableInfo,
+} from "@charbarg/protocol";
+import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { call, failureCode } from "../api/client.ts";
 import { errorKey, errorKeyOf } from "../api/errorText.ts";
@@ -7,7 +12,12 @@ import { useLobbyTables } from "../api/useLive.ts";
 import { useLoad } from "../api/useLoad.ts";
 import { useI18n } from "../i18n/I18n.tsx";
 import { AdminScreen } from "../screens/admin/AdminScreen.tsx";
+import { SIGN_IN_PATH } from "../screens/auth/AuthLayout.tsx";
 import { BadLinkScreen } from "../screens/auth/BadLinkScreen.tsx";
+import {
+  GoodbyeScreen,
+  type GoodbyeKind,
+} from "../screens/auth/GoodbyeScreen.tsx";
 import { ServerDownScreen } from "../screens/auth/ServerDownScreen.tsx";
 import type { InviteDraft } from "../screens/lobby/InviteForm.tsx";
 import type { Debt } from "../screens/lobby/lobby.ts";
@@ -16,6 +26,7 @@ import { SiteShell } from "../screens/shell/SiteShell.tsx";
 import { StatsScreen } from "../screens/stats/StatsScreen.tsx";
 import { NO_STATS } from "../screens/stats/stats.ts";
 import { TableRoomScreen } from "../screens/table/TableRoomScreen.tsx";
+import { guestEmailOf } from "../session/guestEmail.ts";
 import { useMe, useSession } from "../session/Session.tsx";
 import { useToast } from "../ui/Toast.tsx";
 import { TABLE_SCREENS } from "./tableScreens.tsx";
@@ -135,6 +146,13 @@ export function StatsPage() {
 export function TablePage() {
   const { tableId = "" } = useParams();
   const { me } = useMe();
+  const { signOut } = useSession();
+  // A guest who left the table: the goodbye page, with what is kept.
+  const [bye, setBye] = useState<{
+    kind: GoodbyeKind;
+    table: TableInfo;
+    accounts: AccountSummary[] | null;
+  } | null>(null);
   const { t } = useI18n();
   const navigate = useNavigate();
   const toast = useToast();
@@ -187,6 +205,20 @@ export function TablePage() {
     if (refusal) toast(t(errorKey(refusal.code)));
   }, [refusal, toast, t]);
 
+  if (bye) {
+    return (
+      <GoodbyeScreen
+        table={bye.table}
+        kind={bye.kind}
+        accounts={bye.accounts}
+        email={guestEmailOf(me.id)}
+        onSignIn={() => {
+          // A guest is logged in as a guest: that ends first.
+          void signOut().then(() => navigate(SIGN_IN_PATH));
+        }}
+      />
+    );
+  }
   if (gone)
     return guest ? <BadLinkScreen kind="guest" reason="tb_gone" /> : null;
   const { table } = live;
@@ -220,7 +252,23 @@ export function TablePage() {
       // No seat any more counts as left.
       if (failureCode(error) !== "not_seated") throw error;
     }
-    if (guest) return;
+    if (guest) {
+      // A guest has no lobby: leaving leads to the goodbye page. In a
+      // match, a bot plays on, or the match ended there.
+      const inMatch = table.status === "playing" && table.you.seat !== null;
+      let accounts: AccountSummary[] | null = null;
+      try {
+        accounts = (await call(API.getAccounts, null)).accounts;
+      } catch {
+        // The page says goodbye without the amounts.
+      }
+      setBye({
+        kind: !inMatch ? "left" : table.botsAllowed ? "bot" : "ended",
+        table,
+        accounts,
+      });
+      return;
+    }
     toast(t("tb_left"));
     navigate("/", { replace: true });
   };
@@ -270,6 +318,7 @@ export function TablePage() {
       onSit={table.you.canSit ? () => void sit() : null}
       otherTable={otherTable}
       onRetry={retry}
+      guestEmail={guest ? guestEmailOf(me.id) : null}
       onPlayAgain={forgetGame}
       // The page of who owes whom is not built yet.
       onSeeAccounts={() => {}}

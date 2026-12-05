@@ -14,6 +14,34 @@
   padding: 6px 14px;
   font-size: 14px;
 }
+.leave-row .note {
+  flex: 1 1 100%;
+  margin: 0;
+}
+/* On desktop a guest reads the line in a strip under the bar. */
+:where(.is-desktop) .leave-row--guest {
+  justify-content: center;
+  padding: 7px 20px 8px;
+  border-bottom: 1px solid var(--hair);
+  text-align: center;
+}
+/* A guest has no way to the lobby: the place of the button says "Guest". */
+.table-bar__guest {
+  flex: none;
+  display: flex;
+  align-items: center;
+  min-height: 34px;
+  padding: 0 6px;
+  color: var(--zaferan);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+html[lang="fa"] .table-bar__guest {
+  font-size: 13.5px;
+  letter-spacing: 0;
+}
 /* The answer to "Leave the table?", in its sheet. */
 .leave h3 {
   margin-bottom: 6px;
