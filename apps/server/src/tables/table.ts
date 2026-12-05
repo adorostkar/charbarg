@@ -507,6 +507,9 @@ export class Table {
         connection.close(CLOSE_CODES.tableClosed);
       }
       this.#connections.clear();
+      // The guests of this table were logged out with it. Their other
+      // open sockets, such as the one of the lobby, end too.
+      this.#ctx.sockets.endGuestsOf(this.id);
     }
     // Last, so that whoever hears of the change sees its end: a closed
     // table has nobody at it any more.

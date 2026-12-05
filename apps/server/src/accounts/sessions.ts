@@ -60,15 +60,34 @@ export async function findSession(
   return { user, renewed };
 }
 
-/** Log one device out. */
+/** Is this login still good? */
+export async function sessionLives(
+  ctx: Context,
+  token: string,
+): Promise<boolean> {
+  const row = await ctx.db
+    .selectFrom("sessions")
+    .select("user_id")
+    .where("token_hash", "=", hashToken(token))
+    .where("expires_at", ">", ctx.now())
+    .executeTakeFirst();
+  return row !== undefined;
+}
+
+/** Log one device out. Its open sockets are closed. */
 export async function endSession(ctx: Context, token: string): Promise<void> {
   await ctx.db
     .deleteFrom("sessions")
     .where("token_hash", "=", hashToken(token))
     .execute();
+  ctx.sockets.endSession(token);
 }
 
-/** Log a user out everywhere. */
+/**
+ * Log a user out everywhere. This is the part for the database, so that
+ * it can be saved together with other changes. When they are saved, the
+ * caller must close the open sockets too: `ctx.sockets.endUser`.
+ */
 export async function endAllSessions(db: Db, userId: string): Promise<void> {
   await db.deleteFrom("sessions").where("user_id", "=", userId).execute();
 }

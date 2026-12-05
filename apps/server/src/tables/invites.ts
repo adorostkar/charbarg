@@ -138,6 +138,7 @@ export async function joinAsGuest(
 ): Promise<UserRow> {
   const { invite, table } = await findGuestInvite(ctx, lobby, input.token);
   const now = ctx.now();
+  let cameBack = false;
   const guest = await checkThenWrite(ctx.db, async (trx) => {
     const before = await trx
       .selectFrom("users")
@@ -177,11 +178,14 @@ export async function joinAsGuest(
         .execute();
       // The logins from the earlier visit end.
       await trx.deleteFrom("sessions").where("user_id", "=", id).execute();
+      cameBack = true;
     } else {
       await trx.insertInto("users").values(guest).execute();
     }
     return guest;
   });
+  // The open sockets of the earlier visit end with its logins.
+  if (cameBack) ctx.sockets.endUser(guest.id);
   // A seat from the earlier visit, at another table, is given up.
   if (lobby.seatedAt(guest.id) !== table.id) await lobby.giveUpSeat(guest.id);
   return guest;

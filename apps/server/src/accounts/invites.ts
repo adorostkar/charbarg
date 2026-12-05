@@ -205,7 +205,8 @@ export async function signUp(
     invited_by: invite.invited_by,
     created_at: now,
   };
-  return checkThenWrite(ctx.db, async (trx) => {
+  let wasGuest: string | undefined;
+  const made = await checkThenWrite(ctx.db, async (trx) => {
     // Take the invite first. If two requests use one link at the same
     // time, only one of them changes the row.
     const taken = await trx
@@ -244,6 +245,10 @@ export async function signUp(
       .execute();
     // The logins of the guest end. The member logs in anew.
     await trx.deleteFrom("sessions").where("user_id", "=", id).execute();
+    wasGuest = id;
     return member;
   });
+  // The open sockets of the guest end with the logins.
+  if (wasGuest) ctx.sockets.endUser(wasGuest);
+  return made;
 }

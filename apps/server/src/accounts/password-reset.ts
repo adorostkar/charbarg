@@ -91,7 +91,8 @@ export async function resetPassword(
 ): Promise<{ email: string | null }> {
   const passwordHash = await hashPassword(password);
   const now = ctx.now();
-  return checkThenWrite(ctx.db, async (trx) => {
+  let userId: string | undefined;
+  const account = await checkThenWrite(ctx.db, async (trx) => {
     const tokenHash = hashToken(token);
     const reset = await trx
       .selectFrom("password_resets")
@@ -119,10 +120,14 @@ export async function resetPassword(
       .where("id", "=", reset.user_id)
       .execute();
     await endAllSessions(trx, reset.user_id);
+    userId = reset.user_id;
     return trx
       .selectFrom("users")
       .select("email")
       .where("id", "=", reset.user_id)
       .executeTakeFirstOrThrow();
   });
+  // Someone else may be in with an open socket. It ends here.
+  if (userId) ctx.sockets.endUser(userId);
+  return account;
 }

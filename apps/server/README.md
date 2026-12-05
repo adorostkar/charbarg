@@ -183,6 +183,10 @@ the start.
   One account gets at most 3 reset mails an hour, one address may ask 10
   times an hour.
 - A new password logs the account out on every device.
+- A login that ends takes its open sockets with it: a log out closes
+  the sockets of that device, a new password closes every socket of the
+  account, and a guest who is logged out loses theirs. The close code is
+  4401, the same as for a socket with no login.
 - Members can invite up to the limit the admin sets (5 at the start).
   An invite that ran out or was taken back does not count.
 

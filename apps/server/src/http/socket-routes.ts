@@ -5,8 +5,9 @@ import {
   TableClientMessage,
   type TableServerMessage,
 } from "@charbarg/protocol";
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { WebSocket } from "ws";
+import { sessionLives } from "../accounts/sessions.ts";
 import type { Context } from "../context.ts";
 import { ApiFailure } from "../errors.ts";
 import type { Connection } from "../tables/connection.ts";
@@ -52,6 +53,28 @@ export function socketRoutes(
   };
 
   /**
+   * A socket lives as long as the login it came in with. Whoever ends
+   * the login closes the socket through `ctx.sockets`.
+   */
+  const tieToLogin = (socket: WebSocket, request: FastifyRequest) => {
+    const token = request.sessionToken;
+    const end = () => socket.close(CLOSE_CODES.unauthorized);
+    if (!request.user || !token) return end();
+    socket.on("close", ctx.sockets.add(token, request.user, end));
+    // The login was read a moment ago. It may have ended since, before
+    // this socket was on the list. Look once more, now that it is.
+    sessionLives(ctx, token).then(
+      (lives) => {
+        if (!lives) end();
+      },
+      (error: unknown) => {
+        request.log.error(error);
+        end();
+      },
+    );
+  };
+
+  /**
    * The socket of the lobby. The server sends the list of tables when it
    * opens and after every change. The client sends nothing.
    */
@@ -62,6 +85,7 @@ export function socketRoutes(
       return;
     }
     watchOver(socket);
+    tieToLogin(socket, request);
     const connection = { user, send: sender<LobbyServerMessage>(socket) };
     // This socket is for listening. A client that talks on it is wrong.
     socket.on("message", () => socket.close(CLOSE_CODES.rateLimited));
@@ -97,6 +121,7 @@ export function socketRoutes(
     }
 
     watchOver(socket);
+    tieToLogin(socket, request);
     const send = sender(socket);
     const connection: Connection = {
       user,

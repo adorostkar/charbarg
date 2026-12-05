@@ -1,3 +1,4 @@
+import { LoginSockets } from "./accounts/login-sockets.ts";
 import type { Config } from "./config.ts";
 import type { Db } from "./db/schema.ts";
 import type { Mailer } from "./mail/mailer.ts";
@@ -18,6 +19,8 @@ export interface Context {
   now: () => number;
   log: Logger;
   limits: Limits;
+  /** The open sockets. Whoever ends a login closes its sockets here. */
+  sockets: LoginSockets;
   /**
    * Do some work after the reply is sent. The caller does not wait for
    * it, so the reply takes the same time whatever the work turns out to
@@ -50,6 +53,7 @@ export function createContext(
   return {
     ...parts,
     limits: createLimits(parts.now, parts.config.rateLimits),
+    sockets: new LoginSockets(),
     later(name, work) {
       const run = work()
         .catch((error: unknown) => {

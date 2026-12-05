@@ -637,6 +637,199 @@ describe("the socket of a table", () => {
     });
   });
 
+  describe("a login that ends", () => {
+    const lobbySocket = (browser: Client) => {
+      const socket = new LobbySocket(server.address!, browser);
+      lobbies.push(socket);
+      return socket;
+    };
+    let lobbies: LobbySocket[];
+    beforeEach(() => {
+      lobbies = [];
+    });
+    afterEach(() => Promise.all(lobbies.map((socket) => socket.close())));
+
+    /** A second browser of Sara, with a login of its own. */
+    const saraAgain = async (password = "Sara password") => {
+      const browser = server.client();
+      await browser.ok(API.login, { email: "sara@example.com", password });
+      return browser;
+    };
+    /** Both sockets of a browser, open and with their first message. */
+    const bothSockets = async (tableId: string, browser: Client) => {
+      const table = connect(tableId, browser);
+      const lobby = lobbySocket(browser);
+      await table.waitFor((m) => m.type === "table");
+      await lobby.waitFor((m) => m.type === "tables");
+      return { table, lobby };
+    };
+    const connected = (socket: TableSocket, name: string) => {
+      const seat = socket
+        .last("table")!
+        .table.seats.find((s) => s.kind === "person" && s.user.name === name);
+      return seat?.kind === "person" ? seat.connected : undefined;
+    };
+
+    it("closes the sockets of a device that logs out, and no other", async () => {
+      const tableId = await open(ali);
+      await sara.ok(API.sitDown, {}, { tableId });
+      const here = await bothSockets(tableId, sara);
+      const other = await bothSockets(tableId, await saraAgain());
+      const host = connect(tableId, ali);
+      await host.waitFor((m) => m.type === "table");
+
+      await sara.ok(API.logout);
+      expect(await here.table.closed).toBe(CLOSE_CODES.unauthorized);
+      expect(await here.lobby.closed).toBe(CLOSE_CODES.unauthorized);
+
+      // The other device of the same person is still in, and still talks.
+      other.table.send({ type: "chat", text: "still here" });
+      await host.waitFor(
+        (m) => m.type === "chat" && m.message.text === "still here",
+      );
+      expect(connected(host, "Sara")).toBe(true);
+      // A log out with a cookie that is no login any more does no harm.
+      await sara.ok(API.logout);
+      other.table.send({ type: "chat", text: "and now" });
+      await host.waitFor(
+        (m) => m.type === "chat" && m.message.text === "and now",
+      );
+    });
+
+    it("closes every socket of a person who sets a new password", async () => {
+      const tableId = await open(ali);
+      await sara.ok(API.sitDown, {}, { tableId });
+      const first = await bothSockets(tableId, sara);
+      const second = await bothSockets(tableId, await saraAgain());
+      const host = await bothSockets(tableId, ali);
+
+      await server
+        .client()
+        .ok(API.forgotPassword, { email: "sara@example.com" });
+      await server.idle();
+      await server.client().ok(API.resetPassword, {
+        token: linkToken(server.mailer.last("sara@example.com")),
+        password: "a brand new password",
+      });
+      for (const socket of [
+        first.table,
+        first.lobby,
+        second.table,
+        second.lobby,
+      ]) {
+        expect(await socket.closed).toBe(CLOSE_CODES.unauthorized);
+      }
+      // The others see her as gone, and keep their own sockets.
+      await host.table.waitFor(
+        (m) => m.type === "table" && connected(host.table, "Sara") === false,
+      );
+      host.table.send({ type: "chat", text: "where is Sara?" });
+      await host.table.waitFor((m) => m.type === "chat");
+
+      // With the new password she is back in the seat.
+      const back = connect(tableId, await saraAgain("a brand new password"));
+      await back.waitFor((m) => m.type === "table");
+      await host.table.waitFor(
+        (m) => m.type === "table" && connected(host.table, "Sara") === true,
+      );
+    });
+
+    /** Mina, in as a guest at a new private table of Ali. */
+    const guestAt = async () => {
+      const tableId = await open(ali, { visibility: "private" });
+      const invite = async () => {
+        await ali.ok(
+          API.inviteToTable,
+          { email: "mina@example.com" },
+          { tableId },
+        );
+        await server.idle();
+        return linkToken(server.mailer.last("mina@example.com"));
+      };
+      const mina = server.client();
+      await mina.ok(API.joinAsGuest, {
+        token: await invite(),
+        name: "Mina",
+        locale: "en",
+      });
+      return { tableId, mina, invite };
+    };
+
+    it("closes every socket of a guest when the table closes", async () => {
+      const { tableId, mina } = await guestAt();
+      const guest = await bothSockets(tableId, mina);
+      const member = lobbySocket(sara);
+      await member.waitFor((m) => m.type === "tables");
+
+      await ali.ok(API.leaveTable, undefined, { tableId });
+      // The socket of the table says why. The login of the guest ended
+      // with the table, and so does the socket of the lobby.
+      expect(await guest.table.closed).toBe(CLOSE_CODES.tableClosed);
+      expect(await guest.lobby.closed).toBe(CLOSE_CODES.unauthorized);
+      expect((await mina.ok(API.getSession)).user).toBeNull();
+      // A member is not touched.
+      await ali.ok(API.createTable, { ...base, name: "Next" });
+      await member.waitFor(() => member.names().includes("Next"));
+    });
+
+    it("closes the sockets of an earlier visit when a guest comes in anew or signs up", async () => {
+      const { tableId, mina, invite } = await guestAt();
+      const earlier = await bothSockets(tableId, mina);
+      const again = server.client();
+      await again.ok(API.joinAsGuest, {
+        token: await invite(),
+        name: "Mina",
+        locale: "en",
+      });
+      expect(await earlier.table.closed).toBe(CLOSE_CODES.unauthorized);
+      expect(await earlier.lobby.closed).toBe(CLOSE_CODES.unauthorized);
+
+      // The same person gets an account: the guest becomes the member,
+      // and what was open as a guest ends.
+      const asGuest = await bothSockets(tableId, again);
+      await ali.ok(API.createInvite, { email: "mina@example.com" });
+      await server.idle();
+      await server.client().ok(API.signUp, {
+        token: linkToken(server.mailer.last("mina@example.com")),
+        name: "Mina",
+        password: "Mina password",
+        locale: "en",
+      });
+      expect(await asGuest.table.closed).toBe(CLOSE_CODES.unauthorized);
+      expect(await asGuest.lobby.closed).toBe(CLOSE_CODES.unauthorized);
+    });
+
+    it("closes a socket whose login ended while the socket was opening", async () => {
+      const tableId = await open(ali);
+      // The server reads the login, and then puts the socket on its
+      // list. Here the login ends between the two: its time runs out.
+      const sockets = server.ctx.sockets;
+      const add = sockets.add.bind(sockets);
+      sockets.add = (...socket) => {
+        server.advance(40 * 24 * 60 * 60 * 1000);
+        return add(...socket);
+      };
+      const table = connect(tableId, sara);
+      expect(await table.closed).toBe(CLOSE_CODES.unauthorized);
+      sockets.add = add;
+    });
+
+    it("closes a socket that opens at the moment its login ends", async () => {
+      const tableId = await open(ali);
+      for (let round = 0; round < 6; round++) {
+        const browser = await saraAgain();
+        // Both at once. Whichever the server sees first, the socket
+        // must not stay open with a login that is gone.
+        const leaving = browser.ok(API.logout);
+        const table = connect(tableId, browser);
+        const lobby = lobbySocket(browser);
+        await leaving;
+        expect(await table.closed).toBe(CLOSE_CODES.unauthorized);
+        expect(await lobby.closed).toBe(CLOSE_CODES.unauthorized);
+      }
+    });
+  });
+
   describe("with the built web app served by the same server", () => {
     it("still opens the sockets, and gives no page for a socket address", async () => {
       // On the real site WEB_DIR is set: the server also sends the pages,

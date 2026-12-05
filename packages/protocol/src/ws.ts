@@ -16,7 +16,10 @@ import { TableInfo } from "./tables.ts";
 
 /** Why the server closed a socket. These are WebSocket close codes. */
 export const CLOSE_CODES = {
-  /** Not logged in. */
+  /**
+   * Not logged in. Also sent to an open socket when its login ends: a
+   * log out, a new password, a guest who is logged out.
+   */
   unauthorized: 4401,
   /** This person may not open this table. */
   forbidden: 4403,
