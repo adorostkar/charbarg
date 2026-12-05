@@ -355,7 +355,9 @@ the start.
   these waits are in `src/timing.ts`.
 - A scene that the page plays step by step holds the turn timer for as
   long as it takes: the search for the first Hakem of a Hokm match
-  (`HAKEM_SEARCH`, `hakemSearchMs`), and the count that the page shows
+  (`HAKEM_SEARCH`, `hakemSearchMs`), the moment in Shelem when the
+  three seats after the dealer all passed and the cards are dealt again
+  (`SHELEM_ALL_PASSED`, `shelemAllPassedMs`), and the count that the page shows
   after a "per shodam" in Charbarg that left the best sides level
   (`CHARBARG_PER_SHODAM_LEVEL_MS`, on top of the wait of that play).
   These numbers are in the protocol package, so the page and the server

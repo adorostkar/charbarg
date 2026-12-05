@@ -2,6 +2,7 @@ import {
   CHARBARG_PER_SHODAM_LEVEL_MS,
   HAKEM_SEARCH,
   POKER_HAND_END,
+  SHELEM_ALL_PASSED,
 } from "@charbarg/protocol";
 
 /**
@@ -21,6 +22,12 @@ export const TIMING = {
    * package. It comes on top of `nextHandSeconds`.
    */
   pokerHandEnd: POKER_HAND_END,
+  /**
+   * Shelem: the three seats after the dealer all passed, and the cards
+   * are dealt again. The page shows it in two parts, so its numbers are
+   * in the protocol package, for both sides.
+   */
+  shelemAllPassed: SHELEM_ALL_PASSED,
   /**
    * Hokm, Shelem, Spades: after a trick is won, before the next turn
    * counts.

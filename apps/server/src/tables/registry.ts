@@ -16,6 +16,7 @@ import {
   type GameId,
   type GameOptions,
   hakemSearchMs,
+  shelemAllPassedMs,
   type SeatRange,
 } from "@charbarg/protocol";
 import { TIMING } from "../timing.ts";
@@ -234,6 +235,7 @@ export interface GameWaits {
   afterSurMs: number;
   afterCountMs: number;
   perShodamLevelMs: number;
+  shelemAllPassed: { callsMs: number; noteMs: number };
   hakemSearch: { startMs: number; cardMs: number; doneMs: number };
   pokerHandEnd: { boardCardMs: number; showdownMs: number };
 }
@@ -283,7 +285,14 @@ export function defaultGames(shorter: Partial<GameWaits> = {}): GameRegistry {
       // The settings of the table (strict mode, triple penalty) are the
       // settings of the game. The game refuses what it does not know.
       start: plainStart(shelem),
-      pauseAfter: trickWaits(waits),
+      pauseAfter(events) {
+        // Nobody bid, and the cards were dealt again in the same step.
+        // The page shows that before anyone can call.
+        if (events.some((event) => event.type === "allPassed")) {
+          return shelemAllPassedMs(waits.shelemAllPassed);
+        }
+        return trickWaits(waits)(events);
+      },
     })
     .register({
       id: "spades",

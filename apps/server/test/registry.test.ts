@@ -10,6 +10,8 @@ import {
   GAME_RULES,
   hakemSearchMs,
   seatRange,
+  SHELEM_ALL_PASSED,
+  shelemAllPassedMs,
 } from "@charbarg/protocol";
 import { describe, expect, it } from "vitest";
 import { defaultGames, tableSeats } from "../src/tables/registry.ts";
@@ -84,6 +86,9 @@ describe("the games of the server", () => {
           ) as unknown as { draws: unknown[] };
           expect(wait).toBe(800 + 620 * draws.length + 3600);
           expect(wait).toBe(hakemSearchMs(draws.length));
+        } else if (has(events, "allPassed")) {
+          // Shelem only: nobody bid. It has a test of its own below.
+          expect(wait).toBe(shelemAllPassedMs());
         } else if (has(events, "handEnded")) {
           hands += 1;
           expect(wait).toBe(TIMING.afterHandMs);
@@ -100,6 +105,52 @@ describe("the games of the server", () => {
       expect(hands).toBeGreaterThanOrEqual(2);
     },
   );
+
+  it("holds the next turn of Shelem while the page shows that the cards are dealt again", () => {
+    const entry = games.get("shelem")!;
+    const game = entry.game as Game<GameTypes>;
+    let { state, events } = entry.start({
+      seats: Array.from({ length: 4 }, () => ({ userId: null })),
+      variant: null,
+      options: {},
+      stake: 0,
+      chipValue: null,
+      carry: null,
+      seed: "a hand that nobody bids on",
+    }).step;
+    const types = () => (events as { type: string }[]).map((e) => e.type);
+    const pass = () => {
+      const [seat] = game.seatsToAct(state);
+      ({ state, events } = game.apply(state, seat!, { type: "pass" }));
+    };
+    // The numbers are the ones the page uses: the three passes for a
+    // second, then the words for two and a half.
+    expect(TIMING.shelemAllPassed).toBe(SHELEM_ALL_PASSED);
+    expect(SHELEM_ALL_PASSED).toEqual({ callsMs: 1000, noteMs: 2500 });
+    expect(shelemAllPassedMs()).toBe(3500);
+
+    // The three seats after the dealer pass. The first two passes are
+    // plain steps. The third one deals the cards again in the same step.
+    for (const last of [false, false, true]) {
+      pass();
+      if (!last) {
+        expect(types()).toEqual(["passed"]);
+        expect(entry.pauseAfter!(events as never)).toBe(0);
+      }
+    }
+    expect(types().slice(0, 2)).toEqual(["passed", "allPassed"]);
+    expect(types()).toContain("dealt");
+    expect(entry.pauseAfter!(events as never)).toBe(3500);
+    // A table can be given other numbers, as the tests of whole matches do.
+    const quick = defaultGames({
+      shelemAllPassed: { callsMs: 2, noteMs: 3 },
+    }).get("shelem")!;
+    expect(quick.pauseAfter!(events as never)).toBe(5);
+    // The next pass, in the new deal, is a plain step again.
+    pass();
+    expect(types()).toEqual(["passed"]);
+    expect(entry.pauseAfter!(events as never)).toBe(0);
+  });
 
   it("waits after each capture, longer after a sur and at the count of Charbarg", () => {
     const { steps, pauseAfter } = playWithBots("charbarg");

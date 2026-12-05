@@ -18,6 +18,7 @@ const QUICK = {
   afterSurMs: 0,
   afterCountMs: 0,
   perShodamLevelMs: 0,
+  shelemAllPassed: { callsMs: 0, noteMs: 0 },
   hakemSearch: { startMs: 0, cardMs: 0, doneMs: 0 },
   pokerHandEnd: { boardCardMs: 0, showdownMs: 0 },
 };

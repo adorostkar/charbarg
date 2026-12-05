@@ -27,6 +27,26 @@ export function hakemSearchMs(
 }
 
 /**
+ * Shelem: the three seats after the dealer all passed, so the same
+ * dealer deals the cards again. The page shows the three passes, then
+ * the words that say so. Nobody can call in that time: the next turn
+ * and its timer start after both.
+ */
+export const SHELEM_ALL_PASSED = {
+  /** The pad with the three passes stays this long. */
+  callsMs: 1000,
+  /** Then the words that everyone passed stay this long. */
+  noteMs: 2500,
+} as const;
+
+/** How long the scene of a Shelem hand that is dealt again takes. */
+export function shelemAllPassedMs(
+  scene: { callsMs: number; noteMs: number } = SHELEM_ALL_PASSED,
+): number {
+  return scene.callsMs + scene.noteMs;
+}
+
+/**
  * Charbarg: a player says "per shodam" and the best sides are level, so
  * the hand goes on. The page shows the count that was made. The next
  * turn waits this much longer than after the same play with nothing
