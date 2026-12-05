@@ -6,7 +6,7 @@ import { useI18n } from "../../../i18n/I18n.tsx";
 import { Button, buttonClass } from "../../../ui/Button.tsx";
 import { Cloth, ClothArt } from "../../../ui/Cloth.tsx";
 import { cx } from "../../../ui/cx.ts";
-import { PlayingCard } from "../../../ui/PlayingCard.tsx";
+import { Hand, PlayingCard } from "../../../ui/PlayingCard.tsx";
 import { SeatMark } from "../../../ui/SeatMark.tsx";
 import { freeSeats } from "../../lobby/lobby.ts";
 import { COUNTDOWN_SECONDS } from "../common.ts";
@@ -41,45 +41,6 @@ import {
   type Place,
   type PokerFrame,
 } from "./pokerTable.ts";
-
-/**
- * My five cards in Five-Card Draw, as a row at the bottom of the cloth.
- * In the draw each card is a button: a tap marks it to be changed.
- */
-function DrawHand(props: {
-  cards: readonly Card[];
-  /** The cards marked to change. `null`: the cards cannot be tapped. */
-  marked: readonly Card[] | null;
-  onToggle: (card: Card) => void;
-}) {
-  const { t } = useI18n();
-  return (
-    <div className="hand" role="group" aria-label={t("pk_myCardsA")}>
-      {props.cards.map((card) => {
-        const marked = props.marked?.includes(card) ?? false;
-        return (
-          <span className="hand__slot" key={card}>
-            {props.marked ? (
-              <button
-                type="button"
-                className="pk-pick"
-                aria-pressed={marked}
-                onClick={() => props.onToggle(card)}
-              >
-                <PlayingCard
-                  card={card}
-                  className={cx(marked && "is-picked")}
-                />
-              </button>
-            ) : (
-              <PlayingCard card={card} />
-            )}
-          </span>
-        );
-      })}
-    </div>
-  );
-}
 
 /**
  * The cloth of the poker table: the other seats in rows around the
@@ -589,10 +550,12 @@ export function PokerCloth(props: {
           </p>
         )}
         {draw && cards.length > 0 && (
-          <DrawHand
+          <Hand
+            label={t("pk_myCardsA")}
             cards={cards}
-            marked={drawMax === null ? null : marked}
-            onToggle={(card) =>
+            playable={drawMax === null ? null : cards}
+            picked={drawMax === null ? undefined : marked}
+            onPlay={(card) =>
               setMarks({
                 hand: props.handKey,
                 cards: marked.includes(card)

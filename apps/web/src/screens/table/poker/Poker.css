@@ -461,16 +461,6 @@ button.pk-seat--empty::after {
 .poker-cloth .hand {
   padding-top: 6px;
 }
-.pk-pick {
-  display: block;
-  padding: 0;
-  border: 0;
-  background: none;
-  cursor: pointer;
-}
-.pk-pick .playing-card {
-  cursor: pointer;
-}
 
 /* The score line of poker: the variant, the blinds, the hand. */
 .pk-line {
