@@ -271,8 +271,9 @@ npm run shots -w @charbarg/web
     browsers play a whole hand at a table for two, and a third person
     watches and never gets a card that a player holds. It has the chat,
     a reaction, a page that is lost and comes back, the count at the end
-    of the hand, leaving, and a table of three with a bot. It also plays
-    a card on the sample page.
+    of the hand, leaving, and a table of three with a bot. One person
+    plays a hand against a bot with the site in Persian. It also plays a
+    card on the sample page.
 - `e2e:charbarg-match` lets two people play a whole match of Charbarg
   against each other, at a table of four with two bots, to 62 points,
   and start another. It takes about four minutes.

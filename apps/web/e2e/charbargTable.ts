@@ -44,7 +44,8 @@ export async function takeTurn(page: Page): Promise<boolean> {
   const card = choosable(page).first();
   if (!(await card.isVisible())) return false;
   const name = await card.getAttribute("aria-label");
-  await card.click();
+  // A tap on a card that is chosen already would put it back.
+  if ((await card.getAttribute("aria-pressed")) !== "true") await card.click();
   await page.locator(".cb-ctl__row button").click();
   // The card leaves my hand when the server has played it.
   await expect(page.locator(`.hand button[aria-label="${name}"]`)).toHaveCount(

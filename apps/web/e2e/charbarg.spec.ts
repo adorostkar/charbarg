@@ -275,6 +275,89 @@ test("three players: two people and a bot, each alone", async () => {
   for (const page of [golnar, kaveh]) {
     expect(await handCards(page).count()).toBeGreaterThanOrEqual(3);
   }
+
+  // Both leave. With no person left, the table closes.
+  for (const page of [kaveh, golnar]) {
+    await leaveTable(page);
+    await expect(lobby(page)).toBeVisible();
+  }
+});
+
+test("in Persian: a person plays a hand against a bot and reads the count", async () => {
+  test.setTimeout(3 * 60_000);
+  // Golnar switches the site to Persian. The page turns right to left.
+  await golnar.goto("/?lang=fa");
+  await expect(golnar.locator("html")).toHaveAttribute("dir", "rtl");
+  await expect(golnar.getByRole("heading", { name: "میزها" })).toBeVisible();
+
+  // She opens a Charbarg table for two with the form, in Persian.
+  await golnar.getByRole("button", { name: "میز جدید" }).click();
+  const form = golnar.getByRole("dialog", { name: "میز جدید" });
+  await form.getByRole("button", { name: "چاربرگ", exact: true }).click();
+  await form
+    .getByRole("group", { name: "تعداد بازیکن‌ها" })
+    .getByRole("button", { name: "۲", exact: true })
+    .click();
+  await form.getByLabel("نام میز").fill("چاربرگِ گلنار");
+  await form.getByRole("button", { name: "ربات هم می‌تواند بنشیند" }).click();
+  await form.getByRole("button", { name: "باز کردن میز" }).click();
+  await expect(cloth(golnar).getByText("پیش از بازی")).toBeVisible();
+  await expect(
+    cloth(golnar).getByText("چاربرگ ۲ بازیکن می‌خواهد."),
+  ).toBeVisible();
+  await expect(
+    golnar.locator(".score-box").getByText("بازی تا ۶۲ امتیاز · شرط ۱۰ یورو"),
+  ).toBeVisible();
+
+  // She starts, and a bot takes the other seat. The deck and the turn
+  // line are in Persian, with Persian digits.
+  await golnar.getByRole("button", { name: "شروع بازی" }).click();
+  await expect(
+    cloth(golnar).locator(".seat").getByText("ربات", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    cloth(golnar).getByRole("img", { name: "۴۰ برگ در دسته مانده" }),
+  ).toBeVisible();
+  // The cloth and the cards do not mirror, and ranks stay Latin.
+  await expect(cloth(golnar)).toHaveAttribute("dir", "ltr");
+  expect(
+    (await handNames(golnar)).every((name) => /^[0-9AKQJ]+ /.test(name)),
+  ).toBe(true);
+
+  // Her first card: the line says in Persian what the card does.
+  await expect(turnLine(golnar)).toContainText("نوبت شماست", {
+    timeout: 10_000,
+  });
+  await golnar.locator(".hand button").first().click();
+  await expect(turnLine(golnar)).toContainText(/برمی‌دارد|برنمی‌دارد/);
+  await expect(golnar.locator(".cb-ctl__row button")).toHaveText(
+    /برگ را بردار|بگذار روی زمین/,
+  );
+
+  // She plays the hand against the bot, to the count.
+  const counted = golnar
+    .locator(".result")
+    .filter({ has: golnar.getByRole("heading", { name: "شمارش" }) });
+  await playUntil([golnar], () => counted.isVisible());
+  await expect(counted.getByText("دور ۱")).toBeVisible();
+  await expect(counted.getByRole("columnheader")).toHaveText(["شما", "ربات"]);
+  await expect(
+    counted.getByRole("row", { name: /^بیشترین گشنیز/ }),
+  ).toContainText("۷");
+  await expect(counted.getByText(/دور بعد تا .+ ثانیهٔ دیگر/)).toBeVisible();
+  // The points have Persian digits and the sign in front.
+  await expect(counted.locator(".cb-count__total td").first()).toHaveText(
+    /^\+[۰-۹]+$/,
+  );
+
+  // She leaves the table, in Persian.
+  await expect(counted).toBeHidden({ timeout: 10_000 });
+  await golnar.getByRole("button", { name: "بلند شدن از میز" }).click();
+  await golnar
+    .getByRole("dialog", { name: "از میز بلند می‌شوید؟" })
+    .getByRole("button", { name: "بلند شدن از میز" })
+    .click();
+  await expect(golnar.getByRole("heading", { name: "میزها" })).toBeVisible();
 });
 
 test.describe("the sample pages", () => {
