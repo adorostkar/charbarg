@@ -27,14 +27,17 @@ export type SpadesGameMessage = Omit<GameMessage, "view" | "events"> & {
   events: SpadesEvent[];
 };
 
-/** The seat the cloth is drawn from. A person who watches sees it from seat 0. */
-export function viewerSeat(view: SpadesView): Seat {
-  return view.viewer === "spectator" ? 0 : view.viewer;
+/**
+ * The seat the cloth is drawn from. A person who watches sees it from
+ * `from`: seat 0, or the seat where a bot plays for them.
+ */
+export function viewerSeat(view: SpadesView, from: Seat = 0): Seat {
+  return view.viewer === "spectator" ? from : view.viewer;
 }
 
 /** "We" is the team of the viewer. */
-export function ourTeam(view: SpadesView): Team {
-  return teamOf(viewerSeat(view));
+export function ourTeam(view: SpadesView, from: Seat = 0): Team {
+  return teamOf(viewerSeat(view, from));
 }
 
 /** The seats in the order they bid: the seat after the dealer bids first. */
@@ -283,12 +286,15 @@ export interface LineSide {
 }
 
 /** What the slim score line shows for a picture. "We" comes first. */
-export function scoreLineOf(frame: SpadesFrame): {
+export function scoreLineOf(
+  frame: SpadesFrame,
+  from: Seat = 0,
+): {
   sides: [LineSide, LineSide];
   score: [number, number];
 } {
   const { view } = frame;
-  const we = ourTeam(view);
+  const we = ourTeam(view, from);
   const side = (team: Team): LineSide => {
     const { won, bid } = teamCount(team, view.bids, view.tricksWon);
     return {
@@ -324,8 +330,9 @@ export interface SheetTeam {
 export function sheetHands(
   view: SpadesView,
   ended: SpadesHandSummary | null = null,
+  from: Seat = 0,
 ): SpadesSheetHand[] {
-  const we = ourTeam(view);
+  const we = ourTeam(view, from);
   const known = view.history.some(
     (hand) => hand.handNumber === ended?.handNumber,
   );

@@ -215,7 +215,10 @@ makes the pictures of a match from the messages of the server: a
 finished trick stays on the table for a moment, and so does the result
 of a hand. What a person may call, put down or play comes from the
 legal actions of the view. The rules and the scores are the server's.
-The text of the game is in `messages.ts` there.
+The text of the game is in `messages.ts` there. A person whose seat a
+bot holds sees the cloth from that seat (`standInGameSeat`): the bot at
+the bottom, "for you", the partner across, "We" and "They". The Spades
+table does the same.
 
 `src/screens/table/bidding/` has what Shelem and Spades share: points
 that may be below zero, the ivory pad with the calls, the controls on

@@ -575,6 +575,55 @@ describe("a person who watches", () => {
   });
 });
 
+describe("a bot plays in my seat", () => {
+  test("the table is drawn from the seat that was mine, and the brief offers it back", async () => {
+    const base = sampleShelemTable("en");
+    const me = sampleMe("en");
+    // I sat in the second seat and was away too long: a bot holds it now.
+    const held = {
+      ...base,
+      seats: base.seats.map((seat, at) =>
+        at === 1
+          ? ({
+              kind: "bot",
+              standsInFor: { id: me.id, name: me.name },
+              chips: null,
+            } as const)
+          : seat,
+      ),
+      you: { ...base.you, seat: null, canSit: true },
+    };
+    const game = sampleMessageOf(
+      shelem,
+      { id: "g", state: sampleShelemPlay(), seq: 0, events: [], now: 0 },
+      null,
+      "spectator",
+    );
+    const onSit = vi.fn();
+    render(table({ table: held, game, onSit }));
+    // My seat is at the bottom, with the bot in it.
+    expect(document.querySelector(".my-seat")!.textContent).toContain(
+      "Botfor you",
+    );
+    // The teams are still mine: my partner sits across, and the score
+    // line and the sheet say "We" and "They" from that seat.
+    expect(document.querySelector(".seat--n")!.textContent).toContain(
+      "FarhadPartner",
+    );
+    expect(
+      screen.getByRole("img", { name: "They: 60 points in this hand" }),
+    ).toBeTruthy();
+    expect(screen.queryByText("Team 1")).toBeNull();
+    // In the place of a hand: what happened, and the way back.
+    expect(document.querySelector(".hand")).toBeNull();
+    expect(cloth().getByText("A bot plays in your seat")).toBeTruthy();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Take my seat back" }),
+    );
+    expect(onSit).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("in Persian on the phone", () => {
   test("the table reads right to left with Persian numbers", () => {
     render(table({}, "phone", "fa"));

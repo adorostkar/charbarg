@@ -53,6 +53,11 @@ export function SpadesCloth(props: {
   words: TeamWords;
   /** What a person who watches gets in the place of a hand. */
   watchBrief?: ReactNode;
+  /**
+   * The game seat where a bot plays for me, if I watch for that reason.
+   * The cloth is drawn from it, with the bot at the bottom, "for you".
+   */
+  standIn?: GameSeat | null;
   /** Seconds left of my turn, or `null` when the table has no timer. */
   secondsLeft: number | null;
   /** The speaker mark of the player at a game seat, if the table has voice. */
@@ -67,8 +72,9 @@ export function SpadesCloth(props: {
   const bidText = useBidText();
   const { frame, faceOf } = props;
   const { view } = frame;
-  const me = viewerSeat(view);
   const watching = view.viewer === "spectator";
+  const standIn = watching ? (props.standIn ?? null) : null;
+  const me = viewerSeat(view, standIn ?? 0);
   const mine = (seat: GameSeat | null) => !watching && seat === me;
   const myTurn = frame.live && mine(view.turn);
   const counting =
@@ -107,7 +113,7 @@ export function SpadesCloth(props: {
         turn={view.turn === gameSeat}
         hakem={false}
         note={noteOf(gameSeat)}
-        partner={!watching && side === "n"}
+        partner={(!watching || standIn !== null) && side === "n"}
         voice={props.voiceOf?.(gameSeat)}
       />
     );
@@ -250,11 +256,10 @@ export function SpadesCloth(props: {
       mine={
         <MySeat
           face={faceOf(me)}
-          tags={
-            watching
-              ? [myNote].filter((one) => one !== undefined)
-              : [t("you"), myNote].filter((one) => one !== undefined)
-          }
+          tags={[
+            standIn !== null ? t("botYou") : watching ? undefined : t("you"),
+            myNote,
+          ].filter((one) => one !== undefined)}
           hakem={false}
           // For a person who watches, this is the seat of another player.
           turn={watching ? frame.live && view.turn === me : myTurn}

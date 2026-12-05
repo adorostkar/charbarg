@@ -51,6 +51,11 @@ export function ShelemCloth(props: {
   words: TeamWords;
   /** What a person who watches gets in the place of a hand. */
   watchBrief?: ReactNode;
+  /**
+   * The game seat where a bot plays for me, if I watch for that reason.
+   * The cloth is drawn from it, with the bot at the bottom, "for you".
+   */
+  standIn?: GameSeat | null;
   /** Seconds left of my turn, or `null` when the table has no timer. */
   secondsLeft: number | null;
   /** The speaker mark of the player at a game seat, if the table has voice. */
@@ -65,8 +70,9 @@ export function ShelemCloth(props: {
   const bidText = useBidText();
   const { frame, faceOf } = props;
   const { view } = frame;
-  const me = viewerSeat(view);
   const watching = view.viewer === "spectator";
+  const standIn = watching ? (props.standIn ?? null) : null;
+  const me = viewerSeat(view, standIn ?? 0);
   const mine = (seat: GameSeat | null) => !watching && seat === me;
   const myTurn = frame.live && mine(view.turn);
   const counting =
@@ -121,7 +127,7 @@ export function ShelemCloth(props: {
         hakem={declarer === gameSeat}
         tag={tag}
         note={dealerNote(gameSeat)}
-        partner={!watching && side === "n"}
+        partner={(!watching || standIn !== null) && side === "n"}
         voice={props.voiceOf?.(gameSeat)}
       />
     );
@@ -280,9 +286,11 @@ export function ShelemCloth(props: {
         <MySeat
           face={faceOf(me)}
           tags={
-            watching
-              ? []
-              : [t("you"), dealerNote(me)].filter((one) => one !== undefined)
+            standIn !== null
+              ? [t("botYou")]
+              : watching
+                ? []
+                : [t("you"), dealerNote(me)].filter((one) => one !== undefined)
           }
           hakem={declarer === me}
           tag={tag}
@@ -298,7 +306,7 @@ export function ShelemCloth(props: {
         ended ? (
           <ShelemHandEnd
             hand={ended}
-            we={ourTeam(view)}
+            we={ourTeam(view, me)}
             words={props.words}
             declarer={{
               name: playerOf(ended.declarer),

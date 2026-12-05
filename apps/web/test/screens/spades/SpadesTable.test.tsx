@@ -525,6 +525,55 @@ describe("before the game", () => {
   });
 });
 
+describe("a bot plays in my seat", () => {
+  test("the table is drawn from the seat that was mine, and the brief offers it back", async () => {
+    const base = sampleSpadesTable("en");
+    const me = sampleMe("en");
+    // I sat in the second seat and was away too long: a bot holds it now.
+    const held = {
+      ...base,
+      seats: base.seats.map((seat, at) =>
+        at === 1
+          ? ({
+              kind: "bot",
+              standsInFor: { id: me.id, name: me.name },
+              chips: null,
+            } as const)
+          : seat,
+      ),
+      you: { ...base.you, seat: null, canSit: true },
+    };
+    const onSit = vi.fn();
+    render(
+      table({
+        table: held,
+        game: message(sampleSpadesPlay(), [], 0, "spectator"),
+        onSit,
+      }),
+    );
+    // My seat is at the bottom, with the bot in it.
+    expect(document.querySelector(".my-seat")!.textContent).toContain(
+      "Bot 1for you",
+    );
+    // The teams are still mine: my partner sits across, the score line
+    // has my team first, and nothing says "Team 1".
+    expect(document.querySelector(".seat--n")!.textContent).toContain(
+      "Bot 2Partner",
+    );
+    expect(document.querySelector(".score-line")!.textContent).toMatch(
+      /^We.*185–204.*They/,
+    );
+    expect(screen.queryByText("Team 1")).toBeNull();
+    // In the place of a hand: what happened, and the way back.
+    expect(document.querySelector(".hand")).toBeNull();
+    expect(cloth().getByText("A bot plays in your seat")).toBeTruthy();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Take my seat back" }),
+    );
+    expect(onSit).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("in Persian on the phone", () => {
   test("the table reads right to left with Persian numbers", () => {
     render(table({}, "phone", "fa"));

@@ -198,6 +198,13 @@ test("a player who leaves a match with bots gives the seat to a bot, and takes i
   // seat back with the button.
   await neda.goto(arash.url());
   await expect(cloth(neda).getByText("A bot plays in your seat")).toBeVisible();
+  // The cloth is drawn from the seat that was hers: the bot is at the
+  // bottom, "for you", and her partner sits across.
+  await expect(neda.locator(".my-seat")).toContainText("for you");
+  await expect(cloth(neda).locator(".seat--n")).toContainText("Partner");
+  await expect(
+    cloth(neda).locator(".seat", { hasText: ARASH.name }),
+  ).not.toContainText("Partner");
   await expect(
     cloth(neda).locator(".playing-card:not(.trick__card)"),
   ).toHaveCount(0);

@@ -20,6 +20,7 @@ import { MatchEnd } from "../moments/MatchEnd.tsx";
 import { useTableNotice, type TableNotice } from "../moments/Notice.tsx";
 import { useTimedOutStep } from "../moments/Timeout.tsx";
 import {
+  standInGameSeat,
   tableSeatAt,
   useGameFaces,
   useSeatFaces,
@@ -75,6 +76,7 @@ export function ShelemTableScreen(
     rest.table,
     connected,
     frame !== null && frame.view.result === null && rest.end === null,
+    clockOffset,
   );
   const me = frame ? viewerSeat(frame.view) : null;
   const watching = frame?.view.viewer === "spectator";
@@ -133,6 +135,13 @@ export function ShelemTableView(
       : props.frame;
 
   const view = frame?.view ?? null;
+  // A bot plays in my seat, and I watch: the cloth is drawn from the
+  // seat that was mine, and the teams are still "We" and "They".
+  const standIn =
+    view?.viewer === "spectator"
+      ? standInGameSeat(table, props.seatMap, props.me.id)
+      : null;
+  const from = standIn ?? 0;
   // I hold a seat in a game that is in play now.
   const playing =
     view !== null && view.viewer !== "spectator" && view.result === null;
@@ -142,7 +151,7 @@ export function ShelemTableView(
   const tableSeatOf = (seat: GameSeat) => props.seatMap?.[seat] ?? seat;
   const seatAtSide = (side: Side) => {
     if (!view) return tableSeatAt(table, side);
-    const seat = seatAt(side, viewerSeat(view), SHELEM_SEATS);
+    const seat = seatAt(side, viewerSeat(view, from), SHELEM_SEATS);
     return seat === null ? null : tableSeatOf(seat);
   };
   // Who plays a game seat: the player the cards belong to, whoever sits
@@ -159,7 +168,7 @@ export function ShelemTableView(
       const seat = tableSeatAt(table, side);
       return seat === null ? null : faceAt(seat);
     }
-    const seat = seatAt(side, viewerSeat(view), SHELEM_SEATS);
+    const seat = seatAt(side, viewerSeat(view, from), SHELEM_SEATS);
     return seat === null ? null : playerOf(seat);
   };
   // The score sheet, the bidding and a result name the player of a seat,
@@ -177,7 +186,10 @@ export function ShelemTableView(
   };
   const nameAt = (side: Side) => playerAt(side) ?? t("emptySeat");
   // A person with no seat in the game is on no team.
-  const watching = view ? view.viewer === "spectator" : table.you.seat === null;
+  const spectator = view
+    ? view.viewer === "spectator"
+    : table.you.seat === null;
+  const watching = spectator && standIn === null;
   const words = useTeamWords(watching, [
     [playerAt("s"), playerAt("n")],
     [playerAt("e"), playerAt("w")],
@@ -195,11 +207,7 @@ export function ShelemTableView(
   // The time of a player ran out: who, and what the game did for them.
   const late = props.timedOut ?? null;
   const lateDid = late && view ? lateAction(late.seat, late.events) : null;
-  const lateMine =
-    late !== null &&
-    view !== null &&
-    !watching &&
-    late.seat === viewerSeat(view);
+  const lateMine = late !== null && view !== null && view.viewer === late.seat;
   const lateName = late && !lateMine ? playerName(late.seat) : null;
   const lateSlip =
     lateDid === null ? null : lateDid.kind === "pass" ? (
@@ -228,12 +236,12 @@ export function ShelemTableView(
     if (frame?.live) props.onAction(action);
   };
 
-  const we = view ? ourTeam(view) : 0;
+  const we = view ? ourTeam(view, from) : 0;
   const score = weFirst(view?.score ?? [0, 0], we);
   const line = frame
-    ? scoreLineOf(frame)
+    ? scoreLineOf(frame, from)
     : { handPoints: null, bid: null, score };
-  const hands = view ? sheetHands(view, frame?.handEnded) : [];
+  const hands = view ? sheetHands(view, frame?.handEnded, from) : [];
 
   return (
     <TableShell
@@ -272,6 +280,7 @@ export function ShelemTableView(
             nameOf={playerName}
             words={words}
             watchBrief={parts.watchBrief}
+            standIn={standIn}
             secondsLeft={props.secondsLeft}
             voiceOf={(seat) => {
               // The speaker mark of the person who sits there now.

@@ -26,14 +26,17 @@ export type ShelemGameMessage = Omit<GameMessage, "view" | "events"> & {
   events: ShelemEvent[];
 };
 
-/** The seat the cloth is drawn from. A person who watches sees it from seat 0. */
-export function viewerSeat(view: ShelemView): Seat {
-  return view.viewer === "spectator" ? 0 : view.viewer;
+/**
+ * The seat the cloth is drawn from. A person who watches sees it from
+ * `from`: seat 0, or the seat where a bot plays for them.
+ */
+export function viewerSeat(view: ShelemView, from: Seat = 0): Seat {
+  return view.viewer === "spectator" ? from : view.viewer;
 }
 
 /** "We" is the team of the viewer. */
-export function ourTeam(view: ShelemView): Team {
-  return teamOf(viewerSeat(view));
+export function ourTeam(view: ShelemView, from: Seat = 0): Team {
+  return teamOf(viewerSeat(view, from));
 }
 
 /** A call in the bidding: a bid or a pass. */
@@ -307,8 +310,9 @@ export interface ShelemSheetHand {
 export function sheetHands(
   view: ShelemView,
   ended: ShelemHandSummary | null = null,
+  from: Seat = 0,
 ): ShelemSheetHand[] {
-  const we = ourTeam(view);
+  const we = ourTeam(view, from);
   const known = view.history.some(
     (hand) => hand.handNumber === ended?.handNumber,
   );
@@ -340,7 +344,10 @@ export function sheetHands(
 }
 
 /** What the slim score line shows for a picture. Numbers are "We" first. */
-export function scoreLineOf(frame: ShelemFrame): {
+export function scoreLineOf(
+  frame: ShelemFrame,
+  from: Seat = 0,
+): {
   /** The points each team has in this hand, or `null` before play. */
   handPoints: [number, number] | null;
   /** The bid in points, and whether my team made it. `null` if there is none. */
@@ -348,7 +355,7 @@ export function scoreLineOf(frame: ShelemFrame): {
   score: [number, number];
 } {
   const { view } = frame;
-  const we = ourTeam(view);
+  const we = ourTeam(view, from);
   const { declarer, bid } = view;
   return {
     handPoints: view.phase === "play" ? weFirst(view.trickPoints, we) : null,

@@ -174,6 +174,20 @@ test("a player who leaves a match with bots gives the seat to a bot, and takes i
     }),
   ).toBeVisible();
 
+  // She comes back by the address of the table. The cloth is drawn
+  // from the seat that was hers: the bot is at the bottom, "for you",
+  // and her partner sits across. No card of a hand shows.
+  await yasaman.goto(behrouz.url());
+  await expect(
+    cloth(yasaman).getByText("A bot plays in your seat"),
+  ).toBeVisible();
+  await expect(yasaman.locator(".my-seat")).toContainText("for you");
+  await expect(cloth(yasaman).locator(".seat--n")).toContainText("Partner");
+  await expect(
+    cloth(yasaman).locator(".seat", { hasText: BEHROUZ.name }),
+  ).not.toContainText("Partner");
+  await expect(handCards(yasaman)).toHaveCount(0);
+
   // She takes the seat back from the lobby: the table is her table
   // there, with a button for it. The cards are hers again at once: the
   // same 13 cards, as no card is played in the bidding.
