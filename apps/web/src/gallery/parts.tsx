@@ -28,10 +28,12 @@ export function Specimens(props: { wide?: boolean; children: ReactNode }) {
 export function Specimen(props: {
   name: string;
   on?: "page" | "bar" | "cloth";
+  /** On the phone, let the box run from edge to edge, as a bar does. */
+  bleed?: boolean;
   children: ReactNode;
 }) {
   return (
-    <div className="specimen">
+    <div className={cx("specimen", props.bleed && "specimen--bleed")}>
       <span className="specimen__name" dir="ltr">
         {props.name}
       </span>

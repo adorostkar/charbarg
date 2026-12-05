@@ -24,6 +24,16 @@ npm run lint
 npm run build
 ```
 
+## The gallery
+
+`/gallery` shows every component of the design system in every state.
+Use it to compare with the mockup in `design/tilework/index.html`.
+The language button at its top switches between English and Persian.
+`?lang=fa` or `?lang=en` in any address sets the language too.
+
+The components are in `src/ui/`. Each one has its styles beside it, and
+`src/styles/index.css` lists all style files in one fixed order.
+
 ## The phone preview
 
 Some browsers cannot be made narrow, for example the one built into an

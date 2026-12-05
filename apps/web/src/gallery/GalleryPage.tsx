@@ -1,4 +1,8 @@
 import { useI18n } from "../i18n/I18n.tsx";
+import {
+  isPhonePreview,
+  PHONE_PREVIEW_BASE,
+} from "../preview/PhonePreview.tsx";
 import { LangButton } from "../ui/Button.tsx";
 import {
   Buttons,
@@ -34,7 +38,14 @@ export function GalleryPage() {
       </div>
       <p className="gallery__intro" dir="ltr">
         Every component in every state. Hover, press and keyboard focus show
-        when you use them. Switch the language with the button above.
+        when you use them. Switch the language with the button above.{" "}
+        {isPhonePreview(window.location.pathname) ? (
+          <a href="/gallery">Show this page in the whole window.</a>
+        ) : (
+          <a href={`${PHONE_PREVIEW_BASE}/gallery`}>
+            Show this page in the phone preview.
+          </a>
+        )}
       </p>
       <ColoursAndType />
       <Buttons />

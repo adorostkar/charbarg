@@ -9,6 +9,11 @@
   margin-top: 4px;
   color: var(--ink-2);
 }
+.gallery__intro a {
+  color: var(--lajvard);
+  font-weight: 600;
+  text-underline-offset: 3px;
+}
 .gallery__section {
   margin-top: 40px;
 }
@@ -33,6 +38,10 @@
 }
 .specimen {
   min-width: 0;
+}
+/* The gallery has a 16 px edge. A bar runs over it, as on a real phone. */
+:where(.is-phone) .specimen--bleed .specimen__box {
+  margin-inline: -16px;
 }
 .specimen__name {
   display: block;

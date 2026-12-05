@@ -21,7 +21,10 @@ export function BarsAndSheets(props: { userName: string }) {
   return (
     <Section title="Bars, sheets and the toast">
       <Specimens wide>
-        <Specimen name="TopBar with the star strip (links show on desktop; the current one is saffron)">
+        <Specimen
+          bleed
+          name="TopBar with the star strip (links show on desktop; the current one is saffron)"
+        >
           <div className="grow">
             <TopBar
               userName={props.userName}
@@ -32,12 +35,12 @@ export function BarsAndSheets(props: { userName: string }) {
             />
           </div>
         </Specimen>
-        <Specimen name="StarStrip">
+        <Specimen bleed name="StarStrip">
           <div className="grow">
             <StarStrip />
           </div>
         </Specimen>
-        <Specimen name="TabBar (phone only; the current tab is saffron)">
+        <Specimen bleed name="TabBar (phone only; the current tab is saffron)">
           <div className="grow fixed-host">
             <TabBar items={tabs} />
           </div>
