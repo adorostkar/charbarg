@@ -169,7 +169,7 @@
 
 /* The cloth of the Hokm table: the top seat, the middle with the two side
    seats and the trick, my row, my hand. */
-.hokm-cloth {
+.table-cloth {
   grid-row: 2;
   grid-column: 1;
   display: grid;
@@ -186,7 +186,7 @@
 /* The top seat is in the middle. With many cards it is wide: then it
    moves to the right, so it never lies under the trump mark in the
    corner. --trump-room is the room the trump mark takes. */
-.hokm-cloth__top {
+.table-cloth__top {
   --trump-room: 66px;
   display: grid;
   grid-template-columns: minmax(var(--trump-room), 1fr) auto minmax(0, 1fr);
@@ -239,7 +239,7 @@
 .seat.is-away .card-backs {
   opacity: 0.45;
 }
-.hokm-cloth__mid {
+.table-cloth__mid {
   position: relative;
   min-height: 0;
   display: grid;
@@ -506,7 +506,7 @@
 }
 /* The cloth is at most 1000 px wide. */
 :where(.is-desktop) .table-body > .score-line,
-:where(.is-desktop) .hokm-cloth {
+:where(.is-desktop) .table-cloth {
   grid-column: 1;
   width: 100%;
   max-width: 1000px;
@@ -566,7 +566,7 @@
 :where(.is-desktop) .table-foot {
   display: none;
 }
-:where(.is-desktop) .hokm-cloth__top {
+:where(.is-desktop) .table-cloth__top {
   --trump-room: 86px;
 }
 :where(.is-desktop) .seat__name b {

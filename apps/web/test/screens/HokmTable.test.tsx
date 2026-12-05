@@ -685,7 +685,7 @@ describe("news about the people at the table", () => {
   const mina = base.seats[3]!;
   const minaAway =
     mina.kind === "person" ? withSeat(3, { ...mina, connected: false }) : base;
-  const slip = () => document.querySelector(".hokm-cloth__mid .slip");
+  const slip = () => document.querySelector(".table-cloth__mid .slip");
 
   test("a player who lost the connection: the game goes on, and the slip says what follows", () => {
     vi.useFakeTimers();

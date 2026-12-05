@@ -470,6 +470,7 @@ export function HokmTableView(
         ) : (
           <BeforeGameCloth
             table={table}
+            target={HOKM_POINTS_TO_WIN}
             faceOf={faceAt}
             voiceOf={(tableSeat) => voiceButton(tableSeat, false)}
             slip={slip}

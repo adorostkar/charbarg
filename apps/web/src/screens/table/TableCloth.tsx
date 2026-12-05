@@ -1,18 +1,22 @@
-import type { Suit } from "@charbarg/engine";
+import type { GameId } from "@charbarg/protocol";
 import type { ReactNode } from "react";
 import { Cloth, ClothArt } from "../../ui/Cloth.tsx";
-import { TrumpMark } from "../../ui/SeatMark.tsx";
 
 /**
- * The cloth of the Hokm table and where things lie on it: the trump mark
- * in the corner, the seat at the top, the middle between the two side
- * seats, the row of the seat at the bottom, and under it the hand.
+ * The cloth of a table with up to four sides, and where things lie on
+ * it: a mark in the corner (the trump of Hokm), the seat at the top, the
+ * middle between the two side seats, the row of the seat at the bottom,
+ * and under it the hand.
  *
- * Every moment of the table fills these places with its own parts.
+ * Every game and every moment of a table fills these places with its own
+ * parts. A side with no seat (`null`) keeps its place, so the middle
+ * stays in the middle.
  */
 export function TableCloth(props: {
-  /** The trump of the hand, or `null` before it is chosen. */
-  trump: Suit | null;
+  /** The game, for the line art in the middle of the cloth. */
+  game: GameId;
+  /** The mark in the top corner, such as the trump of the hand. */
+  corner?: ReactNode;
   top: ReactNode;
   west: ReactNode;
   east: ReactNode;
@@ -28,14 +32,14 @@ export function TableCloth(props: {
   layer?: ReactNode;
 }) {
   return (
-    <Cloth className="hokm-cloth">
-      {props.trump && <TrumpMark suit={props.trump} />}
-      <div className="hokm-cloth__top">{props.top}</div>
-      <div className="hokm-cloth__mid">
-        <ClothArt game="hokm" />
-        {props.west}
+    <Cloth className="table-cloth">
+      {props.corner}
+      <div className="table-cloth__top">{props.top}</div>
+      <div className="table-cloth__mid">
+        <ClothArt game={props.game} />
+        {props.west ?? <span />}
         {props.middle}
-        {props.east}
+        {props.east ?? <span />}
         {props.slip}
       </div>
       {props.mine}

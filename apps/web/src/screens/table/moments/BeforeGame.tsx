@@ -1,9 +1,9 @@
-import { HOKM_POINTS_TO_WIN } from "@charbarg/engine";
 import type { TableInfo } from "@charbarg/protocol";
 import type { ReactNode } from "react";
 import { useI18n } from "../../../i18n/I18n.tsx";
 import { Button } from "../../../ui/Button.tsx";
 import { freeSeats } from "../../lobby/lobby.ts";
+import { seatAt } from "../common.ts";
 import { MySeat, Seat } from "../Seat.tsx";
 import type { SeatFace } from "../seats.ts";
 import { TableCloth } from "../TableCloth.tsx";
@@ -11,15 +11,6 @@ import { TableCloth } from "../TableCloth.tsx";
 /** The seat the cloth is drawn from, before a game: mine, or seat 0. */
 export function viewerTableSeat(table: TableInfo): number {
   return table.you.seat ?? 0;
-}
-
-/** The table seat at a side of the cloth, seen from `viewer`. */
-function tableSeatAt(
-  side: "s" | "e" | "n" | "w",
-  viewer: number,
-  seats: number,
-): number {
-  return (viewer + ["s", "e", "n", "w"].indexOf(side)) % seats;
 }
 
 /**
@@ -31,6 +22,8 @@ function tableSeatAt(
  */
 export function BeforeGameCloth(props: {
   table: TableInfo;
+  /** The points that win the match, for the line with the terms. */
+  target?: number;
   /** Who is in a table seat. */
   faceOf: (tableSeat: number) => SeatFace;
   /** The speaker mark of the player at a table seat, if the table has voice. */
@@ -53,8 +46,11 @@ export function BeforeGameCloth(props: {
   // The host starts the game. The server says when anyone else may.
   const starts = you.isHost || you.canStart;
 
+  const seats = table.seats.length;
   const seat = (side: "n" | "e" | "w") => {
-    const tableSeat = tableSeatAt(side, viewer, table.seats.length);
+    const tableSeat = seatAt(side, viewer, seats);
+    // A table with two or three seats has no seat at some sides.
+    if (tableSeat === null) return null;
     return (
       <Seat
         side={side}
@@ -62,7 +58,8 @@ export function BeforeGameCloth(props: {
         cards={0}
         turn={false}
         hakem={false}
-        partner={seated && side === "n"}
+        // Only at a table of four the player across is my partner.
+        partner={seated && seats === 4 && side === "n"}
         voice={props.voiceOf?.(tableSeat)}
         onInvite={you.canInvite ? props.onInvite : undefined}
       />
@@ -71,10 +68,13 @@ export function BeforeGameCloth(props: {
 
   const title =
     free === 0 ? t("w_full") : free === 1 ? t("w_title1") : t("w_title", free);
+  // A game with no points to win, such as 21, has no line with the terms.
   const terms =
-    table.stake > 0
-      ? t("w_terms", HOKM_POINTS_TO_WIN, money(table.stake))
-      : t("scoreSub0", HOKM_POINTS_TO_WIN);
+    props.target === undefined
+      ? null
+      : table.stake > 0
+        ? t("w_terms", props.target, money(table.stake))
+        : t("scoreSub0", props.target);
   const timer =
     table.turnSeconds === null
       ? t("nt_timerOff")
@@ -90,14 +90,14 @@ export function BeforeGameCloth(props: {
 
   return (
     <TableCloth
-      trump={null}
+      game={table.game}
       top={seat("n")}
       west={seat("w")}
       east={seat("e")}
       middle={
         <div className="table-stage" dir={dir}>
           <b>{title}</b>
-          <span>{terms}</span>
+          {terms && <span>{terms}</span>}
           <span>{`${t(table.botsAllowed ? "botsOk" : "botsNo")} · ${timer}`}</span>
         </div>
       }
@@ -135,7 +135,7 @@ export function BeforeGameCloth(props: {
               </Button>
             )}
           </div>
-          {free > 0 && <p>{t("w_need")}</p>}
+          {free > 0 && <p>{t("w_need", t(`g_${table.game}`), seats)}</p>}
         </div>
       }
     />

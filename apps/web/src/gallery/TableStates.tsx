@@ -145,6 +145,7 @@ export function TableStates(props: { names: SampleNames }) {
     <div className="grow gallery-table">
       <BeforeGameCloth
         table={table}
+        target={7}
         faceOf={(seat) =>
           seatFace(table, seat, { bot: t("bot"), empty: t("emptySeat") })
         }

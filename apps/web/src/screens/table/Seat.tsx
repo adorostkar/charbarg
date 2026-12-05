@@ -17,7 +17,12 @@ export function Seat(props: {
   face: SeatFace;
   cards: number;
   turn: boolean;
+  /** The gold star and the gold tag: the Hakem, or the like in another game. */
   hakem: boolean;
+  /** The words of the gold tag. Without it the tag says "Hakem". */
+  tag?: string;
+  /** One more small line under the name, such as a bid. */
+  note?: string;
   /** My partner sits across from me. */
   partner: boolean;
   /** The speaker mark, when the table has voice. */
@@ -66,10 +71,11 @@ export function Seat(props: {
           <b>{face.name}</b>
           {props.voice}
         </span>
-        {(sub || props.hakem) && (
+        {(sub || props.note || props.hakem) && (
           <span className="seat__sub">
             {sub && <i>{sub}</i>}
-            {props.hakem && <HakemTag />}
+            {props.note && <i>{props.note}</i>}
+            {props.hakem && <HakemTag text={props.tag} />}
           </span>
         )}
       </span>
@@ -86,15 +92,18 @@ export function MySeat(props: {
   face: SeatFace;
   /** Small words under the name, such as "You" and "Host". */
   tags: readonly string[];
+  /** The gold star and the gold tag: the Hakem, or the like in another game. */
   hakem: boolean;
+  /** The words of the gold tag. Without it the tag says "Hakem". */
+  tag?: string;
   /** It is my turn: the star gets its outline and the line is bold. */
   turn: boolean;
   /** The seconds of the countdown, or `null` when it does not show. */
   countdown: number | null;
   /** What happens now. */
-  now: string;
+  now: ReactNode;
   /** What I must do, or more about what happens. */
-  hint: string;
+  hint: ReactNode;
 }) {
   const { t, num, dir } = useI18n();
   const { face, countdown } = props;
@@ -124,7 +133,7 @@ export function MySeat(props: {
         {(props.tags.length > 0 || props.hakem) && (
           <span className="seat__sub">
             {props.tags.length > 0 && <i>{props.tags.join(" · ")}</i>}
-            {props.hakem && <HakemTag />}
+            {props.hakem && <HakemTag text={props.tag} />}
           </span>
         )}
       </span>

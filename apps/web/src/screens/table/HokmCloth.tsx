@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { useI18n } from "../../i18n/I18n.tsx";
 import { cx } from "../../ui/cx.ts";
 import { Hand, PlayingCard } from "../../ui/PlayingCard.tsx";
+import { TrumpMark } from "../../ui/SeatMark.tsx";
 import { COUNTDOWN_SECONDS, sortHand, weFirst } from "./common.ts";
 import {
   hokmSeat,
@@ -80,7 +81,8 @@ export function HokmCloth(props: {
 
   return (
     <TableCloth
-      trump={view.trump}
+      game="hokm"
+      corner={view.trump && <TrumpMark suit={view.trump} />}
       top={seat("n")}
       west={seat("w")}
       east={seat("e")}

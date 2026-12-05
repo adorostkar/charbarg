@@ -83,10 +83,13 @@ export function EmptySeatMark(props: {
   );
 }
 
-/** The small saffron tag under the name of the Hakem. */
-export function HakemTag() {
+/**
+ * The small saffron tag under the name of the Hakem. Another game gives
+ * its own words with `text`, such as the bid of the player who won it.
+ */
+export function HakemTag(props: { text?: string }) {
   const { t } = useI18n();
-  return <span className="hakem-tag">{t("hakem")}</span>;
+  return <span className="hakem-tag">{props.text ?? t("hakem")}</span>;
 }
 
 /**

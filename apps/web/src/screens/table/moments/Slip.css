@@ -50,7 +50,7 @@
   margin: 5px 0 3px;
 }
 /* News on the cloth: the slip lies at the lower edge of the middle. */
-.hokm-cloth__mid > .slip {
+.table-cloth__mid > .slip {
   position: absolute;
   z-index: 3;
   left: 50%;
@@ -58,7 +58,7 @@
   transform: translateX(-50%);
   width: min(100%, 350px);
 }
-:where(.is-desktop) .hokm-cloth__mid > .slip {
+:where(.is-desktop) .table-cloth__mid > .slip {
   bottom: 8px;
   width: min(100%, 400px);
 }

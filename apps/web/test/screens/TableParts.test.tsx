@@ -1,0 +1,125 @@
+import type { SeatInfo, TableInfo } from "@charbarg/protocol";
+import { render, screen } from "@testing-library/react";
+import { describe, expect, test } from "vitest";
+import { I18nProvider } from "../../src/i18n/I18n.tsx";
+import { sampleTableWaiting } from "../../src/sample/table.tsx";
+import { BeforeGameCloth } from "../../src/screens/table/moments/BeforeGame.tsx";
+import { MySeat, Seat } from "../../src/screens/table/Seat.tsx";
+import { personFace, seatFace } from "../../src/screens/table/seats.ts";
+
+/*
+ * The parts of the table that every game shares, used as another game
+ * would use them: other numbers of seats, other words in the gold tag.
+ */
+
+const euro = { code: "EUR", decimals: 2 };
+const within = (ui: React.ReactNode) => (
+  <I18nProvider currency={euro} lang="en">
+    {ui}
+  </I18nProvider>
+);
+const person = (name: string): SeatInfo => ({
+  kind: "person",
+  user: { id: name, name },
+  guest: false,
+  connected: true,
+  chips: null,
+});
+
+function before(table: TableInfo, target?: number) {
+  return within(
+    <BeforeGameCloth
+      table={table}
+      target={target}
+      faceOf={(seat) => seatFace(table, seat, { bot: "Bot", empty: "Empty" })}
+      onInvite={() => {}}
+      onFillBots={null}
+      onStart={() => {}}
+      onSit={null}
+    />,
+  );
+}
+const sides = () =>
+  [...document.querySelectorAll(".seat")].map(
+    (seat) => /seat--([new])/.exec(seat.className)![1],
+  );
+
+describe("the table before a game, for other numbers of seats", () => {
+  const base = sampleTableWaiting("en");
+
+  test("two seats: the other player sits across, and is no partner", () => {
+    const table: TableInfo = {
+      ...base,
+      game: "charbarg",
+      seats: [person("Ali"), person("Mina")],
+    };
+    render(before(table, 62));
+    expect(sides()).toEqual(["n"]);
+    expect(screen.queryByText("Partner")).toBeNull();
+    expect(screen.getByText("Everyone is here")).toBeTruthy();
+    expect(
+      screen.getByText("Match to 62 points · Stake €20 a player"),
+    ).toBeTruthy();
+    // The art in the middle is the art of the game of the table.
+    expect(document.querySelector(".cloth-art--charbarg")).toBeTruthy();
+  });
+
+  test("three seats: right and left, the top stays empty, the middle keeps its place", () => {
+    const table: TableInfo = {
+      ...base,
+      game: "charbarg",
+      seats: [person("Ali"), { kind: "empty" }, person("Mina")],
+    };
+    render(before(table));
+    expect(sides()).toEqual(["w", "e"]);
+    expect(document.querySelector(".table-cloth__top")!.children).toHaveLength(
+      0,
+    );
+    expect(screen.getByText("Charbarg needs 3 players.")).toBeTruthy();
+    // With no points to win there is no line with the terms.
+    expect(screen.queryByText(/Match to/)).toBeNull();
+  });
+});
+
+describe("a seat, for another game", () => {
+  test("the gold tag takes other words, and a seat takes one more line", () => {
+    render(
+      within(
+        <Seat
+          side="e"
+          face={personFace("Mina")}
+          cards={3}
+          turn={false}
+          hakem
+          tag="Bid 120"
+          note="Won 2 of 4"
+          partner={false}
+        />,
+      ),
+    );
+    expect(screen.getByText("Bid 120").className).toBe("hakem-tag");
+    expect(screen.getByText("Won 2 of 4")).toBeTruthy();
+    expect(screen.queryByText("Hakem")).toBeNull();
+  });
+
+  test("my row takes a node as its hint, such as a card in the line", () => {
+    render(
+      within(
+        <MySeat
+          face={personFace("Ali")}
+          tags={["You"]}
+          hakem={false}
+          turn
+          countdown={null}
+          now="Your turn"
+          hint={
+            <>
+              <b data-testid="card">4♣</b> can capture in 2 ways
+            </>
+          }
+        />,
+      ),
+    );
+    expect(screen.getByTestId("card").textContent).toBe("4♣");
+  });
+});
