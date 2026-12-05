@@ -218,6 +218,83 @@ export function sampleRefillState(): TwentyOneState {
   );
 }
 
+/**
+ * A full table: five people who all hold cards. Omid has the seat that
+ * is empty in the design. The design has no picture of a full table.
+ * - `insurance`: the dealer shows an ace, and three of us must answer.
+ * - `play`: my turn, after the four others played. Kian split.
+ * - `end`: the round is over, and every hand has its outcome.
+ */
+export function sampleFullState(
+  moment: "insurance" | "play" | "end",
+): TwentyOneState {
+  const split = { fromSplit: true };
+  if (moment === "insurance") {
+    return round(
+      "insurance",
+      [
+        seat(1260, 100, [hand(["KD", "QC"], 100)], { insurance: 50 }),
+        seat(380, 40, [hand(["5S", "6H"], 40)]),
+        seat(1025, 50, [hand(["TD", "7C"], 50)], { insurance: 0 }),
+        seat(700, 100, [hand(["9S", "9D"], 100)]),
+        seat(990, 50, [hand(["9H", "8D"], 50)]),
+      ],
+      ["AS"],
+      true,
+    );
+  }
+  if (moment === "play") {
+    return round(
+      "play",
+      [
+        seat(1210, 100, [hand(["TS", "9C"], 100, { done: true })]),
+        seat(380, 40, [
+          hand(["7D", "7S", "4H"], 40, { ...split, done: true }),
+          hand(["7H", "JC"], 40, { ...split, done: true }),
+        ]),
+        seat(950, 50, [hand(["AH", "6C", "3D"], 50, { done: true })]),
+        seat(600, 100, [
+          hand(["5D", "6S", "TC"], 200, { doubled: true, done: true }),
+        ]),
+        seat(200, 50, [hand(["8S", "8H"], 50)]),
+      ],
+      ["6D"],
+      true,
+      { seat: ME, hand: 0 },
+    );
+  }
+  return round(
+    "finished",
+    [
+      seat(1410, 100, [ended(["TS", "9C"], 100, "win", 100)], { net: 100 }),
+      seat(
+        380,
+        40,
+        [
+          ended(["7D", "7S", "4H"], 40, "win", 40, split),
+          ended(["7H", "JC", "8D"], 40, "bust", -40, split),
+        ],
+        { net: 0 },
+      ),
+      seat(1075, 50, [ended(["AS", "KH"], 50, "blackjack", 75)], { net: 75 }),
+      seat(
+        600,
+        100,
+        [ended(["5D", "6S", "4C"], 200, "lose", -200, { doubled: true })],
+        { net: -200 },
+      ),
+      seat(
+        1040,
+        50,
+        [ended(["5H", "6D", "KS"], 100, "win", 100, { doubled: true })],
+        { net: 100 },
+      ),
+    ],
+    ["7C", "TD"],
+    false,
+  );
+}
+
 /** One step of a sample round: the state, and the message it gives. */
 export interface SampleRound {
   /** Each round has its own id, as on the server. */

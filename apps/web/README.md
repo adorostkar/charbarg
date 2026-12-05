@@ -204,7 +204,8 @@ plan: a table of 21 has no bots. The moments: `bet`, `insurance`, `play`,
 `split` (four hands after splits), `end`, `refill` (out of chips), `next`
 (I sat down in a round), `watch`, `away` (my seat was lost),
 `timeout-you` and `timeout-other` (the time of a player ran out, and the
-game stood for them), `wait`.
+game stood for them), `full-insurance`, `full-play` and `full-end` (a
+full table: five people who all hold cards), `wait`.
 `/sample/twenty-one/table?from=insurance` or `?from=play` starts the
 table at that moment of the round.
 

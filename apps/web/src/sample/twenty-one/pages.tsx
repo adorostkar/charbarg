@@ -4,7 +4,7 @@ import {
   type TwentyOneState,
   type Viewer,
 } from "@charbarg/engine";
-import type { TableInfo } from "@charbarg/protocol";
+import type { PublicUser, TableInfo } from "@charbarg/protocol";
 import { useMemo } from "react";
 import {
   Navigate,
@@ -29,6 +29,7 @@ import {
   NEXT_ROUND_SECONDS,
   sampleBetState,
   sampleEndState,
+  sampleFullState,
   sampleInsuranceState,
   sampleMessage,
   samplePlayState,
@@ -41,6 +42,7 @@ import {
   type SampleRound,
 } from "./game.ts";
 import {
+  asFullTable,
   asGone,
   asWatcher,
   sampleNewTwentyOneTable,
@@ -182,6 +184,8 @@ interface Moment {
   nextIn?: number;
   /** The layer "You were away too long" shows. */
   freed?: boolean;
+  /** The people who began the round, by seat. Without it: the design's. */
+  users?: (PublicUser | null)[];
 }
 
 /** A round that began without me: my seat was empty then. */
@@ -226,6 +230,30 @@ function stoodFor(lang: Lang, seat: Seat): Moment {
     table: sampleTwentyOneTable(lang, 14, round.state),
     round,
     secondsLeft: seat === ME ? undefined : 6,
+  };
+}
+
+/** A moment of round `number` at a full table: Omid has the fifth seat. */
+function full(
+  lang: Lang,
+  number: number,
+  moment: "insurance" | "play" | "end",
+  more: Partial<Moment> = {},
+): Moment {
+  const state = sampleFullState(moment);
+  const omid = samplePeople(lang).omid;
+  const users = sampleSeatUsers(lang);
+  const seat = users.indexOf(null);
+  users[seat] = omid;
+  return {
+    table: asFullTable(
+      sampleTwentyOneTable(lang, number, state),
+      omid,
+      state.seats[seat]?.stack ?? 0,
+    ),
+    round: sampleRound(state, number),
+    users,
+    ...more,
   };
 }
 
@@ -296,6 +324,12 @@ const MOMENTS: Record<string, (lang: Lang) => Moment> = {
   "timeout-you": (lang) => stoodFor(lang, ME),
   /** Kian's time ran out: the game stood for him, and it is my turn. */
   "timeout-other": (lang) => stoodFor(lang, 1),
+  /** A full table: five people hold cards, and three must answer. */
+  "full-insurance": (lang) => full(lang, 9, "insurance", { secondsLeft: 6 }),
+  /** A full table: my turn, after the four others played. */
+  "full-play": (lang) => full(lang, 14, "play", { secondsLeft: 6 }),
+  /** A full table: the round is over, every hand with its outcome. */
+  "full-end": (lang) => full(lang, 8, "end", { nextIn: 5 }),
   /** My own table before the first round. */
   wait: (lang) => ({ table: sampleNewTwentyOneTable(lang), round: null }),
 };
@@ -317,7 +351,7 @@ function MomentView(props: { moment: Moment }) {
       round,
       null,
       props.moment.viewer ?? ME,
-      sampleSeatUsers(lang),
+      props.moment.users ?? sampleSeatUsers(lang),
     );
   return (
     <TwentyOneTableView

@@ -172,6 +172,48 @@ export function withPlayedRounds(
   };
 }
 
+/**
+ * The same table with a fifth person in the seat that is empty, with
+ * these chips. The sheet lists them too.
+ */
+export function asFullTable(
+  table: TableInfo,
+  fifth: PublicUser,
+  chips: number,
+): TableInfo {
+  const seat = table.seats.findIndex((one) => one.kind === "empty");
+  return {
+    ...table,
+    seats: table.seats.map((one, index) =>
+      index === seat
+        ? {
+            kind: "person",
+            user: fifth,
+            guest: false,
+            connected: true,
+            keptUntil: null,
+            chips,
+          }
+        : one,
+    ),
+    sheet: table.sheet && {
+      ...table.sheet,
+      players: [
+        ...table.sheet.players,
+        {
+          user: fifth,
+          seat,
+          buyIns: 1,
+          boughtIn: 1000,
+          chips,
+          leftWith: 0,
+          net: chips - 1000,
+        },
+      ],
+    },
+  };
+}
+
 /** The same table for a person who watches: nobody of the page sits. */
 export function asWatcher(table: TableInfo, me: PublicUser): TableInfo {
   return {
