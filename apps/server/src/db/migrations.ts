@@ -254,6 +254,91 @@ const migrations: Record<string, Migration> = {
         .execute();
     },
   },
+
+  "007_records": {
+    async up(db: Kysely<unknown>) {
+      // One row per ended game that was counted. The primary key makes
+      // sure that no game is counted twice.
+      await db.schema
+        .createTable("game_records")
+        .addColumn("game_id", "text", (c) =>
+          c.primaryKey().references("games.id"),
+        )
+        .addColumn("winner", "integer")
+        .addColumn("score", "text")
+        .addColumn("recorded_at", "bigint", (c) => c.notNull())
+        .execute();
+
+      await db.schema
+        .createTable("game_results")
+        .addColumn("game_id", "text", (c) =>
+          c.notNull().references("game_records.game_id"),
+        )
+        .addColumn("user_id", "text", (c) => c.notNull().references("users.id"))
+        .addColumn("game", "text", (c) => c.notNull())
+        .addColumn("seat", "integer", (c) => c.notNull())
+        .addColumn("side", "integer", (c) => c.notNull())
+        .addColumn("outcome", "text", (c) => c.notNull())
+        .addColumn("net", "bigint", (c) => c.notNull())
+        .addColumn("ended_at", "bigint", (c) => c.notNull())
+        .addPrimaryKeyConstraint("game_results_pk", ["game_id", "user_id"])
+        .execute();
+      await db.schema
+        .createIndex("game_results_user_ended")
+        .on("game_results")
+        .columns(["user_id", "ended_at"])
+        .execute();
+
+      await db.schema
+        .createTable("account_lines")
+        .addColumn("id", "text", (c) => c.primaryKey())
+        .addColumn("kind", "text", (c) => c.notNull())
+        .addColumn("from_id", "text", (c) => c.notNull().references("users.id"))
+        .addColumn("to_id", "text", (c) => c.notNull().references("users.id"))
+        .addColumn("amount", "bigint", (c) => c.notNull())
+        .addColumn("game_id", "text", (c) => c.references("games.id"))
+        .addColumn("table_id", "text", (c) => c.references("tables.id"))
+        .addColumn("marked_by", "text", (c) => c.references("users.id"))
+        .addColumn("at", "bigint", (c) => c.notNull())
+        .execute();
+      // One line per game from one person to another. A payment has no
+      // game, and rows with no game do not count for this rule.
+      await db.schema
+        .createIndex("account_lines_game_pair")
+        .unique()
+        .on("account_lines")
+        .columns(["game_id", "from_id", "to_id"])
+        .execute();
+      await db.schema
+        .createIndex("account_lines_from")
+        .on("account_lines")
+        .column("from_id")
+        .execute();
+      await db.schema
+        .createIndex("account_lines_to")
+        .on("account_lines")
+        .column("to_id")
+        .execute();
+
+      await db.schema
+        .createTable("poker_visits")
+        .addColumn("id", "text", (c) => c.primaryKey())
+        .addColumn("table_id", "text", (c) =>
+          c.notNull().references("tables.id"),
+        )
+        .addColumn("user_id", "text", (c) => c.notNull().references("users.id"))
+        .addColumn("buy_ins", "integer", (c) => c.notNull())
+        .addColumn("bought_in", "bigint", (c) => c.notNull())
+        .addColumn("left_with", "bigint", (c) => c.notNull())
+        .addColumn("left_at", "bigint", (c) => c.notNull())
+        .execute();
+      await db.schema
+        .createIndex("poker_visits_user_left")
+        .on("poker_visits")
+        .columns(["user_id", "left_at"])
+        .execute();
+    },
+  },
 };
 
 /**

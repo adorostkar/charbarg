@@ -200,6 +200,88 @@ export interface GameSeatRow {
   left_at: number | null;
 }
 
+/**
+ * An ended game that was counted for who owes whom, the history and the
+ * stats. One row per game: a game with a row here is never counted
+ * again. The facts of the game itself stay in `games` and `game_seats`.
+ */
+export interface GameRecordRow {
+  game_id: string;
+  /** The side that won. `null` if no side won. */
+  winner: number | null;
+  /** The final score of each side. JSON. `null` if there is none. */
+  score: string | null;
+  recorded_at: number;
+}
+
+/**
+ * What a counted game was for one person who took part: one played game
+ * in the stats. A game that does not count as played has no rows here.
+ */
+export interface GameResultRow {
+  game_id: string;
+  user_id: string;
+  /** A copy from `games`, to group by. */
+  game: GameId;
+  /** The seat number in the game. */
+  seat: number;
+  side: number;
+  /** `even`: neither won nor lost. */
+  outcome: "won" | "lost" | "even";
+  /**
+   * The money this game gave (above 0) or cost (below 0) this person.
+   * It is the sum of the person's lines of this game in `account_lines`.
+   */
+  net: number;
+  /** A copy from `games`, to sort by. */
+  ended_at: number;
+}
+
+/**
+ * One line of who owes whom.
+ * - `game`: `from_id` owes `amount` to `to_id`, from a game with a stake.
+ * - `payment`: `from_id` paid `amount` to `to_id`. No real money moves:
+ *   `marked_by` said so.
+ *
+ * A line is never changed and never removed. What one person owes
+ * another is the sum of the lines between them.
+ */
+export interface AccountLineRow {
+  id: string;
+  kind: "game" | "payment";
+  from_id: string;
+  to_id: string;
+  /** Above 0. In the smallest unit of the site currency. */
+  amount: number;
+  /** The game of a `game` line. */
+  game_id: string | null;
+  /** The table the line comes from. `null` for a payment. */
+  table_id: string | null;
+  /** For a payment: the person who marked it. */
+  marked_by: string | null;
+  /** When: the end of the game, or when the payment was marked. */
+  at: number;
+}
+
+/**
+ * One stay of a person at a poker table, from sitting down to leaving.
+ * The table host writes one row when the person leaves or the table
+ * closes, and never changes it. Amounts are money, in the smallest unit
+ * of the site currency, not chips.
+ */
+export interface PokerVisitRow {
+  id: string;
+  table_id: string;
+  user_id: string;
+  /** How many times the person bought in. */
+  buy_ins: number;
+  /** All buy-ins of the stay together. */
+  bought_in: number;
+  /** What the chips of the person were worth at the end of the stay. */
+  left_with: number;
+  left_at: number;
+}
+
 export interface Schema {
   users: UserRow;
   sessions: SessionRow;
@@ -211,6 +293,10 @@ export interface Schema {
   table_invites: TableInviteRow;
   games: GameRow;
   game_seats: GameSeatRow;
+  game_records: GameRecordRow;
+  game_results: GameResultRow;
+  account_lines: AccountLineRow;
+  poker_visits: PokerVisitRow;
 }
 
 /**
@@ -228,6 +314,10 @@ export const TABLES_IN_COPY_ORDER = [
   "table_invites",
   "games",
   "game_seats",
+  "game_records",
+  "game_results",
+  "account_lines",
+  "poker_visits",
 ] as const satisfies readonly (keyof Schema)[];
 
 export type Db = Kysely<Schema>;
