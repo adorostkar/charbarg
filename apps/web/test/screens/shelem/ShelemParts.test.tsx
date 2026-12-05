@@ -246,7 +246,9 @@ describe("the score line", () => {
   test("shows only the match score before play, and a score below zero in red", () => {
     show(<ShelemScoreLine handPoints={null} bid={null} score={[570, -120]} />);
     expect(document.querySelector(".hand-points")).toBeNull();
-    expect(screen.getByText("−120").className).toBe("points is-neg");
+    expect(screen.getByText("−120").closest(".points")!.className).toBe(
+      "points is-neg",
+    );
     expect(screen.getByText("570").className).toBe("points");
   });
 
@@ -304,7 +306,9 @@ describe("the score sheet", () => {
     const current = screen.getAllByRole("row")[1]!;
     expect(current.className).toBe("is-current");
     expect(within(current).getByRole("img", { name: "Hearts" })).toBeTruthy();
-    expect(screen.getByText("−120").className).toBe("points is-neg");
+    expect(screen.getByText("−120").closest(".points")!.className).toBe(
+      "points is-neg",
+    );
     // The side box has no team names.
     expect(screen.queryByText("Ali & Kaveh")).toBeNull();
   });

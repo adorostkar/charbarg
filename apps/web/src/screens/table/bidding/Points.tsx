@@ -1,30 +1,24 @@
 import { useI18n } from "../../../i18n/I18n.tsx";
 import { cx } from "../../../ui/cx.ts";
-
-/** How a number of points is written: with a true minus sign, never a hyphen. */
-function useSigned(): (value: number, plus: boolean) => string {
-  const { num } = useI18n();
-  return (value, plus) =>
-    `${value < 0 ? "−" : plus ? "+" : ""}${num(Math.abs(value))}`;
-}
+import { Num } from "../../../ui/Num.tsx";
 
 /**
- * A number of points. The sign stays in front of the number in both
- * languages. A loss is red where there is room for colour.
+ * A number of points. A loss is red where there is room for colour.
+ * `Num` keeps the minus sign in front of the digits in both languages.
  */
 export function Points(props: { value: number }) {
-  const signed = useSigned();
   return (
-    <bdi dir="ltr" className={cx("points", props.value < 0 && "is-neg")}>
-      {signed(props.value, false)}
-    </bdi>
+    <span className={cx("points", props.value < 0 && "is-neg")}>
+      <Num value={props.value} />
+    </span>
   );
 }
 
 /** Points won or lost: always with a sign, such as "+90" or "−250". */
 export function Gain(props: { value: number }) {
-  const signed = useSigned();
-  return <bdi dir="ltr">{signed(props.value, true)}</bdi>;
+  const { num } = useI18n();
+  const { value } = props;
+  return <bdi dir="ltr">{`${value > 0 ? "+" : ""}${num(value)}`}</bdi>;
 }
 
 /**
@@ -49,10 +43,9 @@ export function HandPoints(props: { value: number; of?: number }) {
  * Screen readers get it from the label.
  */
 export function MatchScore(props: { score: readonly [number, number] }) {
-  const { t } = useI18n();
-  const signed = useSigned();
+  const { t, num } = useI18n();
   const [we, they] = props.score;
-  const label = `${t("points")}: ${t("we")} ${signed(we, false)}${t("sep")}${t("they")} ${signed(they, false)}`;
+  const label = `${t("points")}: ${t("we")} ${num(we)}${t("sep")}${t("they")} ${num(they)}`;
   return (
     <span className="match-points" role="img" aria-label={label}>
       <b>

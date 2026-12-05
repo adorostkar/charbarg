@@ -4,6 +4,8 @@ import { CharbargTableScreen } from "../screens/table/charbarg/CharbargTableScre
 import type { CharbargGameMessage } from "../screens/table/charbarg/charbargTable.ts";
 import { HokmTableScreen } from "../screens/table/HokmTableScreen.tsx";
 import type { HokmGameMessage } from "../screens/table/hokmTable.ts";
+import type { ShelemGameMessage } from "../screens/table/shelem/shelemTable.ts";
+import { ShelemTableScreen } from "../screens/table/shelem/ShelemTableScreen.tsx";
 import type { TableScreenProps } from "../screens/table/tableScreen.ts";
 
 /*
@@ -32,9 +34,20 @@ function CharbargTable(props: TableScreenProps) {
   );
 }
 
+/** The view of a Shelem table is the Shelem view of the engine. */
+function ShelemTable(props: TableScreenProps) {
+  return (
+    <ShelemTableScreen
+      {...props}
+      game={props.game as ShelemGameMessage | null}
+    />
+  );
+}
+
 export const TABLE_SCREENS: Partial<
   Record<GameId, ComponentType<TableScreenProps>>
 > = {
   hokm: HokmTable,
   charbarg: CharbargTable,
+  shelem: ShelemTable,
 };

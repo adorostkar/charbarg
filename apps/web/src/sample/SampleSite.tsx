@@ -45,6 +45,7 @@ import {
 import { SampleCharbargRoutes } from "./charbarg/pages.tsx";
 import { SampleMomentPage } from "./moments.tsx";
 import { sampleMe, samplePeople } from "./people.ts";
+import { SampleShelemRoutes } from "./shelem/pages.tsx";
 import { sampleStats } from "./stats.ts";
 import { SAMPLE_SITE } from "./site.ts";
 import { useSampleTable, useSampleTalk } from "./table.tsx";
@@ -271,6 +272,7 @@ export function SampleRoutes() {
         <Route path="/tables/:tableId" element={<KeyedTablePage />} />
         <Route path="/moments/:moment" element={<SampleMomentPage />} />
         <Route path="/charbarg/*" element={<SampleCharbargRoutes />} />
+        <Route path="/shelem/*" element={<SampleShelemRoutes />} />
         <Route path={ADMIN_PATH} element={<SampleAdminPage />} />
         {SampleAuthRoutes()}
         <Route path="*" element={<Navigate to="/" replace />} />

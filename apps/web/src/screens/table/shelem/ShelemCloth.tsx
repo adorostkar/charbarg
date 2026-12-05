@@ -1,0 +1,301 @@
+import {
+  SHELEM_SEATS,
+  suitOf,
+  type Card,
+  type Seat as GameSeat,
+  type ShelemAction,
+} from "@charbarg/engine";
+import { useState, type ReactNode } from "react";
+import { useI18n } from "../../../i18n/I18n.tsx";
+import { cx } from "../../../ui/cx.ts";
+import { Hand, PlayingCard } from "../../../ui/PlayingCard.tsx";
+import { TrumpMark } from "../../../ui/SeatMark.tsx";
+import { COUNTDOWN_SECONDS, seatAt, sideOf, sortHand } from "../common.ts";
+import { MySeat, Seat } from "../Seat.tsx";
+import type { SeatFace } from "../seats.ts";
+import { TableCloth } from "../TableCloth.tsx";
+import { BidControls, BiddingPad, useBidText } from "./ShelemBidding.tsx";
+import { ShelemHandEnd } from "./ShelemHandEnd.tsx";
+import {
+  bidChoices,
+  discardChoice,
+  highestCall,
+  ourTeam,
+  playableCards,
+  trickWorth,
+  viewerSeat,
+  widowCards,
+  type ShelemFrame,
+} from "./shelemTable.ts";
+import { DiscardControls, DiscardHand } from "./ShelemWidow.tsx";
+
+/**
+ * The cloth of the Shelem table while a game is in play: the trump mark,
+ * the three other seats, what lies in the middle (the bidding, the words
+ * of a moment, or the trick), my own row with the turn line, the controls
+ * of my call, and my hand.
+ *
+ * It draws one picture (`frame`). It knows nothing about the server.
+ */
+export function ShelemCloth(props: {
+  frame: ShelemFrame;
+  /** Who sits at a game seat. */
+  faceOf: (seat: GameSeat) => SeatFace;
+  /** Seconds left of my turn, or `null` when the table has no timer. */
+  secondsLeft: number | null;
+  /** The speaker mark of the player at a game seat, if the table has voice. */
+  voiceOf?: (seat: GameSeat) => ReactNode;
+  onAction: (action: ShelemAction) => void;
+  /** News about the people at the table: a slip on the cloth. */
+  slip?: ReactNode;
+  /** A layer over the cloth, such as the end of the match. */
+  layer?: ReactNode;
+}) {
+  const { t, dir } = useI18n();
+  const bidText = useBidText();
+  const { frame, faceOf } = props;
+  const { view } = frame;
+  const me = viewerSeat(view);
+  const watching = view.viewer === "spectator";
+  const mine = (seat: GameSeat | null) => !watching && seat === me;
+  const myTurn = frame.live && mine(view.turn);
+  const counting =
+    myTurn &&
+    props.secondsLeft !== null &&
+    props.secondsLeft <= COUNTDOWN_SECONDS;
+  const nameOf = (seat: GameSeat) => faceOf(seat).name;
+  /** In a list the players read, my own row says "You". */
+  const whoOf = (seat: GameSeat) => (mine(seat) ? t("you") : nameOf(seat));
+
+  // The cards I chose to put down, for the hand they were chosen in.
+  const [picked, setPicked] = useState<{ hand: number; cards: Card[] }>({
+    hand: 0,
+    cards: [],
+  });
+  const putDown = myTurn ? discardChoice(view) : null;
+  const chosen =
+    putDown && picked.hand === view.handNumber
+      ? picked.cards.filter((card) => putDown.from.includes(card))
+      : [];
+  const toggle = (card: Card) => {
+    if (!putDown) return;
+    const cards = chosen.includes(card)
+      ? chosen.filter((one) => one !== card)
+      : chosen.length < putDown.count
+        ? [...chosen, card]
+        : chosen;
+    setPicked({ hand: view.handNumber, cards });
+  };
+
+  const { declarer, bid } = view;
+  const bidding = view.phase === "bidding";
+  // The gold tag of the declarer says the bid.
+  const tag =
+    bid === null
+      ? undefined
+      : typeof bid === "number"
+        ? t("sh_tag", bid)
+        : bidText(bid);
+  const dealerNote = (gameSeat: GameSeat) =>
+    bidding && view.dealer === gameSeat ? t("dealerTag") : undefined;
+
+  const seat = (side: "n" | "e" | "w") => {
+    const gameSeat = seatAt(side, me, SHELEM_SEATS) ?? me;
+    return (
+      <Seat
+        side={side}
+        face={faceOf(gameSeat)}
+        cards={view.cardCounts[gameSeat] ?? 0}
+        turn={view.turn === gameSeat}
+        hakem={declarer === gameSeat}
+        tag={tag}
+        note={dealerNote(gameSeat)}
+        partner={!watching && side === "n"}
+        voice={props.voiceOf?.(gameSeat)}
+      />
+    );
+  };
+
+  /** The line beside my name: what happens now, and what I must do. */
+  const line = (): { now: string; hint: string } => {
+    if (frame.wonBy !== null) {
+      return {
+        now: mine(frame.wonBy) ? t("youTake") : t("takes", nameOf(frame.wonBy)),
+        hint: "",
+      };
+    }
+    const { turn } = view;
+    if (turn === null) return { now: "", hint: "" };
+    if (bidding) {
+      const high = highestCall(view);
+      return {
+        now: myTurn ? t("sh_yourCall") : t("sh_callOf", nameOf(turn)),
+        hint: !high
+          ? ""
+          : mine(high.seat)
+            ? t("sh_highYou", bidText(high.bid))
+            : t("sh_high", bidText(high.bid), nameOf(high.seat)),
+      };
+    }
+    if (view.phase === "discard") {
+      return mine(turn)
+        ? { now: t("sh_wNow"), hint: t("sh_wCount", chosen.length) }
+        : { now: t("sh_wOtherNow", nameOf(turn)), hint: "" };
+    }
+    if (!mine(turn)) return { now: t("turnOf", nameOf(turn)), hint: "" };
+    if (view.trump === null) {
+      return { now: t("sh_leadNow"), hint: t("sh_leadSub") };
+    }
+    const lead = view.trick[0];
+    if (!lead) return { now: t("yourTurn"), hint: t("leadAny") };
+    const led = suitOf(lead.card);
+    const canFollow = view.hand.some((card) => suitOf(card) === led);
+    return {
+      now: t("yourTurn"),
+      hint: t(canFollow ? "follow" : "anyCard", t(`s_${led}`)),
+    };
+  };
+  const { now, hint } = line();
+
+  const stage = (title: string, text: string) => (
+    <div className="table-stage" dir={dir}>
+      <b>{title}</b>
+      <span>{text}</span>
+    </div>
+  );
+  const middle = () => {
+    if (bidding) return <BiddingPad view={view} nameOf={whoOf} />;
+    if (view.phase === "discard" && declarer !== null && bid !== null) {
+      return mine(declarer)
+        ? stage(t("sh_wTitle", bidText(bid)), t("sh_wText"))
+        : stage(
+            t("sh_wOtherTitle", nameOf(declarer), bidText(bid)),
+            t("sh_wOtherText", nameOf(declarer)),
+          );
+    }
+    // Before the first card of the hand: no suit is trump yet.
+    if (
+      view.phase === "play" &&
+      view.trump === null &&
+      view.turn !== null &&
+      !frame.handEnded
+    ) {
+      return stage(
+        t("sh_leadT"),
+        mine(view.turn)
+          ? t("sh_leadText")
+          : t("sh_leadOtherText", nameOf(view.turn)),
+      );
+    }
+    return (
+      <div className="trick-col">
+        <div className="trick">
+          {view.trick.map((play, index) => (
+            <PlayingCard
+              key={play.card}
+              card={play.card}
+              className={cx(
+                "trick__card",
+                `trick__card--${sideOf(play.seat, me, SHELEM_SEATS)}`,
+                frame.fresh && index === view.trick.length - 1 && "is-new",
+                frame.wonBy === play.seat && "is-won",
+              )}
+              style={{ zIndex: index + 1 }}
+            />
+          ))}
+        </div>
+        {view.trick.length > 0 && (
+          <span className="trick-note" dir={dir}>
+            {t("sh_trick", trickWorth(view.trick))}
+          </span>
+        )}
+      </div>
+    );
+  };
+
+  const hand = sortHand(view.hand);
+  const bottom = () => {
+    if (putDown) {
+      return (
+        <>
+          <DiscardControls
+            count={putDown.count}
+            chosen={chosen}
+            onPutDown={() => props.onAction({ type: "discard", cards: chosen })}
+          />
+          <DiscardHand
+            cards={hand}
+            chosen={chosen}
+            widow={widowCards(view)}
+            onToggle={toggle}
+          />
+        </>
+      );
+    }
+    return (
+      <>
+        {myTurn && bidding && (
+          <BidControls
+            // A new turn starts again from the lowest bid.
+            key={view.bidding.length}
+            choices={bidChoices(view)}
+            onBid={(points) => props.onAction({ type: "bid", bid: points })}
+            onPass={() => props.onAction({ type: "pass" })}
+          />
+        )}
+        <Hand
+          cards={hand}
+          playable={
+            myTurn && view.phase === "play" ? playableCards(view) : null
+          }
+          onPlay={(card) => props.onAction({ type: "playCard", card })}
+        />
+      </>
+    );
+  };
+
+  const ended = frame.handEnded;
+  return (
+    <TableCloth
+      game="shelem"
+      corner={view.trump && <TrumpMark suit={view.trump} />}
+      top={seat("n")}
+      west={seat("w")}
+      east={seat("e")}
+      middle={middle()}
+      slip={props.slip}
+      mine={
+        <MySeat
+          face={faceOf(me)}
+          tags={
+            watching
+              ? []
+              : [t("you"), dealerNote(me)].filter((one) => one !== undefined)
+          }
+          hakem={declarer === me}
+          tag={tag}
+          turn={myTurn}
+          countdown={counting ? props.secondsLeft : null}
+          now={now}
+          hint={hint}
+        />
+      }
+      bottom={bottom()}
+      layer={
+        ended ? (
+          <ShelemHandEnd
+            hand={ended}
+            we={ourTeam(view)}
+            declarer={{
+              name: nameOf(ended.declarer),
+              mine: mine(ended.declarer),
+            }}
+            seconds={Math.ceil(frame.holdMs / 1000)}
+          />
+        ) : (
+          props.layer
+        )
+      }
+    />
+  );
+}

@@ -82,8 +82,8 @@ Not wired yet:
   Their shapes are in `src/screens/lobby/lobby.ts` and
   `src/screens/stats/stats.ts`.
 - Voice at the table.
-- The tables of the games other than Hokm and Charbarg. Such a table
-  shows a plain page with its people and its terms.
+- The tables of the games other than Hokm, Charbarg and Shelem. Such a
+  table shows a plain page with its people and its terms.
 
 Live play: `src/site/tableSocket.ts` keeps what the socket of a table
 sends (the table, the newest step of the game, its end, the chat, the
@@ -161,6 +161,32 @@ and `?seed=abc` deals the same cards each time. The moments: `two`,
 `four`, `three`, `choose` (a card that captures in two ways), `stay` (a
 card that captures nothing), `capture`, `sur`, `count` (the end of a
 hand), `match-end`, `wait`, `wait-two`.
+
+### The Shelem table
+
+`src/screens/table/shelem/` has the table of Shelem. `shelemTable.ts`
+makes the pictures of a match from the messages of the server: a
+finished trick stays on the table for a moment, and so does the result
+of a hand. What a person may call, put down or play comes from the
+legal actions of the view. The rules and the scores are the server's.
+The text of the game is in `messages.ts` there.
+
+`src/screens/table/bidding/` has what Shelem and Spades share: points
+that may be below zero, the ivory pad with the calls, the controls on
+the cloth, the countdown to the next hand.
+
+| Address                         | What it shows                                       |
+| ------------------------------- | --------------------------------------------------- |
+| `/sample/shelem/play`           | The table of the design in the middle of a hand.    |
+| `/sample/shelem/new`            | My own table before the game. The game starts here. |
+| `/sample/shelem/moments/<name>` | One moment of the table as a fixed picture.         |
+
+The real rules run in the browser and bots play the other seats.
+`/sample/shelem/new?seed=abc` deals the same cards each time. The
+moments: `wait`, `bid` (my call), `bid-wait` (another player calls),
+`widow` (I put 4 cards down), `widow-wait`, `lead` (my first card makes
+the trump), `play`, `watch` (a person who watches), `made` and `fail`
+(the end of a hand), `match-end`, `match-end-lost`.
 
 ## Check it
 
