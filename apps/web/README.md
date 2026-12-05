@@ -24,6 +24,31 @@ npm run lint
 npm run build
 ```
 
+## The phone preview
+
+Some browsers cannot be made narrow, for example the one built into an
+editor. For them, every page also has an address that starts with `/phone`:
+
+- `/gallery` is the gallery in the whole window.
+- `/phone/gallery` is the same page in a box of 390 by 844 px, with the
+  real phone layout.
+
+The page is not in a frame. It is in the same document, so the element
+picker of the browser reaches every part of it.
+
+How it works:
+
+- The layout (phone or desktop) is a class on a wrapper: `is-phone` or
+  `is-desktop`. `LayoutProvider` sets it from the window width, with one
+  breakpoint at 900 px. Desktop styles are written as
+  `:where(.is-desktop) .name { ... }`. Do not use `@media (min-width: ...)`.
+- Sizes that follow the window use `var(--vw)`, `var(--vh)` and
+  `var(--dvh)`: 1 % of the width and of the height. Do not use `vw`, `vh`
+  or `dvh` directly.
+- The preview forces the phone layout and points these three at its box.
+
+The preview is a tool for review. It is not part of the design.
+
 ## Fonts and table art
 
 The fonts and the table art come from `design/tilework/src/`.

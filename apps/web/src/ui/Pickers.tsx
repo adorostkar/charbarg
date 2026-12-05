@@ -90,8 +90,14 @@ export function Chips<T extends string>(props: {
   const row = useRef<HTMLDivElement>(null);
   const { value } = props;
   useEffect(() => {
-    const chosen = row.current?.querySelector('[aria-pressed="true"]');
-    chosen?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+    // Only the row moves, sideways. The page itself must not jump.
+    const box = row.current;
+    const chosen = box?.querySelector('[aria-pressed="true"]');
+    if (!box || !chosen) return;
+    const view = box.getBoundingClientRect();
+    const chip = chosen.getBoundingClientRect();
+    if (chip.left < view.left) box.scrollLeft -= view.left - chip.left;
+    else if (chip.right > view.right) box.scrollLeft += chip.right - view.right;
   }, [value]);
 
   return (

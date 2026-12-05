@@ -1,0 +1,56 @@
+/* The phone preview: a tool for review. It is not part of the design.
+   --ph is the height of the box, --pl and --pt its left and top edge. */
+html:has(.phone-box),
+html:has(.phone-box) body {
+  height: 100%;
+}
+html:has(.phone-box) body {
+  overflow: hidden;
+  background: #d9d2c1;
+}
+.phone-box {
+  --pw: 390px;
+  --ph: min(844px, 100vh - 24px);
+  --pl: calc(50vw - var(--pw) / 2);
+  --pt: calc((100vh - var(--ph)) / 2);
+  /* 1 % of the box, in place of 1 % of the window. */
+  --vw: 1cqw;
+  --vh: 1cqh;
+  --dvh: 1cqh;
+  position: fixed;
+  left: var(--pl);
+  top: var(--pt);
+  width: var(--pw);
+  height: var(--ph);
+  overflow: hidden;
+  /* "size" lets the lengths above measure the box. "layout" keeps parts
+     that are fixed to the screen (bottom bar, toast) inside the box. */
+  container-type: size;
+  contain: layout;
+  background: var(--gach);
+  outline: 1px solid var(--lajvard-d);
+}
+.phone-box > .layout {
+  height: 100%;
+}
+.phone-scroll {
+  height: 100%;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+/* A sheet is in the top layer of the browser, above the box. So it gets
+   the place and the size of the box by hand. */
+.phone-box .sheet {
+  inset: auto auto var(--pt) var(--pl);
+  margin: 0;
+  width: var(--pw);
+  max-width: var(--pw);
+  max-height: calc(var(--ph) * 0.88);
+}
+.phone-box .sheet::backdrop {
+  inset: auto;
+  left: var(--pl);
+  top: var(--pt);
+  width: var(--pw);
+  height: var(--ph);
+}
