@@ -498,7 +498,9 @@ npm run shots -w @charbarg/web
     sample tables.
 - `e2e:charbarg-match` lets two people play a whole match of Charbarg
   against each other, at a table of four with two bots, to 62 points,
-  and start another. It takes about four minutes.
+  and start another. The cards are the same in every run, so the story
+  knows the winner and the points after each hand. It takes about four
+  minutes.
 - `e2e:match` lets two people play a whole match of Hokm against each
   other, to the end, and start another. It takes about five minutes: a
   trick stays on the table for a moment, as it does for people.

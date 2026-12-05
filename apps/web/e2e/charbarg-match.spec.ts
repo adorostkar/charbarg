@@ -29,6 +29,17 @@ const SAMAN: Person = {
   password: "saman-password-1",
 };
 const TABLE = "Whole Charbarg match";
+/**
+ * The match points after each hand, Nasrin's team first. The server of
+ * the checks deals the same cards in every run (see `start-server.ts`).
+ */
+const MATCH = [
+  [17, 3],
+  [43, 7],
+  [47, 28],
+  [55, 45],
+  [66, 54],
+];
 
 test("two people play a whole match of Charbarg against each other, and can start another", async ({
   browser,
@@ -47,9 +58,13 @@ test("two people play a whole match of Charbarg against each other, and can star
   ).toBeVisible();
   await nasrin.getByRole("button", { name: "Start the game" }).click();
   for (const page of [nasrin, saman]) {
-    await expect(
-      cloth(page).locator(".seat").getByText("Bot", { exact: true }),
-    ).toHaveCount(2);
+    // Two bots take the free seats. With more than one bot at a table
+    // they have numbers.
+    for (const bot of ["Bot 1", "Bot 2"]) {
+      await expect(
+        cloth(page).locator(".seat").getByText(bot, { exact: true }),
+      ).toHaveCount(1);
+    }
     // The score line has two teams.
     await expect(page.locator(".score-line")).toContainText("We");
     await expect(page.locator(".score-line")).toContainText("They");
@@ -106,6 +121,13 @@ test("two people play a whole match of Charbarg against each other, and can star
   // A hand gives 20 points, and 5 more for each sur: a match needs more
   // than one hand.
   expect(hands).toBeGreaterThanOrEqual(2);
+  // The cards are the same in every run, the bots choose the same, and
+  // the two people always play the first card of their hand. So the
+  // match goes the same way every time: Nasrin's team wins 66 to 54 in
+  // five hands. If the rules, the bots or the way a story plays change
+  // on purpose, these numbers change with them.
+  expect(scores).toEqual(MATCH);
+  expect(nasrinWon).toBe(true);
   await expect(
     result(nasrin).getByText(`Match over · ${hands} hands`),
   ).toBeVisible();
