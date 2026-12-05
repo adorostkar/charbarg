@@ -46,3 +46,10 @@
   gap: 10px;
   padding-bottom: 4px;
 }
+
+/* Two short text boxes side by side, such as the two blinds of poker. */
+.field-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 12px;
+}

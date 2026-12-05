@@ -79,6 +79,22 @@ export const en = {
   nt_name: "Table name",
   nt_nameDefault: "{0}’s table",
   nt_seats: "Players",
+  nt_sb: "Small blind",
+  nt_bb: "Big blind",
+  nt_buyHint:
+    "Every player sits down with this many chips. 1 chip counts as 1 {0}.",
+  nt_blindsBad:
+    "The blinds must be whole numbers of 1 or more, and the small blind cannot be more than the big blind.",
+  nt_pokerBad:
+    "These settings do not fit a poker table. The buy-in must be at least the big blind.",
+  nt_shStrict: "A bid that is made scores",
+  nt_shStrict0: "The points made",
+  nt_shStrict1: "Only the bid",
+  nt_shTriple: "A bid that fails costs",
+  nt_shTriple1: "Up to triple",
+  nt_shTriple0: "Double at most",
+  nt_shHint:
+    "A failed bid costs the bid. It costs double if the other team made 85 or more, and triple at 125 or more.",
   nt_who: "Who can sit down",
   nt_any: "Any member",
   nt_inv: "Only people I invite",
@@ -466,6 +482,21 @@ export const fa: Record<MessageKey, string> = {
   nt_name: "نام میز",
   nt_nameDefault: "میزِ {0}",
   nt_seats: "تعداد بازیکن‌ها",
+  nt_sb: "اسمال بلایند",
+  nt_bb: "بیگ بلایند",
+  nt_buyHint: "هر بازیکن با همین تعداد چیپ می‌نشیند. هر چیپ ۱ {0} حساب می‌شود.",
+  nt_blindsBad:
+    "بلایندها باید عدد صحیح ۱ یا بیشتر باشند، و اسمال بلایند نمی‌تواند از بیگ بلایند بیشتر باشد.",
+  nt_pokerBad:
+    "این تنظیم‌ها برای میز پوکر درست نیست. ورودی باید دست‌کم به اندازهٔ بیگ بلایند باشد.",
+  nt_shStrict: "وقتی خوانده گرفته می‌شود",
+  nt_shStrict0: "هرچه گرفته‌اند حساب می‌شود",
+  nt_shStrict1: "فقط به اندازهٔ خوانده",
+  nt_shTriple: "وقتی خوانده گرفته نمی‌شود",
+  nt_shTriple1: "تا سه برابر",
+  nt_shTriple0: "حداکثر دو برابر",
+  nt_shHint:
+    "تیمی که خوانده‌اش را نگیرد، به اندازهٔ خوانده منفی می‌شود. اگر تیم مقابل ۸۵ یا بیشتر گرفته باشد دو برابر، و با ۱۲۵ یا بیشتر سه برابر.",
   nt_who: "چه کسی می‌تواند بنشیند؟",
   nt_any: "همهٔ اعضا",
   nt_inv: "فقط کسانی که دعوت می‌کنم",

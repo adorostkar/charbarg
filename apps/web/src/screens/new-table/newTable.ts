@@ -24,6 +24,13 @@ export interface NewTableDraft {
    * fewer. `null`: the most seats the game allows.
    */
   seats: number | null;
+  /** Poker: the two blinds as typed, in chips. */
+  smallBlindText: string;
+  bigBlindText: string;
+  /** Shelem: a bid that is made scores only the bid. */
+  shelemStrict: boolean;
+  /** Shelem: a bid that fails can cost up to triple. */
+  shelemTriple: boolean;
 }
 
 /**
@@ -71,6 +78,11 @@ export function startDraft(games: readonly GameId[]): NewTableDraft {
     timer: false,
     stakeText: "10",
     seats: null,
+    smallBlindText: "1",
+    bigBlindText: "2",
+    // The settings of Shelem start as the rules of the game have them.
+    shelemStrict: false,
+    shelemTriple: true,
   };
 }
 
@@ -105,6 +117,42 @@ export function amountFrom(text: string, currency: Currency): number {
   return units * 10 ** currency.decimals;
 }
 
+/** A whole number of 1 or more as typed, or `null` for anything else. */
+function wholeFrom(text: string): number | null {
+  const clean = latinDigits(text).trim();
+  if (!/^\d+$/.test(clean)) return null;
+  const value = Number(clean);
+  return Number.isSafeInteger(value) && value >= 1 ? value : null;
+}
+
+/**
+ * The blinds of a poker table as typed: whole chips of 1 or more, and
+ * the small blind is not more than the big blind. `null` if they are not.
+ */
+export function blindsOf(
+  draft: NewTableDraft,
+): { smallBlind: number; bigBlind: number } | null {
+  const smallBlind = wholeFrom(draft.smallBlindText);
+  const bigBlind = wholeFrom(draft.bigBlindText);
+  if (smallBlind === null || bigBlind === null) return null;
+  return smallBlind <= bigBlind ? { smallBlind, bigBlind } : null;
+}
+
+/**
+ * The settings of the game, as the server takes them for that game:
+ * the blinds of poker, the two rules of Shelem, nothing for the others.
+ */
+export function optionsOf(draft: NewTableDraft): CreateTableRequest["options"] {
+  if (draft.game === "poker") return blindsOf(draft) ?? {};
+  if (draft.game === "shelem") {
+    return {
+      strictMode: draft.shelemStrict,
+      triplePenalty: draft.shelemTriple,
+    };
+  }
+  return {};
+}
+
 /**
  * What the form sends to the server. Fields that a game does not show are
  * sent with the value the protocol asks for: no variant, no bots, no stake.
@@ -125,7 +173,7 @@ export function toRequest(
     voice: draft.voice,
     turnSeconds: draft.timer ? DEFAULT_TURN_SECONDS : null,
     stake: fields.stake === "none" ? 0 : amountFrom(draft.stakeText, currency),
-    options: {},
+    options: optionsOf(draft),
     // Only a game with a choice of seats sends the number.
     ...(seatChoices(draft).length > 1 ? { seats: seatsOf(draft) } : {}),
   };

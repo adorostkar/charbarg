@@ -2,6 +2,7 @@ import { CreateTableRequest, GAME_IDS, type GameId } from "@charbarg/protocol";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, test, vi } from "vitest";
+import { ApiRefusal } from "../../src/api/client.ts";
 import { orderGames } from "../../src/games.ts";
 import { I18nProvider } from "../../src/i18n/I18n.tsx";
 import {
@@ -138,6 +139,65 @@ describe("what the form sends", () => {
       variant: "five-card-draw",
       seats: 6,
     });
+  });
+
+  test("poker sends its two blinds, and blinds that make no sense are not sent", async () => {
+    const onCreate = open();
+    await choose("Poker");
+    expect(
+      screen.getByText(/Every player sits down with this many chips/),
+    ).toBeTruthy();
+    const small = screen.getByLabelText("Small blind");
+    const big = screen.getByLabelText("Big blind");
+    expect((small as HTMLInputElement).value).toBe("1");
+    expect((big as HTMLInputElement).value).toBe("2");
+
+    await userEvent.clear(small);
+    await userEvent.type(small, "5");
+    await choose("Open the table");
+    expect(onCreate).not.toHaveBeenCalled();
+    expect(screen.getByRole("alert").textContent).toMatch(
+      /the small blind cannot be more than the big blind/,
+    );
+
+    // Persian digits are read too.
+    await userEvent.clear(big);
+    await userEvent.type(big, "۱۰");
+    await choose("Open the table");
+    expect(sent(onCreate).options).toEqual({ smallBlind: 5, bigBlind: 10 });
+  });
+
+  test("when the server does not take a poker table, the form says what to check", async () => {
+    const onCreate = vi.fn(() => Promise.reject(new ApiRefusal("bad_request")));
+    open(onCreate);
+    await choose("Poker");
+    await choose("Open the table");
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "These settings do not fit a poker table. The buy-in must be at least the big blind.",
+    );
+  });
+
+  test("Shelem sends its two rules, as the game has them at the start or as chosen", async () => {
+    const onCreate = open();
+    await choose("Shelem");
+    expect(screen.getByText(/A failed bid costs the bid/)).toBeTruthy();
+    await choose("Open the table");
+    expect(sent(onCreate).options).toEqual({
+      strictMode: false,
+      triplePenalty: true,
+    });
+    await choose("Only the bid");
+    await choose("Double at most");
+    await choose("Open the table");
+    expect(sent(onCreate).options).toEqual({
+      strictMode: true,
+      triplePenalty: false,
+    });
+    // Another game has no settings of its own.
+    await choose("Spades");
+    expect(group("A bid that is made scores")).toBeNull();
+    await choose("Open the table");
+    expect(sent(onCreate).options).toEqual({});
   });
 
   test("poker sends its variant and the buy-in", async () => {

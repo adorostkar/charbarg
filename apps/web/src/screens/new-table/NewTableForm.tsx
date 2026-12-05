@@ -11,6 +11,7 @@ import { Button } from "../../ui/Button.tsx";
 import { FieldGroup, TextField } from "../../ui/Field.tsx";
 import { Segmented, Tiles } from "../../ui/Pickers.tsx";
 import {
+  blindsOf,
   fieldsFor,
   seatChoices,
   seatsOf,
@@ -47,10 +48,13 @@ export function NewTableForm(props: {
   const fields = fieldsFor(draft.game);
   const seats = seatChoices(draft);
 
-  const { busy, error, run } = useSubmit();
+  const { busy, error, setError, run } = useSubmit();
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
+    if (draft.game === "poker" && blindsOf(draft) === null) {
+      return setError("nt_blindsBad");
+    }
     void run(() => props.onCreate(toRequest(draft, currency, defaultName)));
   };
 
@@ -94,6 +98,54 @@ export function NewTableForm(props: {
             }))}
           />
         </FieldGroup>
+      )}
+
+      {/* The settings of one game show only when that game is chosen. */}
+      {draft.game === "shelem" && (
+        <>
+          <FieldGroup label={t("nt_shStrict")}>
+            <Segmented
+              value={draft.shelemStrict ? "bid" : "made"}
+              onChange={(value) => set({ shelemStrict: value === "bid" })}
+              options={[
+                { value: "made", label: t("nt_shStrict0") },
+                { value: "bid", label: t("nt_shStrict1") },
+              ]}
+            />
+          </FieldGroup>
+          <FieldGroup label={t("nt_shTriple")} hint={t("nt_shHint")}>
+            <Segmented
+              value={draft.shelemTriple ? "triple" : "double"}
+              onChange={(value) => set({ shelemTriple: value === "triple" })}
+              options={[
+                { value: "triple", label: t("nt_shTriple1") },
+                { value: "double", label: t("nt_shTriple0") },
+              ]}
+            />
+          </FieldGroup>
+        </>
+      )}
+      {draft.game === "poker" && (
+        <div className="field-pair">
+          <TextField
+            label={t("nt_sb")}
+            name="smallBlind"
+            dir="ltr"
+            inputMode="numeric"
+            value={draft.smallBlindText}
+            onChange={(event) => set({ smallBlindText: event.target.value })}
+            autoComplete="off"
+          />
+          <TextField
+            label={t("nt_bb")}
+            name="bigBlind"
+            dir="ltr"
+            inputMode="numeric"
+            value={draft.bigBlindText}
+            onChange={(event) => set({ bigBlindText: event.target.value })}
+            autoComplete="off"
+          />
+        </div>
       )}
 
       <TextField
@@ -165,14 +217,29 @@ export function NewTableForm(props: {
           inputMode="numeric"
           value={draft.stakeText}
           onChange={(event) => set({ stakeText: event.target.value })}
-          hint={t("curNote", currencyName(lang, currency))}
+          hint={
+            fields.stake === "buy-in" ? (
+              <>
+                {t("curNote", currencyName(lang, currency))}
+                <br />
+                {t("nt_buyHint", currencyName(lang, currency))}
+              </>
+            ) : (
+              t("curNote", currencyName(lang, currency))
+            )
+          }
           autoComplete="off"
         />
       )}
 
       {error && (
         <p className="form-result is-bad" role="alert">
-          {t(error)}
+          {/* The server checks the buy-in of a poker table against its blinds. */}
+          {t(
+            error === "err_bad_request" && draft.game === "poker"
+              ? "nt_pokerBad"
+              : error,
+          )}
         </p>
       )}
       <div className="form-actions">

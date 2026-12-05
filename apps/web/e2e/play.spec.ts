@@ -38,6 +38,46 @@ test.beforeAll(async ({ browser }) => {
   leila = await newMember(browser, admin, LEILA);
 });
 
+test("a table of each game opens from the form, as the server asks for it", async () => {
+  test.setTimeout(60_000);
+  // Leila opens one table of each game the site hosts, with the choices
+  // the form starts with, and leaves it again.
+  await leila.getByRole("button", { name: "New table" }).click();
+  const tiles = leila
+    .getByRole("dialog", { name: "New table" })
+    .getByRole("group", { name: "Game" })
+    .getByRole("button");
+  const games = await tiles.allTextContents();
+  expect(games.length).toBeGreaterThanOrEqual(5);
+  await leila.keyboard.press("Escape");
+
+  for (const game of games) {
+    await leila.getByRole("button", { name: "New table" }).click();
+    const form = leila.getByRole("dialog", { name: "New table" });
+    await form
+      .getByRole("group", { name: "Game" })
+      .getByRole("button", { name: game, exact: true })
+      .click();
+    await form.getByLabel("Table name").fill(`A table of ${game}`);
+    await form.getByRole("button", { name: "Open the table" }).click();
+    await expect(leila, game).toHaveURL(/\/tables\/[^/]+$/);
+    await expect(
+      leila.getByRole("heading", { name: `A table of ${game}` }),
+    ).toBeVisible();
+
+    // Leave it. A table with its own screen asks first.
+    await leila
+      .getByRole("button", { name: "Leave the table" })
+      .first()
+      .click();
+    const question = leila.getByRole("dialog", { name: "Leave the table?" });
+    if (await question.isVisible()) {
+      await question.getByRole("button", { name: "Leave the table" }).click();
+    }
+    await expect(lobby(leila), game).toBeVisible();
+  }
+});
+
 test("two people sit at a table, bots take the other seats, and the game starts", async () => {
   test.setTimeout(60_000);
   // Omid opens a table where bots may sit.
