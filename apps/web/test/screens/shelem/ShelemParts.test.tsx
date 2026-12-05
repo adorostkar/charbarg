@@ -260,13 +260,12 @@ describe("the score line", () => {
     expect(screen.getByRole("img", { name: "Points: We 480, They 130" }));
   });
 
-  test("shows only the match score before play, and a score below zero in red", () => {
+  test("shows only the match score before play", () => {
     show(<ShelemScoreLine handPoints={null} bid={null} score={[570, -120]} />);
     expect(document.querySelector(".hand-points")).toBeNull();
-    expect(screen.getByText("−120").closest(".points")!.className).toBe(
-      "points is-neg",
-    );
-    expect(screen.getByText("570").className).toBe("points");
+    expect(
+      screen.getByRole("img", { name: "Points: We 570, They −120" }),
+    ).toBeTruthy();
   });
 
   test("in Persian the points read “60 of 120”", () => {

@@ -36,25 +36,3 @@ export function HandPoints(props: { value: number; of?: number }) {
     </span>
   );
 }
-
-/**
- * The score of the match: only the two numbers, "We" first, such as
- * "480 – 130". A score below zero is red. The word "Points" is not shown.
- * Screen readers get it from the label.
- */
-export function MatchScore(props: { score: readonly [number, number] }) {
-  const { t, num } = useI18n();
-  const [we, they] = props.score;
-  const label = `${t("points")}: ${t("we")} ${num(we)}${t("sep")}${t("they")} ${num(they)}`;
-  return (
-    <span className="match-points" role="img" aria-label={label}>
-      <b>
-        <Points value={we} />
-      </b>
-      <i>–</i>
-      <b>
-        <Points value={they} />
-      </b>
-    </span>
-  );
-}

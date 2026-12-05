@@ -1,7 +1,8 @@
 import type { Seat, SpadesHandSummary, Team } from "@charbarg/engine";
 import type { ReactNode } from "react";
 import { useI18n } from "../../../i18n/I18n.tsx";
-import { Gain, MatchScore } from "../bidding/Points.tsx";
+import { MatchPoints } from "../../../ui/Score.tsx";
+import { Gain } from "../bidding/Points.tsx";
 import { useCountdown } from "../bidding/useCountdown.ts";
 import { ResultLayer } from "../moments/Result.tsx";
 import { useBidText } from "./SpadesBidding.tsx";
@@ -115,7 +116,7 @@ export function SpadesHandEnd(props: {
       </table>
       <p className="result__match">
         <span>{t("h_match")}</span>
-        <MatchScore score={[hand.score[we], hand.score[they]]} />
+        <MatchPoints points={[hand.score[we], hand.score[they]]} />
       </p>
       <p className="result__next">
         {left === 1 ? t("h_next1") : t("h_next", left)}

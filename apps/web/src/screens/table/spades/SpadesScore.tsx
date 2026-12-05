@@ -1,7 +1,7 @@
 import { SPADES_GOAL } from "@charbarg/engine";
 import { useI18n } from "../../../i18n/I18n.tsx";
-import type { Pair } from "../../../ui/Score.tsx";
-import { HandPoints, MatchScore, Points } from "../bidding/Points.tsx";
+import { MatchPoints, type Pair } from "../../../ui/Score.tsx";
+import { HandPoints, Points } from "../bidding/Points.tsx";
 import type { LineSide, SheetTeam, SpadesSheetHand } from "./spadesTable.ts";
 
 /** "1 bag", "4 bags". */
@@ -43,7 +43,7 @@ export function SpadesScoreLine(props: {
     <div className="panel score-line">
       {side("we", 0)}
       <div className="score-line__points">
-        <MatchScore score={props.score} />
+        <MatchPoints points={props.score} />
       </div>
       {side("they", 1)}
     </div>
@@ -108,7 +108,7 @@ export function SpadesScoreSheet(props: {
       {teams && (
         <div className="score-sheet__teams">
           {team("we", teams.we, teams.bags[0])}
-          {props.score ? <MatchScore score={props.score} /> : <span />}
+          {props.score ? <MatchPoints points={props.score} /> : <span />}
           {team("they", teams.they, teams.bags[1])}
         </div>
       )}

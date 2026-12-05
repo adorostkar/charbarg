@@ -239,7 +239,7 @@ describe("the score line", () => {
     ).toBe("They3/61 bag");
   });
 
-  test("has no tricks while the seats bid, and a score below zero is red", () => {
+  test("has no tricks while the seats bid", () => {
     show(
       <SpadesScoreLine
         sides={[
@@ -250,9 +250,9 @@ describe("the score line", () => {
       />,
     );
     expect(document.querySelector(".hand-points")).toBeNull();
-    expect(screen.getByText("−19").closest(".points")!.className).toBe(
-      "points is-neg",
-    );
+    expect(
+      screen.getByRole("img", { name: "Points: We −19, They 93" }),
+    ).toBeTruthy();
   });
 });
 

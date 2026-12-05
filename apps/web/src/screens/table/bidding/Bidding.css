@@ -114,16 +114,10 @@ html[dir="rtl"] .calls tr.is-current th {
   font-size: 13px;
   color: var(--ink-2);
 }
-/* A score below zero is red where there is room for colour. */
-.match-points .points.is-neg,
-.score-sheet .points.is-neg {
-  color: var(--lak);
-}
+/* On the score sheet the points of a hand below zero are red. */
 .score-sheet__hands .points.is-neg {
+  color: var(--lak);
   font-weight: 700;
-}
-.result .points.is-neg {
-  color: inherit;
 }
 
 /* A line of small words under the trick. */

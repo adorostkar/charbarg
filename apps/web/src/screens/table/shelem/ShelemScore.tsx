@@ -2,8 +2,8 @@ import { SHELEM_GOAL, type Seat } from "@charbarg/engine";
 import { useI18n } from "../../../i18n/I18n.tsx";
 import { cx } from "../../../ui/cx.ts";
 import { isRedSuit, SuitIcon } from "../../../ui/Icon.tsx";
-import type { Pair } from "../../../ui/Score.tsx";
-import { HandPoints, MatchScore, Points } from "../bidding/Points.tsx";
+import { MatchPoints, type Pair } from "../../../ui/Score.tsx";
+import { HandPoints, Points } from "../bidding/Points.tsx";
 import { useBidText } from "./ShelemBidding.tsx";
 import type { ShelemSheetHand } from "./shelemTable.ts";
 
@@ -45,7 +45,7 @@ export function ShelemScoreLine(props: {
     <div className="panel score-line">
       {side("we", 0)}
       <div className="score-line__points">
-        <MatchScore score={props.score} />
+        <MatchPoints points={props.score} />
       </div>
       {side("they", 1)}
     </div>
@@ -95,7 +95,7 @@ export function ShelemScoreSheet(props: {
       {hands.length > 0 && teams && (
         <div className="score-sheet__teams">
           {team("we", teams.we)}
-          <MatchScore score={teams.score} />
+          <MatchPoints points={teams.score} />
           {team("they", teams.they)}
         </div>
       )}
