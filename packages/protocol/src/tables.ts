@@ -97,6 +97,9 @@ export const CreateTableRequest = z
 export type CreateTableRequest = z.infer<typeof CreateTableRequest>;
 
 /** One seat of a table. */
+/** A number of chips. At a poker table with a buy-in, chips are money. */
+export const Chips = z.int().nonnegative();
+
 export const SeatInfo = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("empty") }),
   z.object({
@@ -105,6 +108,13 @@ export const SeatInfo = z.discriminatedUnion("kind", [
     guest: z.boolean(),
     /** `false` while the person has no open connection to the table. */
     connected: z.boolean(),
+    /**
+     * The chips of the person at a table of hands (21, poker), as they
+     * were after the last hand. During a hand, the view of the game has
+     * the chips of the moment. `null` at a table of a game with no chips.
+     * A person with 0 chips gets no cards and may buy in again.
+     */
+    chips: Chips.nullable(),
   }),
   z.object({
     kind: z.literal("bot"),
@@ -113,9 +123,72 @@ export const SeatInfo = z.discriminatedUnion("kind", [
      * take the seat back. `null` for a bot that filled an empty seat.
      */
     standsInFor: PublicUser.nullable(),
+    /** As for a person. */
+    chips: Chips.nullable(),
   }),
 ]);
 export type SeatInfo = z.infer<typeof SeatInfo>;
+
+/** One line of the score sheet of a table of hands. */
+export const SheetPlayer = z.object({
+  /**
+   * The person. `null` is the line of the bots: all the bots that sat at
+   * this table, together.
+   */
+  user: PublicUser.nullable(),
+  /** The seat the person has now. `null` if they left, and for the bots. */
+  seat: z.int().nonnegative().nullable(),
+  /** How many times they bought in at this table. */
+  buyIns: z.int().nonnegative(),
+  /** All their buy-ins together, in chips. */
+  boughtIn: Chips,
+  /** The chips in front of them now. `null` if they left. */
+  chips: Chips.nullable(),
+  /** The chips they took away when they left, all stays together. */
+  leftWith: Chips,
+  /**
+   * Up or down at this table: `leftWith + chips - boughtIn`. At a poker
+   * table the lines add up to 0.
+   */
+  net: z.int(),
+});
+export type SheetPlayer = z.infer<typeof SheetPlayer>;
+
+/** One finished hand on the score sheet. */
+export const SheetHand = z.object({
+  /** 1 for the first hand at this table. */
+  number: z.int().positive(),
+  gameId: Id,
+  endedAt: Timestamp,
+  /** The players of the hand, and what each won or lost in chips. */
+  results: z.array(
+    z.object({
+      /** The seat at the table. */
+      seat: z.int().nonnegative(),
+      /** `null` for a bot. */
+      user: PublicUser.nullable(),
+      net: z.int(),
+    }),
+  ),
+  /**
+   * What the game says about the hand, as plain JSON. For poker: the
+   * pots, who won them and with which hand. Its type comes with the game.
+   */
+  summary: z.json(),
+});
+export type SheetHand = z.infer<typeof SheetHand>;
+
+/**
+ * The score sheet of a table of hands (21, poker). It lives with the
+ * table, so a person who comes back gets all of it.
+ */
+export const TableSheet = z.object({
+  /** The people at the table first, by seat. Then those who left. */
+  players: z.array(SheetPlayer),
+  /** The last hands, oldest first. */
+  hands: z.array(SheetHand),
+});
+export type TableSheet = z.infer<typeof TableSheet>;
 
 /** A table, as one person sees it. Used in the lobby and at the table. */
 export const TableInfo = z.object({
@@ -135,6 +208,8 @@ export const TableInfo = z.object({
   status: TableStatus,
   /** One entry per seat. The index is the seat number. */
   seats: z.array(SeatInfo),
+  /** The score sheet. `null` at a table of a game with no chips. */
+  sheet: TableSheet.nullable(),
   /** People with an open connection to the table who are not seated. */
   watchers: z.array(PublicUser),
   createdAt: Timestamp,

@@ -30,7 +30,19 @@ import {
   type GameStep,
   newSeed,
 } from "./game-run.ts";
-import type { HostedGame, SeatedPlayer } from "./registry.ts";
+import type {
+  GameEnd,
+  HostedGame,
+  SeatedPlayer,
+  TableSettings,
+} from "./registry.ts";
+import {
+  emptySheet,
+  sheetFor,
+  type StoredSheet,
+  withHand,
+  withStayOver,
+} from "./sheet.ts";
 import {
   closeTable,
   deleteSeat,
@@ -38,6 +50,8 @@ import {
   insertGame,
   insertSeat,
   saveGameStep,
+  saveSeatChips,
+  saveSheet,
   setGameSeatControl,
   setTableWaiting,
   type StoredTable,
@@ -49,8 +63,30 @@ const CHAT_HISTORY = 50;
 /** A seat of a table, as the server keeps it in memory. */
 export type SeatState =
   | { kind: "empty" }
-  | { kind: "person"; user: PublicUser; guest: boolean; satAt: number }
-  | { kind: "bot"; standsInFor: PublicUser | null };
+  | {
+      kind: "person";
+      user: PublicUser;
+      guest: boolean;
+      satAt: number;
+      /** The chips after the last hand. `null` at a table with no chips. */
+      chips: number | null;
+      /** The buy-ins of this stay: how many, and all together. */
+      buyIns: number;
+      boughtIn: number;
+    }
+  | { kind: "bot"; standsInFor: PublicUser | null; chips: number | null };
+
+/** The seat rows of a table with no chips have no chips. */
+const NO_CHIPS = { chips: null, buy_ins: null, bought_in: null };
+
+/** What a hand that was played to its end changes at a table with chips. */
+interface HandPlan {
+  sheet: StoredSheet;
+  /** The new chips of the seats that played and are still taken. */
+  seats: { seat: number; chips: number; buyIns: number; boughtIn: number }[];
+  /** The seats of bots that have no chips left. They leave. */
+  bustedBots: number[];
+}
 
 /** What a table tells the lobby. */
 export interface TableListener {
@@ -97,6 +133,11 @@ export class Table {
    * and never leaves the server.
    */
   #carry: unknown;
+  /**
+   * At a table with chips: the part of the score sheet that the seats do
+   * not hold. `null` at a table of a game with no chips.
+   */
+  #sheet: StoredSheet | null;
   /** The open sockets to this table: players and watchers. */
   readonly #connections = new Set<Connection>();
   /**
@@ -134,6 +175,11 @@ export class Table {
     this.#talk = new RateLimiter(8, 10_000, ctx.now);
     this.#carry =
       stored.table.carry === null ? null : JSON.parse(stored.table.carry);
+    this.#sheet = !entry.chips
+      ? null
+      : stored.table.sheet === null
+        ? emptySheet()
+        : (JSON.parse(stored.table.sheet) as StoredSheet);
     this.seats = Array.from({ length: stored.table.seat_count }, () => ({
       kind: "empty" as const,
     }));
@@ -146,6 +192,9 @@ export class Table {
               user: { id: seat.user_id, name },
               guest: seat.user_is_guest,
               satAt: seat.sat_at,
+              chips: seat.chips,
+              buyIns: seat.buy_ins ?? 0,
+              boughtIn: seat.bought_in ?? 0,
             }
           : {
               kind: "bot",
@@ -153,6 +202,7 @@ export class Table {
                 seat.stands_in_for === null
                   ? null
                   : { id: seat.stands_in_for, name },
+              chips: seat.chips,
             };
     }
     if (stored.game) {
@@ -299,9 +349,7 @@ export class Table {
           (seat) => seat.kind === "person",
         ).length;
         // The bots that the host put on seats play too.
-        const players = this.seats.filter(
-          (seat) => seat.kind !== "empty",
-        ).length;
+        const players = this.seats.filter((seat) => this.#plays(seat)).length;
         if (people > 0 && players >= this.entry.game.minSeats) {
           await this.#begin();
           return;
@@ -326,6 +374,33 @@ export class Table {
     await setTableWaiting(this.#ctx.db, this.id);
     this.status = "waiting";
     this.#changed();
+  }
+
+  /**
+   * Does this seat get cards in the next game? At a table with chips, a
+   * seat with no chips sits out.
+   */
+  #plays(seat: SeatState): boolean {
+    return (
+      seat.kind !== "empty" && (this.#sheet === null || (seat.chips ?? 0) > 0)
+    );
+  }
+
+  /** The settings of this table that its game may need. */
+  #settings(): TableSettings {
+    return {
+      variant: this.row.variant,
+      options: JSON.parse(this.row.options) as GameOptions,
+      stake: this.row.stake,
+    };
+  }
+
+  /**
+   * The chips a player gets on sitting down and on buying in again, or
+   * `null` at a table of a game with no chips.
+   */
+  #buyIn(): number | null {
+    return this.entry.chips?.buyIn(this.#settings()) ?? null;
   }
 
   /** The lobby sockets of a person at this table changed. */
@@ -525,6 +600,14 @@ export class Table {
     if (this.status === "playing" && !GAME_RULES[this.row.game].joinInPlay) {
       throw new ApiFailure("game_in_progress", "A game is in play");
     }
+    // A person who left in the hand in play still has chips in it. They
+    // get them when the hand is over, and may sit down again then.
+    if (this.#sheet?.leaving.some((leaver) => leaver.user?.id === user.id)) {
+      throw new ApiFailure(
+        "game_in_progress",
+        "Your chips are still in the hand in play. Sit down when it is over.",
+      );
+    }
     if (wanted !== undefined) {
       const seat = this.seats[wanted];
       if (seat === undefined) {
@@ -584,6 +667,7 @@ export class Table {
             user: seat.user,
             guest: seat.guest,
             connected: this.#isConnected(seat.user.id),
+            chips: seat.chips,
           }
         : seat,
     );
@@ -608,6 +692,7 @@ export class Table {
       options: JSON.parse(this.row.options) as GameOptions,
       status: this.status,
       seats,
+      sheet: this.#sheet ? sheetFor(this.#sheet, this.seats) : null,
       watchers: [...watchers.values()],
       createdAt: this.row.created_at,
     };
@@ -659,6 +744,8 @@ export class Table {
           throw error;
         }
       }
+      // At a table with chips, sitting down is the first buy-in.
+      const chips = this.#buyIn();
       const row: TableSeatRow = {
         table_id: this.id,
         seat,
@@ -666,6 +753,9 @@ export class Table {
         user_id: user.id,
         stands_in_for: null,
         sat_at: this.#ctx.now(),
+        chips,
+        buy_ins: chips === null ? null : 1,
+        bought_in: chips,
       };
       try {
         await insertSeat(this.#ctx.db, row);
@@ -678,7 +768,40 @@ export class Table {
         user: { id: user.id, name: user.name },
         guest: user.role === "guest",
         satAt: row.sat_at,
+        chips,
+        buyIns: chips === null ? 0 : 1,
+        boughtIn: chips ?? 0,
       };
+      this.#changed();
+    });
+  }
+
+  /**
+   * Buy in again at a table with chips. Only a person with no chips left
+   * may. They get the buy-in of the table and play from the next hand.
+   */
+  buyIn(user: UserRow): Promise<void> {
+    return this.#run(async () => {
+      if (this.status === "closed") {
+        throw new ApiFailure("table_closed", "This table is closed");
+      }
+      const index = this.seatOf(user.id);
+      if (index < 0) throw new ApiFailure("not_seated", "Sit down first");
+      const chips = this.#buyIn();
+      if (chips === null) {
+        throw new ApiFailure("bad_request", "This game has no chips");
+      }
+      const seat = this.seats[index] as SeatState & { kind: "person" };
+      if ((seat.chips ?? 0) > 0) {
+        throw new ApiFailure("bad_request", "You still have chips");
+      }
+      const next = {
+        chips,
+        buyIns: seat.buyIns + 1,
+        boughtIn: seat.boughtIn + chips,
+      };
+      await saveSeatChips(this.#ctx.db, this.id, index, next);
+      this.seats[index] = { ...seat, ...next };
       this.#changed();
     });
   }
@@ -721,15 +844,32 @@ export class Table {
       if (there.kind !== "empty") {
         throw new ApiFailure("seat_taken", "This seat is taken");
       }
-      await insertSeat(this.#ctx.db, {
-        table_id: this.id,
-        seat,
-        kind: "bot",
-        user_id: null,
-        stands_in_for: null,
-        sat_at: this.#ctx.now(),
+      // A bot buys in like a person. All bots are one line of the sheet.
+      const chips = this.#buyIn();
+      const sheet =
+        this.#sheet && chips !== null
+          ? withStayOver(this.#sheet, null, {
+              buyIns: 1,
+              boughtIn: chips,
+              leftWith: 0,
+            })
+          : this.#sheet;
+      await this.#ctx.db.transaction().execute(async (trx) => {
+        await insertSeat(trx, {
+          table_id: this.id,
+          seat,
+          kind: "bot",
+          user_id: null,
+          stands_in_for: null,
+          sat_at: this.#ctx.now(),
+          chips,
+          buy_ins: null,
+          bought_in: null,
+        });
+        if (sheet) await saveSheet(trx, this.id, sheet);
       });
-      this.seats[seat] = { kind: "bot", standsInFor: null };
+      this.#sheet = sheet;
+      this.seats[seat] = { kind: "bot", standsInFor: null, chips };
       this.#changed();
     });
   }
@@ -759,6 +899,13 @@ export class Table {
           (player) => player?.tableSeat === seat && player.control === "bot",
         )
       : -1;
+    const bot = this.seats[seat] as SeatState & { kind: "bot" };
+    // The chips of the bot leave the table: now, or when the hand that
+    // they are in is over.
+    const sheet = this.#withExit(null, bot.chips, gameSeat, {
+      buyIns: 0,
+      boughtIn: 0,
+    });
     await this.#ctx.db.transaction().execute(async (trx) => {
       await deleteSeat(trx, this.id, seat);
       if (run && gameSeat >= 0) {
@@ -770,9 +917,68 @@ export class Table {
           this.#ctx.now(),
         );
       }
+      if (sheet) await saveSheet(trx, this.id, sheet);
     });
+    this.#sheet = sheet;
     this.seats[seat] = { kind: "empty" };
     if (run && gameSeat >= 0) await run.setControl(gameSeat, "auto");
+  }
+
+  /**
+   * The sheet after a player gave up a seat at a table with chips. A
+   * player whose chips are in the hand in play gets them when the hand is
+   * over: see `#handPlan`. Everyone else takes their chips at once.
+   */
+  #withExit(
+    user: PublicUser | null,
+    chips: number | null,
+    gameSeat: number,
+    stay: { buyIns: number; boughtIn: number },
+  ): StoredSheet | null {
+    if (!this.#sheet) return null;
+    return gameSeat >= 0
+      ? {
+          ...this.#sheet,
+          leaving: [
+            ...this.#sheet.leaving,
+            { gameSeat, user, ...stay, chips: chips ?? 0 },
+          ],
+        }
+      : withStayOver(this.#sheet, user, { ...stay, leftWith: chips ?? 0 });
+  }
+
+  /**
+   * The sheet when the table closes: everyone takes their chips. A hand
+   * that was in play does not count: every player of it gets back the
+   * chips they had before it.
+   */
+  #withAllOut(): StoredSheet | null {
+    let sheet = this.#sheet;
+    if (!sheet) return null;
+    for (const leaver of sheet.leaving) {
+      sheet = withStayOver(sheet, leaver.user, {
+        buyIns: leaver.buyIns,
+        boughtIn: leaver.boughtIn,
+        leftWith: leaver.chips,
+      });
+    }
+    sheet = { ...sheet, leaving: [] };
+    for (const seat of this.seats) {
+      if (seat.kind === "person") {
+        sheet = withStayOver(sheet, seat.user, {
+          buyIns: seat.buyIns,
+          boughtIn: seat.boughtIn,
+          leftWith: seat.chips ?? 0,
+        });
+      } else if (seat.kind === "bot") {
+        sheet = withStayOver(sheet, null, {
+          buyIns: 0,
+          boughtIn: 0,
+          leftWith: seat.chips ?? 0,
+        });
+      }
+    }
+    return sheet;
   }
 
   /**
@@ -808,7 +1014,11 @@ export class Table {
 
       if (lastPerson) {
         if (run) await this.#endGame(run, "table_closed", null, true, left);
-        await closeTable(this.#ctx.db, this.id, now);
+        const sheet = this.#withAllOut();
+        await closeTable(this.#ctx.db, this.id, now, async (trx) => {
+          if (sheet) await saveSheet(trx, this.id, sheet);
+        });
+        this.#sheet = sheet;
         this.status = "closed";
         this.seats.fill({ kind: "empty" });
       } else if (
@@ -827,22 +1037,33 @@ export class Table {
             user_id: null,
             stands_in_for: userId,
             sat_at: now,
+            ...NO_CHIPS,
           });
           await setGameSeatControl(trx, run.id, gameSeat, "bot", now);
         });
-        this.seats[seat] = { kind: "bot", standsInFor: person.user };
+        this.seats[seat] = {
+          kind: "bot",
+          standsInFor: person.user,
+          chips: null,
+        };
         await run.setControl(gameSeat, "bot");
       } else if (run && gameSeat >= 0 && this.entry.mode === "match") {
         // The seat is freed and the game ends in one change.
         await this.#endGame(run, "player_left", null, false, left);
         this.seats[seat] = { kind: "empty" };
       } else {
+        const sheet = this.#withExit(person.user, person.chips, gameSeat, {
+          buyIns: person.buyIns,
+          boughtIn: person.boughtIn,
+        });
         await this.#ctx.db.transaction().execute(async (trx) => {
           await deleteSeat(trx, this.id, seat);
           if (run && gameSeat >= 0) {
             await setGameSeatControl(trx, run.id, gameSeat, "auto", now);
           }
+          if (sheet) await saveSheet(trx, this.id, sheet);
         });
+        this.#sheet = sheet;
         this.seats[seat] = { kind: "empty" };
         if (run && gameSeat >= 0) await run.setControl(gameSeat, "auto");
       }
@@ -871,6 +1092,7 @@ export class Table {
           user_id: user.id,
           stands_in_for: null,
           sat_at: now,
+          ...NO_CHIPS,
         });
         if (run && gameSeat >= 0) {
           await setGameSeatControl(trx, run.id, gameSeat, "person", null);
@@ -885,6 +1107,9 @@ export class Table {
       user: { id: user.id, name: user.name },
       guest: user.role === "guest",
       satAt: now,
+      chips: null,
+      buyIns: 0,
+      boughtIn: 0,
     };
     if (run && gameSeat >= 0) await run.setControl(gameSeat, "person");
     this.#changed();
@@ -907,7 +1132,7 @@ export class Table {
     }
     const match = this.entry.mode === "match";
     const people = this.seats.filter((seat) => seat.kind === "person").length;
-    const taken = this.seats.filter((seat) => seat.kind !== "empty").length;
+    const taken = this.seats.filter((seat) => this.#plays(seat)).length;
     // In a match, bots fill the empty seats if they are allowed. At a
     // table of hands only the bots that the host seated play.
     const players =
@@ -977,31 +1202,37 @@ export class Table {
             user_id: null,
             stands_in_for: null,
             sat_at: now,
+            ...NO_CHIPS,
           });
         });
       }
       const isBot = (index: number) =>
         botSeats.some((bot) => bot.seat === index);
+      // At a table with chips, each player brings their chips, and a
+      // seat with no chips sits out.
+      const chipsOf = (seat: SeatState) =>
+        this.#sheet && seat.kind !== "empty" ? { chips: seat.chips ?? 0 } : {};
       const seated: (SeatedPlayer | null)[] = this.seats.map((seat, index) =>
-        seat.kind === "person"
-          ? { userId: seat.user.id }
-          : seat.kind === "bot" || isBot(index)
-            ? { userId: null }
-            : null,
+        isBot(index)
+          ? { userId: null }
+          : !this.#plays(seat)
+            ? null
+            : seat.kind === "person"
+              ? { userId: seat.user.id, ...chipsOf(seat) }
+              : { userId: null, ...chipsOf(seat) },
       );
 
       const seed = newSeed();
-      const options = JSON.parse(this.row.options) as GameOptions;
       const { step, seatMap } = this.entry.start({
         seats: seated,
-        variant: this.row.variant,
-        options,
+        ...this.#settings(),
         carry: this.#carry,
         seed,
       });
 
       const players: (GamePlayer | null)[] = seatMap.map((tableSeat) => {
         const seat = this.seats[tableSeat];
+        if (!seated[tableSeat]) return null;
         if (seat?.kind === "person") {
           return {
             tableSeat,
@@ -1052,7 +1283,7 @@ export class Table {
       await insertGame(this.#ctx.db, game, gameSeats, botSeats);
 
       for (const bot of botSeats) {
-        this.seats[bot.seat] = { kind: "bot", standsInFor: null };
+        this.seats[bot.seat] = { kind: "bot", standsInFor: null, chips: null };
       }
       this.status = "playing";
       const run = new GameRun(this.#gameHost(), {
@@ -1105,14 +1336,18 @@ export class Table {
     // A hand that was played to its end is followed by the next one. The
     // table stays in play, and the bots stay in their seats.
     const goesOn = reason === "finished" && this.entry.mode === "hands";
+    const now = this.#ctx.now();
+    let plan: HandPlan | null = null;
     if (reason === "finished" && this.entry.finish) {
-      this.#carry = this.entry.finish({
+      const end = this.entry.finish({
         state: run.state,
         result,
         seats: run.seats,
         seatMap: run.seatMap,
         carry: this.#carry,
       });
+      this.#carry = end.carry;
+      plan = this.#handPlan(run, end, now);
     }
     await endGame(this.#ctx.db, {
       gameId: run.id,
@@ -1120,7 +1355,7 @@ export class Table {
       status: reason === "finished" ? "finished" : "abandoned",
       reason,
       result,
-      now: this.#ctx.now(),
+      now,
       carry:
         this.#carry === null || this.#carry === undefined
           ? null
@@ -1130,7 +1365,29 @@ export class Table {
       // they stay until the host takes them off.
       removeBots: this.entry.mode === "match",
       ...(left ? { left } : {}),
+      // The chips after the hand and the sheet, in the same change.
+      also: async (trx) => {
+        if (!plan) return;
+        for (const { seat, ...chips } of plan.seats) {
+          await saveSeatChips(trx, this.id, seat, chips);
+        }
+        for (const seat of plan.bustedBots) {
+          await deleteSeat(trx, this.id, seat);
+        }
+        await saveSheet(trx, this.id, plan.sheet);
+      },
     });
+    if (plan) {
+      this.#sheet = plan.sheet;
+      for (const { seat, ...chips } of plan.seats) {
+        const there = this.seats[seat]!;
+        if (there.kind === "person") this.seats[seat] = { ...there, ...chips };
+        if (there.kind === "bot") {
+          this.seats[seat] = { ...there, chips: chips.chips };
+        }
+      }
+      for (const seat of plan.bustedBots) this.seats[seat] = { kind: "empty" };
+    }
     this.game = null;
     if (goesOn) {
       this.#scheduleNextHand();
@@ -1147,5 +1404,84 @@ export class Table {
       connection.send({ type: "gameOver", gameId: run.id, reason, result });
     }
     if (!closing) this.#changed();
+  }
+
+  /**
+   * What a hand that was played to its end changes at a table with
+   * chips: the chips of the seats, the players who left during the hand
+   * and get their chips now, the bots with no chips left, and the new
+   * line of the score sheet. `null` at a table of a game with no chips.
+   */
+  #handPlan(run: GameRun, end: GameEnd<unknown>, now: number): HandPlan | null {
+    let sheet = this.#sheet;
+    if (!sheet || !end.chips) return null;
+    const plan: HandPlan = { sheet, seats: [], bustedBots: [] };
+    const results: { seat: number; user: PublicUser | null; net: number }[] =
+      [];
+    run.players.forEach((player, gameSeat) => {
+      const chips = end.chips![gameSeat];
+      if (!player || chips === null || chips === undefined) return;
+      // Free chips from the game count as one more buy-in.
+      const given = end.given?.[gameSeat] ?? 0;
+      const more = { buyIns: given > 0 ? 1 : 0, boughtIn: given };
+      const before = run.seats[player.tableSeat]?.chips ?? 0;
+      results.push({
+        seat: player.tableSeat,
+        user:
+          player.userId === null
+            ? null
+            : { id: player.userId, name: player.name },
+        net: chips - given - before,
+      });
+
+      if (player.control === "auto") {
+        // The player left during the hand. Now they get their chips.
+        const leaver = sheet!.leaving.find((one) => one.gameSeat === gameSeat);
+        if (!leaver) return;
+        sheet = withStayOver(
+          {
+            ...sheet!,
+            leaving: sheet!.leaving.filter((one) => one !== leaver),
+          },
+          leaver.user,
+          {
+            buyIns: leaver.buyIns + more.buyIns,
+            boughtIn: leaver.boughtIn + more.boughtIn,
+            leftWith: chips,
+          },
+        );
+        return;
+      }
+      const seat = this.seats[player.tableSeat]!;
+      if (seat.kind === "person") {
+        plan.seats.push({
+          seat: player.tableSeat,
+          chips,
+          buyIns: seat.buyIns + more.buyIns,
+          boughtIn: seat.boughtIn + more.boughtIn,
+        });
+      } else if (seat.kind === "bot") {
+        if (given > 0) {
+          sheet = withStayOver(sheet!, null, { ...more, leftWith: 0 });
+        }
+        // A bot with no chips left gives up its seat.
+        if (chips === 0) plan.bustedBots.push(player.tableSeat);
+        else {
+          plan.seats.push({
+            seat: player.tableSeat,
+            chips,
+            buyIns: 0,
+            boughtIn: 0,
+          });
+        }
+      }
+    });
+    plan.sheet = withHand(sheet, {
+      gameId: run.id,
+      endedAt: now,
+      results,
+      summary: (end.summary ?? null) as never,
+    });
+    return plan;
   }
 }

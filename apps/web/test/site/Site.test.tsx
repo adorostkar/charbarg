@@ -437,7 +437,9 @@ describe("a table", () => {
     const full = table({
       ...seated,
       seats: seated.seats.map((seat) =>
-        seat.kind === "empty" ? { kind: "bot", standsInFor: null } : seat,
+        seat.kind === "empty"
+          ? { kind: "bot", standsInFor: null, chips: null }
+          : seat,
       ),
     });
     act(() => server.tell("/api/tables/t9/ws", { type: "table", table: full }));
@@ -475,6 +477,7 @@ describe("a game at the table", () => {
       user: { id: `u-${name}`, name },
       guest: false,
       connected: true,
+      chips: null,
     }) as const;
   const full = table({
     status: "playing",

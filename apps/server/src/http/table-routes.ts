@@ -36,6 +36,11 @@ export function tableRoutes(
     return { table: table.info(user) };
   });
 
+  route(app, API.buyIn, "user", async ({ user, params }) => {
+    const table = lobby.find(user, params.tableId!);
+    await table.buyIn(user);
+    return { table: table.info(user) };
+  });
   route(app, API.addBot, "member", async ({ body, user, params }) => {
     const table = lobby.find(user, params.tableId!);
     await table.addBot(user, body.seat);

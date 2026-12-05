@@ -165,15 +165,23 @@ export class Lobby implements TableListener {
           : `A table of this game has ${range.min} to ${range.max} seats`,
       );
     }
+    const settings = {
+      variant: request.variant,
+      options: request.options,
+      stake: request.stake,
+    };
+    // At a table with chips, sitting down is the first buy-in.
+    let chips: number | null;
     try {
       // The game itself knows if its settings make sense. Try them on a
       // full table. Nothing of this game is kept.
+      chips = entry.chips?.buyIn(settings) ?? null;
       entry.start({
         seats: Array.from({ length: seatCount }, () => ({
           userId: null,
+          ...(chips === null ? {} : { chips }),
         })),
-        variant: request.variant,
-        options: request.options,
+        ...settings,
         carry: null,
         seed: "check",
       });
@@ -201,6 +209,7 @@ export class Lobby implements TableListener {
       stake: request.stake,
       options: JSON.stringify(request.options),
       carry: null,
+      sheet: null,
       seat_count: seatCount,
       status: "waiting",
       created_at: now,
@@ -213,6 +222,9 @@ export class Lobby implements TableListener {
       user_id: user.id,
       stands_in_for: null,
       sat_at: now,
+      chips,
+      buy_ins: chips === null ? null : 1,
+      bought_in: chips,
     };
     // Keep the place before the first wait: see `Table.sit`.
     this.#seatedAt.set(user.id, row.id);

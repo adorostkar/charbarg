@@ -98,6 +98,12 @@ export interface TableRow {
    * sent to a browser.
    */
   carry: string | null;
+  /**
+   * At a table with chips: the score sheet. It holds what the seats do
+   * not: the last hands, the people who left, and the bots. JSON, or
+   * `null`. It holds no hidden cards.
+   */
+  sheet: string | null;
   seat_count: number;
   status: TableStatus;
   created_at: number;
@@ -114,6 +120,15 @@ export interface TableSeatRow {
   /** For a bot: the person who left this seat and may take it back. */
   stands_in_for: string | null;
   sat_at: number;
+  /**
+   * At a table with chips (21, poker): the chips of the seat after the
+   * last hand. `null` at other tables.
+   */
+  chips: number | null;
+  /** How many times the person bought in during this stay. */
+  buy_ins: number | null;
+  /** All buy-ins of this stay together, in chips. */
+  bought_in: number | null;
 }
 
 /**

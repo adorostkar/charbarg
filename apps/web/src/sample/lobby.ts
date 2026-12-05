@@ -21,8 +21,9 @@ const person = (user: PublicUser): SeatInfo => ({
   user,
   guest: false,
   connected: true,
+  chips: null,
 });
-const bot: SeatInfo = { kind: "bot", standsInFor: null };
+const bot: SeatInfo = { kind: "bot", standsInFor: null, chips: null };
 const empty: SeatInfo = { kind: "empty" };
 const free = (count: number): SeatInfo[] => Array<SeatInfo>(count).fill(empty);
 
@@ -49,7 +50,12 @@ export const MY_TABLE_ID = "t1";
 export function sampleTables(lang: Lang): TableInfo[] {
   const p = samplePeople(lang);
   const fa = lang === "fa";
-  const base = { variant: null, options: {}, createdAt: 1_796_000_000_000 };
+  const base = {
+    variant: null,
+    options: {},
+    createdAt: 1_796_000_000_000,
+    sheet: null,
+  };
   return [
     {
       ...base,
@@ -198,6 +204,7 @@ export function sampleNewTable(
     host: { id: me.id, name: me.name },
     status: "waiting",
     seats: free(SEATS[request.game]),
+    sheet: null,
     watchers: [],
     createdAt: Date.now(),
     you: {

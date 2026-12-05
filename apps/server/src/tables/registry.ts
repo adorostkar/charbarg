@@ -19,15 +19,44 @@ import { TIMING } from "../timing.ts";
 export interface SeatedPlayer {
   /** The person in the seat, or `null` for a bot. */
   userId: string | null;
+  /** At a table with chips: the chips the seat brings to this game. */
+  chips?: number;
 }
 
-/** What a game gets from its table to start. */
-export interface GameStart<Carry> {
-  /** One entry per seat of the table. `null` for an empty seat. */
-  seats: (SeatedPlayer | null)[];
+/** The settings of a table that a game may need. */
+export interface TableSettings {
   variant: string | null;
   /** The settings the host of the table chose. */
   options: GameOptions;
+  /** The stake or the buy-in, in the smallest unit of the currency. */
+  stake: number;
+}
+
+/** What the end of a game leaves at its table. */
+export interface GameEnd<Carry> {
+  /** What the next game at this table must know. */
+  carry: Carry;
+  /**
+   * At a table with chips: the chips of each game seat after the game.
+   * `null` for a game seat with nobody.
+   */
+  chips?: (number | null)[];
+  /**
+   * Free chips that the game gave to a game seat, such as the refill of
+   * 21. They are in `chips` already. The table counts them as a buy-in.
+   */
+  given?: (number | null)[];
+  /** What the score sheet says about this game. Plain JSON, no secrets. */
+  summary?: unknown;
+}
+
+/** What a game gets from its table to start. */
+export interface GameStart<Carry> extends TableSettings {
+  /**
+   * One entry per seat of the table. `null` for a seat that does not
+   * play: it is empty, or its player has no chips.
+   */
+  seats: (SeatedPlayer | null)[];
   /**
    * What the game before left behind at this table, or `null` for the
    * first game. See `HostedGame.finish`.
@@ -81,8 +110,8 @@ export interface HostedGame<T extends GameTypes = GameTypes, Carry = unknown> {
   /** Start the next game at a table. Throws if the setup is not valid. */
   start(input: GameStart<Carry>): StartedGame<T>;
   /**
-   * Called when a game was played to its end. Returns what the next game
-   * at this table must know. Without it, nothing is carried over.
+   * Called when a game was played to its end. Returns what it leaves at
+   * the table. Without it, nothing is carried over.
    */
   finish?(input: {
     state: T["state"];
@@ -91,7 +120,19 @@ export interface HostedGame<T extends GameTypes = GameTypes, Carry = unknown> {
     seats: (SeatedPlayer | null)[];
     seatMap: number[];
     carry: Carry | null;
-  }): Carry;
+  }): GameEnd<Carry>;
+  /**
+   * For a game that is played with chips which stay at the table from
+   * hand to hand (21, poker). The table keeps the chips of each seat and
+   * the score sheet. Such a game gives `chips` back from `finish`.
+   */
+  chips?: {
+    /**
+     * The chips a player gets on sitting down, and on buying in again.
+     * Throws if the settings of the table are not valid.
+     */
+    buyIn(table: TableSettings): number;
+  };
   /**
    * How long to wait after these events before the next turn starts, in
    * milliseconds. It leaves people time to see the end of a trick or of a

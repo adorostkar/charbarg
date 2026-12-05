@@ -227,6 +227,17 @@ export const API = {
     request: null,
     response: Empty,
   }),
+  /**
+   * Buy in again at a table with chips. Only a seated person with 0
+   * chips may. They get the buy-in of the table and play from the next
+   * hand.
+   */
+  buyIn: endpoint({
+    method: "POST",
+    path: "/api/tables/:tableId/buy-in",
+    request: null,
+    response: TableResponse,
+  }),
   /** Start the game. See `you.canStart` of the table. */
   startGame: endpoint({
     method: "POST",

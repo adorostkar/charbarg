@@ -250,6 +250,7 @@ describe("a player who is not there", () => {
         expect(taken.table.seats[1]).toEqual({
           kind: "bot",
           standsInFor: expect.objectContaining({ name: "Sara" }),
+          chips: null,
         });
       }
       expect(table.ali.messages.some((m) => m.type === "gameOver")).toBe(false);

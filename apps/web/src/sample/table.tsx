@@ -44,6 +44,7 @@ export function sampleTableWaiting(lang: Lang): TableInfo {
     user,
     guest: false,
     connected: true,
+    chips: null,
   });
   return {
     ...sampleTableInPlay(lang),
@@ -73,7 +74,9 @@ export function withBots(table: TableInfo): TableInfo {
   return {
     ...table,
     seats: table.seats.map((seat) =>
-      seat.kind === "empty" ? { kind: "bot", standsInFor: null } : seat,
+      seat.kind === "empty"
+        ? { kind: "bot", standsInFor: null, chips: null }
+        : seat,
     ),
     you: { ...table.you, canStart: table.you.isHost },
   };

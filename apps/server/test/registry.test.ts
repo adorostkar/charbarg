@@ -22,6 +22,7 @@ function playWithBots(id: "hokm" | "shelem" | "spades" | "charbarg") {
     seats: Array.from({ length: game.maxSeats }, () => ({ userId: null })),
     variant: null,
     options: {},
+    stake: 0,
     carry: null,
     seed: "a match of a test",
   }).step;

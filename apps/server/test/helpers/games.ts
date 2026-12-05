@@ -15,34 +15,32 @@ import {
 } from "./fake-game.ts";
 
 /**
- * The piece between a table and the game of rounds: it gives each round
- * the chips and the deck that the round before left, and takes them back
- * at the end. A person keeps their chips. A new person at a seat gets
- * new chips, not those of the person who sat there before.
+ * The piece between a table and the game of rounds. The game is played
+ * with chips that stay at the table: each round gets the chips of the
+ * seats and the deck that the round before left, and gives the new chips
+ * back at the end.
  */
-const rounds: Pick<HostedGame<RoundTypes, RoundCarry>, "start" | "finish"> = {
+const rounds: Pick<
+  HostedGame<RoundTypes, RoundCarry>,
+  "start" | "finish" | "chips"
+> = {
+  chips: { buyIn: () => ROUND_STARTING_CHIPS },
   start({ seats, carry, seed }) {
-    const stacks = Array.from({ length: ROUND_SEATS }, (_, index) => {
-      const seat = seats[index];
-      if (!seat) return null;
-      const before = carry?.stacks[index];
-      return before && before.userId === seat.userId
-        ? before.stack
-        : ROUND_STARTING_CHIPS;
-    });
+    const stacks = Array.from(
+      { length: ROUND_SEATS },
+      (_, index) => seats[index]?.chips ?? null,
+    );
     return {
       step: startRound({ stacks, deck: carry?.deck ?? null, seed }),
       // One game seat per table seat, with holes for empty seats.
       seatMap: Array.from({ length: ROUND_SEATS }, (_, index) => index),
     };
   },
-  finish({ state, result, seats, carry }) {
+  finish({ state, result, carry }) {
     return {
-      stacks: result.stacks.map((stack, index) =>
-        stack === null ? null : { userId: seats[index]?.userId ?? null, stack },
-      ),
-      deck: state.deck,
-      rounds: (carry?.rounds ?? 0) + 1,
+      carry: { deck: state.deck, rounds: (carry?.rounds ?? 0) + 1 },
+      chips: result.stacks,
+      summary: { bets: state.bets },
     };
   },
 };

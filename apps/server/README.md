@@ -192,9 +192,22 @@ game goes on from hand to hand.
   If too few are left, the table waits until someone starts again.
 - A person may sit down while a hand is in play. They watch that hand
   and play from the next one.
-- What a hand leaves for the next one, such as chips or a shoe of cards,
-  is kept with the table on the server. It is never sent to a browser.
-  A person keeps their chips. A new person at a seat gets new chips.
+- What a hand leaves for the next one and must stay hidden, such as a
+  shoe of cards, is kept with the table on the server. It is never sent
+  to a browser.
+- Chips stay with the seat from hand to hand, for everyone to see. A
+  person who sits down gets the buy-in of the table. A person with no
+  chips left gets no cards. They keep the seat and may buy in again.
+  A bot with no chips left gives up its seat.
+- The table keeps a score sheet: for each person who played, also those
+  who left, how many times they bought in, for how much, their chips or
+  what they left with, and if they are up or down. All the bots are one
+  line. Under it are the last ten hands. A person who comes back gets
+  the whole sheet with the table.
+- A person who leaves in a hand gets their chips when that hand is
+  over. Until then they cannot sit down again at this table. If the
+  table closes in a hand, that hand does not count: everyone has the
+  chips they had before it.
 - A person who leaves in a hand: the seat is free at once, and the
   server plays the default action for it until the hand is over.
 - Bots do not sit down by themselves at such a table. If the table

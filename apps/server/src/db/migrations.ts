@@ -339,6 +339,23 @@ const migrations: Record<string, Migration> = {
         .execute();
     },
   },
+
+  "008_chips": {
+    async up(db: Kysely<unknown>) {
+      // Chips stay with the seat from hand to hand.
+      for (const [column, type] of [
+        ["chips", "bigint"],
+        ["buy_ins", "integer"],
+        ["bought_in", "bigint"],
+      ] as const) {
+        await db.schema
+          .alterTable("table_seats")
+          .addColumn(column, type)
+          .execute();
+      }
+      await db.schema.alterTable("tables").addColumn("sheet", "text").execute();
+    },
+  },
 };
 
 /**

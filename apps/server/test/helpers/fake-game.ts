@@ -207,7 +207,6 @@ export const ROUND_SEATS = 5;
 
 /** What the table keeps between two rounds. It never leaves the server. */
 export interface RoundCarry {
-  stacks: ({ userId: string | null; stack: number } | null)[];
   deck: string;
   /** How many rounds were played at the table. */
   rounds: number;

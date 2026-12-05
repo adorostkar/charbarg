@@ -24,6 +24,38 @@ export async function insertSeat(db: Db, seat: TableSeatRow): Promise<void> {
   await db.insertInto("table_seats").values(seat).execute();
 }
 
+/** Save the chips of a seat. */
+export async function saveSeatChips(
+  db: Db,
+  tableId: string,
+  seat: number,
+  chips: { chips: number; buyIns: number; boughtIn: number },
+): Promise<void> {
+  await db
+    .updateTable("table_seats")
+    .set({
+      chips: chips.chips,
+      buy_ins: chips.buyIns,
+      bought_in: chips.boughtIn,
+    })
+    .where("table_id", "=", tableId)
+    .where("seat", "=", seat)
+    .execute();
+}
+
+/** Save the score sheet of a table. */
+export async function saveSheet(
+  db: Db,
+  tableId: string,
+  sheet: unknown,
+): Promise<void> {
+  await db
+    .updateTable("tables")
+    .set({ sheet: sheet === null ? null : JSON.stringify(sheet) })
+    .where("id", "=", tableId)
+    .execute();
+}
+
 export async function deleteSeat(
   db: Db,
   tableId: string,
@@ -44,8 +76,11 @@ export async function closeTable(
   db: Db,
   tableId: string,
   now: number,
+  /** More to save in the same change. */
+  also?: (trx: Db) => Promise<void>,
 ): Promise<void> {
   await db.transaction().execute(async (trx) => {
+    await also?.(trx);
     await trx
       .updateTable("tables")
       .set({ status: "closed", closed_at: now })
@@ -231,6 +266,8 @@ export async function endGame(
      * is freed, and the record of the game says that they left.
      */
     left?: { gameSeat: number; tableSeat: number };
+    /** More to save in the same change, such as the chips of the seats. */
+    also?: (trx: Db) => Promise<void>;
   },
 ): Promise<void> {
   await db.transaction().execute(async (trx) => {
@@ -267,6 +304,7 @@ export async function endGame(
         .where("kind", "=", "bot")
         .execute();
     }
+    await end.also?.(trx);
   });
 }
 

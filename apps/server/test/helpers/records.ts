@@ -59,6 +59,7 @@ export async function addTable(
     stake: 2000,
     options: "{}",
     carry: null,
+    sheet: null,
     seat_count: 4,
     status: "closed",
     created_at: 1,

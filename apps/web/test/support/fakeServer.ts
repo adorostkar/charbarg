@@ -129,11 +129,13 @@ export function table(over: Partial<TableInfo> = {}): TableInfo {
         user: { id: "u-omid", name: "Omid" },
         guest: false,
         connected: true,
+        chips: null,
       },
       { kind: "empty" },
       { kind: "empty" },
       { kind: "empty" },
     ],
+    sheet: null,
     watchers: [],
     createdAt: 1,
     you: {

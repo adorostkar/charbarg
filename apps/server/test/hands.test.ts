@@ -95,6 +95,26 @@ describe("a table of hands", () => {
       .executeTakeFirstOrThrow();
     return row.carry === null ? null : (JSON.parse(row.carry) as RoundCarry);
   };
+  /** The chips of each seat, as the table tells them. `null`: no player. */
+  const chipsAt = async (table: Table) =>
+    (await ali.ok(API.getTable, undefined, at(table))).table.seats.map(
+      (seat) => (seat.kind === "empty" ? null : seat.chips),
+    );
+  const sheetOf = async (table: Table) =>
+    (await ali.ok(API.getTable, undefined, at(table))).table.sheet!;
+  /** A whole round with the bet of each person: `{ Ali: 2, Sara: 3 }`. */
+  const round = async (table: Table, bets: Record<string, number>) => {
+    const gameId = table.game!.id;
+    for (const [name, amount] of Object.entries(bets)) {
+      await act(table, name, { type: "bet", amount });
+    }
+    const inSeatOrder = Object.keys(bets).sort(
+      (a, b) =>
+        (view(table, a).viewer as number) - (view(table, b).viewer as number),
+    );
+    for (const name of inSeatOrder) await act(table, name, { type: "show" });
+    return gameId;
+  };
   /** Wait until a new hand (another game id) is in play. */
   const nextHand = async (table: Table, afterGameId: string) => {
     await vi.waitFor(() => {
@@ -188,19 +208,11 @@ describe("a table of hands", () => {
     expect(deck1).toMatch(/^deck-\d+x$/);
     await playRound(table, ["Ali", "Sara"]);
 
-    // What the table keeps: the chips with their owner, and the deck.
+    // What the table keeps away from everyone: the deck.
     const carry = (await carryOf(table))!;
-    expect(carry).toEqual({
-      stacks: [
-        { userId: users.Ali!.id, stack: 9 },
-        { userId: users.Sara!.id, stack: 8 },
-        null,
-        null,
-        null,
-      ],
-      deck: deck1,
-      rounds: 1,
-    });
+    expect(carry).toEqual({ deck: deck1, rounds: 1 });
+    // The chips stay with the seats, for everyone to see.
+    expect(await chipsAt(table)).toEqual([9, 8, null, null, null]);
 
     // The deck goes on into the next hand.
     const second = await nextHand(table, first.id);
@@ -303,10 +315,7 @@ describe("a table of hands", () => {
     await act(table, "Sara", { type: "bet", amount: 3 });
     await act(table, "Ali", { type: "show" });
     await act(table, "Sara", { type: "show" });
-    expect((await carryOf(table))!.stacks[1]).toEqual({
-      userId: users.Sara!.id,
-      stack: 7,
-    });
+    expect(await chipsAt(table)).toEqual([9, 7, null, null, null]);
 
     // Sara leaves between the hands. Omid takes her seat.
     await sara.ok(API.leaveTable, undefined, at(table));
@@ -467,6 +476,401 @@ describe("a table of hands", () => {
       // After the shorter limit nothing was played for anyone.
       await new Promise((resolve) => setTimeout(resolve, ACT_TOGETHER_MS * 2));
       expect(view(table, "Ali").bets).toEqual([null, null, null, null, null]);
+    });
+  });
+
+  describe("chips and the score sheet", () => {
+    const line = (
+      name: string | null,
+      seat: number | null,
+      buyIns: number,
+      boughtIn: number,
+      chips: number | null,
+      leftWith: number,
+    ) => ({
+      user: name === null ? null : { id: users[name]!.id, name },
+      seat,
+      buyIns,
+      boughtIn,
+      chips,
+      leftWith,
+      net: leftWith + (chips ?? 0) - boughtIn,
+    });
+
+    it("gives chips to a person who sits down, and shows them at the seat", async () => {
+      const table = await open(ali);
+      const seen = (await sara.ok(API.sitDown, { seat: 2 }, at(table))).table;
+      expect(seen.seats.map((seat) => seat.kind)).toEqual([
+        "person",
+        "empty",
+        "person",
+        "empty",
+        "empty",
+      ]);
+      expect(await chipsAt(table)).toEqual([10, null, 10, null, null]);
+      // The sheet before the first hand: who is there, with what.
+      expect(seen.sheet).toEqual({
+        players: [line("Ali", 0, 1, 10, 10, 0), line("Sara", 2, 1, 10, 10, 0)],
+        hands: [],
+      });
+      const rows = await server.db
+        .selectFrom("table_seats")
+        .select(["seat", "chips", "buy_ins", "bought_in"])
+        .where("table_id", "=", table.id)
+        .orderBy("seat")
+        .execute();
+      expect(rows).toEqual([
+        { seat: 0, chips: 10, buy_ins: 1, bought_in: 10 },
+        { seat: 2, chips: 10, buy_ins: 1, bought_in: 10 },
+      ]);
+      // A table of a game with no chips has no chips and no sheet.
+      await sara.ok(API.leaveTable, undefined, at(table));
+      await ali.ok(API.leaveTable, undefined, at(table));
+      const match = (await ali.ok(API.createTable, { ...base, game: "spades" }))
+        .table;
+      expect(match.sheet).toBeNull();
+      expect(match.seats[0]).toMatchObject({ kind: "person", chips: null });
+    });
+
+    it("writes each hand on the sheet, with what each player won or lost", async () => {
+      const table = await open(ali);
+      await sara.ok(API.sitDown, {}, at(table));
+      await ali.ok(API.startGame, undefined, at(table));
+      const first = await round(table, { Ali: 2, Sara: 3 });
+      expect(await chipsAt(table)).toEqual([8, 7, null, null, null]);
+      const second = await nextHand(table, first);
+      // During a hand the seats show the chips from before it.
+      await act(table, "Ali", { type: "bet", amount: 1 });
+      expect(await chipsAt(table)).toEqual([8, 7, null, null, null]);
+      await act(table, "Sara", { type: "bet", amount: 1 });
+      await act(table, "Ali", { type: "show" });
+      await act(table, "Sara", { type: "show" });
+
+      const sheet = await sheetOf(table);
+      expect(sheet.players).toEqual([
+        line("Ali", 0, 1, 10, 7, 0),
+        line("Sara", 1, 1, 10, 6, 0),
+      ]);
+      const result = (name: string, seat: number, net: number) => ({
+        seat,
+        user: { id: users[name]!.id, name },
+        net,
+      });
+      expect(sheet.hands).toMatchObject([
+        {
+          number: 1,
+          gameId: first,
+          results: [result("Ali", 0, -2), result("Sara", 1, -3)],
+          // What the game itself says about the hand.
+          summary: { bets: [2, 3, null, null, null] },
+        },
+        {
+          number: 2,
+          gameId: second.id,
+          results: [result("Ali", 0, -1), result("Sara", 1, -1)],
+        },
+      ]);
+      expect(sheet.hands[0]!.endedAt).toBeGreaterThan(0);
+    });
+
+    it("keeps only the last ten hands, and still counts them all", async () => {
+      const table = await open(ali);
+      await ali.ok(API.startGame, undefined, at(table));
+      // Twelve hands. Ali buys in again when his chips are gone.
+      for (let hand = 1; hand <= 12; hand++) {
+        const before = table.game!.id;
+        await round(table, { Ali: 1 });
+        if (hand === 10) {
+          await vi.waitFor(() => expect(table.status).toBe("waiting"));
+          await ali.ok(API.buyIn, undefined, at(table));
+          await ali.ok(API.startGame, undefined, at(table));
+        } else if (hand < 12) {
+          await nextHand(table, before);
+        }
+      }
+      const sheet = await sheetOf(table);
+      expect(sheet.hands.map((hand) => hand.number)).toEqual([
+        3, 4, 5, 6, 7, 8, 9, 10, 11, 12,
+      ]);
+      expect(sheet.players).toEqual([line("Ali", 0, 2, 20, 8, 0)]);
+    });
+
+    it("lets a person with no chips sit out, and buy in again", async () => {
+      const table = await open(ali);
+      await sara.ok(API.sitDown, {}, at(table));
+      await ali.ok(API.startGame, undefined, at(table));
+      // Sara loses all her chips in four hands.
+      let last = "";
+      for (const amount of [3, 3, 3, 1]) {
+        last = await round(table, { Ali: 1, Sara: amount });
+        if (amount !== 1) await nextHand(table, last);
+      }
+      expect(await chipsAt(table)).toEqual([6, 0, null, null, null]);
+      // Only she may buy in again.
+      expect((await ali.fail(API.buyIn, undefined, at(table))).code).toBe(
+        "bad_request",
+      );
+      expect((await omid.fail(API.buyIn, undefined, at(table))).code).toBe(
+        "not_seated",
+      );
+
+      // The next hand is dealt without her. She keeps her seat.
+      const fifth = await nextHand(table, last);
+      expect(fifth.players.map((player) => player?.name ?? null)).toEqual([
+        "Ali",
+        null,
+        null,
+        null,
+        null,
+      ]);
+      expect(view(table, "Sara").viewer).toBe("spectator");
+      const again = (await sara.ok(API.buyIn, undefined, at(table))).table;
+      expect(again.seats[1]).toMatchObject({ kind: "person", chips: 10 });
+      expect(again.sheet!.players[1]).toEqual(line("Sara", 1, 2, 20, 10, 0));
+      expect((await sara.fail(API.buyIn, undefined, at(table))).code).toBe(
+        "bad_request",
+      );
+      // She is not in the hand in play. She plays the one after.
+      expect(view(table, "Sara").viewer).toBe("spectator");
+      await round(table, { Ali: 1 });
+      const sixth = await nextHand(table, fifth.id);
+      expect(sixth.players.map((player) => player?.name ?? null)).toEqual([
+        "Ali",
+        "Sara",
+        null,
+        null,
+        null,
+      ]);
+      expect(view(table, "Sara").stacks).toEqual([5, 10, null, null, null]);
+      const [row] = await server.db
+        .selectFrom("table_seats")
+        .select(["chips", "buy_ins", "bought_in"])
+        .where("table_id", "=", table.id)
+        .where("seat", "=", 1)
+        .execute();
+      expect(row).toEqual({ chips: 10, buy_ins: 2, bought_in: 20 });
+    });
+
+    it("refuses to buy in at a table of a game with no chips", async () => {
+      const match = await open(ali, { game: "spades" });
+      expect((await ali.fail(API.buyIn, undefined, at(match))).code).toBe(
+        "bad_request",
+      );
+    });
+
+    it("keeps a person who left on the sheet, and adds a new stay to the old one", async () => {
+      const table = await open(ali);
+      await sara.ok(API.sitDown, {}, at(table));
+      await ali.ok(API.startGame, undefined, at(table));
+      const first = await round(table, { Ali: 1, Sara: 3 });
+      // Sara leaves between two hands, with 7 chips.
+      await sara.ok(API.leaveTable, undefined, at(table));
+      expect((await sheetOf(table)).players).toEqual([
+        line("Ali", 0, 1, 10, 9, 0),
+        line("Sara", null, 1, 10, null, 7),
+      ]);
+      // She comes back, to another seat, and buys in anew.
+      await sara.ok(API.sitDown, { seat: 4 }, at(table));
+      expect((await sheetOf(table)).players).toEqual([
+        line("Ali", 0, 1, 10, 9, 0),
+        line("Sara", 4, 2, 20, 10, 7),
+      ]);
+      const second = await nextHand(table, first);
+      await round(table, { Ali: 1, Sara: 2 });
+      expect((await sheetOf(table)).players[1]).toEqual(
+        line("Sara", 4, 2, 20, 8, 7),
+      );
+      expect(second.players[4]!.name).toBe("Sara");
+    });
+
+    it("pays a person who left in a hand when that hand is over", async () => {
+      const table = await open(ali);
+      await sara.ok(API.sitDown, {}, at(table));
+      await omid.ok(API.sitDown, {}, at(table));
+      await ali.ok(API.startGame, undefined, at(table));
+      const first = table.game!.id;
+      await act(table, "Sara", { type: "bet", amount: 3 });
+      await sara.ok(API.leaveTable, undefined, at(table));
+
+      // Her seat is free, and her chips are still in the hand.
+      expect(await chipsAt(table)).toEqual([10, null, 10, null, null]);
+      expect((await sheetOf(table)).players).toEqual([
+        line("Ali", 0, 1, 10, 10, 0),
+        line("Omid", 2, 1, 10, 10, 0),
+        line("Sara", null, 1, 10, 10, 0),
+      ]);
+      // She cannot sit down again before the hand is over. Others can.
+      const seen = (await sara.ok(API.getTable, undefined, at(table))).table;
+      expect(seen.you.canSit).toBe(false);
+      expect(await sara.fail(API.sitDown, {}, at(table))).toEqual({
+        status: 409,
+        code: "game_in_progress",
+      });
+      const mina = await server.member("Mina");
+      await mina.browser.ok(API.sitDown, { seat: 1 }, at(table));
+
+      await act(table, "Ali", { type: "bet", amount: 1 });
+      await act(table, "Omid", { type: "bet", amount: 1 });
+      await act(table, "Ali", { type: "show" });
+      // The server shows for Sara's seat, then Omid shows.
+      await vi.waitFor(() =>
+        expect(view(table, "Omid").legalActions).toEqual([{ type: "show" }]),
+      );
+      await act(table, "Omid", { type: "show" });
+
+      // The hand is over: she left with 7. Mina has her own chips.
+      const sheet = await sheetOf(table);
+      expect(sheet.players).toHaveLength(4);
+      expect(sheet.players).toEqual(
+        expect.arrayContaining([
+          line("Ali", 0, 1, 10, 9, 0),
+          {
+            ...line(null, 1, 1, 10, 10, 0),
+            user: { id: mina.user.id, name: "Mina" },
+          },
+          line("Omid", 2, 1, 10, 9, 0),
+          line("Sara", null, 1, 10, null, 7),
+        ]),
+      );
+      expect(sheet.hands[0]!.results.map((r) => [r.seat, r.net])).toEqual([
+        [0, -1],
+        [1, -3],
+        [2, -1],
+      ]);
+      expect(await chipsAt(table)).toEqual([9, 10, 9, null, null]);
+      // Now she may sit down again.
+      await nextHand(table, first);
+      await sara.ok(API.sitDown, {}, at(table));
+      expect((await sheetOf(table)).players).toContainEqual(
+        line("Sara", 3, 2, 20, 10, 7),
+      );
+    });
+
+    it("gives the bots chips, and shows all of them as one line", async () => {
+      const table = await open(ali, {
+        game: "poker",
+        variant: "holdem",
+        botsAllowed: true,
+      });
+      await ali.ok(API.addBot, { seat: 1 }, at(table));
+      await ali.ok(API.addBot, { seat: 2 }, at(table));
+      expect(await chipsAt(table)).toEqual([10, 10, 10, null, null]);
+      expect((await sheetOf(table)).players).toEqual([
+        line("Ali", 0, 1, 10, 10, 0),
+        line(null, null, 2, 20, 20, 0),
+      ]);
+      await ali.ok(API.startGame, undefined, at(table));
+      // The bots of this game bet 1. One bot is taken off in the hand.
+      await vi.waitFor(() =>
+        expect(view(table, "Ali").bets).toEqual([null, 1, 1, null, null]),
+      );
+      await ali.ok(API.removeBot, undefined, { ...at(table), seat: "2" });
+      expect((await sheetOf(table)).players[1]).toEqual(
+        line(null, null, 2, 20, 20, 0),
+      );
+      await round(table, { Ali: 2 });
+      // After the hand: one bot has 9 chips, the other left with 9.
+      await vi.waitFor(async () =>
+        expect(await chipsAt(table)).toEqual([8, 9, null, null, null]),
+      );
+      expect((await sheetOf(table)).players).toEqual([
+        line("Ali", 0, 1, 10, 8, 0),
+        line(null, null, 2, 20, 9, 9),
+      ]);
+      // A bot that is taken off between two hands takes its chips too.
+      await ali.ok(API.removeBot, undefined, { ...at(table), seat: "1" });
+      expect((await sheetOf(table)).players[1]).toEqual(
+        line(null, null, 2, 20, null, 18),
+      );
+    });
+
+    it("sends a bot away when it has no chips left", async () => {
+      const table = await open(ali, {
+        game: "poker",
+        variant: "holdem",
+        botsAllowed: true,
+      });
+      await ali.ok(API.addBot, { seat: 3 }, at(table));
+      await ali.ok(API.startGame, undefined, at(table));
+      // The bot bets 1 in every hand: after ten hands it has nothing.
+      for (let hand = 1; hand <= 10; hand++) {
+        const before = table.game!.id;
+        await vi.waitFor(() => expect(view(table, "Ali").bets[3]).toBe(1));
+        await act(table, "Ali", { type: "bet", amount: 1 });
+        await vi.waitFor(() => expect(view(table, "Ali").phase).toBe("show"));
+        await act(table, "Ali", { type: "show" });
+        if (hand < 10) await nextHand(table, before);
+      }
+      await vi.waitFor(() => expect(table.status).toBe("waiting"));
+      expect(await chipsAt(table)).toEqual([0, null, null, null, null]);
+      expect((await sheetOf(table)).players).toEqual([
+        line("Ali", 0, 1, 10, 0, 0),
+        line(null, null, 1, 10, null, 0),
+      ]);
+      expect(
+        await server.db
+          .selectFrom("table_seats")
+          .select("kind")
+          .where("table_id", "=", table.id)
+          .execute(),
+      ).toEqual([{ kind: "person" }]);
+    });
+
+    it("keeps the chips and the sheet over a restart, and closes the sheet with the table", async () => {
+      const table = await open(ali);
+      await sara.ok(API.sitDown, {}, at(table));
+      await omid.ok(API.sitDown, {}, at(table));
+      await ali.ok(API.startGame, undefined, at(table));
+      const first = await round(table, { Ali: 1, Sara: 2, Omid: 3 });
+      await omid.ok(API.leaveTable, undefined, at(table));
+      await nextHand(table, first);
+      // Sara leaves in the second hand, after her bet.
+      await act(table, "Sara", { type: "bet", amount: 3 });
+      await sara.ok(API.leaveTable, undefined, at(table));
+      const before = await sheetOf(table);
+      expect(before.players).toEqual([
+        line("Ali", 0, 1, 10, 9, 0),
+        line("Omid", null, 1, 10, null, 7),
+        line("Sara", null, 1, 10, 8, 0),
+      ]);
+      await server.stop();
+
+      server = await startTestServer({
+        database: server.database,
+        games: testGames(),
+        env,
+        listen: true,
+      });
+      const aliAgain = server.client();
+      aliAgain.cookie = ali.cookie;
+      const seen = (await aliAgain.ok(API.getTable, undefined, at(table)))
+        .table;
+      expect(seen.sheet).toEqual(before);
+      expect(seen.seats[0]).toMatchObject({ kind: "person", chips: 9 });
+
+      // Ali leaves too: the table closes in the middle of the hand. The
+      // hand does not count: everyone has what they had before it.
+      await aliAgain.ok(API.leaveTable, undefined, at(table));
+      const row = await server.db
+        .selectFrom("tables")
+        .select(["status", "sheet"])
+        .where("id", "=", table.id)
+        .executeTakeFirstOrThrow();
+      expect(row.status).toBe("closed");
+      const stored = JSON.parse(row.sheet!) as {
+        gone: { user: { name: string }; leftWith: number }[];
+        leaving: unknown[];
+      };
+      expect(stored.leaving).toEqual([]);
+      expect(
+        stored.gone
+          .map((one) => [one.user.name, one.leftWith])
+          .sort((a, b) => String(a[0]).localeCompare(String(b[0]))),
+      ).toEqual([
+        ["Ali", 9],
+        ["Omid", 7],
+        ["Sara", 8],
+      ]);
     });
   });
 

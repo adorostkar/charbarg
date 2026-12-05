@@ -177,8 +177,8 @@ describe("a game at a table", () => {
       expect(seen.status).toBe("playing");
       expect(seen.seats).toEqual([
         expect.objectContaining({ kind: "person" }),
-        { kind: "bot", standsInFor: null },
-        { kind: "bot", standsInFor: null },
+        { kind: "bot", standsInFor: null, chips: null },
+        { kind: "bot", standsInFor: null, chips: null },
       ]);
       // Nobody joins a match in play, and it cannot be started twice.
       expect(seen.you.canSit).toBe(false);
@@ -536,6 +536,7 @@ describe("a game at a table", () => {
       expect(seen.seats[1]).toEqual({
         kind: "bot",
         standsInFor: { id: users.Sara!.id, name: "Sara" },
+        chips: null,
       });
       // Only Sara may take that seat.
       expect(seen.you.canSit).toBe(false);
@@ -729,8 +730,12 @@ describe("a game at a table", () => {
       expect(seen.status).toBe("playing");
       expect(seen.seats).toEqual([
         expect.objectContaining({ kind: "person" }),
-        { kind: "bot", standsInFor: { id: users.Sara!.id, name: "Sara" } },
-        { kind: "bot", standsInFor: null },
+        {
+          kind: "bot",
+          standsInFor: { id: users.Sara!.id, name: "Sara" },
+          chips: null,
+        },
+        { kind: "bot", standsInFor: null, chips: null },
       ]);
       expect(table.game!.players.map((player) => player!.control)).toEqual([
         "person",
