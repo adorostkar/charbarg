@@ -137,6 +137,32 @@ const migrations: Record<string, Migration> = {
         .execute();
     },
   },
+
+  "004_table_invites": {
+    async up(db: Kysely<unknown>) {
+      await db.schema
+        .createTable("table_invites")
+        .addColumn("id", "text", (c) => c.primaryKey())
+        .addColumn("table_id", "text", (c) =>
+          c.notNull().references("tables.id").onDelete("cascade"),
+        )
+        .addColumn("email", "text", (c) => c.notNull())
+        .addColumn("token_hash", "text", (c) => c.unique())
+        .addColumn("invited_by", "text", (c) =>
+          c.notNull().references("users.id"),
+        )
+        .addColumn("created_at", "bigint", (c) => c.notNull())
+        .addColumn("expires_at", "bigint")
+        .addColumn("used_at", "bigint")
+        .addColumn("guest_user_id", "text")
+        .execute();
+      await db.schema
+        .createIndex("table_invites_table_id")
+        .on("table_invites")
+        .column("table_id")
+        .execute();
+    },
+  },
 };
 
 /** Bring the database up to date. Safe to run at every start. */

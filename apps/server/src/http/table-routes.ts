@@ -1,9 +1,21 @@
 import { API } from "@charbarg/protocol";
 import type { FastifyInstance } from "fastify";
+import { toMe } from "../accounts/users.ts";
+import type { Context } from "../context.ts";
+import {
+  checkGuestInvite,
+  inviteToTable,
+  joinAsGuest,
+} from "../tables/invites.ts";
 import type { Lobby } from "../tables/lobby.ts";
-import { route } from "./route.ts";
+import { logIn } from "./auth-routes.ts";
+import { limit, route } from "./route.ts";
 
-export function tableRoutes(app: FastifyInstance, lobby: Lobby): void {
+export function tableRoutes(
+  app: FastifyInstance,
+  ctx: Context,
+  lobby: Lobby,
+): void {
   route(app, API.listTables, "user", async ({ user }) => ({
     tables: lobby.list(user),
   }));
@@ -26,5 +38,24 @@ export function tableRoutes(app: FastifyInstance, lobby: Lobby): void {
   route(app, API.leaveTable, "user", async ({ user, params }) => {
     await lobby.find(user, params.tableId!).leave(user.id);
     return {};
+  });
+
+  route(app, API.inviteToTable, "member", async ({ body, user, params }) => {
+    const table = lobby.find(user, params.tableId!);
+    limit(ctx.limits.inviteUser, user.id);
+    await inviteToTable(ctx, table, user, body.email, body.locale);
+    return {};
+  });
+
+  route(app, API.checkGuestInvite, "public", ({ body, request }) => {
+    limit(ctx.limits.tokenIp, request.ip);
+    return checkGuestInvite(ctx, lobby, body.token);
+  });
+
+  route(app, API.joinAsGuest, "public", async ({ body, request, reply }) => {
+    limit(ctx.limits.tokenIp, request.ip);
+    const guest = await joinAsGuest(ctx, lobby, body);
+    await logIn(ctx, reply, guest.id);
+    return { user: toMe(guest) };
   });
 }

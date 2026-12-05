@@ -1,0 +1,158 @@
+import { fillPath, type Locale, WEB_PATHS } from "@charbarg/protocol";
+import { findUserByEmail } from "../accounts/users.ts";
+import type { Context } from "../context.ts";
+import type { TableInviteRow, UserRow } from "../db/schema.ts";
+import { checkThenWrite } from "../db/transaction.ts";
+import { ApiFailure } from "../errors.ts";
+import { renderMail } from "../mail/templates.ts";
+import { hashToken, newId, newToken } from "../util/secrets.ts";
+import type { Lobby } from "./lobby.ts";
+import { deleteTableInvite, insertTableInvite } from "./store.ts";
+import type { Table } from "./table.ts";
+
+const HOUR = 60 * 60 * 1000;
+
+/**
+ * Invite someone to a table by email.
+ *
+ * A member gets a link to the table. If the table is private, the invite
+ * is also what lets them see it. A person with no account gets a link
+ * that lets them in as a guest, for this table only.
+ */
+export async function inviteToTable(
+  ctx: Context,
+  table: Table,
+  inviter: UserRow,
+  email: string,
+  locale: Locale | undefined,
+): Promise<void> {
+  if (!table.canInvite(inviter)) {
+    throw new ApiFailure(
+      "forbidden",
+      "Only the host and the people at the table may invite",
+    );
+  }
+  const now = ctx.now();
+  const member = await findUserByEmail(ctx.db, email);
+  const token = member ? null : newToken();
+  const invite: TableInviteRow = {
+    id: newId(),
+    table_id: table.id,
+    email,
+    token_hash: token === null ? null : hashToken(token),
+    invited_by: inviter.id,
+    created_at: now,
+    expires_at:
+      token === null ? null : now + ctx.config.tableInviteHours * HOUR,
+    used_at: null,
+    guest_user_id: null,
+  };
+  await insertTableInvite(ctx.db, invite);
+  // A guest link opens nothing for a member, so only a member's email is
+  // remembered at the table.
+  const forget = member ? table.addInvited(email) : () => {};
+
+  const mail = member
+    ? renderMail(member.locale, email, {
+        kind: "tableInvite",
+        name: member.name,
+        inviter: inviter.name,
+        table: table.row.name,
+        game: table.row.game,
+        link:
+          ctx.config.publicUrl +
+          fillPath(WEB_PATHS.table, { tableId: table.id }),
+      })
+    : renderMail(locale ?? inviter.locale, email, {
+        kind: "guestInvite",
+        inviter: inviter.name,
+        table: table.row.name,
+        game: table.row.game,
+        link:
+          ctx.config.publicUrl + fillPath(WEB_PATHS.guest, { token: token! }),
+        hours: ctx.config.tableInviteHours,
+      });
+  try {
+    await ctx.mailer.send(mail);
+  } catch (error) {
+    // An invite nobody got must open nothing.
+    forget();
+    await deleteTableInvite(ctx.db, invite.id);
+    ctx.log.error(`Could not send a table invite: ${String(error)}`);
+    throw new ApiFailure("mail_failed", "The email could not be sent");
+  }
+}
+
+const BAD_LINK = "This link is wrong, too old, or was used before";
+
+/** The invite and the table of a guest link, if the link still works. */
+async function findGuestInvite(ctx: Context, lobby: Lobby, token: string) {
+  const invite = await ctx.db
+    .selectFrom("table_invites")
+    .selectAll()
+    .where("token_hash", "=", hashToken(token))
+    .where("used_at", "is", null)
+    .where("expires_at", ">", ctx.now())
+    .executeTakeFirst();
+  const table = invite ? lobby.get(invite.table_id) : undefined;
+  // A link to a table that was closed is of no use.
+  if (!invite || !table) throw new ApiFailure("invalid_token", BAD_LINK);
+  return { invite, table };
+}
+
+/** What the guest page shows. This does not use the link up. */
+export async function checkGuestInvite(
+  ctx: Context,
+  lobby: Lobby,
+  token: string,
+) {
+  const { invite, table } = await findGuestInvite(ctx, lobby, token);
+  const inviter = await ctx.db
+    .selectFrom("users")
+    .select("name")
+    .where("id", "=", invite.invited_by)
+    .executeTakeFirstOrThrow();
+  return {
+    table: { id: table.id, name: table.row.name, game: table.row.game },
+    invitedBy: inviter.name,
+  };
+}
+
+/**
+ * Come in as a guest from a guest link. The link works once. The guest is
+ * a user with no email and no password, who may use this one table only.
+ */
+export async function joinAsGuest(
+  ctx: Context,
+  lobby: Lobby,
+  input: { token: string; name: string; locale: Locale },
+): Promise<UserRow> {
+  const { invite, table } = await findGuestInvite(ctx, lobby, input.token);
+  const now = ctx.now();
+  const guest: UserRow = {
+    id: newId(),
+    email: null,
+    name: input.name,
+    password_hash: null,
+    role: "guest",
+    locale: input.locale,
+    guest_table_id: table.id,
+    invited_by: invite.invited_by,
+    created_at: now,
+  };
+  await checkThenWrite(ctx.db, async (trx) => {
+    // Take the link first. If two requests use one link at the same
+    // time, only one of them changes the row.
+    const taken = await trx
+      .updateTable("table_invites")
+      .set({ used_at: now, guest_user_id: guest.id })
+      .where("id", "=", invite.id)
+      .where("used_at", "is", null)
+      .executeTakeFirst();
+    if (taken.numUpdatedRows === 0n) {
+      throw new ApiFailure("invalid_token", BAD_LINK);
+    }
+    await trx.insertInto("users").values(guest).execute();
+  });
+  return guest;
+}

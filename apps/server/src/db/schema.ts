@@ -110,6 +110,28 @@ export interface TableSeatRow {
   sat_at: number;
 }
 
+/**
+ * An invite to one table, sent by email. For a member it opens a private
+ * table. For a person with no account it is a link that lets them in as
+ * a guest.
+ */
+export interface TableInviteRow {
+  id: string;
+  table_id: string;
+  /** Lower case. */
+  email: string;
+  /** The hash of the guest link. `null` for an invite to a member. */
+  token_hash: string | null;
+  invited_by: string;
+  created_at: number;
+  /** When the guest link stops working. `null` for a member. */
+  expires_at: number | null;
+  /** When the guest link was used. It works once. */
+  used_at: number | null;
+  /** The guest that was made from this invite. */
+  guest_user_id: string | null;
+}
+
 export interface Schema {
   users: UserRow;
   sessions: SessionRow;
@@ -118,6 +140,7 @@ export interface Schema {
   settings: SettingRow;
   tables: TableRow;
   table_seats: TableSeatRow;
+  table_invites: TableInviteRow;
 }
 
 /**
@@ -132,6 +155,7 @@ export const TABLES_IN_COPY_ORDER = [
   "settings",
   "tables",
   "table_seats",
+  "table_invites",
 ] as const satisfies readonly (keyof Schema)[];
 
 export type Db = Kysely<Schema>;

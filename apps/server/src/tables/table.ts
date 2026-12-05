@@ -48,6 +48,8 @@ export class Table {
 
   readonly #ctx: Context;
   readonly #listener: TableListener;
+  /** The emails that were invited to this table, in lower case. */
+  readonly #invited: Set<string>;
   #queue: Promise<unknown> = Promise.resolve();
 
   constructor(
@@ -63,6 +65,7 @@ export class Table {
     this.row = stored.table;
     this.host = { id: stored.table.host_id, name: stored.hostName };
     this.status = stored.table.status;
+    this.#invited = new Set(stored.invitedEmails);
     this.seats = Array.from({ length: stored.table.seat_count }, () => ({
       kind: "empty" as const,
     }));
@@ -73,7 +76,7 @@ export class Table {
           ? {
               kind: "person",
               user: { id: seat.user_id, name },
-              guest: false,
+              guest: seat.user_is_guest,
               satAt: seat.sat_at,
             }
           : {
@@ -102,14 +105,37 @@ export class Table {
 
   /**
    * May this person know that the table exists? A guest sees only the
-   * table they were invited to. A private table is seen by its host and
-   * by the people who sit at it.
+   * table they were invited to. A private table is seen by its host, by
+   * the people who sit at it and by the members who were invited to it.
    */
   canSee(user: UserRow): boolean {
     if (this.status === "closed") return false;
     if (user.role === "guest") return user.guest_table_id === this.id;
     if (this.row.visibility === "open") return true;
-    return user.id === this.host.id || this.seatOf(user.id) >= 0;
+    return (
+      user.id === this.host.id ||
+      this.seatOf(user.id) >= 0 ||
+      (user.email !== null && this.#invited.has(user.email))
+    );
+  }
+
+  /**
+   * May this person invite others to the table? The host and the people
+   * who sit at it may. A guest may not.
+   */
+  canInvite(user: UserRow): boolean {
+    return (
+      this.status !== "closed" &&
+      user.role !== "guest" &&
+      (user.id === this.host.id || this.seatOf(user.id) >= 0)
+    );
+  }
+
+  /** Remember that an email was invited. Returns a way to undo it. */
+  addInvited(email: string): () => void {
+    if (this.#invited.has(email)) return () => {};
+    this.#invited.add(email);
+    return () => this.#invited.delete(email);
   }
 
   /** The seat a person would get, or the reason they get none. */
@@ -180,7 +206,7 @@ export class Table {
         isHost: user.id === this.host.id,
         canSit: this.#canSit(user),
         canStart: false,
-        canInvite: false,
+        canInvite: this.canInvite(user),
       },
     };
   }

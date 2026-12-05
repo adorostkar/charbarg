@@ -1,4 +1,9 @@
-import type { Db, TableRow, TableSeatRow } from "../db/schema.ts";
+import type {
+  Db,
+  TableInviteRow,
+  TableRow,
+  TableSeatRow,
+} from "../db/schema.ts";
 
 /** Save a new table and the seat of its host, together. */
 export async function insertTable(
@@ -28,7 +33,10 @@ export async function deleteSeat(
     .execute();
 }
 
-/** Close a table for good. Its seats become free. */
+/**
+ * Close a table for good. Its seats become free. Its guests are logged
+ * out: a guest has nothing to do on the site without the table.
+ */
 export async function closeTable(
   db: Db,
   tableId: string,
@@ -44,13 +52,40 @@ export async function closeTable(
       .deleteFrom("table_seats")
       .where("table_id", "=", tableId)
       .execute();
+    await trx
+      .deleteFrom("sessions")
+      .where("user_id", "in", (eb) =>
+        eb
+          .selectFrom("users")
+          .select("id")
+          .where("role", "=", "guest")
+          .where("guest_table_id", "=", tableId),
+      )
+      .execute();
   });
+}
+
+export async function insertTableInvite(
+  db: Db,
+  invite: TableInviteRow,
+): Promise<void> {
+  await db.insertInto("table_invites").values(invite).execute();
+}
+
+export async function deleteTableInvite(db: Db, id: string): Promise<void> {
+  await db.deleteFrom("table_invites").where("id", "=", id).execute();
 }
 
 export interface StoredTable {
   table: TableRow;
   hostName: string;
-  seats: (TableSeatRow & { user_name: string | null })[];
+  seats: (TableSeatRow & {
+    user_name: string | null;
+    /** `true` if the person in the seat is a guest. */
+    user_is_guest: boolean;
+  })[];
+  /** The emails that were invited to this table. */
+  invitedEmails: string[];
 }
 
 /** Every table that is not closed, with its seats. Used at start. */
@@ -74,11 +109,23 @@ export async function loadOpenTables(db: Db): Promise<StoredTable[]> {
       ),
     )
     .selectAll("table_seats")
-    .select("users.name as user_name")
+    .select(["users.name as user_name", "users.role as user_role"])
+    .execute();
+  const invites = await db
+    .selectFrom("table_invites")
+    .select(["table_id", "email"])
     .execute();
   return tables.map(({ host_name: hostName, ...table }) => ({
     table,
     hostName,
-    seats: seats.filter((seat) => seat.table_id === table.id),
+    seats: seats
+      .filter((seat) => seat.table_id === table.id)
+      .map(({ user_role: role, ...seat }) => ({
+        ...seat,
+        user_is_guest: role === "guest",
+      })),
+    invitedEmails: invites
+      .filter((invite) => invite.table_id === table.id)
+      .map((invite) => invite.email),
   }));
 }

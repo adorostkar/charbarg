@@ -62,6 +62,11 @@ export class Lobby implements TableListener {
       .map((table) => table.info(user));
   }
 
+  /** An open table by id, whoever asks. Only for code that checked access. */
+  get(tableId: string): Table | undefined {
+    return this.#tables.get(tableId);
+  }
+
   /**
    * A table by id. A table the person may not see is treated as if it
    * did not exist, so nobody can find out which tables there are.
@@ -143,7 +148,8 @@ export class Lobby implements TableListener {
     const table = new Table(this.#ctx, this, entry, {
       table: row,
       hostName: user.name,
-      seats: [{ ...hostSeat, user_name: user.name }],
+      invitedEmails: [],
+      seats: [{ ...hostSeat, user_name: user.name, user_is_guest: false }],
     });
     this.#tables.set(table.id, table);
     return table;
