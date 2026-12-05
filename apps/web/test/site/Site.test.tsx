@@ -18,6 +18,7 @@ import {
   table,
 } from "../support/fakeServer.ts";
 import { FakeSocket } from "../support/fakeSocket.ts";
+import { FIRST_WORD_LIMIT_MS } from "../../src/api/socket.ts";
 
 function open(path: string) {
   window.history.replaceState(null, "", path);
@@ -32,6 +33,7 @@ const type = (label: string, text: string) =>
   userEvent.type(screen.getByLabelText(label), text);
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   window.localStorage.clear();
   window.history.replaceState(null, "", "/");
@@ -461,6 +463,102 @@ describe("the admin settings", () => {
     await userEvent.click(screen.getByRole("link", { name: "Charbarg" }));
     await heading("Tables");
     expect(await screen.findByText("Stake $10")).toBeTruthy();
+  });
+});
+
+describe("a live connection that does not come", () => {
+  /** The sockets of the page hang: the browser waits and says nothing. */
+  const hang = () => {
+    FakeSocket.onCreate = null;
+  };
+  /** The time limit of a new connection runs out. */
+  const waitOutTheLimit = () =>
+    act(async () => {
+      vi.advanceTimersByTime(FIRST_WORD_LIMIT_MS);
+    });
+  const waits = () =>
+    screen.queryByText("Loading…")?.getAttribute("role") === "status";
+
+  test("the lobby shows the tables from a plain call while its socket hangs, and follows the socket when it comes", async () => {
+    const server = fakeServer(signedIn(person(), [table()]));
+    hang();
+    open("/");
+    await heading("Tables");
+    expect(screen.getByRole("heading", { name: "Evening Hokm" })).toBeTruthy();
+    expect(FakeSocket.all).toHaveLength(1);
+    expect(FakeSocket.all[0]!.readyState).toBe(FakeSocket.CONNECTING);
+
+    // The socket comes after all, and what it sends wins.
+    act(() => {
+      FakeSocket.all[0]!.open();
+      FakeSocket.all[0]!.message({ type: "tables", tables: [] });
+    });
+    expect(screen.queryByRole("heading", { name: "Evening Hokm" })).toBeNull();
+    expect(screen.getByText("You are not seated at a table.")).toBeTruthy();
+    expect(server.sent("GET /api/tables")).toHaveLength(1);
+  });
+
+  test("the lobby is never blank: it says that it waits, then that the site cannot be reached, with a way to try again", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    // Neither the socket nor the plain call brings the list.
+    let answer: (tables: unknown) => void = () => {};
+    const server = fakeServer({
+      ...signedIn(person(), []),
+      "GET /api/tables": () =>
+        new Promise((done) => {
+          answer = (tables) => done({ tables });
+        }),
+    });
+    hang();
+    open("/");
+    // At once: the bars of the site, and one line under them.
+    await screen.findAllByRole("link", { name: "Stats" });
+    expect(waits()).toBe(true);
+    expect(screen.queryByRole("heading", { name: "Tables" })).toBeNull();
+
+    await waitOutTheLimit();
+    await heading("The site cannot be reached");
+    expect(waits()).toBe(false);
+    // The page tries again by itself, and the person can do it too:
+    // the socket is made again, and the list is asked for again.
+    const before = FakeSocket.all.length;
+    const asked = server.sent("GET /api/tables").length;
+    await press("Try again");
+    expect(FakeSocket.all.length).toBe(before + 1);
+    expect(server.sent("GET /api/tables").length).toBe(asked + 1);
+    expect(
+      screen.getByText("Still no answer. Wait a little and try again."),
+    ).toBeTruthy();
+
+    // This time the plain call answers: the lobby is there.
+    await act(async () => answer([table()]));
+    await heading("Tables");
+    expect(screen.getByRole("heading", { name: "Evening Hokm" })).toBeTruthy();
+  });
+
+  test("the page of a table is never blank: it waits, says that the site cannot be reached, and shows the table when the next try works", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    fakeServer({
+      ...signedIn(person(), [table()]),
+      "GET /api/tables/t9": { table: table() },
+    });
+    const answers = FakeSocket.onCreate!;
+    hang();
+    open("/tables/t9");
+    await waitFor(() => expect(waits()).toBe(true));
+    expect(screen.queryByRole("heading", { name: "Evening Hokm" })).toBeNull();
+
+    await waitOutTheLimit();
+    await heading("The site cannot be reached");
+    expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
+
+    // The server answers the next socket.
+    FakeSocket.onCreate = answers;
+    await press("Try again");
+    await heading("Evening Hokm");
+    expect(
+      screen.queryByRole("heading", { name: "The site cannot be reached" }),
+    ).toBeNull();
   });
 });
 
@@ -1109,13 +1207,14 @@ describe("the stats page", () => {
 });
 
 describe("the lobby", () => {
-  test("keeps a socket open and shows what the server sends, with no asking", async () => {
+  test("keeps a socket open and shows what the server sends, and asks for the first list once", async () => {
     const server = fakeServer(signedIn(person(), []));
     open("/");
     await heading("Tables");
     expect(screen.getByText("You are not seated at a table.")).toBeTruthy();
-    // The list comes over the socket: the page never asks for it.
-    expect(server.sent("GET /api/tables")).toHaveLength(0);
+    // The list comes over the socket. The page also asks for it once,
+    // when it opens, so it has a list if the socket hangs.
+    expect(server.sent("GET /api/tables")).toHaveLength(1);
 
     act(() =>
       server.tell("/api/lobby/ws", { type: "tables", tables: [table()] }),

@@ -137,6 +137,21 @@ server until it closes. The Stats page shows a person's own gain or
 loss at poker, as soon as a stay is over. It does not say that this is
 what is owed.
 
+A page that waits for its first live data is never blank. It shows one
+quiet line, "Loading…" (`src/ui/Waiting.tsx`): the lobby under the bars
+of the site, the page of a table alone on the page. A browser can wait
+for a socket that hangs on the way for more than a minute and tells the
+page nothing, so the page does not wait for the browser:
+
+- A new connection has ten seconds until the server says its first
+  word (`FIRST_WORD_LIMIT_MS` in `src/api/socket.ts`). After that it is
+  given up and made again, with the growing waits, and the page says
+  "The site cannot be reached" with the button "Try again".
+- The list of tables also comes by a plain call (`listTables`), when
+  the page opens, when the first try of the socket failed, and with
+  "Try again". So the lobby shows its tables while its socket hangs,
+  and follows the socket as soon as it comes.
+
 Live play: `src/site/tableSocket.ts` keeps what the socket of a table
 sends (the table, the newest step of the game, its end, the chat, the
 last reaction) and sends what the person does. The table page gives it
@@ -467,6 +482,13 @@ npm run shots -w @charbarg/web
     (`script-src 'self'`): the app must run with no `eval` and no
     `new Function`. `src/zodConfig.ts` is why it does: it tells zod not
     to make its parsers with `new Function`.
+  - `waiting` is a page whose live connection hangs: the sockets of the
+    site stay in "connecting" for ever. The lobby shows its tables from
+    the plain call. With the plain call held too, it says that it
+    waits, then that the site cannot be reached, and "Try again" asks
+    again. The page of a table does the same and shows the table when
+    the next try works. `npm run e2e:firefox -w @charbarg/web` runs the
+    same story in Firefox (once: `npx playwright install firefox`).
   - `site` plays the real site against the real server: sign in, invite a
     member, sign up from the link in the mail, open a table, sit down from
     a second browser, the list of sent invites (an invite waits, then

@@ -1,0 +1,23 @@
+/* A page that waits for its first data: one quiet line. */
+.waiting {
+  display: grid;
+  place-items: center;
+  padding: 72px 16px;
+}
+.waiting--page {
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: 16px;
+}
+.waiting p {
+  margin: 0;
+  font-size: 15px;
+  color: var(--ink-2);
+  /* It comes in after a moment: a fast page shows no word at all. */
+  animation: waiting-in 0.2s 0.3s both;
+}
+@keyframes waiting-in {
+  from {
+    opacity: 0;
+  }
+}

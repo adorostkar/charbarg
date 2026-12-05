@@ -26,6 +26,17 @@ export default defineConfig({
     { name: "checks", testMatch: "checks.spec.ts" },
     // One story after the other: they share the database of the run.
     { name: "site", testMatch: "site.spec.ts", fullyParallel: false },
+    // A page whose live connection hangs. It runs after `site`, which
+    // counts the members of the site. The second one is the same story
+    // in Firefox: it has its own command, `e2e:firefox`, and needs
+    // `npx playwright install firefox` once.
+    { name: "waiting", testMatch: "waiting.spec.ts", dependencies: ["site"] },
+    {
+      name: "waiting-firefox",
+      testMatch: "waiting.spec.ts",
+      use: { ...devices["Desktop Firefox"], baseURL: WEB_URL },
+      dependencies: ["site"],
+    },
     // Live play. It runs after `site`: both use the one server of the run.
     {
       name: "play",

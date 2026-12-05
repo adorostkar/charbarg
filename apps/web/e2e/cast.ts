@@ -24,6 +24,8 @@ export const CAST = {
   // The site: getting in, a guest.
   Sara: "site.spec.ts",
   Sina: "site.spec.ts",
+  // A live connection that hangs.
+  Jaleh: "waiting.spec.ts",
   // Hokm.
   Omid: "play.spec.ts",
   Leila: "play.spec.ts",

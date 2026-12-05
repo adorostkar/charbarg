@@ -1,10 +1,11 @@
 import {
+  API,
   LobbyServerMessage,
   SOCKETS,
   type TableInfo,
 } from "@charbarg/protocol";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { tellLoggedOut } from "./client.ts";
+import { call, tellLoggedOut } from "./client.ts";
 import { LiveSocket, type EndReason, type SocketStatus } from "./socket.ts";
 import type { Loaded } from "./useLoad.ts";
 
@@ -26,6 +27,13 @@ interface Held<T> {
  *
  * `live` says if the connection is open now. `retry` tries at once.
  *
+ * `first` asks for the data with a plain call. With it the page has its
+ * first data even when the socket hangs or cannot be made: the page is
+ * not live then, and the socket keeps trying. What the socket sends
+ * always wins. The call is made when the page opens, once more when the
+ * first try of the socket failed, and with every `retry`, as long as
+ * there is no data.
+ *
  * `replaced` is true when the server closed this page because the
  * person has the same thing open in too many other tabs. The data
  * stays, and nothing connects by itself. `takeBack` connects again.
@@ -34,6 +42,7 @@ function useLive<In, T>(
   path: string,
   parse: (json: unknown) => In | null,
   take: (data: T | null, message: In) => T | null,
+  first?: () => Promise<T>,
 ): {
   state: Loaded<T>;
   live: boolean;
@@ -49,10 +58,23 @@ function useLive<In, T>(
   });
   const socket = useRef<LiveSocket<In> | null>(null);
   // The newest functions, without making the connection again.
-  const latest = useRef({ parse, take });
+  const latest = useRef({ parse, take, first });
   useEffect(() => {
-    latest.current = { parse, take };
+    latest.current = { parse, take, first };
   });
+
+  /** Ask for the data with the plain call. The socket may be faster. */
+  const askFirst = useCallback(() => {
+    latest.current.first?.().then(
+      (data) =>
+        setHeld((old) =>
+          old.path === path && old.data === null ? { ...old, data } : old,
+        ),
+      () => {
+        // The socket goes on trying, and says when it cannot.
+      },
+    );
+  }, [path]);
 
   useEffect(() => {
     const start: Held<T> = {
@@ -89,6 +111,14 @@ function useLive<In, T>(
     held.path === path
       ? held
       : { data: null, status: "connecting" as const, reason: null };
+  // No data yet: when the page opens, and when the socket gave up its
+  // first try, the plain call is asked.
+  const waiting =
+    data === null && (status === "connecting" || status === "lost");
+  const asked = waiting ? status : null;
+  useEffect(() => {
+    if (asked !== null) askFirst();
+  }, [asked, askFirst]);
   const replaced = status === "closed" && reason === "replaced";
   const state: Loaded<T> =
     status === "closed" && reason !== "replaced"
@@ -101,21 +131,30 @@ function useLive<In, T>(
   return {
     state,
     live: status === "open",
-    retry: useCallback(() => socket.current?.retryNow(), []),
+    retry: useCallback(() => {
+      socket.current?.retryNow();
+      if (waiting) askFirst();
+    }, [waiting, askFirst]),
     replaced,
     takeBack: useCallback(() => socket.current?.reopen(), []),
   };
 }
 
+const listTables = async () => (await call(API.listTables, null)).tables;
+
 /**
  * The tables I may see, kept fresh by the lobby socket.
  * While this socket is open, the server knows that I am here: a table I
  * opened and wait at stays open.
+ *
+ * The first list also comes by a plain call, so a page shows the tables
+ * even when its socket hangs.
  */
 export function useLobbyTables() {
   return useLive<LobbyServerMessage, TableInfo[]>(
     SOCKETS.lobby,
     (json) => LobbyServerMessage.safeParse(json).data ?? null,
     (_old, message) => message.tables,
+    listTables,
   );
 }

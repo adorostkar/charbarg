@@ -31,6 +31,7 @@ import { TableRoomScreen } from "../screens/table/TableRoomScreen.tsx";
 import { guestEmailOf } from "../session/guestEmail.ts";
 import { useMe, useSession } from "../session/Session.tsx";
 import { useToast } from "../ui/Toast.tsx";
+import { Waiting } from "../ui/Waiting.tsx";
 import { useHistory, useLeaderboard } from "./statsData.ts";
 import { TABLE_SCREENS } from "./tableScreens.tsx";
 import { leaveKind } from "../screens/table/moments/Leave.tsx";
@@ -145,6 +146,7 @@ export function LobbyPage() {
       inviteEmail={inviteEmail}
       onInviteEmailUsed={forgetInviteEmail}
     >
+      {tables.state.status === "loading" && <Waiting />}
       {tables.state.status === "ok" && (
         <LobbyScreen
           me={me}
@@ -400,7 +402,13 @@ export function TablePage() {
   const slip = accounts.state.status === "ok" ? accounts.state.data : null;
   if (!table) {
     if (replaced) return <ElsewhereScreen what="table" onTakeBack={takeBack} />;
-    return live.status === "lost" ? <ServerDownScreen onRetry={retry} /> : null;
+    // The first word of the table has not come: the page says that it
+    // waits, and after a while that the site cannot be reached.
+    return live.status === "lost" ? (
+      <ServerDownScreen onRetry={retry} />
+    ) : (
+      <Waiting page />
+    );
   }
 
   /** Make a call. A refusal shows as a short note. */
