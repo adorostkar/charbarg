@@ -14,6 +14,7 @@
     "e2e:shelem-match": "playwright test --project=shelem-match",
     "e2e:spades-match": "playwright test --project=spades-match",
     "e2e:charbarg-match": "playwright test --project=charbarg-match",
+    "e2e:voice": "playwright test -c e2e/voice/playwright.config.ts",
     "shots": "playwright test --project=shots"
   },
   "dependencies": {

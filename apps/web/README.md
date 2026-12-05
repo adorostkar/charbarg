@@ -345,6 +345,7 @@ npm run e2e:match -w @charbarg/web
 npm run e2e:shelem-match -w @charbarg/web
 npm run e2e:spades-match -w @charbarg/web
 npm run e2e:charbarg-match -w @charbarg/web
+npm run e2e:voice -w @charbarg/web
 npm run shots -w @charbarg/web
 ```
 
@@ -427,6 +428,28 @@ npm run shots -w @charbarg/web
 - `e2e:spades-match` lets two people play a whole match of Spades
   against each other, to 500 points, and start another. One of them
   bids Blind Nil when the table offers it. It takes some minutes.
+- `e2e:voice` checks voice at the table with real sound: five people in
+  real browsers with made-up microphones, the real server and the real
+  voice service. It needs the voice service, so it is apart from `e2e`.
+  Start that first, with Docker:
+
+  ```sh
+  docker compose -f apps/web/e2e/voice/compose.yml up -d
+  ```
+
+  Without it the check is skipped. It takes about three minutes. It
+  measures the sound that arrives in each browser, and asks the voice
+  service itself who may talk. It has: two people who hear each other
+  after each tapped "Mic", the speaking marks, "Mic off", a person who
+  watches and cannot send also with a changed page, a seat that is
+  left, a guest, a page that is loaded again, a browser that refuses
+  the microphone, the phone in Persian, and a voice service that stops
+  and comes back. It uses the ports of `e2e`, so the two cannot run at
+  the same time in one folder. If you set `API_E2E_PORT`, set it for
+  the `docker compose` command too: the voice service must reach the
+  server of the check. `docker compose -f apps/web/e2e/voice/compose.yml down`
+  stops the voice service.
+
 - `shots` saves a picture of every sample page in `apps/web/shots/`, at
   phone and desktop size, in English and in Persian. Use them to compare
   with the mockup. The pictures are not compared with anything and are not

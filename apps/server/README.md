@@ -330,22 +330,29 @@ and who may talk. The code is in `src/voice/`.
   `node:crypto` (`src/voice/jwt.ts`), and the calls to the voice service
   are plain `fetch` (`src/voice/livekit.ts`).
 
-To try it on a developer machine, start LiveKit in Docker and point the
-server to it. The server must listen where the container can reach it
-for the events (`host.docker.internal` is the machine, seen from a
-container):
+To try it on a developer machine, start the voice service of the
+browser checks in Docker, and point the server to it. `API_E2E_PORT` is
+the port of your server: the voice service tells it who came in.
 
 ```sh
-docker run --rm -p 7880:7880 -p 7881:7881 -p 7882:7882/udp \
-  --add-host host.docker.internal:host-gateway \
-  -e LIVEKIT_CONFIG='{port: 7880, rtc: {tcp_port: 7881, udp_port: 7882, node_ip: 127.0.0.1}, room: {auto_create: false}, keys: {charbarg: a-secret-of-32-characters-or-more}, webhook: {api_key: charbarg, urls: ["http://host.docker.internal:3000/api/voice/events"]}}' \
-  livekit/livekit-server:v1.13.11
+API_E2E_PORT=3000 docker compose -f apps/web/e2e/voice/compose.yml up -d
 ```
 
+Then put these three lines in `apps/server/.env` and start the server
+again. The secret is the one in that compose file. It is for
+development only.
+
 ```sh
-HOST=0.0.0.0 VOICE_API_URL=http://127.0.0.1:7880 VOICE_URL=ws://127.0.0.1:7880 \
-  VOICE_SECRET=a-secret-of-32-characters-or-more npm run dev -w @charbarg/server
+VOICE_API_URL=http://127.0.0.1:7880
+VOICE_URL=ws://127.0.0.1:7880
+VOICE_SECRET=a-secret-for-the-voice-check-only-0123456789
 ```
+
+On Linux the voice service reaches the server only if the server
+listens on all addresses: add `HOST=0.0.0.0`. To hear yourself, open a
+table with voice in two browser windows with two accounts, for example
+a normal window and a private one. Use headphones, or the two windows
+howl at each other.
 
 ## A player who is not there
 

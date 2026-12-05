@@ -1,0 +1,40 @@
+# The voice service for the browser check of voice (npm run e2e:voice).
+#
+#   docker compose -f apps/web/e2e/voice/compose.yml up -d     start it
+#   docker compose -f apps/web/e2e/voice/compose.yml down      stop it
+#
+# It is LiveKit, as on the real site, but only this machine reaches it.
+# It tells the server of the check who came into a room: that server
+# listens on API_E2E_PORT (3199 if it is not set).
+
+name: charbarg-e2e-voice
+
+services:
+  voice:
+    image: livekit/livekit-server:v1.13.11
+    extra_hosts:
+      # The machine, as a container sees it.
+      - "host.docker.internal:host-gateway"
+    environment:
+      LIVEKIT_CONFIG: |
+        port: 7880
+        rtc:
+          udp_port: 7882
+          tcp_port: 7881
+          node_ip: 127.0.0.1
+          use_external_ip: false
+        room:
+          auto_create: false
+          enabled_codecs:
+            - mime: audio/opus
+            - mime: audio/red
+        keys:
+          charbarg: a-secret-for-the-voice-check-only-0123456789
+        webhook:
+          api_key: charbarg
+          urls:
+            - http://host.docker.internal:${API_E2E_PORT:-3199}/api/voice/events
+    ports:
+      - "127.0.0.1:7880:7880"
+      - "127.0.0.1:7881:7881/tcp"
+      - "127.0.0.1:7882:7882/udp"
