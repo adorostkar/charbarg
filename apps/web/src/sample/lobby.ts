@@ -43,6 +43,7 @@ const notMine = {
   isHost: false,
   canStart: false,
   canInvite: false,
+  left: null,
 };
 
 /** The id of the sample table where I sit. */
@@ -81,6 +82,7 @@ export function sampleTables(lang: Lang): TableInfo[] {
         canSit: false,
         canStart: false,
         canInvite: true,
+        left: null,
       },
     },
     {
@@ -218,6 +220,7 @@ export function sampleNewTable(
       canSit: false,
       canStart: false,
       canInvite: true,
+      left: null,
     },
   };
 }

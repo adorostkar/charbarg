@@ -149,6 +149,7 @@ export function table(over: Partial<TableInfo> = {}): TableInfo {
       canSit: true,
       canStart: false,
       canInvite: false,
+      left: null,
     },
     ...over,
   };

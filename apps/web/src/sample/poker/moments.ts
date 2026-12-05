@@ -225,6 +225,7 @@ function table(
       canSit: false,
       canStart: false,
       canInvite: false,
+      left: null,
     },
     ...more,
   };
@@ -711,6 +712,7 @@ export const POKER_MOMENTS: Record<string, (lang: Lang) => PokerMoment> = {
           canSit: false,
           canStart: true,
           canInvite: true,
+          left: null,
         },
       }),
       frame: null,

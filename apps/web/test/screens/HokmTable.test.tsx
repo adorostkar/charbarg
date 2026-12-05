@@ -371,6 +371,7 @@ describe("before the game", () => {
         canSit: true,
         canStart: false,
         canInvite: false,
+        left: null,
       },
     };
     render(table({ table: watched, game: null, onSit }));

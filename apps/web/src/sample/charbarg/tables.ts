@@ -61,6 +61,7 @@ function tableOf(
       canSit: false,
       canStart: false,
       canInvite: true,
+      left: null,
     },
   };
 }
@@ -127,6 +128,7 @@ export function sampleWaitingTable(lang: Lang, seats: number): TableInfo {
       canSit: false,
       canStart: false,
       canInvite: true,
+      left: null,
     },
   };
 }

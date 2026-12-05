@@ -210,6 +210,7 @@ describe("table socket", () => {
         canSit: false,
         canStart: false,
         canInvite: true,
+        left: null,
       },
     };
     expect(TableServerMessage.parse({ type: "table", table })).toEqual({

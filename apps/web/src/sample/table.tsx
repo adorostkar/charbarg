@@ -64,6 +64,7 @@ export function sampleTableWaiting(lang: Lang): TableInfo {
       canSit: false,
       canStart: false,
       canInvite: true,
+      left: null,
     },
   };
 }

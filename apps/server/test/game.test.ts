@@ -648,7 +648,29 @@ describe("a game at a table", () => {
       // She comes back: the same seat, her own hand again.
       const back = (await sara.ok(API.getTable, undefined, at(table))).table;
       expect(back.you).toMatchObject({ seat: null, canSit: true });
+      // Her page reads why a bot plays for her: she left, in this game.
+      expect(back.you.left).toEqual({
+        at: expect.any(Number),
+        why: "left",
+        gameId: table.game!.id,
+      });
+      // That is told to her alone.
+      expect((await info(ali, table)).you.left).toBeNull();
+      expect((await info(omid, table)).you.left).toBeNull();
+      const leaversOf = async () =>
+        (
+          await server.db
+            .selectFrom("tables")
+            .select("leavers")
+            .executeTakeFirstOrThrow()
+        ).leavers;
+      expect(JSON.parse((await leaversOf())!)).toEqual({
+        [users.Sara!.id]: back.you.left,
+      });
       const seated = await sara.ok(API.sitDown, { seat: 2 }, at(table));
+      // She sits again: that story is over.
+      expect(seated.table.you.left).toBeNull();
+      expect(await leaversOf()).toBeNull();
       expect(seated.table.you.seat).toBe(1);
       expect(seated.table.seats[1]).toMatchObject({ kind: "person" });
       expect(view(table, "Sara").viewer).toBe(1);
@@ -708,6 +730,17 @@ describe("a game at a table", () => {
         ["person", null],
         ["auto", row!.ended_at],
       ]);
+      // Omid comes back to the table. No game is in play, and no message
+      // tells him of the end. The table tells him what happened: he left,
+      // and in which game, so his page can ask how that game ended.
+      const his = (await info(omid, table)).you;
+      expect(his).toMatchObject({ seat: null, canSit: true });
+      expect(his.left).toEqual({
+        at: row!.ended_at,
+        why: "left",
+        gameId: row!.id,
+      });
+      expect((await info(sara, table)).you.left).toBeNull();
       expect(row!.ended_at).toBeGreaterThan(0);
       // Omid is free to sit somewhere else.
       const other = await open(omid);

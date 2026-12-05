@@ -218,6 +218,7 @@ export function sampleSpadesTable(lang: Lang): TableInfo {
       canSit: false,
       canStart: false,
       canInvite: true,
+      left: null,
     },
   };
 }

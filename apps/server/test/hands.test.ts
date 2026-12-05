@@ -896,8 +896,18 @@ describe("a table of hands", () => {
         line("Ali", 0, 1, 10, 9, 0),
         line("Sara", null, 1, 10, null, 7),
       ]);
+      // The table tells her that she left. No hand of hers was in play.
+      const youOf = async (who: Client) =>
+        (await who.ok(API.getTable, undefined, at(table))).table.you;
+      expect((await youOf(sara)).left).toEqual({
+        at: expect.any(Number),
+        why: "left",
+        gameId: null,
+      });
+      expect((await youOf(ali)).left).toBeNull();
       // She comes back, to another seat, and buys in anew.
       await sara.ok(API.sitDown, { seat: 4 }, at(table));
+      expect((await youOf(sara)).left).toBeNull();
       expect((await sheetOf(table)).players).toEqual([
         line("Ali", 0, 1, 10, 9, 0),
         line("Sara", 4, 2, 20, 10, 7),
@@ -921,6 +931,10 @@ describe("a table of hands", () => {
 
       // Her seat is free, and her chips are still in the hand.
       expect(await chipsAt(table)).toEqual([10, null, 10, null, null]);
+      // The table tells her in which hand she left.
+      expect(
+        (await sara.ok(API.getTable, undefined, at(table))).table.you.left,
+      ).toMatchObject({ why: "left", gameId: first });
       expect((await sheetOf(table)).players).toEqual([
         line("Ali", 0, 1, 10, 10, 0),
         line("Omid", 2, 1, 10, 10, 0),

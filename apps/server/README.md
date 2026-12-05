@@ -421,6 +421,12 @@ howl at each other.
 
 ## A player who is not there
 
+- A person who gave up a seat can read that later, at the table
+  (`you.left`): when, why (`left` by hand, or `away` for too long), and
+  the game that was in play then. So a page can say why a bot plays for
+  them, or that their match ended while they were away, and ask how
+  that game ended. It is told to that person alone, it is kept over a
+  restart, and it is gone when they sit down again.
 - The site info tells the wait (`seatGraceSeconds`), for a page that
   lost its own connection and counts down by itself.
 - The table tells until when the seat of a person who is away is kept

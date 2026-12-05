@@ -210,6 +210,7 @@ export function sampleShelemTable(lang: Lang): TableInfo {
       canSit: false,
       canStart: false,
       canInvite: true,
+      left: null,
     },
   };
 }

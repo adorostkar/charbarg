@@ -436,6 +436,7 @@ describe("the lobby", () => {
         canSit: false,
         canStart: false,
         canInvite: true,
+        left: null,
       },
     });
     const server = fakeServer({

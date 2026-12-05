@@ -63,6 +63,22 @@ export async function insertVisits(
   await db.insertInto("poker_visits").values(visits).execute();
 }
 
+/** Save who gave up a seat at a table, and why. */
+export async function saveLeavers(
+  db: Db,
+  tableId: string,
+  leavers: Record<string, unknown>,
+): Promise<void> {
+  await db
+    .updateTable("tables")
+    .set({
+      leavers:
+        Object.keys(leavers).length === 0 ? null : JSON.stringify(leavers),
+    })
+    .where("id", "=", tableId)
+    .execute();
+}
+
 /** Save the score sheet of a table. */
 export async function saveSheet(
   db: Db,

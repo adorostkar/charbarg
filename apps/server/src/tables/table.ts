@@ -13,6 +13,7 @@ import {
 } from "@charbarg/protocol";
 import type { Context } from "../context.ts";
 import type {
+  Db,
   GameRow,
   GameSeatRow,
   PokerVisitRow,
@@ -54,6 +55,7 @@ import {
   insertSeat,
   insertVisits,
   saveGameStep,
+  saveLeavers,
   saveSeatChips,
   saveSheet,
   setGameSeatControl,
@@ -92,6 +94,17 @@ interface HandPlan {
   bustedBots: number[];
   /** The stays of people who left in the hand. They are over now. */
   staysOver: StayOver[];
+}
+
+/** How a person gave up a seat: by hand, or by being away too long. */
+type LeftWhy = "left" | "away";
+
+/** The last time a person gave up a seat at a table. */
+interface Leave {
+  at: number;
+  why: LeftWhy;
+  /** The game that was in play then, if the person played in it. */
+  gameId: string | null;
 }
 
 /** A stay of a person at a table with chips that is over. */
@@ -152,6 +165,11 @@ export class Table {
    * not hold. `null` at a table of a game with no chips.
    */
   #sheet: StoredSheet | null;
+  /**
+   * The people who gave up a seat here and did not sit down again, by
+   * user id. Each of them can read their own entry: see `info`.
+   */
+  #leavers: Record<string, Leave>;
   /** The open sockets to this table: players and watchers. */
   readonly #connections = new Set<Connection>();
   /**
@@ -191,6 +209,10 @@ export class Table {
     this.#talk = new RateLimiter(8, 10_000, ctx.now);
     this.#carry =
       stored.table.carry === null ? null : JSON.parse(stored.table.carry);
+    this.#leavers =
+      stored.table.leavers === null
+        ? {}
+        : (JSON.parse(stored.table.leavers) as Record<string, Leave>);
     this.#sheet = !entry.chips
       ? null
       : stored.table.sheet === null
@@ -312,7 +334,7 @@ export class Table {
             if (this.#grace.get(userId)?.timer !== clock) return;
             this.#grace.delete(userId);
             if (this.seatOf(userId) < 0 || this.#isHere(userId)) return;
-            await this.#leaveNow(userId);
+            await this.#leaveNow(userId, "away");
           }).catch((error: unknown) => {
             this.#ctx.log.error(
               `Could not free the seat of a player who is gone: ${String(error)}`,
@@ -798,6 +820,7 @@ export class Table {
         canSit: this.#canSit(user),
         canStart: this.#startProblem(user) === null,
         canInvite: this.canInvite(user),
+        left: this.#leavers[user.id] ?? null,
       },
     };
   }
@@ -846,8 +869,18 @@ export class Table {
         buy_ins: chips === null ? null : 1,
         bought_in: chips,
       };
+      // Sitting down again ends the story of the last leave.
+      const leavers = this.#withoutLeave(user.id);
       try {
-        await insertSeat(this.#ctx.db, row);
+        if (leavers) {
+          await this.#ctx.db.transaction().execute(async (trx) => {
+            await insertSeat(trx, row);
+            await saveLeavers(trx, this.id, leavers);
+          });
+          this.#leavers = leavers;
+        } else {
+          await insertSeat(this.#ctx.db, row);
+        }
       } catch (error) {
         this.#listener.seatChanged(user.id, null);
         throw error;
@@ -1108,11 +1141,22 @@ export class Table {
    *   seats bots.
    */
   leave(userId: string): Promise<void> {
-    return this.#run(() => this.#leaveNow(userId));
+    return this.#run(() => this.#leaveNow(userId, "left"));
   }
 
-  /** The work of `leave`. Call it inside the queue of the table. */
-  async #leaveNow(userId: string): Promise<void> {
+  /** The leaves of this table without the one of this person. */
+  #withoutLeave(userId: string): Record<string, Leave> | null {
+    if (!(userId in this.#leavers)) return null;
+    return Object.fromEntries(
+      Object.entries(this.#leavers).filter(([id]) => id !== userId),
+    );
+  }
+
+  /**
+   * The work of `leave`. Call it inside the queue of the table. `why`
+   * says if the person left by hand, or was away for too long.
+   */
+  async #leaveNow(userId: string, why: LeftWhy): Promise<void> {
     {
       const seat = this.seatOf(userId);
       if (seat < 0) throw new ApiFailure("not_seated", "You have no seat here");
@@ -1124,8 +1168,18 @@ export class Table {
         (other, index) => other.kind === "person" && index !== seat,
       );
 
+      // The person can read later that they left, why, and in which
+      // game. It is saved together with the leave itself.
+      const leavers: Record<string, Leave> = {
+        ...this.#leavers,
+        [userId]: { at: now, why, gameId: gameSeat >= 0 ? run!.id : null },
+      };
+      const saveLeave = (trx: Db) => saveLeavers(trx, this.id, leavers);
       // The record of the game must say who left it.
-      const left = gameSeat >= 0 ? { gameSeat, tableSeat: seat } : undefined;
+      const left =
+        gameSeat >= 0
+          ? { gameSeat, tableSeat: seat, at: now, also: saveLeave }
+          : undefined;
 
       if (lastPerson) {
         if (run) await this.#endGame(run, "table_closed", null, true, left);
@@ -1135,6 +1189,7 @@ export class Table {
         await closeTable(this.#ctx.db, this.id, now, async (trx) => {
           if (sheet) await saveSheet(trx, this.id, sheet);
           await insertVisits(trx, visits);
+          await saveLeave(trx);
         });
         this.#sheet = sheet;
         this.status = "closed";
@@ -1158,6 +1213,7 @@ export class Table {
             ...NO_CHIPS,
           });
           await setGameSeatControl(trx, run.id, gameSeat, "bot", now);
+          await saveLeave(trx);
         });
         this.seats[seat] = {
           kind: "bot",
@@ -1189,6 +1245,7 @@ export class Table {
           }
           if (sheet) await saveSheet(trx, this.id, sheet);
           await insertVisits(trx, visits);
+          await saveLeave(trx);
         });
         this.#sheet = sheet;
         this.seats[seat] = { kind: "empty" };
@@ -1197,6 +1254,7 @@ export class Table {
           this.#playersChanged();
         }
       }
+      this.#leavers = leavers;
       this.#listener.seatChanged(userId, null);
       this.#changed();
     }
@@ -1211,6 +1269,7 @@ export class Table {
           (player) => player?.tableSeat === seat && player.userId === user.id,
         )
       : -1;
+    const leavers = this.#withoutLeave(user.id);
     this.#listener.seatChanged(user.id, this.id);
     try {
       await this.#ctx.db.transaction().execute(async (trx) => {
@@ -1227,11 +1286,13 @@ export class Table {
         if (run && gameSeat >= 0) {
           await setGameSeatControl(trx, run.id, gameSeat, "person", null);
         }
+        if (leavers) await saveLeavers(trx, this.id, leavers);
       });
     } catch (error) {
       this.#listener.seatChanged(user.id, null);
       throw error;
     }
+    if (leavers) this.#leavers = leavers;
     this.seats[seat] = {
       kind: "person",
       user: { id: user.id, name: user.name },
@@ -1464,13 +1525,20 @@ export class Table {
     /** The table closes right after this: do not show it as waiting. */
     closing = false,
     /** The person whose leaving ends the game. */
-    left?: { gameSeat: number; tableSeat: number },
+    left?: {
+      gameSeat: number;
+      tableSeat: number;
+      /** When they left. The game ends at that very time. */
+      at: number;
+      /** More to save in the same change. */
+      also?: (trx: Db) => Promise<void>;
+    },
   ): Promise<void> {
     run.stop();
     // A hand that was played to its end is followed by the next one. The
     // table stays in play, and the bots stay in their seats.
     const goesOn = reason === "finished" && this.entry.mode === "hands";
-    const now = this.#ctx.now();
+    const now = left?.at ?? this.#ctx.now();
     let plan: HandPlan | null = null;
     let showMs = 0;
     if (reason === "finished" && this.entry.finish) {
@@ -1501,9 +1569,12 @@ export class Table {
       // The bots of a match leave when it is over. At a table of hands
       // they stay until the host takes them off.
       removeBots: this.entry.mode === "match",
-      ...(left ? { left } : {}),
+      ...(left
+        ? { left: { gameSeat: left.gameSeat, tableSeat: left.tableSeat } }
+        : {}),
       // The chips after the hand and the sheet, in the same change.
       also: async (trx) => {
+        await left?.also?.(trx);
         if (!plan) return;
         for (const { seat, ...chips } of plan.seats) {
           await saveSeatChips(trx, this.id, seat, chips);

@@ -244,6 +244,31 @@ export const TableInfo = z.object({
     canSit: z.boolean(),
     canStart: z.boolean(),
     canInvite: z.boolean(),
+    /**
+     * The last time I gave up my seat at this table, if I have not sat
+     * down again since. `null` otherwise. It tells a person who comes
+     * back what happened: why a bot plays for them, or why their match
+     * is over.
+     */
+    left: z
+      .object({
+        /** When, on the clock of the server. */
+        at: Timestamp,
+        /**
+         * - `left`: I left the table myself.
+         * - `away`: I was not there for too long, and the seat was
+         *   given up for me.
+         */
+        why: z.enum(["left", "away"]),
+        /**
+         * The game that was in play then, if I played in it. It may
+         * still be in play, with a bot or the server on my seat, or it
+         * is over: `getGameAccounts` tells how it ended. `null` if no
+         * game of mine was in play.
+         */
+        gameId: Id.nullable(),
+      })
+      .nullable(),
   }),
 });
 export type TableInfo = z.infer<typeof TableInfo>;

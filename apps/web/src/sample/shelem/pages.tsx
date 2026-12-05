@@ -93,6 +93,7 @@ function sampleShelemWaiting(lang: Lang): TableInfo {
       canSit: false,
       canStart: false,
       canInvite: true,
+      left: null,
     },
   };
 }
@@ -327,6 +328,7 @@ const MOMENTS: Record<string, (lang: Lang) => Moment> = {
         canSit: false,
         canStart: false,
         canInvite: false,
+        left: null,
       },
     },
     frame: liveFrame(viewOf(sampleShelemPlay(), "spectator")),

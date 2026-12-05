@@ -257,6 +257,7 @@ export class Lobby implements TableListener {
       carry: null,
       sheet: null,
       chip_value: settings.chipValue,
+      leavers: null,
       seat_count: seatCount,
       status: "waiting",
       created_at: now,

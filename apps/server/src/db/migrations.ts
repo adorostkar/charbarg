@@ -365,6 +365,15 @@ const migrations: Record<string, Migration> = {
         .execute();
     },
   },
+
+  "010_leavers": {
+    async up(db: Kysely<unknown>) {
+      await db.schema
+        .alterTable("tables")
+        .addColumn("leavers", "text")
+        .execute();
+    },
+  },
 };
 
 /**

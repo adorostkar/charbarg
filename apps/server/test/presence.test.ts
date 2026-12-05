@@ -331,6 +331,36 @@ describe("a player who is not there", () => {
         seats[2]!.ended_at,
       ]);
       expect(seats[2]!.left_at).not.toBeNull();
+      // Omid opens the table again. His match is over and no message
+      // tells him. The table does: he was away too long, in that game.
+      const { id: gameId } = await server.db
+        .selectFrom("games")
+        .select("id")
+        .executeTakeFirstOrThrow();
+      const his = (
+        await omid.ok(API.getTable, undefined, { tableId: table.tableId })
+      ).table.you;
+      expect(his.left).toEqual({
+        at: seats[2]!.left_at,
+        why: "away",
+        gameId,
+      });
+      // With that game id his page asks how the match ended, for the slip
+      // "You were away too long".
+      expect(
+        await omid.ok(API.getGameAccounts, undefined, {
+          gameId: his.left!.gameId!,
+        }),
+      ).toMatchObject({
+        gameId,
+        reason: "player_left",
+        leftBy: { name: "Omid" },
+      });
+      // The others did not leave.
+      const hers = (
+        await sara.ok(API.getTable, undefined, { tableId: table.tableId })
+      ).table.you;
+      expect(hers.left).toBeNull();
     });
 
     it("does not count the lobby as being at a table in play", async () => {
@@ -390,8 +420,16 @@ describe("a player who is not there", () => {
         ],
       });
 
+      // Her page reads why a bot plays for her: she was away too long.
+      const gameId = table.ali.last("game")!.gameId;
+      const away = (
+        await sara.ok(API.getTable, undefined, { tableId: table.tableId })
+      ).table.you.left;
+      expect(away).toEqual({ at: expect.any(Number), why: "away", gameId });
+
       // Sara comes back, takes her seat, and is a player again.
-      await sara.ok(API.sitDown, {}, { tableId: table.tableId });
+      const seated = await sara.ok(API.sitDown, {}, { tableId: table.tableId });
+      expect(seated.table.you.left).toBeNull();
       const back = atTable(table.tableId, sara);
       expect(await back.waitFor((m) => m.type === "game")).toMatchObject({
         view: { viewer: 1 },
@@ -477,6 +515,58 @@ describe("a player who is not there", () => {
   });
 
   describe("a server that stops", () => {
+    it("still tells a person after a restart that they were away too long", async () => {
+      // No step of this test must be done in time. Everyone has the
+      // lobby open before they sit down: while the table waits, that
+      // counts as being there.
+      for (const who of [ali, sara, omid]) {
+        await inLobby(who).waitFor((m) => m.type === "tables");
+      }
+      const tableId = await open(ali, { botsAllowed: true });
+      await sara.ok(API.sitDown, {}, { tableId });
+      await omid.ok(API.sitDown, {}, { tableId });
+      const [aliSocket, omidSocket] = [ali, omid].map((who) =>
+        atTable(tableId, who),
+      );
+      await aliSocket!.waitFor((m) => m.type === "table");
+      await omidSocket!.waitFor((m) => m.type === "table");
+      // The game starts. Sara never opened the table: in a game the
+      // lobby does not count, so after the wait a bot plays for her.
+      await ali.ok(API.startGame, undefined, { tableId });
+      await aliSocket!.waitFor(
+        (m) => m.type === "table" && m.table.seats[1]?.kind === "bot",
+      );
+      const before = (await sara.ok(API.getTable, undefined, { tableId })).table
+        .you.left;
+      expect(before).toMatchObject({ why: "away" });
+      await server.stop();
+
+      // The new server waits ten minutes for people, so nobody else is
+      // taken for gone in this test.
+      server = await startTestServer({
+        database: server.database,
+        games: testGames(),
+        env: { ...env, SEAT_GRACE_SECONDS: "600" },
+        listen: true,
+      });
+      const use = (old: Client) => {
+        const browser = server.client();
+        browser.cookie = old.cookie;
+        return browser;
+      };
+      const table = (await use(sara).ok(API.getTable, undefined, { tableId }))
+        .table;
+      expect(table.you.left).toEqual(before);
+      expect(table.seats[1]).toMatchObject({
+        kind: "bot",
+        standsInFor: { name: "Sara" },
+      });
+      expect(
+        (await use(ali).ok(API.getTable, undefined, { tableId })).table.you
+          .left,
+      ).toBeNull();
+    });
+
     it("gives everyone the time to come back after a restart", async () => {
       const tableId = await open(ali, { botsAllowed: false });
       await sara.ok(API.sitDown, {}, { tableId });

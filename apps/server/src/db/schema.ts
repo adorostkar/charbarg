@@ -110,6 +110,12 @@ export interface TableRow {
    * `null` at a table where chips are not money.
    */
   chip_value: number | null;
+  /**
+   * The people who gave up a seat at this table and did not sit down
+   * again: when, why, and the game that was in play. JSON, by user id,
+   * or `null`.
+   */
+  leavers: string | null;
   seat_count: number;
   status: TableStatus;
   created_at: number;
