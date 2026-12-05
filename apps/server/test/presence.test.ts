@@ -213,6 +213,8 @@ describe("a player who is not there", () => {
     it("gives the seat up at the time it told, not before", async () => {
       const WAIT_MS = 300;
       await withGrace(WAIT_MS / 1000);
+      // The site tells its wait, for a page that lost its own connection.
+      expect((await ali.ok(API.getSite)).seatGraceSeconds).toBe(0.3);
       // Ali has the lobby open before he opens the table, so he is there
       // from the first moment. Nothing in this test must be done in time.
       const lobby = inLobby(ali);

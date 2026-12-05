@@ -95,6 +95,7 @@ export const SITE: SiteInfo = {
   currency: { code: "EUR", decimals: 2 },
   games: ["hokm", "twenty-one"],
   voice: true,
+  seatGraceSeconds: 120,
 };
 
 export function person(over: Partial<Me> = {}): Me {

@@ -49,6 +49,11 @@ describe("tables in the lobby", () => {
     expect(row!.voice).toBe(0);
   });
 
+  it("tells how long the seat of a person who is away is kept", async () => {
+    // The default of the setting SEAT_GRACE_SECONDS.
+    expect((await sara.ok(API.getSite)).seatGraceSeconds).toBe(120);
+  });
+
   it("tells which games the server hosts", async () => {
     expect((await sara.ok(API.getSite)).games).toEqual([
       "hokm",

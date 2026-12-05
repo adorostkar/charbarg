@@ -8,4 +8,5 @@ export const SAMPLE_SITE: SiteInfo = {
   currency: { code: "EUR", decimals: 2 },
   games: [...GAME_IDS],
   voice: true,
+  seatGraceSeconds: 120,
 };

@@ -162,6 +162,12 @@ export const SiteInfo = z.object({
    * stores `voice: false`, whatever the form sent.
    */
   voice: z.boolean(),
+  /**
+   * How long the seat of a person who is away is kept, in seconds. A
+   * page whose own connection is lost counts down from this. For the
+   * seat of another person, the table tells the exact time: `keptUntil`.
+   */
+  seatGraceSeconds: z.number().positive(),
 });
 export type SiteInfo = z.infer<typeof SiteInfo>;
 

@@ -21,6 +21,7 @@ export function siteRoutes(
       currency: { code: currency, decimals: currencyDecimals(currency) },
       games: games.ids(),
       voice: ctx.config.voice !== null,
+      seatGraceSeconds: ctx.config.seatGraceSeconds,
     };
   });
 

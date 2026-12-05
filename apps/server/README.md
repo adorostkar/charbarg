@@ -421,6 +421,8 @@ howl at each other.
 
 ## A player who is not there
 
+- The site info tells the wait (`seatGraceSeconds`), for a page that
+  lost its own connection and counts down by itself.
 - The table tells until when the seat of a person who is away is kept
   (`keptUntil` at the seat), so a page can count down. The time is set
   when the last connection of the person closes and taken back when
