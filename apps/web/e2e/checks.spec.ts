@@ -130,6 +130,12 @@ test("with reduced motion nothing moves, and the turn outline is a steady line",
   );
 });
 
+/**
+ * The line beside my name at the table: whose turn it is and what I must
+ * do. Its words also come up in the chat, so a check must look here.
+ */
+const turnLine = (page: Page) => page.locator(".my-seat__now");
+
 test.describe("the pages, with sample data", () => {
   test("the lobby leads to my table, and the table back to the lobby", async ({
     page,
@@ -138,7 +144,7 @@ test.describe("the pages, with sample data", () => {
     await expect(page.getByRole("heading", { name: "Tables" })).toBeVisible();
     await page.getByRole("link", { name: "Back to your seat" }).click();
     await expect(page).toHaveURL(/\/sample\/tables\/t1$/);
-    await expect(page.getByText("Your turn")).toBeVisible();
+    await expect(turnLine(page)).toContainText("Your turn");
     await page.getByRole("link", { name: "Lobby" }).click();
     await expect(page.getByRole("heading", { name: "Tables" })).toBeVisible();
   });
@@ -165,9 +171,9 @@ test.describe("the pages, with sample data", () => {
     await expect(page.locator(".trick__card.is-won")).toHaveAccessibleName(
       "A Clubs",
     );
-    await expect(page.getByText("You take the trick")).toBeVisible();
+    await expect(turnLine(page)).toContainText("You take the trick");
     // Then the trick is taken away, and I lead the next one.
-    await expect(page.getByText("Lead any card")).toBeVisible();
+    await expect(turnLine(page)).toContainText("Lead any card");
     await expect(page.getByRole("img", { name: "We: 4 tricks" })).toBeVisible();
   });
 
@@ -182,6 +188,6 @@ test.describe("the pages, with sample data", () => {
     await expect(form.getByLabel("Stake per match (€)")).toBeHidden();
     await expect(form.getByText(/21 is played for fun/)).toBeVisible();
     await form.getByRole("button", { name: "Open the table" }).click();
-    await expect(page.getByText("Host: you")).toBeVisible();
+    await expect(page.getByText("Host: you", { exact: true })).toBeVisible();
   });
 });

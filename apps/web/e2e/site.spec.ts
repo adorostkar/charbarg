@@ -282,7 +282,7 @@ test("only the admin reaches the admin settings, and can change them", async ({
 
   await admin.getByRole("button", { name: "Dollar" }).click();
   await admin.getByRole("button", { name: "Save" }).click();
-  await expect(admin.getByText("Saved.")).toBeVisible();
+  await expect(admin.getByText("Saved.", { exact: true })).toBeVisible();
 
   // Both settings are kept, and the lobby shows money in dollars.
   await admin.reload();
