@@ -21,6 +21,7 @@ const STATUS: Record<ErrorCode, number> = {
   game_unavailable: 409,
   illegal_action: 409,
   stale_action: 409,
+  mail_failed: 502,
   internal: 500,
 };
 

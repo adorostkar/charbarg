@@ -66,6 +66,21 @@ describe("site settings", () => {
     });
   });
 
+  it("lets a member read the currency, but not touch the settings", async () => {
+    const { browser } = await server.member("Sara");
+    expect((await browser.ok(API.getSite)).currency.code).toBe("EUR");
+    expect(await browser.fail(API.getAdminSettings)).toEqual({
+      status: 403,
+      code: "forbidden",
+    });
+    expect(
+      await browser.fail(API.updateAdminSettings, { inviteLimit: 99 }),
+    ).toEqual({ status: 403, code: "forbidden" });
+    expect((await (await admin()).ok(API.getAdminSettings)).inviteLimit).toBe(
+      5,
+    );
+  });
+
   it("shows nothing to a person who is not logged in", async () => {
     const stranger = server.client();
     for (const endpoint of [API.getSite, API.getAdminSettings]) {

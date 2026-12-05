@@ -35,7 +35,7 @@ const url = fillPath(API.sitDown.path, { tableId });
 ## Rules
 
 - All HTTP bodies are JSON. A call that fails has the status of the problem
-  (400, 401, 403, 404, 409 or 429) and an `ApiError` body with a `code`.
+  (400, 401, 403, 404, 409, 429, 500 or 502) and an `ApiError` body with a `code`.
 - The login is a cookie that the server sets. The browser code does not touch it.
 - Times are numbers: milliseconds since 1970.
 - Money is a whole number of the smallest unit of the site currency.

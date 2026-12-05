@@ -81,6 +81,8 @@ export const ERROR_CODES = [
   "illegal_action",
   /** The game moved on before this action arrived. */
   "stale_action",
+  /** The email could not be sent. Nothing was saved. Try again later. */
+  "mail_failed",
   /** Something broke on the server. */
   "internal",
 ] as const;

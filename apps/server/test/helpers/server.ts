@@ -1,5 +1,5 @@
 import type { Endpoint, ErrorCode } from "@charbarg/protocol";
-import { fillPath } from "@charbarg/protocol";
+import { API, fillPath, type Me } from "@charbarg/protocol";
 import type { FastifyInstance } from "fastify";
 import type { z } from "zod";
 import { createAdmin } from "../../src/accounts/users.ts";
@@ -8,7 +8,7 @@ import type { Context } from "../../src/context.ts";
 import { openDatabase } from "../../src/db/database.ts";
 import { migrate } from "../../src/db/migrations.ts";
 import type { Db, UserRow } from "../../src/db/schema.ts";
-import { DevMailer } from "../../src/mail/mailer.ts";
+import { DevMailer, type Mail } from "../../src/mail/mailer.ts";
 import { createServer } from "../../src/server.ts";
 import { createTestDatabase, type TestDatabase } from "./database.ts";
 
@@ -18,6 +18,13 @@ export const ADMIN = {
   password: "admin password",
   locale: "en",
 } as const;
+
+/** The secret at the end of the link in a mail. */
+export function linkToken(mail: Mail | undefined): string {
+  const token = mail?.text.match(/https?:\/\/\S+\/([\w-]+)/)?.[1];
+  if (!token) throw new Error("There is no mail with a link");
+  return token;
+}
 
 type Body<E extends Endpoint> = E["request"] extends z.ZodType
   ? z.input<E["request"]>
@@ -109,6 +116,10 @@ export interface TestServer {
   client(ip?: string): Client;
   /** Make the admin account. */
   makeAdmin(): Promise<UserRow>;
+  /** A browser that is logged in as the admin. Makes the admin if needed. */
+  admin(): Promise<Client>;
+  /** Invite a new member as the admin, sign them up, and log them in. */
+  member(name: string): Promise<{ browser: Client; user: Me }>;
   /** Stop the server. The database stays, for a restart. */
   stop(): Promise<void>;
   /** Stop the server and remove the database. */
@@ -148,7 +159,35 @@ export async function startTestServer(
     await app.close();
     await db.destroy();
   };
+  const admin = async () => {
+    const exists = await db
+      .selectFrom("users")
+      .select("id")
+      .where("role", "=", "admin")
+      .executeTakeFirst();
+    if (!exists) await createAdmin(ctx, ADMIN);
+    const browser = new Client(app);
+    await browser.ok(API.login, {
+      email: ADMIN.email,
+      password: ADMIN.password,
+    });
+    return browser;
+  };
+  const member = async (name: string) => {
+    const email = `${name.toLowerCase()}@example.com`;
+    await (await admin()).ok(API.createInvite, { email });
+    const browser = new Client(app);
+    const { user } = await browser.ok(API.signUp, {
+      token: linkToken(mailer.last(email)),
+      name,
+      password: `${name} password`,
+      locale: "en",
+    });
+    return { browser, user };
+  };
   return {
+    admin,
+    member,
     app,
     ctx,
     db,
