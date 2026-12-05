@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { useI18n } from "../../../i18n/I18n.tsx";
 import { Button, buttonClass, LinkButton } from "../../../ui/Button.tsx";
@@ -17,6 +18,11 @@ export function MatchEnd(props: {
   hands: number;
   /** The points of each side: two teams, or each player who plays alone. */
   sides: readonly ResultSide[];
+  /**
+   * One line of the game about how the match ended, under the points:
+   * for example that a rule of the game stopped it early.
+   */
+  note?: ReactNode;
   /** The stake of the table, in the smallest unit of the site currency. */
   stake: number;
   /** What the match added to who owes whom, if that is known. */
@@ -33,6 +39,7 @@ export function MatchEnd(props: {
   return (
     <ResultLayer label={t("e_lbl", props.hands)} title={props.title}>
       <ResultNumbers sides={props.sides} />
+      {props.note && <p className="result__small">{props.note}</p>}
       {props.stake === 0 ? (
         <Slip>{t("e_none")}</Slip>
       ) : (

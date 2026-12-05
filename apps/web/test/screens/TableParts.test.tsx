@@ -252,6 +252,37 @@ describe("a result, for a game with players who play alone", () => {
     expect(
       screen.getByRole("img", { name: "You 41, Mina 64, Babak 37" }),
     ).toBeTruthy();
+    // No line of the game was given, so there is none.
+    expect(document.querySelector(".result__small")).toBeNull();
+  });
+
+  test("the end of the match has a place for one line of the game, right under the points", () => {
+    render(
+      within(
+        <MemoryRouter>
+          <MatchEnd
+            title="Mina won the match"
+            hands={2}
+            sides={[
+              { label: "You", points: 12 },
+              { label: "Mina", points: 31 },
+            ]}
+            note="The match was stopped early."
+            stake={0}
+            debts={null}
+            meId="ali"
+            lobby
+            onPlayAgain={() => {}}
+            onSeeAccounts={() => {}}
+          />
+        </MemoryRouter>,
+      ),
+    );
+    const note = screen.getByText("The match was stopped early.");
+    expect(note.className).toBe("result__small");
+    expect(note.previousElementSibling).toBe(
+      screen.getByRole("img", { name: "You 12, Mina 31" }),
+    );
   });
 });
 
