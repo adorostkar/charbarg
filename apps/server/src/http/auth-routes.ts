@@ -26,7 +26,7 @@ export function setSessionCookie(
     httpOnly: true,
     // Other sites cannot use it for requests that change something.
     sameSite: "lax",
-    secure: ctx.config.publicUrl.startsWith("https:"),
+    secure: ctx.config.https,
     maxAge: ctx.config.sessionDays * 24 * 60 * 60,
   });
 }

@@ -12,6 +12,14 @@ export interface Config {
    */
   publicUrl: string;
   /**
+   * Is `publicUrl` an https address? That is the sign of a real site.
+   * It is read once, from the parsed address, so `HTTPS://` in capital
+   * letters counts too. Everything that asks "is this a real site?"
+   * reads it here: the `Secure` flag of the login cookie, the rule that
+   * a real site needs a mailer, and the guards of the test settings.
+   */
+  https: boolean;
+  /**
    * Whose `X-Forwarded-*` headers to believe. `false` for none, `true` for
    * all, a number for that many proxies in front, or a list of addresses.
    * Behind nginx on the same machine, use `1`.
@@ -75,14 +83,16 @@ export interface Config {
   /**
    * `false` lifts the limits on tries of logins, links and mails. It is
    * for a test server only: browser tests use more tries than a person.
-   * It is refused together with an https `publicUrl`.
+   * It is refused together with an https `publicUrl`, and when
+   * `NODE_ENV` is `production`.
    */
   rateLimits: boolean;
   /**
    * For a test server only: with it, the cards of every game come from
    * this value, so that a test in a browser gets the same cards every
    * time. `null` on every real site: each game gets a fresh secret seed.
-   * It is refused together with an https `publicUrl`.
+   * It is refused together with an https `publicUrl`, and when
+   * `NODE_ENV` is `production`.
    */
   testDealSeed: string | null;
   /**
@@ -138,6 +148,7 @@ const Env = z.object({
   IDLE_TURN_SECONDS: seconds(TIMING.idleTurnSeconds),
   RATE_LIMITS: z.enum(["on", "off"]).default("on"),
   TEST_DEAL_SEED: z.string().min(1).max(200).optional(),
+  NODE_ENV: z.string().optional(),
   WEB_DIR: z.string().optional(),
   VOICE_API_URL: z.url({ protocol: /^https?$/ }).optional(),
   VOICE_URL: z.url({ protocol: /^wss?$/ }).optional(),
@@ -192,24 +203,34 @@ export function loadConfig(
     throw new Error(`Bad settings:\n${z.prettifyError(parsed.error)}`);
   }
   const e = parsed.data;
-  if (e.TEST_DEAL_SEED !== undefined && e.PUBLIC_URL.startsWith("https:")) {
-    // On a real site, cards that anyone can work out would be a hole.
+  // The scheme as the address parser reads it, not as it was typed:
+  // `HTTPS://cards.example.com` is an https site too.
+  const https = new URL(e.PUBLIC_URL).protocol === "https:";
+  // The image of the site sets NODE_ENV to production.
+  const production = e.NODE_ENV?.trim().toLowerCase() === "production";
+  // A real site must never run with a test setting by accident: with
+  // cards that anyone can work out, or with no limits on tries.
+  const testSettings = [
+    ...(e.TEST_DEAL_SEED === undefined ? [] : ["TEST_DEAL_SEED"]),
+    ...(e.RATE_LIMITS === "off" ? ["RATE_LIMITS=off"] : []),
+  ];
+  for (const setting of testSettings) {
+    const why = https
+      ? `an https PUBLIC_URL (${e.PUBLIC_URL})`
+      : production
+        ? "NODE_ENV=production"
+        : null;
+    if (why === null) continue;
     throw new Error(
-      "Bad settings:\nTEST_DEAL_SEED is for a test server only. " +
-        `It cannot be used with an https PUBLIC_URL (${e.PUBLIC_URL}).`,
-    );
-  }
-  if (e.RATE_LIMITS === "off" && e.PUBLIC_URL.startsWith("https:")) {
-    // A real site must never run without them by accident.
-    throw new Error(
-      "Bad settings:\nRATE_LIMITS=off is for a test server only. " +
-        `It cannot be used with an https PUBLIC_URL (${e.PUBLIC_URL}).`,
+      `Bad settings:\n${setting} is for a test server only. ` +
+        `It cannot be used with ${why}.`,
     );
   }
   return {
     host: e.HOST,
     port: e.PORT,
     publicUrl: e.PUBLIC_URL.replace(/\/+$/, ""),
+    https,
     trustProxy: parseTrustProxy(e.TRUST_PROXY),
     databaseUrl: e.DATABASE_URL,
     logLevel: e.LOG_LEVEL,

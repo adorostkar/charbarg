@@ -145,9 +145,15 @@ describe("choice of mailer", () => {
   });
 
   it("refuses to start an https site that can send no mail", () => {
-    expect(() => choose({ PUBLIC_URL: "https://cards.example.com" })).toThrow(
-      /RESEND_API_KEY.*SMTP_URL.*MAIL_DEV=true/,
-    );
+    // However the address is typed.
+    for (const PUBLIC_URL of [
+      "https://cards.example.com",
+      "HTTPS://cards.example.com",
+    ]) {
+      expect(() => choose({ PUBLIC_URL })).toThrow(
+        /RESEND_API_KEY.*SMTP_URL.*MAIL_DEV=true/,
+      );
+    }
   });
 
   it("warns loudly when no mail is sent on purpose or in development", () => {

@@ -148,7 +148,7 @@ export class FallbackMailer implements Mailer {
  * `MAIL_DEV=true` says that this is wanted.
  */
 export function createMailer(
-  config: Pick<Config, "mail" | "publicUrl">,
+  config: Pick<Config, "mail" | "publicUrl" | "https">,
   log: { info(message: string): void; warn(message: string): void },
 ): Mailer {
   const { mail } = config;
@@ -160,7 +160,7 @@ export function createMailer(
   if (mailers.length > 0) {
     return new FallbackMailer(mailers, (message) => log.warn(message));
   }
-  if (config.publicUrl.startsWith("https:") && !mail.dev) {
+  if (config.https && !mail.dev) {
     throw new Error(
       "No mail can be sent: RESEND_API_KEY and SMTP_URL are both not set, " +
         `and PUBLIC_URL (${config.publicUrl}) is a real https site. ` +

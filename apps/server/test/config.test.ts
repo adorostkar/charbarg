@@ -50,6 +50,66 @@ describe("settings", () => {
     expect(() => loadConfig({ RATE_LIMITS: "no" })).toThrow(/RATE_LIMITS/);
   });
 
+  it("knows an https site however the address is typed", () => {
+    for (const PUBLIC_URL of [
+      "https://cards.example.com",
+      "HTTPS://cards.example.com",
+      "Https://Cards.Example.com/",
+    ]) {
+      expect(loadConfig({ PUBLIC_URL }).https).toBe(true);
+    }
+    for (const PUBLIC_URL of [
+      "http://localhost:3000",
+      "HTTP://cards.example.com",
+      // The word is in the address, but it is not the scheme.
+      "http://https.example.com",
+    ]) {
+      expect(loadConfig({ PUBLIC_URL }).https).toBe(false);
+    }
+    expect(loadConfig({}).https).toBe(false);
+  });
+
+  it("refuses both test settings on an https site in capital letters, and in production", () => {
+    const settings = [
+      { RATE_LIMITS: "off" },
+      { TEST_DEAL_SEED: "story-1" },
+    ] as const;
+    for (const setting of settings) {
+      const name = Object.keys(setting)[0]!;
+      for (const PUBLIC_URL of [
+        "HTTPS://cards.example.com",
+        "Https://cards.example.com",
+      ]) {
+        expect(() => loadConfig({ ...setting, PUBLIC_URL })).toThrow(
+          new RegExp(`${name}.* is for a test server only.*https PUBLIC_URL`),
+        );
+      }
+      // The image of the site sets NODE_ENV. There a test setting is
+      // refused whatever the address is, also plain http.
+      for (const NODE_ENV of ["production", "Production", " production "]) {
+        for (const PUBLIC_URL of [undefined, "http://cards.example.com"]) {
+          expect(() =>
+            loadConfig({ ...setting, NODE_ENV, PUBLIC_URL }),
+          ).toThrow(
+            new RegExp(
+              `${name}.* is for a test server only.*NODE_ENV=production`,
+            ),
+          );
+        }
+      }
+      // Any other value, as of a test run or a developer, is fine.
+      for (const NODE_ENV of [undefined, "", "test", "development"]) {
+        expect(() => loadConfig({ ...setting, NODE_ENV })).not.toThrow();
+      }
+    }
+    // Production with no test setting is the normal site.
+    const site = loadConfig({
+      NODE_ENV: "production",
+      PUBLIC_URL: "https://cards.example.com",
+    });
+    expect([site.rateLimits, site.testDealSeed]).toEqual([true, null]);
+  });
+
   it("reads the folder of the built web app, and has none by default", () => {
     expect(loadConfig({}).webDir).toBeNull();
     // An empty value means "not set", as for every setting.

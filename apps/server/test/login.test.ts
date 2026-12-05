@@ -356,6 +356,30 @@ describe("admin command", () => {
   });
 });
 
+describe("the login cookie of an https site", () => {
+  it("is for https only, also when the address is typed in capital letters", async () => {
+    for (const [PUBLIC_URL, secure] of [
+      ["HTTPS://cards.example.com", true],
+      ["http://localhost:3000", false],
+    ] as const) {
+      const server = await startTestServer({ env: { PUBLIC_URL } });
+      try {
+        await server.makeAdmin();
+        const response = await server.client().raw(API.login, {
+          email: ADMIN.email,
+          password: ADMIN.password,
+        });
+        expect(response.statusCode).toBe(200);
+        const cookie = String(response.headers["set-cookie"]);
+        expect(cookie).toMatch(/^charbarg_session=/);
+        expect(cookie.includes("Secure")).toBe(secure);
+      } finally {
+        await server.close();
+      }
+    }
+  });
+});
+
 describe("a test server with the rate limits off", () => {
   it("refuses nothing for too many tries, and says so in its log", async () => {
     const server = await startTestServer({
