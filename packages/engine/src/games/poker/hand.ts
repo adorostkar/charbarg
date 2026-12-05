@@ -171,14 +171,17 @@ function places(count: number, size: number): number[][] {
 /** The ways to pick five cards out of five, six or seven. */
 const FIVE_OF = [5, 6, 7].map((count) => places(count, 5));
 
-/** The best five cards out of five or more, as places in the list. */
-function bestFive(cards: readonly Card[]): { score: number; pick: number[] } {
-  if (cards.length < 5) {
-    throw new Error(`a poker hand needs 5 cards, got ${cards.length}`);
-  }
+/**
+ * The strongest five cards among the given ways to pick five places out
+ * of the list of cards.
+ */
+function strongest(
+  cards: readonly Card[],
+  picks: readonly number[][],
+): { score: number; pick: readonly number[] } {
   let score = -1;
-  let pick: number[] = [];
-  for (const five of FIVE_OF[cards.length - 5] ?? places(cards.length, 5)) {
+  let pick: readonly number[] = [];
+  for (const five of picks) {
     const found = scoreCards(
       cards[five[0]!]!,
       cards[five[1]!]!,
@@ -194,19 +197,75 @@ function bestFive(cards: readonly Card[]): { score: number; pick: number[] } {
   return { score, pick };
 }
 
-/**
- * The best five cards out of five or more. Hold'em uses it with the two
- * hole cards and the board together.
- */
-export function bestHand(cards: readonly Card[]): PokerHand {
-  const { score, pick } = bestFive(cards);
+/** The hand that the strongest pick makes. */
+function strongestHand(
+  cards: readonly Card[],
+  picks: readonly number[][],
+): PokerHand {
+  const { score, pick } = strongest(cards, picks);
   return handOf(
     pick.map((place) => cards[place]!),
     score,
   );
 }
 
+/** The ways to pick the best five cards out of five or more. */
+function fiveOf(cards: readonly Card[]): number[][] {
+  if (cards.length < 5) {
+    throw new Error(`a poker hand needs 5 cards, got ${cards.length}`);
+  }
+  return FIVE_OF[cards.length - 5] ?? places(cards.length, 5);
+}
+
+/**
+ * The best five cards out of five or more. Hold'em uses it with the two
+ * hole cards and the board together.
+ */
+export function bestHand(cards: readonly Card[]): PokerHand {
+  return strongestHand(cards, fiveOf(cards));
+}
+
 /** The score of `bestHand`, for when the cards themselves are not needed. */
 export function bestScore(cards: readonly Card[]): number {
-  return bestFive(cards).score;
+  return strongest(cards, fiveOf(cards)).score;
+}
+
+/**
+ * The ways to pick an Omaha hand, for a board of three, four or five
+ * cards. The four hole cards are places 0 to 3 and the board comes after
+ * them. Each way takes two places of the hole cards and three of the board.
+ */
+const OMAHA_PICKS = [3, 4, 5].map((boardCards) =>
+  places(4, 2).flatMap((two) =>
+    places(boardCards, 3).map((three) => [
+      ...two,
+      ...three.map((place) => place + 4),
+    ]),
+  ),
+);
+
+function omahaPicks(hole: readonly Card[], board: readonly Card[]) {
+  if (hole.length !== 4 || board.length < 3 || board.length > 5) {
+    throw new Error("an Omaha hand needs 4 hole cards and 3 to 5 board cards");
+  }
+  return OMAHA_PICKS[board.length - 3]!;
+}
+
+/**
+ * The best hand in Omaha. A player must use exactly two of the four hole
+ * cards and exactly three cards of the board.
+ */
+export function bestOmahaHand(
+  hole: readonly Card[],
+  board: readonly Card[],
+): PokerHand {
+  return strongestHand([...hole, ...board], omahaPicks(hole, board));
+}
+
+/** The score of `bestOmahaHand`. */
+export function bestOmahaScore(
+  hole: readonly Card[],
+  board: readonly Card[],
+): number {
+  return strongest([...hole, ...board], omahaPicks(hole, board)).score;
 }

@@ -182,3 +182,45 @@ describe("Poker bot: its answers", () => {
     expect(() => pokerBot(poker.view(state, 2), rng)).toThrow("nothing to do");
   });
 });
+
+describe("Poker bot: Omaha", () => {
+  /** Two seats in Omaha, checked down to the river. Seat 1 acts first. */
+  function river(hole0: string, hole1: string, board: string) {
+    const { state } = newHand({ variant: "omaha", stacks: [10000, 10000] });
+    const start = withCards(state, { 0: hole0, 1: hole1 }, board);
+    return play(start, "call", "check", ...Array(4).fill("check")).state;
+  }
+
+  it("knows that a flush needs two hole cards", () => {
+    // Four spades on the board. Seat 1 has the ace of spades and no other
+    // spade: that is no flush in Omaha. Seat 0 bets the pot.
+    const state = river("7D 6D 5C 4C", "AS 8D 3C 2H", "KS QS 9S 6S 2C");
+    const view = viewInTurn(play(state, "check", "bet 200").state);
+    expect(view.viewer).toBe(1);
+    expect(pokerWinChance(view, createRng(seedRng("omaha")))).toBeLessThan(0.4);
+    expect(count(answers(view), "fold")).toBe(TRIES);
+  });
+
+  it("never folds the best hand", () => {
+    // Seat 1 has ace and jack of spades for the best flush there can be.
+    const state = river("7D 6D 5C 4C", "AS JS 3C 2H", "KS QS 9S 6D 2C");
+    const view = viewInTurn(play(state, "check", "bet 200").state);
+    expect(pokerWinChance(view, createRng(seedRng("omaha")))).toBe(1);
+    const actions = answers(view);
+    expect(count(actions, "raise")).toBe(TRIES);
+    // The raise stays inside the pot limit.
+    for (const action of actions) {
+      expect(action).toMatchObject({ type: "raise" });
+      expect((action as { amount: number }).amount).toBeLessThanOrEqual(800);
+    }
+  });
+
+  it("plays before the flop with four hole cards", () => {
+    const { state } = newHand({ variant: "omaha", stacks: [10000, 10000] });
+    const view = viewInTurn(
+      withCards(state, { 0: "AS AD KS KD", 1: "7C 6D 3H 2S" }),
+    );
+    expect(view.cards).toHaveLength(4);
+    expect(count(answers(view), "fold")).toBe(0);
+  });
+});

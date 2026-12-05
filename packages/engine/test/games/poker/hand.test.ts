@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   bestHand,
+  bestOmahaHand,
   createRng,
   evaluateFive,
   makeCard,
@@ -13,7 +14,7 @@ import {
   type Card,
   type PokerHandCategory,
 } from "../../../src/index.ts";
-import { compareValues, slowBest, slowFive } from "./slow.ts";
+import { compareValues, slowBest, slowFive, slowOmaha } from "./slow.ts";
 
 /** "AS KS QS JS TS" gives the five cards. */
 function cards(text: string): Card[] {
@@ -232,6 +233,99 @@ describe("Poker hands: the best five of seven", () => {
       expect(Math.sign(a!.fast.score - b!.fast.score), label).toBe(
         Math.sign(compareValues(a!.slow, b!.slow)),
       );
+    }
+  });
+});
+
+describe("Poker hands: Omaha", () => {
+  function omaha(hole: string, board: string) {
+    return bestOmahaHand(cards(hole), cards(board));
+  }
+
+  it("uses two hole cards and three board cards", () => {
+    const hand = omaha("AS KS 7D 2C", "QS JS TS 4D 3H");
+    expect(hand.category).toBe("straight-flush");
+    expect(hand.cards).toEqual(cards("AS KS QS JS TS"));
+  });
+
+  it("makes no flush with only one hole card of the suit", () => {
+    // Four spades on the board, but only one spade in the hand.
+    const hand = omaha("AS AD 7C 6C", "KS QS 9S 8S 2C");
+    expect(hand.category).toBe("pair");
+    expect(hand.cards).toEqual(cards("AD AS KS QS 9S"));
+    // Two small spades in the hand do make a flush.
+    expect(omaha("3S 4S 5D 6D", "KS QS 9S 8S 2C").category).toBe("flush");
+  });
+
+  it("makes no straight with only one hole card of it", () => {
+    const hand = omaha("TD 2C 2H 7S", "AS KD QH JC 4H");
+    expect(hand.category).toBe("pair");
+  });
+
+  it("cannot play the board", () => {
+    // The board is a straight, but a hand must use two hole cards.
+    const hand = omaha("2C 3D 4H 5S", "AS KD QH JC TS");
+    expect(hand.category).toBe("high-card");
+    expect(hand.cards).toEqual(cards("AS KD QH 5S 4H"));
+  });
+
+  it("cannot use three or four hole cards", () => {
+    // Four aces in the hand are only a pair of aces.
+    const hand = omaha("AS AD AH AC", "KD QH 7C 4H 2S");
+    expect(hand.category).toBe("pair");
+    // Three of a suit in the hand and two on the board are no flush.
+    expect(omaha("AS KS QS 2D", "JS 9S 7C 4H 3D").category).toBe("high-card");
+  });
+
+  it("makes a full house only with two hole cards", () => {
+    // Three kings on the board. One king in the hand makes four of a
+    // kind in Hold'em, but here the second hole card must play too.
+    const quads = omaha("KS 7D 6C 2H", "KD KH KC 9S 3D");
+    expect(quads.category).toBe("four-of-a-kind");
+    expect(quads.cards).toEqual(cards("KC KD KH KS 7D"));
+    // A pair in the hand with the three kings is a full house.
+    const full = omaha("9D 9C 6C 2H", "KD KH KC 8S 3D");
+    expect(full.category).toBe("full-house");
+    expect(full.cards).toEqual(cards("KC KD KH 9C 9D"));
+    // With no pair in the hand, three kings on the board stay three kings.
+    expect(omaha("AD QC 6C 2H", "KD KH KC 8S 3D").category).toBe(
+      "three-of-a-kind",
+    );
+  });
+
+  it("works on the flop and on the turn too", () => {
+    expect(omaha("AS AD 7C 6C", "AH 7D 2C").category).toBe("three-of-a-kind");
+    expect(omaha("AS AD 7C 6C", "AH 7D 2C 7S").category).toBe("full-house");
+  });
+
+  it("needs four hole cards and three to five board cards", () => {
+    expect(() => omaha("AS AD", "KS QS 9S 8S 2C")).toThrow("4 hole cards");
+    expect(() => omaha("AS AD 7C 6C", "KS QS")).toThrow("3 to 5 board");
+  });
+
+  it("agrees with the slow evaluator on many random hands", () => {
+    const rng = createRng(seedRng("omaha hands"));
+    for (let i = 0; i < 3000; i++) {
+      const deck = shuffle(standardDeck(), rng);
+      // The board has three, four or five cards.
+      const board = deck.slice(8, 11 + (i % 3));
+      const [a, b] = [deck.slice(0, 4), deck.slice(4, 8)].map((hole) => ({
+        hole,
+        fast: bestOmahaHand(hole, board),
+        slow: slowOmaha(hole, board),
+      }));
+      const label = deck.slice(0, 13).join(" ");
+      expect(compareValues(slowFive(a!.fast.cards), a!.slow), label).toBe(0);
+      expect(Math.sign(a!.fast.score - b!.fast.score), label).toBe(
+        Math.sign(compareValues(a!.slow, b!.slow)),
+      );
+      // The five cards are two from the hand and three from the board.
+      const fromHole = a!.fast.cards.filter((card) => a!.hole.includes(card));
+      expect(fromHole, label).toHaveLength(2);
+      expect(
+        a!.fast.cards.filter((card) => board.includes(card)),
+        label,
+      ).toHaveLength(3);
     }
   });
 });

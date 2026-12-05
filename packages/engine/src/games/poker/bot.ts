@@ -1,7 +1,7 @@
 import { standardDeck, type Card } from "../../core/cards.ts";
 import type { Bot } from "../../core/game.ts";
 import type { Rng } from "../../core/rng.ts";
-import { bestScore } from "./hand.ts";
+import { bestOmahaScore, bestScore } from "./hand.ts";
 import type { PokerTypes, PokerView } from "./types.ts";
 
 /** How many random deals the bot tries to judge its hand. */
@@ -18,6 +18,10 @@ export function pokerWinChance(view: PokerView, rng: Rng): number {
   const unseen = standardDeck().filter((card) => !known.has(card));
   const boardCards = 5 - view.board.length;
   const needed = boardCards + view.cards.length;
+  const score = (hole: Card[], board: Card[]) =>
+    view.variant === "omaha"
+      ? bestOmahaScore(hole, board)
+      : bestScore([...hole, ...board]);
   let wins = 0;
   for (let sample = 0; sample < SAMPLES; sample++) {
     // Move `needed` random cards to the front of the unseen cards.
@@ -28,8 +32,8 @@ export function pokerWinChance(view: PokerView, rng: Rng): number {
       unseen[i] = picked;
     }
     const board = [...view.board, ...unseen.slice(0, boardCards)];
-    const mine = bestScore([...view.cards, ...board]);
-    const theirs = bestScore([...unseen.slice(boardCards, needed), ...board]);
+    const mine = score(view.cards, board);
+    const theirs = score(unseen.slice(boardCards, needed), board);
     wins += mine > theirs ? 1 : mine === theirs ? 0.5 : 0;
   }
   return wins / SAMPLES;

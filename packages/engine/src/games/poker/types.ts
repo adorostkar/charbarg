@@ -3,13 +3,22 @@ import type { BaseView, GameTypes, Seat } from "../../core/game.ts";
 import type { PokerHand } from "./hand.ts";
 import type { PokerPot, PokerPotResult, PotShare } from "./pots.ts";
 
-/** `holdem` is No-Limit Texas Hold'em. */
-export const POKER_VARIANTS = ["holdem"] as const;
+/**
+ * - `holdem`: No-Limit Texas Hold'em. Two hole cards. A hand is the best
+ *   five of the hole cards and the board.
+ * - `omaha`: Pot-Limit Omaha. Four hole cards. A hand is exactly two hole
+ *   cards and three cards of the board. A bet or a raise can be no more
+ *   than the pot.
+ */
+export const POKER_VARIANTS = ["holdem", "omaha"] as const;
 export type PokerVariant = (typeof POKER_VARIANTS)[number];
 
 export const POKER_MIN_SEATS = 2;
 /** The most seats a table of each variant can have. */
-export const POKER_MAX_SEATS: Record<PokerVariant, number> = { holdem: 9 };
+export const POKER_MAX_SEATS: Record<PokerVariant, number> = {
+  holdem: 9,
+  omaha: 9,
+};
 /** The most chips one seat can bring to a hand. */
 export const POKER_MAX_STACK = 1_000_000_000_000;
 

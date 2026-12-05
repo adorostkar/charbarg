@@ -8,7 +8,7 @@ import {
 } from "../../core/game.ts";
 import { createRng, seedRng } from "../../core/rng.ts";
 import { shuffle } from "../../core/shuffle.ts";
-import { bestHand, type PokerHand } from "./hand.ts";
+import { bestHand, bestOmahaHand, type PokerHand } from "./hand.ts";
 import {
   awardPots,
   buildPots,
@@ -34,10 +34,13 @@ import {
 interface VariantRules {
   /** How many hole cards each seat gets. */
   holeCards: number;
+  /** With a pot limit, a bet or a raise can be no more than the pot. */
+  potLimit: boolean;
 }
 
 const VARIANTS: Record<PokerVariant, VariantRules> = {
-  holdem: { holeCards: 2 },
+  holdem: { holeCards: 2, potLimit: false },
+  omaha: { holeCards: 4, potLimit: true },
 };
 
 /** The cards that come on the board when each street starts. */
@@ -124,7 +127,13 @@ function raiseRange(
   if (actedAt !== null && state.currentBet - actedAt < state.minRaise) {
     return null;
   }
-  const max = allIn;
+  // Pot limit: the seat first calls, and may then raise by all the chips
+  // that are in the middle after that call.
+  const call = state.currentBet - bet;
+  const potLimit = state.currentBet + totalPot(state) + call;
+  const max = VARIANTS[state.variant].potLimit
+    ? Math.min(allIn, potLimit)
+    : allIn;
   // A seat with too few chips for a full raise may still go all-in.
   const min = Math.min(state.currentBet + state.minRaise, max);
   return { min, max };
@@ -168,6 +177,11 @@ function chosenAction(
   return { type: match.type, amount };
 }
 
+/** All chips in the middle: the pots and the bets of this round. */
+function totalPot(state: PokerState): number {
+  return state.seats.reduce((sum, entry) => sum + (entry?.committed ?? 0), 0);
+}
+
 function potEntries(state: PokerState): PotEntry[] {
   return state.seats.flatMap((entry, seat) =>
     entry ? [{ seat, committed: entry.committed, folded: entry.folded }] : [],
@@ -204,7 +218,10 @@ function postBlind(
 
 /** The best hand of a seat, with the board. */
 function handOf(state: PokerState, seat: Seat): PokerHand {
-  return bestHand([...seatAt(state, seat).cards, ...state.board]);
+  const { cards } = seatAt(state, seat);
+  return state.variant === "omaha"
+    ? bestOmahaHand(cards, state.board)
+    : bestHand([...cards, ...state.board]);
 }
 
 /** Pay the pots, and end the hand. */
@@ -543,9 +560,7 @@ export const poker: Game<PokerTypes> = {
           },
       ),
       pots: isOver ? [] : buildPots(collected),
-      totalPot: isOver
-        ? 0
-        : potEntries(state).reduce((sum, entry) => sum + entry.committed, 0),
+      totalPot: isOver ? 0 : totalPot(state),
       currentBet: state.currentBet,
       cards: own ? own.cards : [],
       legalActions: seat === null ? [] : legalActions(state, seat),

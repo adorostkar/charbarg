@@ -23,7 +23,7 @@ import {
   type Seat,
   type Viewer,
 } from "../../../src/index.ts";
-import { compareValues, slowBest } from "./slow.ts";
+import { compareValues, slowBest, slowOmaha } from "./slow.ts";
 import { allCards, allChips } from "./support.ts";
 
 // Each table plays this many hands in a row. The stacks go from one hand
@@ -43,6 +43,8 @@ interface VariantSetup {
   variant: PokerVariant;
   /** The number of seats of each table. The list is used again and again. */
   seatCounts: number[];
+  /** True if a bet or a raise can be no more than the pot. */
+  potLimit: boolean;
   /** The value of the best hand of a seat, by the slow evaluator. */
   slowHand: (hole: Card[], board: Card[]) => number[];
 }
@@ -51,7 +53,14 @@ const VARIANTS: VariantSetup[] = [
   {
     variant: "holdem",
     seatCounts: [9, 6, 2, 3],
+    potLimit: false,
     slowHand: (hole, board) => slowBest([...hole, ...board]),
+  },
+  {
+    variant: "omaha",
+    seatCounts: [9, 6, 2, 4],
+    potLimit: true,
+    slowHand: slowOmaha,
   },
 ];
 
@@ -268,7 +277,12 @@ function actionsToTry(state: PokerState, legal: PokerLegal[]): PokerAction[] {
  * Check who may act and what they may do. With `probe`, also try many
  * actions for every seat, to see that only the legal ones are taken.
  */
-function checkTurn(state: PokerState, probe: boolean) {
+function checkTurn(
+  setup: VariantSetup,
+  state: PokerState,
+  ledger: Ledger,
+  probe: boolean,
+) {
   const toAct = poker.seatsToAct(state);
   check(toAct.length === 1, `${toAct.length} seats to act`);
   const turn = toAct[0]!;
@@ -301,6 +315,15 @@ function checkTurn(state: PokerState, probe: boolean) {
       check(
         (action.type === "bet") === (state.currentBet === 0),
         `a ${action.type} with a bet of ${state.currentBet} to match`,
+      );
+      // The most a seat may bet: all its chips, or the pot after a call.
+      // The pot is counted from the events, not from the state.
+      const allIn = entry.bet + entry.stack;
+      const pot = sum(ledger.paid) + state.currentBet - entry.bet;
+      const limit = setup.potLimit ? state.currentBet + pot : allIn;
+      check(
+        action.max === Math.min(allIn, limit),
+        `the highest ${action.type} is ${action.max}, not ${Math.min(allIn, limit)}`,
       );
     }
   }
@@ -555,7 +578,7 @@ function playChecked(
     while (poker.result(record.state) === null) {
       check(record.actions.length < MAX_STEPS, "the hand does not end");
       const before = record.state;
-      const seat = checkTurn(before, probe);
+      const seat = checkTurn(setup, before, ledger, probe);
       const view = deepFreeze(poker.view(before, seat));
       const action = player(view, rng);
       check(

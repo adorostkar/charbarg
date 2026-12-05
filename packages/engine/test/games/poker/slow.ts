@@ -67,3 +67,14 @@ function strongest(fives: Card[][]): number[] {
 export function slowBest(cards: readonly Card[]): number[] {
   return strongest(subsets(cards, 5));
 }
+
+/** The best Omaha hand: two of the hole cards and three of the board. */
+export function slowOmaha(
+  hole: readonly Card[],
+  board: readonly Card[],
+): number[] {
+  const fives = subsets(hole, 2).flatMap((two) =>
+    subsets(board, 3).map((three) => [...two, ...three]),
+  );
+  return strongest(fives);
+}
