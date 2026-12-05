@@ -1,9 +1,11 @@
 import {
   expect,
+  test,
   type Browser,
   type BrowserContext,
   type Page,
 } from "@playwright/test";
+import { nameProblem } from "./cast.ts";
 import { ADMIN, linkFromMail } from "./server.ts";
 
 /** What the stories of the real site know about one person. */
@@ -11,6 +13,19 @@ export interface Person {
   email: string;
   name: string;
   password: string;
+}
+
+/**
+ * Say that the story that runs now makes an account with this name.
+ * It fails with the reason when the name is not in `cast.ts`, or when
+ * it belongs to another story file: two accounts cannot have one name.
+ * `newMember` calls it. A story that makes an account in another way
+ * (the sign-up page, a guest) calls it itself.
+ */
+export function claimName(name: string): string {
+  const problem = nameProblem(name, test.info().file);
+  if (problem !== null) throw new Error(problem);
+  return name;
 }
 
 /** A browser of its own for one person, with the page in English. */
@@ -83,6 +98,7 @@ export async function newMember(
       },
       [path, JSON.stringify(body)],
     );
+  claimName(person.name);
   expect(
     await post(admin, "/api/invites", { email: person.email, locale: "en" }),
   ).toBe(200);

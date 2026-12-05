@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { lobby, newPerson, signIn } from "./people.ts";
+import { claimName, lobby, newPerson, signIn } from "./people.ts";
 import { ADMIN, linkFromMail, mailCount } from "./server.ts";
 import { cloth } from "./table.ts";
 
@@ -64,7 +64,7 @@ test("the admin signs in and invites a member, who signs up from the mail", asyn
     sara.getByText(`${ADMIN.name} invited you to Charbarg`),
   ).toBeVisible();
   await expect(sara.getByLabel("Email address")).toHaveValue(SARA.email);
-  await sara.getByLabel("Your name").fill(SARA.name);
+  await sara.getByLabel("Your name").fill(claimName(SARA.name));
   await sara.getByLabel("Password").fill(SARA.password);
   await sara.getByRole("button", { name: "Create account" }).click();
   await expect(lobby(sara)).toBeVisible();
@@ -182,7 +182,7 @@ test("a guest joins from a guest link and cannot reach the lobby", async ({
   ).toBeVisible();
   await expect(guest.getByText(/^Match to 7 points · /)).toBeVisible();
   await expect(guest.getByLabel("Email address")).toHaveValue(GUEST.email);
-  await guest.getByLabel("Your name").fill(GUEST.name);
+  await guest.getByLabel("Your name").fill(claimName(GUEST.name));
   await guest.getByRole("button", { name: "Sit down at the table" }).click();
 
   // The guest is at the table of the invite, and takes a seat.

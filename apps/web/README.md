@@ -527,6 +527,12 @@ npm run shots -w @charbarg/web
 - Every group signs in as the one admin of the run. The server keeps
   five lobby sockets of one person, so the admin page of a group waits
   on a page with no socket (`adminPage` in `e2e/people.ts`).
+- The server gives a display name to one person only, and the groups
+  run on one server. So every account of the stories has a name of its
+  own: `e2e/cast.ts` lists every name with the story file that uses it.
+  A new account needs a new line there. `newMember` refuses a name that
+  is not in the list or that belongs to another file, and a unit test
+  (`test/e2eCast.test.ts`) says so before any browser starts.
 - `e2e:match` lets two people play a whole match of Hokm against each
   other, to the end, and start another. It takes about five minutes: a
   trick stays on the table for a moment, as it does for people.

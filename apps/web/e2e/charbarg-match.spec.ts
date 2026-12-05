@@ -18,19 +18,19 @@ import { cloth, result } from "./table.ts";
  * the count of a hand for five seconds, as they do for people. So it is
  * not part of `npm run e2e`. Run it with `npm run e2e:charbarg-match`.
  */
-const NASRIN: Person = {
-  email: "nasrin@e2e.test",
-  name: "Nasrin",
-  password: "nasrin-password-1",
+const MARYAM: Person = {
+  email: "maryam@e2e.test",
+  name: "Maryam",
+  password: "maryam-password-1",
 };
-const SAMAN: Person = {
-  email: "saman@e2e.test",
-  name: "Saman",
-  password: "saman-password-1",
+const SOROUSH: Person = {
+  email: "soroush@e2e.test",
+  name: "Soroush",
+  password: "soroush-password-1",
 };
 const TABLE = "Whole Charbarg match";
 /**
- * The match points after each hand, Nasrin's team first. The server of
+ * The match points after each hand, Maryam's team first. The server of
  * the checks deals the same cards in every run (see `start-server.ts`).
  */
 const MATCH = [
@@ -46,18 +46,18 @@ test("two people play a whole match of Charbarg against each other, and can star
 }) => {
   test.setTimeout(25 * 60_000);
   const admin = await adminPage(browser);
-  const nasrin = await newMember(browser, admin, NASRIN);
-  const saman = await newMember(browser, admin, SAMAN);
+  const maryam = await newMember(browser, admin, MARYAM);
+  const soroush = await newMember(browser, admin, SOROUSH);
 
-  // Nasrin opens a table of four with bots. Saman takes the next seat:
+  // Maryam opens a table of four with bots. Soroush takes the next seat:
   // the two are on different teams.
-  await openCharbargTable(nasrin, TABLE, 4, true);
-  await sitDownAt(saman, TABLE);
+  await openCharbargTable(maryam, TABLE, 4, true);
+  await sitDownAt(soroush, TABLE);
   await expect(
-    cloth(nasrin).getByText(SAMAN.name, { exact: true }),
+    cloth(maryam).getByText(SOROUSH.name, { exact: true }),
   ).toBeVisible();
-  await nasrin.getByRole("button", { name: "Start the game" }).click();
-  for (const page of [nasrin, saman]) {
+  await maryam.getByRole("button", { name: "Start the game" }).click();
+  for (const page of [maryam, soroush]) {
     // Two bots take the free seats. With more than one bot at a table
     // they have numbers.
     for (const bot of ["Bot 1", "Bot 2"]) {
@@ -69,7 +69,7 @@ test("two people play a whole match of Charbarg against each other, and can star
     await expect(page.locator(".score-line")).toContainText("We");
     await expect(page.locator(".score-line")).toContainText("They");
   }
-  await expect(cloth(nasrin).locator(".seat--e")).toContainText(SAMAN.name);
+  await expect(cloth(maryam).locator(".seat--e")).toContainText(SOROUSH.name);
 
   // They play hand after hand until the end of the match shows.
   const matchOver = (page: Page) =>
@@ -78,39 +78,39 @@ test("two people play a whole match of Charbarg against each other, and can star
   let inCount = false;
   /** The match points on the score line after each hand, mine first. */
   const scores: number[][] = [];
-  await playUntil([nasrin, saman], async () => {
+  await playUntil([maryam, soroush], async () => {
     // Count the hands as their counts pass.
-    const shown = await count(nasrin).isVisible();
+    const shown = await count(maryam).isVisible();
     if (shown && !inCount) {
       hands += 1;
       scores.push(
         (
-          await nasrin.locator(".score-line .match-points b").allTextContents()
+          await maryam.locator(".score-line .match-points b").allTextContents()
         ).map(Number),
       );
     }
     inCount = shown;
-    return matchOver(nasrin).isVisible();
+    return matchOver(maryam).isVisible();
   });
 
   // Both see the end, each from their own side, with the same points.
-  const nasrinWon = await result(nasrin)
+  const maryamWon = await result(maryam)
     .getByRole("heading", { name: "Your team won the match" })
     .isVisible();
   await expect(
-    result(saman).getByRole("heading", {
-      name: nasrinWon ? "They won the match" : "Your team won the match",
+    result(soroush).getByRole("heading", {
+      name: maryamWon ? "They won the match" : "Your team won the match",
     }),
   ).toBeVisible();
   const points = async (page: Page) =>
     (await result(page).locator(".result__numbers b").allTextContents()).map(
       Number,
     );
-  const [we, they] = await points(nasrin);
-  expect(await points(saman)).toEqual([they, we]);
+  const [we, they] = await points(maryam);
+  expect(await points(soroush)).toEqual([they, we]);
   // The winner has 62 points or more, and more than the other team.
   expect(Math.max(we!, they!)).toBeGreaterThanOrEqual(62);
-  expect(we! > they!).toBe(nasrinWon);
+  expect(we! > they!).toBe(maryamWon);
   // The points only went up from hand to hand, to the final score.
   expect(scores.at(-1)).toEqual([we, they]);
   for (const [index, score] of scores.entries()) {
@@ -123,39 +123,39 @@ test("two people play a whole match of Charbarg against each other, and can star
   expect(hands).toBeGreaterThanOrEqual(2);
   // The cards are the same in every run, the bots choose the same, and
   // the two people always play the first card of their hand. So the
-  // match goes the same way every time: Nasrin's team wins 66 to 54 in
+  // match goes the same way every time: Maryam's team wins 66 to 54 in
   // five hands. If the rules, the bots or the way a story plays change
   // on purpose, these numbers change with them.
   expect(scores).toEqual(MATCH);
-  expect(nasrinWon).toBe(true);
+  expect(maryamWon).toBe(true);
   await expect(
-    result(nasrin).getByText(`Match over · ${hands} hands`),
+    result(maryam).getByText(`Match over · ${hands} hands`),
   ).toBeVisible();
   // Every hand is on the score sheet.
   await expect(
-    nasrin.locator(".score-box .score-sheet__hands tbody tr"),
+    maryam.locator(".score-box .score-sheet__hands tbody tr"),
   ).toHaveCount(hands);
 
   // The table has a stake, so the end says who owes whom, as the
   // server counted it: the two people settle with each other, and the
   // bots owe nothing and are owed nothing.
-  await expect(result(nasrin).locator(".slip li")).toHaveCount(1);
+  await expect(result(maryam).locator(".slip li")).toHaveCount(1);
   await expect(
-    result(nasrin).getByText(
-      nasrinWon ? `${SAMAN.name} owes you` : `You owe ${SAMAN.name}`,
+    result(maryam).getByText(
+      maryamWon ? `${SOROUSH.name} owes you` : `You owe ${SOROUSH.name}`,
     ),
   ).toBeVisible();
   await expect(
-    result(saman).getByText(
-      nasrinWon ? `You owe ${NASRIN.name}` : `${NASRIN.name} owes you`,
+    result(soroush).getByText(
+      maryamWon ? `You owe ${MARYAM.name}` : `${MARYAM.name} owes you`,
     ),
   ).toBeVisible();
 
   // Another match: back to the table before a game. The bots are gone.
-  await nasrin.getByRole("button", { name: "Play another match" }).click();
-  await expect(cloth(nasrin).getByText("Before the game")).toBeVisible();
+  await maryam.getByRole("button", { name: "Play another match" }).click();
+  await expect(cloth(maryam).getByText("Before the game")).toBeVisible();
   await expect(
-    cloth(nasrin).getByText(SAMAN.name, { exact: true }),
+    cloth(maryam).getByText(SOROUSH.name, { exact: true }),
   ).toBeVisible();
-  await expect(cloth(nasrin).getByText("2 seats are free")).toBeVisible();
+  await expect(cloth(maryam).getByText("2 seats are free")).toBeVisible();
 });

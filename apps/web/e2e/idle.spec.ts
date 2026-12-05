@@ -9,10 +9,10 @@ import { cloth } from "./table.ts";
  * long time. So this story has its own command: `npm run e2e:idle`.
  */
 const IDLE = Number(process.env.IDLE_TURN_SECONDS);
-const NIMA: Person = {
-  email: "nima@e2e.test",
-  name: "Nima",
-  password: "nima-password-1",
+const NADER: Person = {
+  email: "nader@e2e.test",
+  name: "Nader",
+  password: "nader-password-1",
 };
 const TARA: Person = {
   email: "tara@e2e.test",
@@ -26,12 +26,12 @@ test("with no turn timer nothing counts down until the last minute of a turn, an
   test.skip(IDLE !== 75, "run it with `npm run e2e:idle`");
   test.setTimeout(240_000);
   const admin = await adminPage(browser);
-  const nima = await newMember(browser, admin, NIMA);
+  const nader = await newMember(browser, admin, NADER);
   const tara = await newMember(browser, admin, TARA);
 
   // The form says that "No timer" is not for ever.
-  await nima.getByRole("button", { name: "New table" }).click();
-  const form = nima.getByRole("dialog", { name: "New table" });
+  await nader.getByRole("button", { name: "New table" }).click();
+  const form = nader.getByRole("dialog", { name: "New table" });
   await expect(
     form.getByText(
       "With no timer, the game still plays a turn that takes more than 75 seconds.",
@@ -42,7 +42,7 @@ test("with no turn timer nothing counts down until the last minute of a turn, an
   await form.getByRole("button", { name: "Open the table" }).click();
   // So do the terms on the cloth.
   await expect(
-    cloth(nima).getByText(
+    cloth(nader).getByText(
       "Bots allowed · No timer · 75 seconds a turn at most",
     ),
   ).toBeVisible();
@@ -50,22 +50,24 @@ test("with no turn timer nothing counts down until the last minute of a turn, an
     .locator("article", { hasText: "Slow table" })
     .getByRole("button", { name: "Sit down" })
     .click();
-  await expect(cloth(nima).getByText(TARA.name, { exact: true })).toBeVisible();
-  await nima.getByRole("button", { name: "Start the game" }).click();
+  await expect(
+    cloth(nader).getByText(TARA.name, { exact: true }),
+  ).toBeVisible();
+  await nader.getByRole("button", { name: "Start the game" }).click();
 
   // Nobody touches anything. The bots play at once, so the game stops
   // at the first turn of a person: the trump, or a card.
-  const mustAct = (page: typeof nima) =>
+  const mustAct = (page: typeof nader) =>
     page
       .getByRole("group", { name: "Choose the trump" })
       .or(page.locator('.hand button[aria-disabled="false"]').first());
-  let nimaFirst = false;
+  let naderFirst = false;
   await expect(async () => {
-    nimaFirst = await mustAct(nima).first().isVisible();
-    expect(nimaFirst || (await mustAct(tara).first().isVisible())).toBe(true);
+    naderFirst = await mustAct(nader).first().isVisible();
+    expect(naderFirst || (await mustAct(tara).first().isVisible())).toBe(true);
   }).toPass({ timeout: 60_000 });
-  const [slow, other] = nimaFirst ? [nima, tara] : [tara, nima];
-  const SLOW = nimaFirst ? NIMA : TARA;
+  const [slow, other] = naderFirst ? [nader, tara] : [tara, nader];
+  const SLOW = naderFirst ? NADER : TARA;
   const counting = slow.locator(".my-seat.is-count");
   const seconds = slow.locator(".my-seat__seconds");
 
