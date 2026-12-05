@@ -13,8 +13,22 @@ export type Id = z.infer<typeof Id>;
 export const Email = z.string().trim().toLowerCase().pipe(z.email().max(254));
 export type Email = z.infer<typeof Email>;
 
+/**
+ * A short text of one line that people choose and others read: a name.
+ * It holds no line break and no other control character, so it cannot
+ * add lines of its own to a mail or a page. Spaces at both ends are cut
+ * off first.
+ */
+export const oneLine = (max: number) =>
+  z
+    .string()
+    .trim()
+    .min(1)
+    .max(max)
+    .regex(/^[^\p{Cc}\u2028\u2029]*$/u, "must be one line of plain text");
+
 /** The name a person shows to others. */
-export const DisplayName = z.string().trim().min(1).max(40);
+export const DisplayName = oneLine(40);
 export type DisplayName = z.infer<typeof DisplayName>;
 
 export const PASSWORD_MIN_LENGTH = 8;

@@ -20,6 +20,8 @@ const hokmTable: CreateTableRequest = {
   options: {},
 };
 
+const SARA_EMAIL = "sara@example.com";
+
 describe("table invites and guests", () => {
   let server: TestServer;
   let ali: Client;
@@ -209,6 +211,61 @@ describe("table invites and guests", () => {
     // Names only. No address of anyone: not the host's, not a member's,
     // not another guest's. The one address is the invited person's own.
     expect(reply.body.match(/[^"\s]+@[^"\s]+/g)).toEqual(["mina@example.com"]);
+  });
+
+  it("refuses a name with a line break, and lets no old name add lines to a mail", async () => {
+    const evil = "Admin\n\nLog in: evil.example/x";
+    // A name, a table name and the name of a guest must be one line.
+    expect(await ali.fail(API.updateMe, { name: evil })).toEqual({
+      status: 400,
+      code: "bad_request",
+    });
+    await ali.ok(API.leaveTable, undefined, id());
+    expect(
+      (await ali.fail(API.createTable, { ...hokmTable, name: evil })).code,
+    ).toBe("bad_request");
+    tableId = (await ali.ok(API.createTable, hokmTable)).table.id;
+    await ali.ok(API.inviteToTable, { email: "plain@example.com" }, id());
+    const plain = server.mailer.last("plain@example.com")!;
+    expect(
+      (
+        await server.client().fail(API.joinAsGuest, {
+          token: linkToken(plain),
+          name: evil,
+          locale: "en",
+        })
+      ).code,
+    ).toBe("bad_request");
+
+    // Names from before this rule may still be there. They are made one
+    // line where the mail is written.
+    await server.db
+      .updateTable("users")
+      .set({ name: evil })
+      .where("role", "=", "admin")
+      .execute();
+    server.lobby.get(tableId)!.row.name = "Friday\r\nBcc: x@example.com";
+    await ali.ok(API.inviteToTable, { email: "target@example.com" }, id());
+    await ali.ok(API.inviteToTable, { email: SARA_EMAIL }, id());
+    await ali.ok(API.createInvite, { email: "new@example.com" });
+    for (const [to, like] of [
+      ["target@example.com", plain],
+      [SARA_EMAIL, undefined],
+      ["new@example.com", undefined],
+    ] as const) {
+      const mail = server.mailer.last(to)!;
+      expect(mail.text).toContain("Admin Log in: evil.example/x invites you");
+      expect(mail.text).not.toContain("\r");
+      expect(mail.subject).not.toMatch(/[\r\n]/);
+      // Every line break is one of the layout: between two paragraphs.
+      expect(mail.text.replaceAll("\n\n", "")).not.toContain("\n");
+      if (like) {
+        expect(mail.text.split("\n\n")).toHaveLength(
+          like.text.split("\n\n").length,
+        );
+        expect(mail.text).toContain('"Friday Bcc: x@example.com"');
+      }
+    }
   });
 
   it("lets a person with no account in as a guest", async () => {

@@ -6,6 +6,7 @@ import {
   API,
   CreateTableRequest,
   Debt,
+  DisplayName,
   fillPath,
   GameAccountsResponse,
   HistoryGame,
@@ -20,6 +21,7 @@ import {
   SignUpRequest,
   StatsResponse,
   TableClientMessage,
+  TableName,
   TableServerMessage,
   type TableInfo,
 } from "../src/index.ts";
@@ -43,6 +45,33 @@ describe("accounts", () => {
       password: "x",
     });
     expect(login.email).toBe("ali@example.com");
+  });
+
+  it("takes a name of one line only, with no control character in it", () => {
+    for (const Name of [DisplayName, TableName]) {
+      // Spaces and line breaks at both ends are cut off.
+      expect(Name.parse("  Mina \n")).toBe("Mina");
+      // Persian with its joiner that has no width, and other scripts.
+      for (const name of ["می‌نا", "Zoë O'Neil", "李", "Ali 🙂"]) {
+        expect(Name.parse(name)).toBe(name);
+      }
+      for (const name of [
+        "Admin\n\nLog in: evil.example/x",
+        "A\rB",
+        "A\tB",
+        "A\u0000B",
+        "A\u001bB",
+        "A\u007fB",
+        "A\u0085B",
+        "A\u2028B",
+        "A\u2029B",
+        "",
+        "   ",
+        "x".repeat(41),
+      ]) {
+        expect(Name.safeParse(name).success, JSON.stringify(name)).toBe(false);
+      }
+    }
   });
 
   it("refuses a bad email and a short new password", () => {

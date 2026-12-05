@@ -173,6 +173,41 @@ function persian(mail: MailContent): Parts {
   }
 }
 
+/**
+ * A text that a person chose, made safe for a mail: one line, with no
+ * control character. New names cannot hold these: the protocol refuses
+ * them. A name from before that rule may, so it is cleaned here too.
+ */
+function oneLine(text: string): string {
+  return text
+    .replace(/[\p{Cc}\u2028\u2029]+/gu, " ")
+    .replace(/ {2,}/g, " ")
+    .trim();
+}
+
+/** The same mail, with every text that a person chose made one line. */
+function cleaned(mail: MailContent): MailContent {
+  switch (mail.kind) {
+    case "siteInvite":
+      return { ...mail, inviter: oneLine(mail.inviter) };
+    case "passwordReset":
+      return { ...mail, name: oneLine(mail.name) };
+    case "tableInvite":
+      return {
+        ...mail,
+        name: oneLine(mail.name),
+        inviter: oneLine(mail.inviter),
+        table: oneLine(mail.table),
+      };
+    case "guestInvite":
+      return {
+        ...mail,
+        inviter: oneLine(mail.inviter),
+        table: oneLine(mail.table),
+      };
+  }
+}
+
 function escapeHtml(text: string): string {
   return text
     .replaceAll("&", "&amp;")
@@ -187,7 +222,8 @@ export function renderMail(
   to: string,
   content: MailContent,
 ): Mail {
-  const parts = locale === "fa" ? persian(content) : english(content);
+  const safe = cleaned(content);
+  const parts = locale === "fa" ? persian(safe) : english(safe);
   const text = [...parts.before, content.link, ...parts.after].join("\n\n");
 
   const paragraph = (line: string) =>

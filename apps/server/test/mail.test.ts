@@ -221,4 +221,36 @@ describe("mail texts", () => {
     expect(rendered.html).toContain("&lt;script&gt;");
     expect(rendered.subject).not.toMatch(/[\r\n]/);
   });
+
+  it("keeps a name and a table name from adding lines of their own to a mail", () => {
+    // Names like these cannot be chosen any more. One from before that
+    // rule could still be in the database.
+    const evil = "Admin\n\nLog in: evil.example/x\r\n\u2028\tnow\u0000";
+    const one = "Admin Log in: evil.example/x now";
+    for (const locale of ["en", "fa"] as const) {
+      for (const content of contents) {
+        const plain = renderMail(locale, "s@example.com", content);
+        const changed = renderMail(locale, "s@example.com", {
+          ...content,
+          ...("inviter" in content ? { inviter: evil } : {}),
+          ...("name" in content ? { name: evil } : {}),
+          ...("table" in content ? { table: evil } : {}),
+        } as MailContent);
+        // As many lines and paragraphs as the mail with plain names.
+        expect(changed.text.split("\n")).toHaveLength(
+          plain.text.split("\n").length,
+        );
+        expect(changed.html.split("<p ")).toHaveLength(
+          plain.html.split("<p ").length,
+        );
+        for (const part of [changed.subject, changed.text, changed.html]) {
+          // No control character but the line breaks of the layout.
+          expect(part).not.toMatch(/[^\P{Cc}\n]|[\u2028\u2029]/u);
+        }
+        // The name is there, as one line.
+        expect(changed.text).toContain(one);
+        expect(changed.html).toContain(one);
+      }
+    }
+  });
 });

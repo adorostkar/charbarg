@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { Email, Id, Locale, PublicUser, Timestamp } from "./common.ts";
+import { Email, Id, Locale, oneLine, PublicUser, Timestamp } from "./common.ts";
 import { GAME_RULES, GameId, seatRange } from "./games.ts";
 
 /** `open`: every member may see and join. `private`: only invited people. */
@@ -23,7 +23,7 @@ export const TurnSeconds = z.int().min(5).max(300).nullable();
 /** An amount of money in the smallest unit of the site currency. */
 export const Amount = z.int().min(0).max(1_000_000_000);
 
-export const TableName = z.string().trim().min(1).max(40);
+export const TableName = oneLine(40);
 
 /**
  * The settings of one game, such as the blinds in poker. This package does
