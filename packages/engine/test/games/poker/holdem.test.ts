@@ -242,6 +242,19 @@ describe("Hold'em: blinds and deal", () => {
     expect(legal(state)).toEqual([fold, call(60)]);
   });
 
+  it("plays the whole hand at once when the blinds put all chips in", () => {
+    // Seat 0 is all-in with the small blind. Seat 1 has nobody to bet with.
+    const { state, events } = newHand({ stacks: [30, 1000] });
+    expect(state.phase).toBe("finished");
+    expect(poker.seatsToAct(state)).toEqual([]);
+    expect(eventsOf(events, "uncalledBetReturned")).toEqual([
+      { type: "uncalledBetReturned", seat: 1, amount: 70 },
+    ]);
+    expect(state.board).toHaveLength(5);
+    expect(allChips(state)).toBe(1030);
+    expect(poker.result(state)!.pots).toMatchObject([{ amount: 60 }]);
+  });
+
   it("makes a player who just sat down post a big blind", () => {
     const { state, events } = newHand({
       stacks: [1000, 1000, 1000, 1000, 1000],
