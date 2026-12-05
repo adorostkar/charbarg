@@ -45,9 +45,31 @@ export function onLoggedOut(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
+/** How many pages hold "not logged in" back now. See `holdLoggedOut`. */
+let held = 0;
+
 /** Tell everyone who listens that the server says "not logged in". */
 export function tellLoggedOut(): void {
+  if (held > 0) return;
   listeners.forEach((listener) => listener());
+}
+
+/**
+ * Hold "not logged in" back: while a page holds it, nobody is told.
+ *
+ * It is for the goodbye page of a guest. The login of a guest ends when
+ * their table closes, which can be a moment after they left. The page
+ * must stay all the same: it says what is kept, and it can still ask
+ * the host for an invite. Returns a function that lets go.
+ */
+export function holdLoggedOut(): () => void {
+  held += 1;
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    held -= 1;
+  };
 }
 
 /**

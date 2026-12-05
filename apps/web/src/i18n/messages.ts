@@ -565,6 +565,10 @@ export const en = {
   by_joinH: "Want to play again?",
   by_join:
     "Charbarg is invite-only. As a guest you could play at this one table. A member can invite you to the site.",
+  by_ask: "Ask {0} for an invite",
+  by_asked: "{0} got your request by email.",
+  by_askedBefore: "You asked already. {0} has your request.",
+  by_askLate: "This can no longer be asked from here. Ask {0} yourself.",
   tb_gone: "This table is not there any more.",
   a_gDebt: "What you win or lose is kept under this address.",
   helloSub0: "You are seated at one table. No other table is open.",
@@ -1166,6 +1170,10 @@ export const fa: Record<MessageKey, string> = {
   by_joinH: "می‌خواهید باز هم بازی کنید؟",
   by_join:
     "چاربرگ فقط با دعوت‌نامه عضو می‌گیرد. مهمان فقط سر همان یک میز بازی می‌کند. هر عضو می‌تواند شما را به سایت دعوت کند.",
+  by_ask: "از {0} دعوت‌نامه بخواهید",
+  by_asked: "درخواست شما با ایمیل به {0} رسید.",
+  by_askedBefore: "قبلاً خواسته‌اید. درخواست شما پیش {0} است.",
+  by_askLate: "از این‌جا دیگر نمی‌شود درخواست فرستاد. خودتان از {0} بخواهید.",
   tb_gone: "این میز دیگر وجود ندارد.",
   a_gDebt: "برد و باخت شما با همین نشانی ثبت می‌شود.",
   helloSub0: "سر یک میز نشسته‌اید. میز دیگری باز نیست.",

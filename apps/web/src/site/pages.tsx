@@ -1,13 +1,14 @@
 import {
   API,
   GAME_RULES,
+  INVITE_ADDRESS_PARAM,
   type AccountSummary,
   type LeaderboardFilter,
   type TableInfo,
 } from "@charbarg/protocol";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useNavigate, useParams } from "react-router";
-import { call, failureCode } from "../api/client.ts";
+import { useNavigate, useParams, useSearchParams } from "react-router";
+import { call, failureCode, holdLoggedOut } from "../api/client.ts";
 import { errorKey, errorKeyOf } from "../api/errorText.ts";
 import { useLobbyTables } from "../api/useLive.ts";
 import { useLoad } from "../api/useLoad.ts";
@@ -102,6 +103,20 @@ export function LobbyPage() {
     lastBotTable.current = botTableId;
   }, [botTableId, reload]);
 
+  // The email about a guest who asks for an invite links to the lobby
+  // with the address of the guest: the invite form opens with it.
+  const [params, setParams] = useSearchParams();
+  const inviteEmail =
+    params.get(INVITE_ADDRESS_PARAM)?.trim().slice(0, 254) || null;
+  const forgetInviteEmail = () =>
+    setParams(
+      (old) => {
+        old.delete(INVITE_ADDRESS_PARAM);
+        return old;
+      },
+      { replace: true },
+    );
+
   if (tables.replaced) {
     // The list would go stale without a word: the page says why.
     return <ElsewhereScreen what="site" onTakeBack={tables.takeBack} />;
@@ -110,7 +125,11 @@ export function LobbyPage() {
     return <ServerDownScreen onRetry={tables.retry} />;
   }
   return (
-    <SiteShell {...shell}>
+    <SiteShell
+      {...shell}
+      inviteEmail={inviteEmail}
+      onInviteEmailUsed={forgetInviteEmail}
+    >
       {tables.state.status === "ok" && (
         <LobbyScreen
           me={me}
@@ -262,6 +281,10 @@ export function TablePage() {
   // must not hear that, or it would go to the sign-in.
   const { live, act, sendChat, react, forgetGame, retry, takeBack } =
     useTableSocket(tableId, bye === null);
+  // The same holds for every call from that page: "not logged in" is
+  // no reason to leave it.
+  const saidBye = bye !== null;
+  useEffect(() => (saidBye ? holdLoggedOut() : undefined), [saidBye]);
   const voice = useTableVoice(me, live.table);
   const guest = me.role === "guest";
 
@@ -348,6 +371,7 @@ export function TablePage() {
         kind={bye.kind}
         accounts={bye.accounts}
         email={guestEmailOf(me.id)}
+        onAsk={async () => (await call(API.askHostForInvite, null)).sent}
         onSignIn={() => {
           // A guest is logged in as a guest: that ends first.
           void signOut().then(() => navigate(SIGN_IN_PATH));

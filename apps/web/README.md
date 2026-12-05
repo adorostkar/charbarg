@@ -47,6 +47,7 @@ The link starts with the address of the pages (`http://localhost:5173`).
 | `/join/:token`           | Make an account, from the link in an invite mail.     |
 | `/guest/:token`          | Come in as a guest of one table, from a table invite. |
 | `/`                      | The lobby.                                            |
+| `/?invite=<address>`     | The lobby, with the invite form open for the address. |
 | `/tables/:id`            | A table.                                              |
 | `/stats`                 | The stats and leaderboard page.                       |
 | `/debts`                 | Who owes whom: my accounts, and mark as paid.         |
@@ -54,6 +55,15 @@ The link starts with the address of the pages (`http://localhost:5173`).
 | `/gallery`               | Every component in every state. It needs no server.   |
 | `/sample/...`            | The pages with sample data. They need no server.      |
 | `/phone/...`             | Any of these in the phone preview.                    |
+
+A guest who left their table reads the goodbye page. There they can
+ask the host for an invite to the site (`askHostForInvite`): one
+button, and a line that says what became of it. The host gets an email
+with a link to `/?invite=<address>`, and the lobby opens the invite
+form with that address filled in, also after a sign-in on the way. The
+login of a guest ends when their table closes, so on the goodbye page a
+call that hears "not logged in" does not lead to the sign-in page
+(`holdLoggedOut` in `src/api/client.ts`).
 
 How the code is laid out:
 
@@ -448,8 +458,9 @@ npm run shots -w @charbarg/web
     to make its parsers with `new Function`.
   - `site` plays the real site against the real server: sign in, invite a
     member, sign up from the link in the mail, open a table, sit down from
-    a second browser, leave, join as a guest, set a new password, the
-    admin settings, the language of the account.
+    a second browser, leave, join as a guest, ask the host for an invite
+    and open the link of that mail, set a new password, the admin
+    settings, the language of the account.
   - `play` is live play on the real server: two people in two browsers,
     two bots and a person who watches play a hand of Hokm. It has the
     first Hakem, the trump choice, the chat, a reaction, a page that is

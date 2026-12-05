@@ -37,13 +37,21 @@ export interface SiteShellData {
   inviteTable: TableInfo | null;
   onSendInvite: (invite: InviteDraft) => void | Promise<void>;
   onSignOut: () => void;
+  /**
+   * An address from a link: a guest asked me for an invite, and the
+   * email about it led here. The invite sheet opens with it filled in.
+   */
+  inviteEmail?: string | null;
+  /** The sheet that opened for `inviteEmail` was closed. */
+  onInviteEmailUsed?: () => void;
 }
 
 /** Where the admin settings are. Only the admin has the link to it. */
 export const ADMIN_PATH = "/admin";
 
 type OpenSheet =
-  { kind: "invite"; to: InviteDraft["to"] } | { kind: "account" };
+  | { kind: "invite"; to: InviteDraft["to"]; email?: string }
+  | { kind: "account" };
 
 /**
  * The frame of the main pages: the top bar, the page, and on the phone the
@@ -52,14 +60,22 @@ type OpenSheet =
  */
 export function SiteShell(props: SiteShellData & { children: ReactNode }) {
   const { t } = useI18n();
-  const [sheet, setSheet] = useState<OpenSheet | null>(null);
+  const [sheet, setSheet] = useState<OpenSheet | null>(() =>
+    props.inviteEmail
+      ? { kind: "invite", to: "site", email: props.inviteEmail }
+      : null,
+  );
   const sheets = useMemo<SiteSheets>(
     () => ({
       openInvite: (to = "site") => setSheet({ kind: "invite", to }),
     }),
     [],
   );
-  const close = () => setSheet(null);
+  const { onInviteEmailUsed } = props;
+  const close = () => {
+    if (sheet?.kind === "invite" && sheet.email) onInviteEmailUsed?.();
+    setSheet(null);
+  };
 
   return (
     <SheetsContext.Provider value={sheets}>
@@ -93,6 +109,7 @@ export function SiteShell(props: SiteShellData & { children: ReactNode }) {
         <InviteForm
           table={props.inviteTable}
           startTo={sheet?.kind === "invite" ? sheet.to : "site"}
+          startEmail={sheet?.kind === "invite" ? sheet.email : undefined}
           onSend={props.onSendInvite}
         />
       </Sheet>

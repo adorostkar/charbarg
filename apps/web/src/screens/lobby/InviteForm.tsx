@@ -24,6 +24,8 @@ export interface InviteDraft {
 export function InviteForm(props: {
   table: TableInfo | null;
   startTo?: InviteDraft["to"];
+  /** An address to start with: a person asked for an invite by email. */
+  startEmail?: string;
   onSend: (invite: InviteDraft) => void | Promise<void>;
 }) {
   const { t } = useI18n();
@@ -31,7 +33,7 @@ export function InviteForm(props: {
   const [to, setTo] = useState<InviteDraft["to"]>(
     table && props.startTo === "table" ? "table" : "site",
   );
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(props.startEmail ?? "");
   const [sentTo, setSentTo] = useState<string | null>(null);
   const { busy, error, setError, run } = useSubmit();
 

@@ -354,6 +354,7 @@ function SampleAuthRoutes() {
               lastAt: 0,
             }))}
             email="sina@example.com"
+            onAsk={async () => true}
             onSignIn={() => {}}
           />
         }
@@ -366,6 +367,7 @@ function SampleAuthRoutes() {
             kind="bot"
             accounts={[]}
             email="sina@example.com"
+            onAsk={async () => false}
             onSignIn={() => {}}
           />
         }

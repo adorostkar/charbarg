@@ -1,4 +1,11 @@
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { App } from "../../src/App.tsx";
@@ -17,6 +24,7 @@ function open(path: string) {
   return render(<App />);
 }
 const path = () => window.location.pathname;
+const search = () => window.location.search;
 const heading = (name: string) => screen.findByRole("heading", { name });
 const press = (name: string) =>
   userEvent.click(screen.getByRole("button", { name }));
@@ -71,7 +79,8 @@ describe("who may see what", () => {
     expect(screen.queryByRole("link", { name: "Lobby" })).toBeNull();
   });
 
-  test("a guest who leaves the table lands on the goodbye page, with what is kept", async () => {
+  /** A guest sits at a table, leaves it, and reads the goodbye page. */
+  async function guestOnGoodbyePage(routes: Record<string, unknown> = {}) {
     const guest = person({
       name: "Sina",
       role: "guest",
@@ -111,6 +120,7 @@ describe("who may see what", () => {
         others: [],
       },
       "POST /api/auth/logout": {},
+      ...routes,
     });
     open("/tables/t9");
     await heading("Evening Hokm");
@@ -125,6 +135,11 @@ describe("who may see what", () => {
       question.getByRole("button", { name: "Leave the table" }),
     );
     await heading("Thanks for playing");
+    return server;
+  }
+
+  test("a guest who leaves the table lands on the goodbye page, with what is kept", async () => {
+    const server = await guestOnGoodbyePage();
     // The table may close a moment after the guest left, and the login
     // of the guest ends with it. The goodbye page must stay: its socket
     // is closed, so it hears nothing of that.
@@ -136,11 +151,119 @@ describe("who may see what", () => {
     expect(screen.getByText("You left the table.")).toBeTruthy();
     expect(screen.getByText("You owe Omid")).toBeTruthy();
     expect(screen.getByText("Host: Omid")).toBeTruthy();
+
+    // The login of the guest may be over by now. A call that hears "not
+    // logged in" is no reason to leave this page: here the language
+    // button, which tells the account.
+    server.set("PATCH /api/me", { refuse: "unauthorized", status: 401 });
+    await press("فارسی");
+    await heading("ممنون که بازی کردید");
+    await waitFor(() => expect(server.sent("PATCH /api/me")).toHaveLength(1));
+    await press("English");
+    await heading("Thanks for playing");
+
+    // The guest asks the host for an invite. The mail could not be sent:
+    // the page says so, and the guest may try again.
+    server.set("POST /api/auth/guest/ask", {
+      refuse: "mail_failed",
+      status: 502,
+    });
+    const ask = screen.getByRole("button", { name: "Ask Omid for an invite" });
+    await userEvent.click(ask);
+    expect(
+      await screen.findByText(
+        "The email could not be sent. Try again in a moment.",
+      ),
+    ).toBeTruthy();
+    expect(ask.getAttribute("aria-disabled")).toBeNull();
+    // Now it works: one line says so, and once is enough.
+    server.set("POST /api/auth/guest/ask", { sent: true });
+    await userEvent.click(ask);
+    expect(
+      await screen.findByText("Omid got your request by email."),
+    ).toBeTruthy();
+    expect(ask.getAttribute("aria-disabled")).toBe("true");
+    await userEvent.click(ask);
+    expect(server.sent("POST /api/auth/guest/ask")).toHaveLength(2);
+
     // The way to an account ends the visit as a guest first.
     await press("Have an account? Sign in");
     await waitFor(() =>
       expect(server.sent("POST /api/auth/logout")).toHaveLength(1),
     );
+  });
+
+  test("the lobby opens the invite form with the address of a guest who asked, also after a sign-in on the way", async () => {
+    const server = fakeServer({
+      ...signedIn(person(), []),
+      "GET /api/session": { user: null },
+      "POST /api/auth/login": { user: person() },
+      "POST /api/invites": {
+        invite: {
+          id: "i1",
+          kind: "site",
+          email: "sina@example.com",
+          table: null,
+          status: "waiting",
+          sentAt: 1,
+          expiresAt: 2,
+        },
+      },
+    });
+    // The link of the email, in a browser that is not signed in.
+    open("/?invite=sina%40example.com");
+    await heading("Sign in");
+    await type("Email address", "sara@example.com");
+    await type("Password", "long enough");
+    await press("Sign in");
+
+    const form = within(
+      await screen.findByRole("dialog", { name: "Invite a friend" }),
+    );
+    const box = form.getByLabelText("Email address") as HTMLInputElement;
+    expect(box.value).toBe("sina@example.com");
+    await userEvent.click(form.getByRole("button", { name: "Send invite" }));
+    await waitFor(() =>
+      expect(server.sent("POST /api/invites")).toEqual([
+        { email: "sina@example.com", locale: "en" },
+      ]),
+    );
+    // Closed, the address of the page forgets the guest: a reload does
+    // not open the form again.
+    await userEvent.click(
+      within(screen.getByRole("dialog", { name: "Invite a friend" })).getByRole(
+        "button",
+        { name: "Close" },
+      ),
+    );
+    await waitFor(() => expect(search()).toBe(""));
+  });
+
+  test("a guest who asks the host again within a day reads that the host has the request, and after that day that asking is over", async () => {
+    await guestOnGoodbyePage({ "POST /api/auth/guest/ask": { sent: false } });
+    const ask = screen.getByRole("button", { name: "Ask Omid for an invite" });
+    await userEvent.click(ask);
+    expect(
+      await screen.findByText("You asked already. Omid has your request."),
+    ).toBeTruthy();
+    expect(ask.getAttribute("aria-disabled")).toBe("true");
+    cleanup();
+
+    await guestOnGoodbyePage({
+      "POST /api/auth/guest/ask": { refuse: "unauthorized", status: 401 },
+    });
+    await userEvent.click(
+      screen.getByRole("button", { name: "Ask Omid for an invite" }),
+    );
+    expect(
+      await screen.findByText(
+        "This can no longer be asked from here. Ask Omid yourself.",
+      ),
+    ).toBeTruthy();
+    // The page stays.
+    expect(
+      screen.getByRole("heading", { name: "Thanks for playing" }),
+    ).toBeTruthy();
   });
 
   test("when the login is lost, the page goes to sign in", async () => {

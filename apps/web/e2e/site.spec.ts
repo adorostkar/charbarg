@@ -240,6 +240,36 @@ test("a guest joins from a guest link and cannot reach the lobby", async ({
   await expect(
     guest.getByText("You owe nothing, and nobody owes you."),
   ).toBeVisible();
+
+  // The guest asks the host for an invite. The host gets an email with
+  // a link to the lobby, which carries the address of the guest.
+  const mails = mailCount(SARA.email);
+  const ask = guest.getByRole("button", {
+    name: `Ask ${SARA.name} for an invite`,
+  });
+  await ask.click();
+  await expect(
+    guest.getByText(`${SARA.name} got your request by email.`),
+  ).toBeVisible();
+  await expect(ask).toHaveAttribute("aria-disabled", "true");
+  await expect.poll(() => mailCount(SARA.email)).toBe(mails + 1);
+  const askLink = await linkFromMail(SARA.email);
+  expect(new URL(askLink).search).toBe(
+    `?invite=${encodeURIComponent(GUEST.email)}`,
+  );
+  // The host opens the link in a browser that is not signed in: first
+  // the sign-in, then the lobby with the invite form open and the
+  // address of the guest in it.
+  const host = await newPerson(browser);
+  await host.goto(askLink);
+  await signIn(host, SARA.email, SARA.password);
+  const form = host.getByRole("dialog", { name: "Invite a friend" });
+  await expect(form.getByLabel("Email address")).toHaveValue(GUEST.email);
+  // Closed, the address of the page forgets the guest.
+  await form.getByRole("button", { name: "Close" }).click();
+  await expect(host).toHaveURL(/\/$/);
+  await host.context().close();
+
   // The way to an account ends the visit as a guest.
   await guest.getByRole("button", { name: "Have an account? Sign in" }).click();
   await expect(guest.getByRole("heading", { name: "Sign in" })).toBeVisible();
