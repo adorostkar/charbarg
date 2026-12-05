@@ -1,0 +1,54 @@
+# Charbarg with PostgreSQL in place of SQLite.
+#
+# This file adds to docker-compose.yml. To turn it on, set these two in
+# .env. After that every "docker compose" command uses both files.
+#
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.postgres.yml
+#   POSTGRES_PASSWORD=<letters and digits>
+#
+# To bring the data of a site that runs on SQLite along, use
+# deploy/to-postgres.sh. See "Move to PostgreSQL" in docs/deploy.md.
+
+services:
+  app:
+    environment:
+      DATABASE_URL: postgres://charbarg:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@postgres:5432/charbarg
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  postgres:
+    # Stay on one main version. A newer main version cannot read the
+    # files of an older one.
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: charbarg
+      POSTGRES_DB: charbarg
+      # Used once, when the database is first made.
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    # No port is open on the machine. Only the site reaches the database.
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "pg_isready",
+          "-h",
+          "127.0.0.1",
+          "-U",
+          "charbarg",
+          "-d",
+          "charbarg",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    logging:
+      options:
+        max-size: 10m
+        max-file: "5"
+
+volumes:
+  pgdata:
