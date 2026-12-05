@@ -38,7 +38,26 @@ export async function createTestDatabase(): Promise<TestDatabase> {
     url.pathname = `/${name}`;
     return {
       url: url.toString(),
-      drop: () => run(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`),
+      drop: async () => {
+        const client = new pg.Client({ connectionString: admin });
+        await client.connect();
+        try {
+          // A connection that the test closed takes a moment to be gone
+          // on the server. Wait for that. A drop by force would cut it
+          // off, and its client would report an error after the test.
+          for (let tries = 0; tries < 150; tries++) {
+            const { rows } = await client.query<{ open: number }>(
+              "SELECT count(*)::int AS open FROM pg_stat_activity WHERE datname = $1",
+              [name],
+            );
+            if (rows[0]!.open === 0) break;
+            await new Promise((resolve) => setTimeout(resolve, 20));
+          }
+          await client.query(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`);
+        } finally {
+          await client.end();
+        }
+      },
     };
   }
   return createSqliteTestDatabase();
