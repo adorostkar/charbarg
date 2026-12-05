@@ -23,6 +23,8 @@ export class Lobby implements TableListener {
   readonly #watching = new Set<LobbyConnection>();
   /** Is a message to the lobby sockets on its way? */
   #telling = false;
+  /** Code outside the tables that hears every change of a table. */
+  readonly #listeners = new Set<(table: Table) => unknown>();
 
   constructor(ctx: Context, games: GameRegistry) {
     this.#ctx = ctx;
@@ -71,9 +73,43 @@ export class Lobby implements TableListener {
     else this.#seatedAt.set(userId, tableId);
   }
 
+  /**
+   * Hear every change of every table: a new table, who sits, who
+   * watches, a bot that takes over, a game that starts or ends, and the
+   * table closing. For code outside the tables that must act at once,
+   * such as voice: it takes away the right to send sound when a person
+   * leaves.
+   *
+   * The listener is called after the change, so the table shows the new
+   * state: `table.seats`, `table.seatOf()`, `table.publicInfo()`,
+   * `table.status`. A closed table has no seats and no watchers. A
+   * listener that fails is written to the log. It cannot break the
+   * table or the other listeners. Returns a function that stops the
+   * listening.
+   */
+  onTableChanged(listener: (table: Table) => unknown): () => void {
+    this.#listeners.add(listener);
+    return () => {
+      this.#listeners.delete(listener);
+    };
+  }
+
   changed(table: Table): void {
     if (table.status === "closed") this.#tables.delete(table.id);
     this.#tell();
+    const failed = (error: unknown) =>
+      this.#ctx.log.error(
+        `A listener of table changes failed at table ${table.id}: ${String(error)}`,
+      );
+    for (const listener of this.#listeners) {
+      try {
+        // A listener may do its work later. That may fail too.
+        const result = listener(table);
+        if (result instanceof Promise) result.catch(failed);
+      } catch (error) {
+        failed(error);
+      }
+    }
   }
 
   /**
@@ -252,7 +288,8 @@ export class Lobby implements TableListener {
       game: null,
     });
     this.#tables.set(table.id, table);
-    this.#tell();
+    // A new table, with its host at seat 0.
+    this.changed(table);
     // The host has a seat from now on. If they are not here, their
     // clock starts, like for everyone who sits down.
     await table.presenceChanged();

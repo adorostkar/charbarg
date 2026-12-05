@@ -188,6 +188,12 @@ TEST_DATABASE_URL=postgres://user@localhost:5432/postgres npm test -w @charbarg/
   If that person left for good, the seat says when, and who played on:
   a bot, or nobody.
 
+Code outside the tables can hear every change of a table with
+`lobby.onTableChanged(listener)`: a new table, who sits, who watches, a
+bot that takes over, a game that starts or ends, and the table closing.
+The listener is called after the change, so the table shows the new
+state. A listener that fails is written to the log and breaks nothing.
+
 ## Games of hands
 
 Some games are one hand at a time, like 21 and poker. A table of such a

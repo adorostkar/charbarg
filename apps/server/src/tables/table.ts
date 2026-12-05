@@ -455,7 +455,6 @@ export class Table {
   /** The table changed: tell the lobby and everyone at the table. */
   #changed(): void {
     this.#checkPresence();
-    this.#listener.changed(this);
     for (const connection of this.#connections) {
       connection.send({ type: "table", table: this.info(connection.user) });
     }
@@ -465,6 +464,9 @@ export class Table {
       }
       this.#connections.clear();
     }
+    // Last, so that whoever hears of the change sees its end: a closed
+    // table has nobody at it any more.
+    this.#listener.changed(this);
   }
 
   /** The game moved one step: give every connection its own picture. */
