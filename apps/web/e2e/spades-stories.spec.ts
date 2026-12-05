@@ -30,7 +30,13 @@ const RAMIN: Person = {
   password: "ramin-password-1",
 };
 
-let admin: Page;
+const KOUROSH: Person = {
+  email: "spades-kourosh@e2e.test",
+  name: "Kourosh",
+  password: "kourosh-password-1",
+};
+
+let kourosh: Page;
 let behrouz: Page;
 let taraneh: Page;
 let ramin: Page;
@@ -50,10 +56,15 @@ const cardNames = (page: Page) =>
   );
 
 test.beforeAll(async ({ browser }) => {
-  admin = await adminPage(browser);
+  // The admin of the run only invites here. Other groups of stories run
+  // at the same time and seat the admin at their tables, and a person
+  // has one seat. So the fourth player is a member of this file.
+  const admin = await adminPage(browser);
   behrouz = await newMember(browser, admin, BEHROUZ);
   taraneh = await newMember(browser, admin, TARANEH);
   ramin = await newMember(browser, admin, RAMIN);
+  kourosh = await newMember(browser, admin, KOUROSH);
+  await admin.context().close();
 });
 
 /**
@@ -212,17 +223,17 @@ test("a player who leaves a match with no bots ends the match for everyone", asy
   test.setTimeout(90_000);
   const table = { game: "Spades", name: "Spades, people only" } as const;
   await openTable(behrouz, table, { bots: false });
-  for (const page of [taraneh, ramin, admin]) await sitDown(page, table.name);
+  for (const page of [taraneh, ramin, kourosh]) await sitDown(page, table.name);
   await expect(cloth(behrouz).getByText("Everyone is here")).toBeVisible();
   await start(behrouz);
-  for (const page of [behrouz, taraneh, ramin, admin]) {
+  for (const page of [behrouz, taraneh, ramin, kourosh]) {
     await expect(handCards(page)).toHaveCount(13);
   }
 
   // Ramin leaves. The question says what it means, and the match is over
   // for the three who stay: who left, and nobody can bid.
   await leaveTable(ramin, "The match ends for everyone");
-  for (const page of [behrouz, taraneh, admin]) {
+  for (const page of [behrouz, taraneh, kourosh]) {
     await expect(result(page).getByText("Match ended")).toBeVisible();
     await expect(
       result(page).getByRole("heading", {
@@ -239,7 +250,7 @@ test("a player who leaves a match with no bots ends the match for everyone", asy
     .click();
   await expect(cloth(behrouz).getByText("Before the game")).toBeVisible();
   await expect(cloth(behrouz).getByText("1 seat is free")).toBeVisible();
-  await leaveAll([taraneh, admin, behrouz]);
+  await leaveAll([taraneh, kourosh, behrouz]);
 });
 
 test("a Nil fails, a Blind Nil fails, and a bid of 13 loses the match at 200 below zero", async () => {

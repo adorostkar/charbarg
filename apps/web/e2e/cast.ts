@@ -37,6 +37,7 @@ export const CAST = {
   Bahram: "shelem-stories.spec.ts",
   Neda: "shelem-stories.spec.ts",
   Hamid: "shelem-stories.spec.ts",
+  Shahin: "shelem-stories.spec.ts",
   Kamran: "shelem-match.spec.ts",
   Parisa: "shelem-match.spec.ts",
   // Spades.
@@ -45,6 +46,7 @@ export const CAST = {
   Behrouz: "spades-stories.spec.ts",
   Taraneh: "spades-stories.spec.ts",
   Ramin: "spades-stories.spec.ts",
+  Kourosh: "spades-stories.spec.ts",
   Dariush: "spades-match.spec.ts",
   Laleh: "spades-match.spec.ts",
   // Charbarg.
