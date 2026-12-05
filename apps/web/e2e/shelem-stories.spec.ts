@@ -66,33 +66,53 @@ test("a turn timer runs out: the game passes, puts 4 cards down and leads for th
   await start(arash);
   await expect(cloth(arash).getByText("Bidding")).toBeVisible();
 
-  // Arash bids when it is his turn. Neda does nothing. When her time
-  // runs out, the game passes for her: her row of the pad says so. In
-  // the last seconds of her turn the countdown shows on her page.
-  const nedaCalled = async () => (await callsOf(neda, "You").count()) > 0;
-  let counted = false;
-  await playShelemUntil(
-    [{ page: arash, calling: "bid" }],
-    async () => {
-      counted ||= await neda.locator(".my-seat.is-count").isVisible();
-      return (await nedaCalled()) || (await tag(arash).isVisible());
-    },
-    callIfAsked,
-  );
-  if (await nedaCalled()) {
-    await expect(callsOf(neda, "You")).toHaveText(["Pass"]);
-    await expect(callsOf(arash, NEDA.name)).toHaveText(["Pass"]);
-    // A slip says so on both pages: to her, and by her name to him.
-    await expect(lateSlip(neda)).toHaveText(
-      "You ran out of timeThe game passed for you.",
-    );
-    await expect(lateSlip(arash)).toHaveText(
-      `${NEDA.name} ran out of timeThe game passed for ${NEDA.name}.`,
-    );
-    expect(counted).toBe(true);
+  // Arash bids when it is his turn. Neda does nothing. Her turn in the
+  // bidding always comes: Arash bids, and the bots never end the bidding
+  // before her. When her time runs out, the game passes for her. In the
+  // last seconds of her turn the countdown shows on her page, and then a
+  // slip says what the game did: to her, and by her name to him.
+  const when = `the time of ${NEDA.name} ran out in the bidding`;
+  let seen = false;
+  await Promise.all([
+    Promise.all([
+      expect(
+        neda.locator(".my-seat.is-count"),
+        `the countdown shows before ${when}`,
+      ).toBeVisible({ timeout: 90_000 }),
+      expect(lateSlip(neda), `her slip, after ${when}`).toHaveText(
+        "You ran out of timeThe game passed for you.",
+        { timeout: 90_000 },
+      ),
+      expect(lateSlip(arash), `his slip, after ${when}`).toHaveText(
+        `${NEDA.name} ran out of timeThe game passed for ${NEDA.name}.`,
+        { timeout: 90_000 },
+      ),
+    ]).finally(() => {
+      seen = true;
+    }),
+    playShelemUntil(
+      [{ page: arash, calling: "bid" }],
+      () => Promise.resolve(seen),
+      callIfAsked,
+    ),
+  ]);
+  // Her controls are gone. Her row of the pad says "Pass" on both pages
+  // for as long as the pad lies there: her pass may end the bidding, and
+  // then the gold tag of the declarer is on the cloth in its place.
+  await expect(
+    neda.getByRole("button", { name: "Pass", exact: true }),
+  ).toHaveCount(0);
+  for (const [page, name] of [
+    [neda, "You"],
+    [arash, NEDA.name],
+  ] as const) {
     await expect(
-      neda.getByRole("button", { name: "Pass", exact: true }),
-    ).toHaveCount(0);
+      callsOf(page, name)
+        .filter({ hasText: /^Pass$/ })
+        .or(tag(page))
+        .first(),
+      `the pad of the calls says "Pass" for ${NEDA.name}, or the bidding is over`,
+    ).toBeVisible();
   }
   // The bidding goes on to its end.
   await playShelemUntil(
