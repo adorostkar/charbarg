@@ -217,6 +217,23 @@ describe("the end of a hand", () => {
     ).toBeTruthy();
   });
 
+  test("a team above 1000 that did not declare scores nothing", () => {
+    end({
+      declarer: 0,
+      bid: 100,
+      trump: "S",
+      made: [110, 55],
+      success: true,
+      points: [110, 0],
+      score: [700, 1040],
+    });
+    expect(
+      [...document.querySelectorAll(".result__numbers u")].map(
+        (one) => one.textContent,
+      ),
+    ).toEqual(["+110", "+0"]);
+  });
+
   test("a bid of 120 that lost 360 cost triple", () => {
     end({ bid: 120, made: [130, 35], points: [130, -360], score: [610, -230] });
     expect(

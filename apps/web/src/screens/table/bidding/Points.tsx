@@ -14,11 +14,11 @@ export function Points(props: { value: number }) {
   );
 }
 
-/** Points won or lost: always with a sign, such as "+90" or "−250". */
+/** Points won or lost: always with a sign, such as "+90", "+0" or "−250". */
 export function Gain(props: { value: number }) {
   const { num } = useI18n();
   const { value } = props;
-  return <bdi dir="ltr">{`${value > 0 ? "+" : ""}${num(value)}`}</bdi>;
+  return <bdi dir="ltr">{`${value < 0 ? "" : "+"}${num(value)}`}</bdi>;
 }
 
 /**
