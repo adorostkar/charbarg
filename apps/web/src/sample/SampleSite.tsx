@@ -46,6 +46,7 @@ import {
   sampleTableAccounts,
 } from "./accounts.ts";
 import { SAMPLE_SETTINGS, sampleMembers } from "./admin.ts";
+import { NO_INVITES, sampleInvites } from "./invites.ts";
 import { MY_TABLE_ID, sampleNewTable, sampleTables } from "./lobby.ts";
 import { SampleCharbargRoutes } from "./charbarg/pages.tsx";
 import { SampleTwentyOneRoutes } from "./twenty-one/pages.tsx";
@@ -109,14 +110,16 @@ export function useSampleTables(): TableInfo[] {
 }
 
 /** What the shell of the main pages needs, from the sample data. */
-export function useSampleShell(): SiteShellData {
+export function useSampleShell(empty = false): SiteShellData {
   const { lang } = useI18n();
   const tables = useSampleTables();
+  const [now] = useState(() => Date.now());
   return {
     me: sampleMe(lang),
     inviteTable: tables.find((table) => table.you.canInvite) ?? null,
     // Only the server can send an email. The form then says "sent".
     onSendInvite: () => {},
+    invites: empty ? NO_INVITES : sampleInvites(now),
     onSignOut: () => {},
   };
 }
@@ -165,7 +168,7 @@ export function SampleLobbyPage(props: {
   const [now] = useState(() => Date.now());
   const toast = useToast();
   const { added, addTable } = useSampleSite();
-  const shell = useSampleShell();
+  const shell = useSampleShell(props.empty);
   const all = useSampleTables();
   const tables = props.empty
     ? []
@@ -199,7 +202,7 @@ export function SampleLobbyPage(props: {
 export function SampleDebtsPage(props: { empty?: boolean }) {
   const { lang } = useI18n();
   const toast = useToast();
-  const shell = useSampleShell();
+  const shell = useSampleShell(props.empty);
   const [now] = useState(() => Date.now());
   return (
     <SiteShell {...shell}>

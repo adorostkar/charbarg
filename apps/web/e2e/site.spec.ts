@@ -19,6 +19,17 @@ const SARA = {
 };
 const GUEST = { email: "sina@e2e.test", name: "Sina" };
 
+/**
+ * Open the list of the invites a person sent, from the quiet line under
+ * the invite form of the lobby. Gives the row of one address.
+ */
+async function inviteRow(page: Page, email: string) {
+  await invitePanel(page).getByRole("button", { name: "Your invites" }).click();
+  return page
+    .getByRole("dialog", { name: "Your invites" })
+    .locator("li", { hasText: email });
+}
+
 const invitePanel = (page: Page) =>
   page.locator("section", {
     has: page.getByRole("heading", { name: "Invite a friend" }),
@@ -48,6 +59,22 @@ test("the admin signs in and invites a member, who signs up from the mail", asyn
   await panel.getByRole("button", { name: "Send invite" }).click();
   await expect(panel.getByText(`Invite sent to ${SARA.email}`)).toBeVisible();
 
+  // One quiet line under the form counts the invite. The list behind it
+  // shows only on a tap, and says that this invite waits.
+  await expect(
+    panel.getByText(/^\d+ site invites? sent · no limit for the admin$/),
+  ).toBeVisible();
+  await expect(admin.getByRole("dialog", { name: "Your invites" })).toHaveCount(
+    0,
+  );
+  await expect(await inviteRow(admin, SARA.email)).toHaveText(
+    `S${SARA.email}To the site · TodayWaiting`,
+  );
+  await admin
+    .getByRole("dialog", { name: "Your invites" })
+    .getByRole("button", { name: "Close" })
+    .click();
+
   // The same address again is refused, with a clear text.
   await panel.getByLabel("Email address").fill(SARA.email);
   await panel.getByRole("button", { name: "Send invite" }).click();
@@ -75,6 +102,12 @@ test("the admin signs in and invites a member, who signs up from the mail", asyn
   await sara.getByRole("button", { name: "Create account" }).click();
   await expect(lobby(sara)).toBeVisible();
   await expect(sara.getByText("Welcome to Charbarg.")).toBeVisible();
+
+  // The admin opens the lobby again: the invite says that Sara joined.
+  await admin.reload();
+  await expect(await inviteRow(admin, SARA.email)).toHaveText(
+    `S${SARA.email}To the site · TodayJoined`,
+  );
 
   // The link works once.
   const late = await newPerson(browser);
@@ -172,6 +205,16 @@ test("a guest joins from a guest link and cannot reach the lobby", async ({
   await panel.getByLabel("Email address").fill(GUEST.email);
   await panel.getByRole("button", { name: "Send invite" }).click();
   await expect(panel.getByText(`Invite sent to ${GUEST.email}`)).toBeVisible();
+  // A guest invite to a table does not count against the limit of a
+  // member, and it is in the list of the invites she sent.
+  await expect(panel.getByText(/^0 of \d+ site invites used$/)).toBeVisible();
+  await expect(await inviteRow(sara, GUEST.email)).toHaveText(
+    `S${GUEST.email}To a table, as a guest · TodayWaiting`,
+  );
+  await sara
+    .getByRole("dialog", { name: "Your invites" })
+    .getByRole("button", { name: "Close" })
+    .click();
 
   const guest = await newPerson(browser);
   const link = await linkFromMail(GUEST.email);

@@ -464,6 +464,193 @@ describe("the admin settings", () => {
   });
 });
 
+describe("the invites I sent", () => {
+  const day = 24 * 60 * 60 * 1000;
+  const invite = (
+    email: string,
+    kind: "site" | "guest",
+    status: string,
+    days: number,
+  ) => ({
+    id: email,
+    kind,
+    email,
+    table: kind === "guest" ? "Evening Hokm" : null,
+    status,
+    sentAt: Date.now() - days * day,
+    expiresAt: Date.now() - (days - 7) * day,
+  });
+  const panel = () =>
+    within(
+      screen
+        .getByRole("heading", { name: "Invite a friend" })
+        .closest("section")!,
+    );
+  const rows = () =>
+    [...document.querySelectorAll(".invites li")].map((row) => row.textContent);
+
+  test("one quiet line under the invite form, and the list only after a tap", async () => {
+    let sent = [
+      invite("parisa@example.com", "site", "waiting", 3),
+      invite("nima@example.com", "guest", "played", 7),
+      invite("kaveh@example.com", "site", "joined", 9),
+      invite("omid@example.com", "site", "expired", 20),
+      invite("mina@example.com", "guest", "revoked", 21),
+    ];
+    const answer = () => ({
+      invites: sent,
+      total: sent.length,
+      counts: {
+        site: sent.filter((one) => one.kind === "site").length,
+        guest: sent.filter((one) => one.kind === "guest").length,
+      },
+      limit: 5,
+      used: sent.filter(
+        (one) => one.kind === "site" && one.status !== "expired",
+      ).length,
+    });
+    const server = fakeServer({
+      ...signedIn(person(), [table()]),
+      "GET /api/invites": answer,
+      "POST /api/invites": () => {
+        sent = [invite("sina@example.com", "site", "waiting", 0), ...sent];
+        return { invite: sent[0] };
+      },
+    });
+    open("/");
+    await heading("Tables");
+    // A member has a limit: the line says how much of it is used.
+    expect(await panel().findByText("2 of 5 site invites used")).toBeTruthy();
+    // The list is not on the page until it is asked for.
+    expect(screen.queryByRole("dialog", { name: "Your invites" })).toBeNull();
+    expect(rows()).toEqual([]);
+
+    await userEvent.click(
+      panel().getByRole("button", { name: "Your invites" }),
+    );
+    const list = within(
+      await screen.findByRole("dialog", { name: "Your invites" }),
+    );
+    expect(rows()).toEqual([
+      "Pparisa@example.comTo the site · 3 days agoWaiting",
+      "Nnima@example.comTo a table, as a guest · A week agoPlayed",
+      "Kkaveh@example.comTo the site · 9 days agoJoined",
+      "Oomid@example.comTo the site · 2 weeks agoExpired",
+      "Mmina@example.comTo a table, as a guest · 3 weeks agoTaken back",
+    ]);
+    // Joined and played are the good news: turquoise. The rest is grey.
+    expect(
+      [...document.querySelectorAll(".invites__state")].map((state) =>
+        state.classList.contains("is-ok"),
+      ),
+    ).toEqual([false, true, true, false, false]);
+    expect(
+      list.getByText("An invite leaves this list 30 days after it ended."),
+    ).toBeTruthy();
+    // It closes again.
+    await userEvent.click(list.getByRole("button", { name: "Close" }));
+    expect(screen.queryByRole("dialog", { name: "Your invites" })).toBeNull();
+
+    // A new invite counts at once, and is first in the list.
+    await userEvent.type(
+      panel().getByLabelText("Email address"),
+      "sina@example.com",
+    );
+    await userEvent.click(panel().getByRole("button", { name: "Send invite" }));
+    expect(await panel().findByText("3 of 5 site invites used")).toBeTruthy();
+    expect(server.sent("GET /api/invites")).toHaveLength(2);
+    await userEvent.click(
+      panel().getByRole("button", { name: "Your invites" }),
+    );
+    await screen.findByRole("dialog", { name: "Your invites" });
+    expect(rows()[0]).toBe("Ssina@example.comTo the site · TodayWaiting");
+  });
+
+  test("the admin has no limit, the line is in the invite sheet too, and an empty list says what invites are for", async () => {
+    fakeServer({
+      ...signedIn(person({ role: "admin" }), []),
+      "GET /api/invites": {
+        invites: [],
+        total: 0,
+        counts: { site: 0, guest: 0 },
+        limit: null,
+        used: 0,
+      },
+    });
+    open("/stats");
+    await heading("Your numbers");
+    // On a page with no invite box, the bottom bar opens the sheet.
+    await press("Invite");
+    const form = within(
+      await screen.findByRole("dialog", { name: "Invite a friend" }),
+    );
+    expect(
+      await form.findByText("0 site invites sent · no limit for the admin"),
+    ).toBeTruthy();
+    await userEvent.click(form.getByRole("button", { name: "Your invites" }));
+    const list = within(
+      await screen.findByRole("dialog", { name: "Your invites" }),
+    );
+    expect(list.getByText("You have not invited anyone yet")).toBeTruthy();
+    expect(list.getByText(/As the admin you have no limit\.$/)).toBeTruthy();
+    // One sheet at a time: the form made room for the list.
+    expect(
+      screen.queryByRole("dialog", { name: "Invite a friend" }),
+    ).toBeNull();
+  });
+
+  test("a list of more than 20 says that it shows the newest, and a member with no invite reads how many they may send", async () => {
+    const server = fakeServer({
+      ...signedIn(person(), []),
+      "GET /api/invites": {
+        invites: [invite("parisa@example.com", "site", "waiting", 1)],
+        total: 23,
+        counts: { site: 20, guest: 3 },
+        limit: null,
+        used: 20,
+      },
+    });
+    open("/");
+    await heading("Tables");
+    expect(
+      await panel().findByText("20 site invites sent · no limit for the admin"),
+    ).toBeTruthy();
+    await userEvent.click(
+      panel().getByRole("button", { name: "Your invites" }),
+    );
+    expect(
+      await screen.findByText(
+        "These are the newest 1 of 23 invites. An invite leaves this list 30 days after it ended.",
+      ),
+    ).toBeTruthy();
+    await userEvent.click(
+      within(screen.getByRole("dialog", { name: "Your invites" })).getByRole(
+        "button",
+        { name: "Close" },
+      ),
+    );
+    cleanup();
+
+    server.set("GET /api/invites", {
+      invites: [],
+      total: 0,
+      counts: { site: 0, guest: 0 },
+      limit: 5,
+      used: 0,
+    });
+    open("/");
+    await heading("Tables");
+    await userEvent.click(
+      await panel().findByRole("button", { name: "Your invites" }),
+    );
+    expect(
+      await screen.findByText(
+        "You can invite 5 people to the site. A guest you invite to one game table does not count.",
+      ),
+    ).toBeTruthy();
+  });
+});
+
 describe("who owes whom, from the server", () => {
   const kaveh = { id: "u-kaveh", name: "Kaveh", guest: false };
   const mina = { id: "u-mina", name: "Mina", guest: false };

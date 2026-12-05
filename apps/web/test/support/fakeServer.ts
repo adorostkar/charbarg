@@ -171,6 +171,14 @@ export function signedIn(me: Me, tables: TableInfo[] = []) {
       accounts: [],
       others: [],
     },
+    // No invite was sent, by a member who may send 5.
+    "GET /api/invites": {
+      invites: [],
+      total: 0,
+      counts: { site: 0, guest: 0 },
+      limit: 5,
+      used: 0,
+    },
     // Nobody has finished a game, unless a test says more.
     "GET /api/stats": { games: {}, bestPartner: null },
     "GET /api/history": { games: [], next: null },

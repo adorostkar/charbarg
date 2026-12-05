@@ -76,10 +76,25 @@ function useAccounts() {
 function useShell(tables: readonly TableInfo[]) {
   const { me } = useMe();
   const { signOut } = useSession();
+  const sendInvite = useSendInvite();
+  // The invites I sent, for the quiet line under the invite form and
+  // for the list behind it.
+  const invites = useLoad(() => call(API.listInvites, null), "invites");
+  const { reload } = invites;
   return {
     me,
     inviteTable: tables.find((table) => table.you.canInvite) ?? null,
-    onSendInvite: useSendInvite(),
+    onSendInvite: async (invite: InviteDraft) => {
+      await sendInvite(invite);
+      // The new invite is in the list, and counts.
+      void reload();
+    },
+    invites:
+      invites.state.status === "ok"
+        ? invites.state.data
+        : invites.state.status === "loading"
+          ? null
+          : ("failed" as const),
     onSignOut: () => void signOut(),
   };
 }

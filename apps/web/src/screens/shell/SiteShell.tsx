@@ -15,11 +15,16 @@ import { Sheet } from "../../ui/Sheet.tsx";
 import { TabBar, TopBar } from "../../ui/TopBar.tsx";
 import { DEBTS_PATH } from "../debts/DebtsScreen.tsx";
 import { InviteForm, type InviteDraft } from "../lobby/InviteForm.tsx";
+import { InvitesList, type MyInvites } from "../lobby/Invites.tsx";
 
 /** What the pages inside the shell can open. */
 interface SiteSheets {
   /** The invite form. `to` is the choice it starts with. */
   openInvite: (to?: InviteDraft["to"]) => void;
+  /** Open the list of the invites I sent. */
+  openInvites: () => void;
+  /** The invites I sent, for the line under an invite form. */
+  invites: MyInvites;
 }
 
 const SheetsContext = createContext<SiteSheets | null>(null);
@@ -36,6 +41,8 @@ export interface SiteShellData {
   /** The table I can invite people to, if I have one. */
   inviteTable: TableInfo | null;
   onSendInvite: (invite: InviteDraft) => void | Promise<void>;
+  /** The invites I sent. `null`: not known yet. Left out: not shown. */
+  invites?: MyInvites;
   onSignOut: () => void;
   /**
    * An address from a link: a guest asked me for an invite, and the
@@ -51,12 +58,13 @@ export const ADMIN_PATH = "/admin";
 
 type OpenSheet =
   | { kind: "invite"; to: InviteDraft["to"]; email?: string }
+  | { kind: "invites" }
   | { kind: "account" };
 
 /**
  * The frame of the main pages: the top bar, the page, and on the phone the
  * bottom bar. It also owns the sheets that the bars open: invite a
- * friend, and my account.
+ * friend, the list of my invites, and my account.
  */
 export function SiteShell(props: SiteShellData & { children: ReactNode }) {
   const { t } = useI18n();
@@ -65,12 +73,16 @@ export function SiteShell(props: SiteShellData & { children: ReactNode }) {
       ? { kind: "invite", to: "site", email: props.inviteEmail }
       : null,
   );
+  const invites = props.invites ?? null;
   const sheets = useMemo<SiteSheets>(
     () => ({
       openInvite: (to = "site") => setSheet({ kind: "invite", to }),
+      openInvites: () => setSheet({ kind: "invites" }),
+      invites,
     }),
-    [],
+    [invites],
   );
+  const knownInvites = typeof invites === "object" ? invites : null;
   const { onInviteEmailUsed } = props;
   const close = () => {
     if (sheet?.kind === "invite" && sheet.email) onInviteEmailUsed?.();
@@ -111,7 +123,12 @@ export function SiteShell(props: SiteShellData & { children: ReactNode }) {
           startTo={sheet?.kind === "invite" ? sheet.to : "site"}
           startEmail={sheet?.kind === "invite" ? sheet.email : undefined}
           onSend={props.onSendInvite}
+          invites={knownInvites}
+          onSeeInvites={sheets.openInvites}
         />
+      </Sheet>
+      <Sheet open={sheet?.kind === "invites"} onClose={close} title={t("iv_h")}>
+        <InvitesList invites={invites} />
       </Sheet>
       <Sheet
         open={sheet?.kind === "account"}

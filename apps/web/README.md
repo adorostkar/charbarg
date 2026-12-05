@@ -56,6 +56,16 @@ The link starts with the address of the pages (`http://localhost:5173`).
 | `/sample/...`            | The pages with sample data. They need no server.      |
 | `/phone/...`             | Any of these in the phone preview.                    |
 
+The invites I sent (`listInvites`): one quiet line under the invite
+form, in the lobby panel and in the invite sheet, says how many invites
+to the site I used ("2 of 5 site invites used"; for the admin "4 site
+invites sent · no limit for the admin"). Its link "Your invites" opens
+a sheet with the list: the address, where the invite leads, when, and
+what became of it (waiting, joined, played, expired, taken back). The
+list shows only after a tap. The frame of the main pages asks for the
+invites when a page opens and again after an invite was sent
+(`useShell` in `src/site/pages.tsx`, `screens/lobby/Invites.tsx`).
+
 A guest who left their table reads the goodbye page. There they can
 ask the host for an invite to the site (`askHostForInvite`): one
 button, and a line that says what became of it. The host gets an email
@@ -458,7 +468,8 @@ npm run shots -w @charbarg/web
     to make its parsers with `new Function`.
   - `site` plays the real site against the real server: sign in, invite a
     member, sign up from the link in the mail, open a table, sit down from
-    a second browser, leave, join as a guest, ask the host for an invite
+    a second browser, the list of sent invites (an invite waits, then
+    the person joined), leave, join as a guest, ask the host for an invite
     and open the link of that mail, set a new password, the admin
     settings, the language of the account.
   - `play` is live play on the real server: two people in two browsers,

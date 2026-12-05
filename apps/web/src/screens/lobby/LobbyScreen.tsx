@@ -186,6 +186,8 @@ export function LobbyScreen(props: {
           <InviteForm
             table={props.tables.find((table) => table.you.canInvite) ?? null}
             onSend={props.onSendInvite}
+            invites={typeof sheets.invites === "object" ? sheets.invites : null}
+            onSeeInvites={sheets.openInvites}
           />
         </Panel>
       </aside>

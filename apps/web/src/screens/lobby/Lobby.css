@@ -249,6 +249,34 @@ html[lang="fa"] .table-row__game {
   margin: 18px 0 2px;
 }
 
+/* One quiet line under the invite form: how many invites I used, and
+   the link to the list. */
+.invites-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  margin: 14px 0 0;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+/* The list of the invites I sent, in a sheet. */
+.invites .monogram {
+  width: 30px;
+  height: 30px;
+  margin-top: 2px;
+  font-size: 13px;
+  background: var(--lajvard);
+  color: var(--gach);
+}
+.recent.invites li > .invites__state {
+  font-weight: 600;
+  color: var(--ink-2);
+}
+.recent.invites li > .invites__state.is-ok {
+  color: var(--firuze);
+}
+
 /* On desktop: two columns, the side column is 320 px. */
 :where(.is-desktop) .lobby {
   grid-template-columns: minmax(0, 1fr) 320px;

@@ -1,10 +1,15 @@
-import { Email, type TableInfo } from "@charbarg/protocol";
+import {
+  Email,
+  type InvitesResponse,
+  type TableInfo,
+} from "@charbarg/protocol";
 import { useState, type FormEvent } from "react";
 import { useSubmit } from "../../api/useSubmit.ts";
 import { useI18n } from "../../i18n/I18n.tsx";
 import { Button } from "../../ui/Button.tsx";
 import { FieldGroup, FormResult, TextField } from "../../ui/Field.tsx";
 import { Segmented } from "../../ui/Pickers.tsx";
+import { InvitesLine } from "./Invites.tsx";
 
 /** An invite as the form sends it. */
 export interface InviteDraft {
@@ -20,6 +25,9 @@ export interface InviteDraft {
  * Invite a friend by email: to the site, or to my table.
  * The choice "My table" shows only when I have a table to invite to.
  * If `onSend` throws, the form shows the text of the refusal.
+ *
+ * With `invites`, one quiet line stands under the form: how many
+ * invites to the site I used, and the link to the list of my invites.
  */
 export function InviteForm(props: {
   table: TableInfo | null;
@@ -27,6 +35,10 @@ export function InviteForm(props: {
   /** An address to start with: a person asked for an invite by email. */
   startEmail?: string;
   onSend: (invite: InviteDraft) => void | Promise<void>;
+  /** The invites I sent. Left out or not known yet: no line. */
+  invites?: InvitesResponse | null;
+  /** Open the list of my invites. */
+  onSeeInvites?: () => void;
 }) {
   const { t } = useI18n();
   const { table } = props;
@@ -88,6 +100,9 @@ export function InviteForm(props: {
           {error ? t(error) : sentTo !== null && t("sent", sentTo)}
         </FormResult>
       </form>
+      {props.invites && props.onSeeInvites && (
+        <InvitesLine invites={props.invites} onSee={props.onSeeInvites} />
+      )}
     </>
   );
 }
