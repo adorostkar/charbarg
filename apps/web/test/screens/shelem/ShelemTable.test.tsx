@@ -330,6 +330,93 @@ describe("a match that ended because a player left", () => {
   });
 });
 
+describe("who plays, from the message of the server", () => {
+  const base = sampleShelemTable("en");
+  const people = base.seats.map((seat) =>
+    seat.kind === "person" ? seat.user : null,
+  );
+  /** The players of the game: the four people who started it. */
+  const players = (left: number | null) =>
+    people.map((user, seat) => ({ user, left: seat === left }));
+
+  test("a player who left keeps the name on the score sheet and in the bidding, and a bot sits in the seat", () => {
+    // Farhad left. A bot took the seat. The table does not say for whom.
+    const withBot = {
+      ...base,
+      seats: base.seats.map((seat, at) =>
+        at === 3
+          ? ({ kind: "bot", standsInFor: null, chips: null } as const)
+          : seat,
+      ),
+    };
+    const game = { ...message(sampleShelemBidding()), players: players(3) };
+    render(table({ table: withBot, game }));
+    // The seat on the cloth is the bot that plays now.
+    expect(document.querySelector(".seat--w .seat__name")!.textContent).toBe(
+      "Bot",
+    );
+    // The bidding names the player whose calls these are.
+    expect(
+      cloth()
+        .getAllByRole("rowheader")
+        .map((head) => head.textContent),
+    ).toEqual(["Roya", "Kaveh", "Farhad", "You"]);
+    // Hand 2 was declared by Farhad.
+    const second = document.querySelectorAll(".score-box tbody tr")[3]!;
+    expect(second.textContent).toContain("Farhad");
+  });
+
+  test("with no word about the players the table says who sits where", () => {
+    const game = { ...message(sampleShelemBidding()), players: [] };
+    render(table({ game }));
+    expect(
+      cloth()
+        .getAllByRole("rowheader")
+        .map((head) => head.textContent),
+    ).toEqual(["Roya", "Kaveh", "Farhad", "You"]);
+  });
+});
+
+describe("a person who watches", () => {
+  const base = sampleShelemTable("en");
+  const watched = {
+    ...base,
+    you: { ...base.you, seat: null, canSit: true, canInvite: false },
+  };
+  const game = () => ({
+    ...sampleMessageOf(
+      shelem,
+      { id: "g", state: sampleShelemPlay(), seq: 0, events: [], now: 0 },
+      null,
+      "spectator",
+    ),
+  });
+
+  test("has no cards, reads the teams by their players, and can take a seat", async () => {
+    const onSit = vi.fn();
+    render(table({ table: watched, game: game(), onSit }));
+    expect(document.querySelector(".hand")).toBeNull();
+    expect(cloth().getByText("You are watching")).toBeTruthy();
+    // The score line names the players of each team.
+    expect(
+      screen.getByRole("img", {
+        name: "Ali & Kaveh: 60 points in this hand",
+      }),
+    ).toBeTruthy();
+    // The score sheet says "Team 1" and "Team 2", and who is in each.
+    const sheet = within(document.querySelector<HTMLElement>(".score-box")!);
+    expect(
+      sheet.getAllByRole("columnheader").map((head) => head.textContent),
+    ).toEqual(["Hand", "Declarer", "Bid", "Team 1", "Team 2"]);
+    expect(sheet.getByText("Roya & Farhad")).toBeTruthy();
+    // Nobody is "You": the gold tag of the declarer is on Ali's seat.
+    expect(cloth().queryByText("You")).toBeNull();
+
+    await userEvent.click(cloth().getByRole("button", { name: "Sit down" }));
+    expect(onSit).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("in Persian on the phone", () => {
   test("the table reads right to left with Persian numbers", () => {
     render(table({}, "phone", "fa"));

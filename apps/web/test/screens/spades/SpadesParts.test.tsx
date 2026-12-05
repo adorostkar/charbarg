@@ -28,6 +28,7 @@ import {
   bidChoices,
   sheetHands,
 } from "../../../src/screens/table/spades/spadesTable.ts";
+import { useTeamWords } from "../../../src/screens/table/teams.ts";
 
 const NAMES = ["Ali", "Saman", "Nasrin", "Bot"];
 const nameOf = (seat: number) => NAMES[seat]!;
@@ -127,16 +128,39 @@ describe("the spade mark", () => {
   });
 });
 
+/** The end of a hand, with the words of the two teams of this page. */
+function HandEnd(props: {
+  hand: PastSpadesHand;
+  we: 0 | 1;
+  past: number;
+  watching: boolean;
+}) {
+  const { we, watching } = props;
+  const teams = [
+    ["Ali", "Nasrin"],
+    ["Saman", "Bot"],
+  ] as const;
+  const words = useTeamWords(watching, [teams[we], teams[1 - we]!]);
+  return (
+    <SpadesHandEnd
+      hand={sampleSpadesHistory(props.past, [props.hand]).at(-1)!}
+      we={we}
+      words={words}
+      whoOf={(seat) =>
+        !watching && seat % 2 === we && seat < 2 ? "You" : nameOf(seat)
+      }
+      seconds={4}
+    />
+  );
+}
+
 describe("the end of a hand", () => {
-  const end = (hand: PastSpadesHand, we: 0 | 1 = 0, past = 4) =>
-    show(
-      <SpadesHandEnd
-        hand={sampleSpadesHistory(past, [hand]).at(-1)!}
-        we={we}
-        whoOf={(seat) => (seat % 2 === we && seat < 2 ? "You" : nameOf(seat))}
-        seconds={4}
-      />,
-    );
+  const end = (
+    hand: PastSpadesHand,
+    we: 0 | 1 = 0,
+    past = 4,
+    watching = false,
+  ) => show(<HandEnd hand={hand} we={we} past={past} watching={watching} />);
   const rows = () =>
     Object.fromEntries(
       screen
@@ -202,6 +226,26 @@ describe("the end of a hand", () => {
       Nil: ["You failed−200", "–"],
       Points: ["−159", "+62"],
     });
+  });
+
+  test("a person who watches reads the teams by their players", () => {
+    end(
+      [
+        [2, "nil", 2, 3],
+        [6, 0, 4, 3],
+      ],
+      0,
+      4,
+      true,
+    );
+    expect(
+      screen.getByRole("heading", { name: "Ali & Nasrin made the bid" }),
+    ).toBeTruthy();
+    expect(
+      screen.getAllByRole("columnheader").map((head) => head.textContent),
+    ).toEqual(["", "Team 1", "Team 2"]);
+    // Nobody is "You" for a person who watches.
+    expect(rows().Nil).toEqual(["–", "Saman made it+100"]);
   });
 
   test("the other team reads the same hand from its side", () => {

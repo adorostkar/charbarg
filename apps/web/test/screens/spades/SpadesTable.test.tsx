@@ -349,6 +349,71 @@ describe("the end of a hand and of the match", () => {
   });
 });
 
+describe("who plays, from the message of the server", () => {
+  test("a player who left keeps the name in the bids and on the score sheet", () => {
+    const base = sampleSpadesTable("en");
+    // Saman left. A bot took the seat. The table does not say for whom.
+    const withBot = {
+      ...base,
+      seats: base.seats.map((seat, at) =>
+        at === 1
+          ? ({ kind: "bot", standsInFor: null, chips: null } as const)
+          : seat,
+      ),
+    };
+    const players = base.seats.map((seat, at) => ({
+      user: seat.kind === "person" ? seat.user : null,
+      left: at === 1,
+    }));
+    const game = { ...message(sampleSpadesBidding()), players };
+    render(table({ table: withBot, game }));
+    expect(seatText("e")).toBe("Bot");
+    expect(
+      cloth()
+        .getAllByRole("row")
+        .map((row) => row.textContent),
+    ).toEqual(["Nasrin3", "Bot2", "You", "Saman"]);
+    // The team of the score sheet: Saman and the bot that held seat 3.
+    expect(
+      within(document.querySelector<HTMLElement>(".score-box")!).getByText(
+        "Saman & Bot",
+      ),
+    ).toBeTruthy();
+  });
+});
+
+describe("a person who watches", () => {
+  test("has no cards, reads the teams by their players, and can take a seat", async () => {
+    const onSit = vi.fn();
+    const base = sampleSpadesTable("en");
+    render(
+      table({
+        table: {
+          ...base,
+          you: { ...base.you, seat: null, canSit: true, canInvite: false },
+        },
+        game: message(sampleSpadesPlay(), [], 0, "spectator"),
+        onSit,
+      }),
+    );
+    expect(document.querySelector(".hand")).toBeNull();
+    expect(cloth().getByText("You are watching")).toBeTruthy();
+    expect(
+      screen.getByRole("img", {
+        name: "Ali & Nasrin: 3 tricks won, bid 7",
+      }),
+    ).toBeTruthy();
+    const sheet = within(document.querySelector<HTMLElement>(".score-box")!);
+    expect(
+      sheet.getAllByRole("columnheader").map((head) => head.textContent),
+    ).toEqual(["Hand", "Won / bid", "Team 1", "Won / bid", "Team 2"]);
+    // The seat at the bottom is Ali's, with his tricks and no "You".
+    expect(cloth().getByText("Won 2 of 4", { selector: ".my-seat i" }));
+    await userEvent.click(cloth().getByRole("button", { name: "Sit down" }));
+    expect(onSit).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("before the game", () => {
   test("the table says the terms of a Spades match, and the sheet has no teams yet", () => {
     const base = sampleSpadesTable("en");

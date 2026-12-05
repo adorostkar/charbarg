@@ -28,6 +28,7 @@ import {
   bidChoices,
   sheetHands,
 } from "../../../src/screens/table/shelem/shelemTable.ts";
+import { useTeamWords } from "../../../src/screens/table/teams.ts";
 
 const NAMES = ["Ali", "Roya", "Kaveh", "Farhad"];
 const nameOf = (seat: number) => NAMES[seat]!;
@@ -133,8 +134,38 @@ describe("my call", () => {
   });
 });
 
+/** The end of a hand, with the words of the two teams of this page. */
+function HandEnd(props: {
+  hand: ShelemHandSummary;
+  we: 0 | 1;
+  watching: boolean;
+}) {
+  const { hand, we } = props;
+  const teams = [
+    ["Ali", "Kaveh"],
+    ["Roya", "Farhad"],
+  ] as const;
+  const words = useTeamWords(props.watching, [teams[we], teams[1 - we]!]);
+  return (
+    <ShelemHandEnd
+      hand={hand}
+      we={we}
+      words={words}
+      declarer={{
+        name: nameOf(hand.declarer),
+        mine: !props.watching && hand.declarer === we,
+      }}
+      seconds={4}
+    />
+  );
+}
+
 describe("the end of a hand", () => {
-  const end = (over: Partial<ShelemHandSummary>, we: 0 | 1 = 0) => {
+  const end = (
+    over: Partial<ShelemHandSummary>,
+    we: 0 | 1 = 0,
+    watching = false,
+  ) => {
     const hand: ShelemHandSummary = {
       handNumber: 6,
       dealer: 0,
@@ -147,18 +178,45 @@ describe("the end of a hand", () => {
       score: [570, -120],
       ...over,
     };
-    show(
-      <ShelemHandEnd
-        hand={hand}
-        we={we}
-        declarer={{
-          name: nameOf(hand.declarer),
-          mine: hand.declarer === we,
-        }}
-        seconds={4}
-      />,
-    );
+    show(<HandEnd hand={hand} we={we} watching={watching} />);
   };
+
+  test("a person who watches reads which team did not make the bid, by its players", () => {
+    end({}, 0, true);
+    expect(
+      screen.getByRole("heading", {
+        name: "Roya & Farhad did not make the bid",
+      }),
+    ).toBeTruthy();
+    expect(screen.getByText("Roya bid 125 · Trump: Clubs")).toBeTruthy();
+    expect(
+      [...document.querySelectorAll(".result__numbers i")].map(
+        (one) => one.textContent,
+      ),
+    ).toEqual(["Team 1", "Team 2"]);
+    expect(
+      screen.getByRole("img", { name: "Points: Team 1 570, Team 2 −120" }),
+    ).toBeTruthy();
+  });
+
+  test("a person who watches reads a made bid of the first team", () => {
+    end(
+      {
+        declarer: 0,
+        bid: 120,
+        made: [130, 35],
+        success: true,
+        points: [130, 35],
+      },
+      0,
+      true,
+    );
+    expect(
+      screen.getByRole("heading", { name: "Ali & Kaveh made the bid" }),
+    ).toBeTruthy();
+    // The declarer is named, not "You".
+    expect(screen.getByText("Ali bid 120 · Trump: Clubs")).toBeTruthy();
+  });
 
   test("a failed bid of the others: what each team made and scored, and why it cost double", () => {
     end({});
@@ -268,6 +326,25 @@ describe("the score line", () => {
     ).toBeTruthy();
   });
 
+  test("a person who watches reads the players of each team", () => {
+    show(
+      <ShelemScoreLine
+        handPoints={[60, 25]}
+        bid={{ ours: true, points: 120 }}
+        score={[480, 130]}
+        names={["Ali & Kaveh", "Roya & Farhad"]}
+        labels={["Team 1", "Team 2"]}
+      />,
+    );
+    expect(
+      screen.getByRole("img", { name: "Ali & Kaveh: 60 points in this hand" })
+        .textContent,
+    ).toBe("Ali & Kaveh60/120");
+    expect(
+      screen.getByRole("img", { name: "Points: Team 1 480, Team 2 130" }),
+    ).toBeTruthy();
+  });
+
   test("in Persian the points read “60 of 120”", () => {
     show(
       <ShelemScoreLine
@@ -284,12 +361,17 @@ describe("the score line", () => {
 });
 
 describe("the score sheet", () => {
-  const sheet = (state: ShelemState, teams = false) =>
+  const sheet = (
+    state: ShelemState,
+    teams = false,
+    labels?: readonly [string, string],
+  ) =>
     show(
       <ShelemScoreSheet
         stake={3000}
         hands={sheetHands(shelem.view(state, 0))}
         nameOf={nameOf}
+        labels={labels}
         teams={
           teams
             ? {
@@ -335,6 +417,16 @@ describe("the score sheet", () => {
     expect(screen.getByText("Roya & Farhad")).toBeTruthy();
     expect(
       screen.getByRole("img", { name: "Points: We 480, They 130" }),
+    ).toBeTruthy();
+  });
+
+  test("for a person who watches the columns are the two teams", () => {
+    sheet(sampleShelemPlay(), true, ["Team 1", "Team 2"]);
+    expect(
+      screen.getAllByRole("columnheader").map((head) => head.textContent),
+    ).toEqual(["Hand", "Declarer", "Bid", "Team 1", "Team 2"]);
+    expect(
+      screen.getByRole("img", { name: "Points: Team 1 480, Team 2 130" }),
     ).toBeTruthy();
   });
 

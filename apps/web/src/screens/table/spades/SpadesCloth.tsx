@@ -12,6 +12,7 @@ import { Hand, PlayingCard } from "../../../ui/PlayingCard.tsx";
 import { COUNTDOWN_SECONDS, seatAt, sideOf, sortHand } from "../common.ts";
 import { MySeat, Seat } from "../Seat.tsx";
 import type { SeatFace } from "../seats.ts";
+import type { TeamWords } from "../teams.ts";
 import { TableCloth } from "../TableCloth.tsx";
 import {
   BidControls,
@@ -41,8 +42,17 @@ import {
  */
 export function SpadesCloth(props: {
   frame: SpadesFrame;
-  /** Who sits at a game seat. */
+  /** Who sits at a game seat now: a person, or a bot that plays on. */
   faceOf: (seat: GameSeat) => SeatFace;
+  /**
+   * The player of a game seat, for the bids and a result: the person
+   * who started the game in it. Without it: who sits there now.
+   */
+  nameOf?: (seat: GameSeat) => string;
+  /** How the two teams are named on this page. */
+  words: TeamWords;
+  /** What a person who watches gets in the place of a hand. */
+  watchBrief?: ReactNode;
   /** Seconds left of my turn, or `null` when the table has no timer. */
   secondsLeft: number | null;
   /** The speaker mark of the player at a game seat, if the table has voice. */
@@ -66,8 +76,9 @@ export function SpadesCloth(props: {
     props.secondsLeft !== null &&
     props.secondsLeft <= COUNTDOWN_SECONDS;
   const nameOf = (seat: GameSeat) => faceOf(seat).name;
+  const playerOf = props.nameOf ?? nameOf;
   /** In a list the players read, my own row says "You". */
-  const whoOf = (seat: GameSeat) => (mine(seat) ? t("you") : nameOf(seat));
+  const whoOf = (seat: GameSeat) => (mine(seat) ? t("you") : playerOf(seat));
 
   const bidding = view.phase === "bidding";
   const playing = view.phase === "play";
@@ -193,34 +204,37 @@ export function SpadesCloth(props: {
 
   const bid = (amount: Parameters<typeof bidText>[0]) =>
     props.onAction({ type: "bid", bid: amount });
-  const bottom = () => (
-    <>
-      {myTurn && bidding && choices.look && (
-        <BlindControls
-          onLook={() => props.onAction({ type: "look" })}
-          onBlindNil={() => bid("blindNil")}
-        />
-      )}
-      {myTurn && bidding && !choices.look && (
-        <BidControls
-          // A new hand starts again from the count of its own cards.
-          key={view.handNumber}
-          choices={choices}
-          start={firstBid(view, choices.numbers)}
-          onBid={bid}
-        />
-      )}
-      {faceDown ? (
-        <FaceDownHand count={view.cardCounts[me] ?? 0} />
-      ) : (
-        <Hand
-          cards={sortHand(view.hand)}
-          playable={myTurn && playing ? playableCards(view) : null}
-          onPlay={(card) => props.onAction({ type: "playCard", card })}
-        />
-      )}
-    </>
-  );
+  const bottom = () => {
+    if (watching && props.watchBrief) return props.watchBrief;
+    return (
+      <>
+        {myTurn && bidding && choices.look && (
+          <BlindControls
+            onLook={() => props.onAction({ type: "look" })}
+            onBlindNil={() => bid("blindNil")}
+          />
+        )}
+        {myTurn && bidding && !choices.look && (
+          <BidControls
+            // A new hand starts again from the count of its own cards.
+            key={view.handNumber}
+            choices={choices}
+            start={firstBid(view, choices.numbers)}
+            onBid={bid}
+          />
+        )}
+        {faceDown ? (
+          <FaceDownHand count={view.cardCounts[me] ?? 0} />
+        ) : (
+          <Hand
+            cards={sortHand(view.hand)}
+            playable={myTurn && playing ? playableCards(view) : null}
+            onPlay={(card) => props.onAction({ type: "playCard", card })}
+          />
+        )}
+      </>
+    );
+  };
 
   const ended = frame.handEnded;
   const myNote = noteOf(me);
@@ -242,7 +256,8 @@ export function SpadesCloth(props: {
               : [t("you"), myNote].filter((one) => one !== undefined)
           }
           hakem={false}
-          turn={myTurn}
+          // For a person who watches, this is the seat of another player.
+          turn={watching ? frame.live && view.turn === me : myTurn}
           countdown={counting ? props.secondsLeft : null}
           now={now}
           hint={hint}
@@ -254,6 +269,7 @@ export function SpadesCloth(props: {
           <SpadesHandEnd
             hand={ended}
             we={teamOf(me)}
+            words={props.words}
             whoOf={whoOf}
             seconds={Math.ceil(frame.holdMs / 1000)}
           />

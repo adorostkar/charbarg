@@ -5,6 +5,7 @@ import { MatchPoints } from "../../../ui/Score.tsx";
 import { Gain } from "../bidding/Points.tsx";
 import { useCountdown } from "../bidding/useCountdown.ts";
 import { ResultLayer } from "../moments/Result.tsx";
+import type { TeamWords } from "../teams.ts";
 import { useBidText } from "./SpadesBidding.tsx";
 import { madeBid, nilResult, teamCount } from "./spadesTable.ts";
 
@@ -19,6 +20,8 @@ export function SpadesHandEnd(props: {
   hand: SpadesHandSummary;
   /** "We" is this team. */
   we: Team;
+  /** How the two teams are named on this page. */
+  words: TeamWords;
   /** The name to show for a game seat. My own seat says "You". */
   whoOf: (seat: Seat) => string;
   /** How long the layer stays, in seconds. */
@@ -26,7 +29,7 @@ export function SpadesHandEnd(props: {
 }) {
   const { t, num } = useI18n();
   const bidText = useBidText();
-  const { hand, we } = props;
+  const { hand, we, words } = props;
   const left = useCountdown(props.seconds);
   const they: Team = we === 0 ? 1 : 0;
   const teams = [we, they] as const;
@@ -52,14 +55,19 @@ export function SpadesHandEnd(props: {
   return (
     <ResultLayer
       label={t("h_lbl", hand.handNumber)}
-      title={t(madeBid(we, hand) ? "sp_madeWe" : "sp_failWe")}
+      title={
+        // A person who watches is on no team: the title names the team.
+        words.watching
+          ? t(madeBid(we, hand) ? "sp_madeTeam" : "sp_failTeam", words.long[0])
+          : t(madeBid(we, hand) ? "sp_madeWe" : "sp_failWe")
+      }
     >
       <table className="result-table">
         <thead>
           <tr>
             <th />
-            <th scope="col">{t("we")}</th>
-            <th scope="col">{t("they")}</th>
+            <th scope="col">{words.short[0]}</th>
+            <th scope="col">{words.short[1]}</th>
           </tr>
         </thead>
         <tbody>
@@ -116,7 +124,10 @@ export function SpadesHandEnd(props: {
       </table>
       <p className="result__match">
         <span>{t("h_match")}</span>
-        <MatchPoints points={[hand.score[we], hand.score[they]]} />
+        <MatchPoints
+          points={[hand.score[we], hand.score[they]]}
+          labels={words.short}
+        />
       </p>
       <p className="result__next">
         {left === 1 ? t("h_next1") : t("h_next", left)}

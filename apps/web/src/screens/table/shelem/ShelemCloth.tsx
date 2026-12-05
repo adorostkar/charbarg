@@ -13,6 +13,7 @@ import { TrumpMark } from "../../../ui/SeatMark.tsx";
 import { COUNTDOWN_SECONDS, seatAt, sideOf, sortHand } from "../common.ts";
 import { MySeat, Seat } from "../Seat.tsx";
 import type { SeatFace } from "../seats.ts";
+import type { TeamWords } from "../teams.ts";
 import { TableCloth } from "../TableCloth.tsx";
 import { BidControls, BiddingPad, useBidText } from "./ShelemBidding.tsx";
 import { ShelemHandEnd } from "./ShelemHandEnd.tsx";
@@ -39,8 +40,17 @@ import { DiscardControls, DiscardHand } from "./ShelemWidow.tsx";
  */
 export function ShelemCloth(props: {
   frame: ShelemFrame;
-  /** Who sits at a game seat. */
+  /** Who sits at a game seat now: a person, or a bot that plays on. */
   faceOf: (seat: GameSeat) => SeatFace;
+  /**
+   * The player of a game seat, for the bidding and a result: the person
+   * who started the game in it. Without it: who sits there now.
+   */
+  nameOf?: (seat: GameSeat) => string;
+  /** How the two teams are named on this page. */
+  words: TeamWords;
+  /** What a person who watches gets in the place of a hand. */
+  watchBrief?: ReactNode;
   /** Seconds left of my turn, or `null` when the table has no timer. */
   secondsLeft: number | null;
   /** The speaker mark of the player at a game seat, if the table has voice. */
@@ -64,8 +74,9 @@ export function ShelemCloth(props: {
     props.secondsLeft !== null &&
     props.secondsLeft <= COUNTDOWN_SECONDS;
   const nameOf = (seat: GameSeat) => faceOf(seat).name;
+  const playerOf = props.nameOf ?? nameOf;
   /** In a list the players read, my own row says "You". */
-  const whoOf = (seat: GameSeat) => (mine(seat) ? t("you") : nameOf(seat));
+  const whoOf = (seat: GameSeat) => (mine(seat) ? t("you") : playerOf(seat));
 
   // The cards I chose to put down, for the hand they were chosen in.
   const [picked, setPicked] = useState<{ hand: number; cards: Card[] }>({
@@ -215,6 +226,7 @@ export function ShelemCloth(props: {
 
   const hand = sortHand(view.hand);
   const bottom = () => {
+    if (watching && props.watchBrief) return props.watchBrief;
     if (putDown) {
       return (
         <>
@@ -274,7 +286,8 @@ export function ShelemCloth(props: {
           }
           hakem={declarer === me}
           tag={tag}
-          turn={myTurn}
+          // For a person who watches, this is the seat of another player.
+          turn={watching ? frame.live && view.turn === me : myTurn}
           countdown={counting ? props.secondsLeft : null}
           now={now}
           hint={hint}
@@ -286,8 +299,9 @@ export function ShelemCloth(props: {
           <ShelemHandEnd
             hand={ended}
             we={ourTeam(view)}
+            words={props.words}
             declarer={{
-              name: nameOf(ended.declarer),
+              name: playerOf(ended.declarer),
               mine: mine(ended.declarer),
             }}
             seconds={Math.ceil(frame.holdMs / 1000)}

@@ -5,12 +5,14 @@ import {
   type ShelemAction,
 } from "@charbarg/engine";
 import { useI18n } from "../../../i18n/I18n.tsx";
+import { startedBy, type GamePlayers } from "../bidding/players.ts";
 import { seatAt, weFirst, type Side } from "../common.ts";
 import { useSecondsLeft, useTableFrame } from "../FramePlayer.ts";
 import { LeftEnd } from "../moments/LeftEnd.tsx";
 import { MatchEnd } from "../moments/MatchEnd.tsx";
 import { useTableNotice, type TableNotice } from "../moments/Notice.tsx";
 import { tableSeatAt, useSeatFaces } from "../seats.ts";
+import { useTeamWords } from "../teams.ts";
 import type { TableScreenProps } from "../tableScreen.ts";
 import { TableShell } from "../TableShell.tsx";
 import { ShelemCloth } from "./ShelemCloth.tsx";
@@ -69,6 +71,7 @@ export function ShelemTableScreen(
       {...rest}
       frame={frame}
       seatMap={game?.seatMap ?? null}
+      players={game?.players ?? null}
       secondsLeft={secondsLeft}
       notice={notice}
     />
@@ -89,6 +92,8 @@ export function ShelemTableView(
     frame: ShelemFrame | null;
     /** `seatMap[gameSeat]` is the table seat. `null`: they are the same. */
     seatMap: readonly number[] | null;
+    /** Who plays the game, per game seat. `null`: read it from the table. */
+    players: GamePlayers | null;
     /** Seconds left of my turn, or `null` when the table has no timer. */
     secondsLeft: number | null;
     /** News about the people at the table, shown as a slip on the cloth. */
@@ -119,17 +124,38 @@ export function ShelemTableView(
     const seat = seatAt(side, viewerSeat(view), SHELEM_SEATS);
     return seat === null ? null : tableSeatOf(seat);
   };
-  const nameAt = (side: Side) => {
-    const seat = seatAtSide(side);
-    return seat === null ? "" : faceAt(seat).name;
-  };
-  // The score sheet names the player of a seat, also after they left: a
-  // bot plays for them, or the seat is empty because they left.
-  const sheetName = (seat: GameSeat) => {
+  // The score sheet, the bidding and a result name the player of a game
+  // seat: the person who started the game in it, also after they left
+  // and a bot plays on. With no word from the server about the players,
+  // the table says it: a bot that plays for them, or their empty seat.
+  const playerName = (seat: GameSeat) => {
+    const started = startedBy(props.players, seat);
+    if (started !== null) return started;
     const face = faceAt(tableSeatOf(seat));
     if (face.kind === "bot") return face.standsInFor ?? face.name;
     return face.kind === "empty" ? (end?.leftBy ?? face.name) : face.name;
   };
+  /** The player at a side of the cloth. `null`: nobody sits there. */
+  const playerAt = (side: Side) => {
+    if (!view) {
+      const seat = tableSeatAt(table, side);
+      const face = seat === null ? null : faceAt(seat);
+      return face === null || face.kind === "empty" ? null : face.name;
+    }
+    const seat = seatAt(side, viewerSeat(view), SHELEM_SEATS);
+    if (seat === null) return null;
+    const empty = faceAt(tableSeatOf(seat)).kind === "empty";
+    return empty && startedBy(props.players, seat) === null && !end?.leftBy
+      ? null
+      : playerName(seat);
+  };
+  const nameAt = (side: Side) => playerAt(side) ?? t("emptySeat");
+  // A person with no seat in the game is on no team.
+  const watching = view ? view.viewer === "spectator" : table.you.seat === null;
+  const words = useTeamWords(watching, [
+    [playerAt("s"), playerAt("n")],
+    [playerAt("e"), playerAt("w")],
+  ]);
   // The seat of the player who left is empty now. The rule of the slip
   // names the partner of that player, who sits across.
   const sides = ["s", "e", "n", "w"] as const;
@@ -158,14 +184,18 @@ export function ShelemTableView(
       seatAt={seatAtSide}
       playing={playing}
       partner={seatAtSide("n")}
-      scoreLine={<ShelemScoreLine {...line} />}
+      scoreLine={
+        <ShelemScoreLine {...line} names={words.long} labels={words.short} />
+      }
       scoreSheet={(withTeams) => (
         <ShelemScoreSheet
           stake={table.stake}
           hands={hands}
-          nameOf={sheetName}
+          nameOf={playerName}
+          labels={words.short}
           teams={
-            withTeams
+            // A person who watches reads who is in each team here too.
+            withTeams || watching
               ? {
                   we: [nameAt("s"), nameAt("n")],
                   they: [nameAt("e"), nameAt("w")],
@@ -181,6 +211,9 @@ export function ShelemTableView(
           <ShelemCloth
             frame={frame}
             faceOf={(seat) => parts.faceOf(tableSeatOf(seat))}
+            nameOf={playerName}
+            words={words}
+            watchBrief={parts.watchBrief}
             secondsLeft={props.secondsLeft}
             voiceOf={(seat) => parts.voiceOf(tableSeatOf(seat))}
             onAction={act}
@@ -203,11 +236,11 @@ export function ShelemTableView(
                 view?.result &&
                 frame.live && (
                   <MatchEnd
-                    title={t(view.result.winner === we ? "e_won" : "e_lost")}
+                    title={words.won("match", view.result.winner === we)}
                     hands={view.history.length}
                     sides={weFirst(view.result.score, we).map(
                       (points, side) => ({
-                        label: t(side === 0 ? "we" : "they"),
+                        label: words.short[side]!,
                         points,
                       }),
                     )}

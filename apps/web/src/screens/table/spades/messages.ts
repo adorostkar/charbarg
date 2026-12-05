@@ -35,6 +35,9 @@ export const spadesEn = {
   sp_leadNo: "Not spades yet",
   sp_madeWe: "Your team made its bid",
   sp_failWe: "Your team did not make its bid",
+  /** For a person who watches: {0} is the team, by the names of its players. */
+  sp_madeTeam: "{0} made the bid",
+  sp_failTeam: "{0} did not make the bid",
   sp_rBid: "Bid",
   sp_rWon: "Tricks won",
   sp_rBags: "Bags",
@@ -81,6 +84,8 @@ export const spadesFa: Record<keyof typeof spadesEn, string> = {
   sp_leadNo: "هنوز نه با پیک",
   sp_madeWe: "تیم شما خوانده‌اش را گرفت",
   sp_failWe: "تیم شما خوانده‌اش را نگرفت",
+  sp_madeTeam: "{0} خوانده‌اش را گرفت",
+  sp_failTeam: "{0} خوانده‌اش را نگرفت",
   sp_rBid: "خوانده",
   sp_rWon: "دستِ برده",
   sp_rBags: "دستِ اضافه",

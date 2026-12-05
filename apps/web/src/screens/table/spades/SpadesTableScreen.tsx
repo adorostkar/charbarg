@@ -5,12 +5,14 @@ import {
   type SpadesAction,
 } from "@charbarg/engine";
 import { useI18n } from "../../../i18n/I18n.tsx";
+import { startedBy, type GamePlayers } from "../bidding/players.ts";
 import { seatAt, weFirst, type Side } from "../common.ts";
 import { useSecondsLeft, useTableFrame } from "../FramePlayer.ts";
 import { LeftEnd } from "../moments/LeftEnd.tsx";
 import { MatchEnd } from "../moments/MatchEnd.tsx";
 import { useTableNotice, type TableNotice } from "../moments/Notice.tsx";
 import { tableSeatAt, useSeatFaces } from "../seats.ts";
+import { useTeamWords } from "../teams.ts";
 import type { TableScreenProps } from "../tableScreen.ts";
 import { TableShell } from "../TableShell.tsx";
 import { SpadesCloth } from "./SpadesCloth.tsx";
@@ -69,6 +71,7 @@ export function SpadesTableScreen(
       {...rest}
       frame={frame}
       seatMap={game?.seatMap ?? null}
+      players={game?.players ?? null}
       secondsLeft={secondsLeft}
       notice={notice}
     />
@@ -89,6 +92,8 @@ export function SpadesTableView(
     frame: SpadesFrame | null;
     /** `seatMap[gameSeat]` is the table seat. `null`: they are the same. */
     seatMap: readonly number[] | null;
+    /** Who plays the game, per game seat. `null`: read it from the table. */
+    players: GamePlayers | null;
     /** Seconds left of my turn, or `null` when the table has no timer. */
     secondsLeft: number | null;
     /** News about the people at the table, shown as a slip on the cloth. */
@@ -119,15 +124,38 @@ export function SpadesTableView(
     const seat = seatAt(side, viewerSeat(view), SPADES_SEATS);
     return seat === null ? null : tableSeatOf(seat);
   };
-  // The score sheet names the player of a seat, also after they left: a
-  // bot plays for them, or the seat is empty because they left.
-  const sheetNameAt = (side: Side) => {
-    const seat = seatAtSide(side);
-    if (seat === null) return "";
-    const face = faceAt(seat);
+  // The score sheet, the bids and a result name the player of a game
+  // seat: the person who started the game in it, also after they left
+  // and a bot plays on. With no word from the server about the players,
+  // the table says it: a bot that plays for them, or their empty seat.
+  const playerName = (seat: GameSeat) => {
+    const started = startedBy(props.players, seat);
+    if (started !== null) return started;
+    const face = faceAt(tableSeatOf(seat));
     if (face.kind === "bot") return face.standsInFor ?? face.name;
     return face.kind === "empty" ? (end?.leftBy ?? face.name) : face.name;
   };
+  /** The player at a side of the cloth. `null`: nobody sits there. */
+  const playerAt = (side: Side) => {
+    if (!view) {
+      const seat = tableSeatAt(table, side);
+      const face = seat === null ? null : faceAt(seat);
+      return face === null || face.kind === "empty" ? null : face.name;
+    }
+    const seat = seatAt(side, viewerSeat(view), SPADES_SEATS);
+    if (seat === null) return null;
+    const empty = faceAt(tableSeatOf(seat)).kind === "empty";
+    return empty && startedBy(props.players, seat) === null && !end?.leftBy
+      ? null
+      : playerName(seat);
+  };
+  const sheetNameAt = (side: Side) => playerAt(side) ?? t("emptySeat");
+  // A person with no seat in the game is on no team.
+  const watching = view ? view.viewer === "spectator" : table.you.seat === null;
+  const words = useTeamWords(watching, [
+    [playerAt("s"), playerAt("n")],
+    [playerAt("e"), playerAt("w")],
+  ]);
   // The seat of the player who left is empty now. The rule of the slip
   // names the partner of that player, who sits across.
   const sides = ["s", "e", "n", "w"] as const;
@@ -162,11 +190,19 @@ export function SpadesTableView(
       seatAt={seatAtSide}
       playing={playing}
       partner={seatAtSide("n")}
-      scoreLine={<SpadesScoreLine sides={line.sides} score={line.score} />}
+      scoreLine={
+        <SpadesScoreLine
+          sides={line.sides}
+          score={line.score}
+          names={words.long}
+          labels={words.short}
+        />
+      }
       scoreSheet={(withTeams) => (
         <SpadesScoreSheet
           stake={table.stake}
           hands={hands}
+          labels={words.short}
           teams={
             view && {
               we: [sheetNameAt("s"), sheetNameAt("n")],
@@ -183,6 +219,9 @@ export function SpadesTableView(
           <SpadesCloth
             frame={frame}
             faceOf={(seat) => parts.faceOf(tableSeatOf(seat))}
+            nameOf={playerName}
+            words={words}
+            watchBrief={parts.watchBrief}
             secondsLeft={props.secondsLeft}
             voiceOf={(seat) => parts.voiceOf(tableSeatOf(seat))}
             onAction={act}
@@ -205,11 +244,11 @@ export function SpadesTableView(
                 view?.result &&
                 frame.live && (
                   <MatchEnd
-                    title={t(view.result.winner === we ? "e_won" : "e_lost")}
+                    title={words.won("match", view.result.winner === we)}
                     hands={view.history.length}
                     sides={weFirst(view.result.score, we).map(
                       (points, side) => ({
-                        label: t(side === 0 ? "we" : "they"),
+                        label: words.short[side]!,
                         points,
                       }),
                     )}

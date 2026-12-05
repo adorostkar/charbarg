@@ -1,6 +1,6 @@
 import { SPADES_GOAL } from "@charbarg/engine";
 import { useI18n } from "../../../i18n/I18n.tsx";
-import { MatchPoints, type Pair } from "../../../ui/Score.tsx";
+import { MatchPoints, type Labels, type Pair } from "../../../ui/Score.tsx";
 import { HandPoints, Points } from "../bidding/Points.tsx";
 import type { LineSide, SheetTeam, SpadesSheetHand } from "./spadesTable.ts";
 
@@ -20,9 +20,17 @@ export function SpadesScoreLine(props: {
   /** "We" first. */
   sides: readonly [LineSide, LineSide];
   score: Pair;
+  /**
+   * The names of the two sides. Without them: "We" and "They". A person
+   * who watches reads the names of the players.
+   */
+  names?: Labels;
+  /** The short names, for screen readers. Without them: `names`. */
+  labels?: Labels;
 }) {
   const { t } = useI18n();
   const bagsText = useBagsText();
+  const names = props.names ?? [t("we"), t("they")];
   const side = (kind: "we" | "they", index: 0 | 1) => {
     const { count, bags } = props.sides[index];
     return (
@@ -30,10 +38,12 @@ export function SpadesScoreLine(props: {
         className={`score-line__team score-line__team--${kind}`}
         role={count ? "img" : undefined}
         aria-label={
-          count ? t("sp_tricksA", t(kind), count.won, count.bid) : undefined
+          count
+            ? t("sp_tricksA", names[index], count.won, count.bid)
+            : undefined
         }
       >
-        <b className="score-line__name">{t(kind)}</b>
+        <b className="score-line__name">{names[index]}</b>
         {count && <HandPoints value={count.won} of={count.bid} />}
         <span className="score-line__bags">{bagsText(bags)}</span>
       </div>
@@ -43,7 +53,7 @@ export function SpadesScoreLine(props: {
     <div className="panel score-line">
       {side("we", 0)}
       <div className="score-line__points">
-        <MatchPoints points={props.score} />
+        <MatchPoints points={props.score} labels={props.labels ?? names} />
       </div>
       {side("they", 1)}
     </div>
@@ -70,8 +80,14 @@ export function SpadesScoreSheet(props: {
     bags: Pair;
   } | null;
   score?: Pair;
+  /**
+   * The short names of the two sides. Without them: "We" and "They".
+   * A person who watches reads "Team 1" and "Team 2".
+   */
+  labels?: Labels;
 }) {
   const { t, num, money, lang } = useI18n();
+  const labels = props.labels ?? [t("we"), t("they")];
   const bagsText = useBagsText();
   const { teams, hands } = props;
   const team = (
@@ -82,7 +98,7 @@ export function SpadesScoreSheet(props: {
     <div
       className={`score-sheet__team score-sheet__team--${kind === "we" ? "start" : "end"}`}
     >
-      <span className="label">{t(kind)}</span>
+      <span className="label">{labels[kind === "we" ? 0 : 1]}</span>
       <b>{t("and", names[0], names[1])}</b>
       <i>{bagsText(bags)}</i>
     </div>
@@ -108,7 +124,11 @@ export function SpadesScoreSheet(props: {
       {teams && (
         <div className="score-sheet__teams">
           {team("we", teams.we, teams.bags[0])}
-          {props.score ? <MatchPoints points={props.score} /> : <span />}
+          {props.score ? (
+            <MatchPoints points={props.score} labels={labels} />
+          ) : (
+            <span />
+          )}
           {team("they", teams.they, teams.bags[1])}
         </div>
       )}
@@ -124,13 +144,13 @@ export function SpadesScoreSheet(props: {
                 {t("sp_cWB")}
               </th>
               <th className="label is-num" scope="col">
-                {t("we")}
+                {labels[0]}
               </th>
               <th className="label is-num" scope="col">
                 {t("sp_cWB")}
               </th>
               <th className="label is-num" scope="col">
-                {t("they")}
+                {labels[1]}
               </th>
             </tr>
           </thead>

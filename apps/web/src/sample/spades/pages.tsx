@@ -378,6 +378,7 @@ function MomentView(props: { moment: Moment }) {
       table={table}
       frame={frame}
       seatMap={null}
+      players={null}
       secondsLeft={null}
       {...talk}
       onAction={() => {}}

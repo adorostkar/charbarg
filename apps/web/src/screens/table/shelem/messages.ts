@@ -43,6 +43,9 @@ export const shelemEn = {
   sh_failWe: "Your team did not make the bid",
   sh_madeThey: "They made their bid",
   sh_failThey: "They did not make their bid",
+  /** For a person who watches: {0} is the team, by the names of its players. */
+  sh_madeTeam: "{0} made the bid",
+  sh_failTeam: "{0} did not make the bid",
   sh_by: "{0} bid {1} · Trump: {2}",
   sh_byYou: "You bid {1} · Trump: {2}",
   sh_madeL: "Points made",
@@ -91,6 +94,8 @@ export const shelemFa: Record<keyof typeof shelemEn, string> = {
   sh_failWe: "تیم شما خوانده‌اش را نگرفت",
   sh_madeThey: "حریف خوانده‌اش را گرفت",
   sh_failThey: "حریف خوانده‌اش را نگرفت",
+  sh_madeTeam: "{0} خوانده‌اش را گرفت",
+  sh_failTeam: "{0} خوانده‌اش را نگرفت",
   sh_by: "{0} {1} خواند · حکم: {2}",
   sh_byYou: "شما {1} خواندید · حکم: {2}",
   sh_madeL: "امتیاز این دور",

@@ -19,6 +19,7 @@ import {
 import { SAMPLE_SITE } from "../../../src/sample/site.ts";
 import { HAND_RESULT_MS } from "../../../src/screens/table/hokmTable.ts";
 import { personFace } from "../../../src/screens/table/seats.ts";
+import { useTeamWords } from "../../../src/screens/table/teams.ts";
 import { ShelemCloth } from "../../../src/screens/table/shelem/ShelemCloth.tsx";
 import {
   framesFor,
@@ -41,16 +42,28 @@ function frameOf(
   return framesFor(null, message).at(-1)!;
 }
 
+/** The cloth with the words of the two teams, as the screen gives them. */
+function Cloth(props: { frame: ShelemFrame; onAction: () => void }) {
+  const words = useTeamWords(props.frame.view.viewer === "spectator", [
+    ["Ali", "Kaveh"],
+    ["Roya", "Farhad"],
+  ]);
+  return (
+    <ShelemCloth
+      frame={props.frame}
+      faceOf={(seat) => personFace(NAMES[seat]!)}
+      words={words}
+      secondsLeft={null}
+      onAction={props.onAction}
+    />
+  );
+}
+
 function cloth(frame: ShelemFrame, onAction = vi.fn(), lang: Lang = "en") {
   render(
     <I18nProvider currency={SAMPLE_SITE.currency} lang={lang}>
       <LayoutProvider force="phone">
-        <ShelemCloth
-          frame={frame}
-          faceOf={(seat) => personFace(NAMES[seat]!)}
-          secondsLeft={null}
-          onAction={onAction}
-        />
+        <Cloth frame={frame} onAction={onAction} />
       </LayoutProvider>
     </I18nProvider>,
   );
