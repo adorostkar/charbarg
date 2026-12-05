@@ -119,8 +119,9 @@ check that it runs:
 docker compose ps
 ```
 
-The line of `app` must say `healthy`. If it says `restarting`, a
-setting is wrong. See "When something is wrong" below.
+The line of `app` must say `healthy`. In the first half minute it
+says `health: starting`: wait and look again. If it says `restarting`,
+a setting is wrong. See "When something is wrong" below.
 
 ### 5. Make your account
 
@@ -130,7 +131,8 @@ The site has one admin: you. Everyone else joins by invite.
 docker compose exec app node src/cli.ts create-admin --email you@example.com --name "Your name"
 ```
 
-It asks for a password. The password does not show while you type.
+It asks for a password of 8 characters or more. The password does not
+show while you type.
 
 ### 6. Get the certificate
 
@@ -150,6 +152,9 @@ Then:
 sudo apt install certbot python3-certbot-nginx
 sudo certbot certonly --nginx -d cards.example.com --deploy-hook "systemctl reload nginx"
 ```
+
+The first time, certbot asks for your email address and if you agree
+to its terms.
 
 ### 7. Tell nginx about the site
 
