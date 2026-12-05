@@ -11,6 +11,7 @@ const STATUS: Record<ErrorCode, number> = {
   invite_limit_reached: 409,
   already_member: 409,
   already_invited: 409,
+  name_taken: 409,
   already_seated: 409,
   seat_taken: 409,
   table_full: 409,

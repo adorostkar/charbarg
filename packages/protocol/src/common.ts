@@ -89,6 +89,12 @@ export const ERROR_CODES = [
   "already_member",
   /** This email already has an open invite. */
   "already_invited",
+  /**
+   * Another person has this name: a member, or a guest who is at a
+   * table now. Names are compared without regard to capital letters.
+   * Sign-up, a guest who comes in, and a change of name can get it.
+   */
+  "name_taken",
   /** You already sit at another table. */
   "already_seated",
   /** Someone else has this seat. */

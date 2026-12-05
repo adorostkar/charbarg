@@ -182,7 +182,10 @@ describe("invites and sign-up", () => {
     await admin.ok(API.updateAdminSettings, { inviteLimit: 2 });
     const { browser: sara } = await server.member("Sara");
     const used = await invite("one@example.com", sara);
-    await server.client().ok(API.signUp, { ...newcomer, token: used });
+    // Another name than the one of the member who invites.
+    await server
+      .client()
+      .ok(API.signUp, { ...newcomer, name: "Soraya", token: used });
     await invite("two@example.com", sara);
     expect(
       (await sara.fail(API.createInvite, { email: "x@example.com" })).code,

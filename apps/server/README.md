@@ -176,6 +176,32 @@ the start.
   the account.
 - A wrong password and an unknown email get the same answer.
 
+## Names
+
+- A name is one line of plain text, 40 characters at the most. Line
+  breaks and control characters are refused, and the marks that turn
+  text around are taken out (`DisplayName` in the protocol).
+- One name belongs to one person. A name that another member has, or a
+  guest whose table is open, is refused with `name_taken`: at sign-up,
+  when a guest comes in, and at a change of name. A refusal uses no
+  link up.
+- Names are compared by `nameKey` (`src/accounts/names.ts`): capital
+  and small letters are the same; so are the forms of one character
+  (wide letters, joined Arabic forms); the yeh and kaf of an Arabic
+  keyboard (ي ى ك) are the Persian ones (ی ک); the three kinds of
+  digits are the same; signs with no width (also the Persian joiner),
+  Arabic vowel marks and the tatweel do not count; a run of spaces is
+  one space. Other letters stay apart: ه and ة, ا and أ, e and é, and
+  a Latin letter and the Cyrillic one that looks like it.
+- A guest has a name only while the table of their invite is open.
+  After that the name is free.
+- Two people who had the same name before this rule keep it. Writing
+  my own name another way (capitals, spaces) is not a new name and is
+  not checked. Who takes another name cannot go back to the shared one.
+- The check and the write are one step in the database, so two people
+  who ask for one name at the same moment do not both get it. The names
+  are compared in the server, not by a column: the site has few people.
+
 ## How links in emails are kept safe
 
 - A sign-up link and a reset link hold a random secret of 256 bits. The

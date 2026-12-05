@@ -4,6 +4,7 @@ import type { Db, UserRow } from "../db/schema.ts";
 import { checkThenWrite } from "../db/transaction.ts";
 import { ApiFailure } from "../errors.ts";
 import { newId } from "../util/secrets.ts";
+import { nameKey, refuseTakenName } from "./names.ts";
 import { hashPassword, verifyDecoy, verifyPassword } from "./passwords.ts";
 
 /** A user as they see themselves. It holds no password. */
@@ -84,6 +85,13 @@ export async function createAdmin(
   });
 }
 
+/**
+ * Change my name or my language. A new name must be one that no other
+ * person has: see `refuseTakenName`. A name that only changes its
+ * capitals or its spaces is still my own name, and is not checked. So a
+ * person whose name was the same as another's before that rule keeps it
+ * until they choose another one.
+ */
 export async function updateUser(
   db: Db,
   user: UserRow,
@@ -94,11 +102,20 @@ export async function updateUser(
     name: changes.name ?? user.name,
     locale: changes.locale ?? user.locale,
   };
-  await db
-    .updateTable("users")
-    .set({ name: next.name, locale: next.locale })
-    .where("id", "=", user.id)
-    .execute();
+  const save = (trx: Db) =>
+    trx
+      .updateTable("users")
+      .set({ name: next.name, locale: next.locale })
+      .where("id", "=", user.id)
+      .execute();
+  if (nameKey(next.name) === nameKey(user.name)) {
+    await save(db);
+    return next;
+  }
+  await checkThenWrite(db, async (trx) => {
+    await refuseTakenName(trx, next.name, user.id);
+    await save(trx);
+  });
   return next;
 }
 

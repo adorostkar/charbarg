@@ -1,4 +1,5 @@
 import { fillPath, type Locale, WEB_PATHS } from "@charbarg/protocol";
+import { refuseTakenName } from "../accounts/names.ts";
 import { findUserByEmail } from "../accounts/users.ts";
 import type { Context } from "../context.ts";
 import type { TableInviteRow, UserRow } from "../db/schema.ts";
@@ -169,6 +170,9 @@ export async function joinAsGuest(
     if (taken.numUpdatedRows === 0n) {
       throw new ApiFailure("invalid_token", BAD_LINK);
     }
+    // The name must be free. A guest who was here before may keep
+    // their own. A refusal leaves the link as it was: unused.
+    await refuseTakenName(trx, guest.name, before?.id ?? null);
     if (before) {
       const { id, ...changes } = guest;
       await trx

@@ -10,6 +10,7 @@ import { checkThenWrite } from "../db/transaction.ts";
 import { ApiFailure } from "../errors.ts";
 import { renderMail } from "../mail/templates.ts";
 import { hashToken, newId, newToken } from "../util/secrets.ts";
+import { refuseTakenName } from "./names.ts";
 import { hashPassword } from "./passwords.ts";
 import { getSettings } from "./settings.ts";
 import { findUserByEmail } from "./users.ts";
@@ -231,6 +232,9 @@ export async function signUp(
       .where("role", "=", "guest")
       .where("guest_email", "=", invite.email)
       .executeTakeFirst();
+    // The name must be free. The guest who becomes the member may keep
+    // their own.
+    await refuseTakenName(trx, user.name, guest?.id ?? null);
     if (!guest) {
       await trx.insertInto("users").values(user).execute();
       return user;
