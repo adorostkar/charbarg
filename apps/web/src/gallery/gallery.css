@@ -1,0 +1,135 @@
+/* The gallery is a tool for review. It is not part of the design.
+   Only the specimens inside the boxes are. */
+.gallery {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 22px 16px 96px;
+}
+.gallery__intro {
+  margin-top: 4px;
+  color: var(--ink-2);
+}
+.gallery__section {
+  margin-top: 40px;
+}
+.gallery__section > h2 {
+  margin-bottom: 16px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--khat);
+  font-size: 23px;
+  line-height: 1.2;
+}
+.specimens {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 22px 28px;
+  align-items: start;
+}
+.specimens--wide {
+  grid-template-columns: minmax(0, 1fr);
+}
+.specimens + .specimens {
+  margin-top: 22px;
+}
+.specimen {
+  min-width: 0;
+}
+.specimen__name {
+  display: block;
+  margin-bottom: 7px;
+  font:
+    500 12px/1.3 ui-monospace,
+    Menlo,
+    Consolas,
+    monospace;
+  color: var(--ink-2);
+  text-align: start;
+}
+.specimen__box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.specimen__box--bar {
+  padding: 10px;
+  background: var(--lajvard);
+  color: var(--gach);
+}
+.specimen__box--cloth {
+  padding: 14px;
+  background: var(--firuze);
+  color: var(--gach);
+}
+.specimen__box > .grow {
+  flex: 1 1 100%;
+  min-width: 0;
+}
+
+.swatches {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 10px 28px;
+}
+.swatches {
+  margin-bottom: 26px;
+}
+/* A box that gives its drawing a size. */
+.sized > svg {
+  width: 100%;
+  height: auto;
+}
+.swatch {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  gap: 0 10px;
+  align-items: center;
+  font-size: 13px;
+  line-height: 1.35;
+}
+.swatch i {
+  grid-row: span 2;
+  height: 44px;
+  border: 1px solid var(--khat);
+}
+.swatch b {
+  font:
+    600 12.5px/1.3 ui-monospace,
+    Menlo,
+    Consolas,
+    monospace;
+}
+.swatch span {
+  color: var(--ink-2);
+}
+.type-row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.type-row .heading {
+  font-size: 23px;
+  line-height: 1.2;
+}
+.type-row .brand-size {
+  font-size: 24px;
+  line-height: 1;
+}
+.emblem-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px 18px;
+  align-items: flex-end;
+}
+.emblem-row figure {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  font-size: 13px;
+}
+.emblem-row .icon {
+  font-size: 22px;
+}

@@ -1,0 +1,48 @@
+import type { ReactNode } from "react";
+import { cx } from "../ui/cx.ts";
+
+/** One part of the gallery, with a heading. */
+export function Section(props: { title: string; children: ReactNode }) {
+  return (
+    <section className="gallery__section">
+      <h2 className="heading">{props.title}</h2>
+      {props.children}
+    </section>
+  );
+}
+
+/** A grid of specimens. */
+export function Specimens(props: { wide?: boolean; children: ReactNode }) {
+  return (
+    <div className={cx("specimens", props.wide && "specimens--wide")}>
+      {props.children}
+    </div>
+  );
+}
+
+/**
+ * One component in one state, with its name above.
+ * `on` is the ground it is shown on: the ivory page, a lapis bar, or the
+ * turquoise cloth.
+ */
+export function Specimen(props: {
+  name: string;
+  on?: "page" | "bar" | "cloth";
+  children: ReactNode;
+}) {
+  return (
+    <div className="specimen">
+      <span className="specimen__name" dir="ltr">
+        {props.name}
+      </span>
+      <div
+        className={cx(
+          "specimen__box",
+          props.on && `specimen__box--${props.on}`,
+        )}
+      >
+        {props.children}
+      </div>
+    </div>
+  );
+}

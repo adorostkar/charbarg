@@ -1,0 +1,64 @@
+/* Quiet panels on the ivory page: one look for all of them.
+   Lines between rows inside a panel use --hair. The last row has no line. */
+.panel {
+  border: 1px solid transparent;
+  border-image: var(--tile) 11 fill / 11px;
+  background: none;
+}
+.panel--pad {
+  padding: 14px 14px 12px;
+}
+.panel--pad + .panel--pad {
+  margin-top: 24px;
+}
+.panel__title {
+  font-size: 21px;
+  line-height: 1.25;
+  margin-bottom: 10px;
+}
+/* Rows inside a panel, with a light line between them. */
+.rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.rows > li {
+  padding: 8px 0;
+  border-top: 1px solid var(--hair);
+  font-size: 14px;
+}
+.panel__text {
+  margin-bottom: 14px;
+  font-size: 14px;
+  color: var(--ink-2);
+}
+.note {
+  margin: 12px 0;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+.flat-note {
+  margin: 22px 0 0;
+  padding: 10px 13px;
+  background: #f1e9d5;
+  clip-path: var(--shape);
+  font-size: 13.5px;
+}
+.flat-note .label {
+  display: block;
+}
+.section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.section-head h2 {
+  font-size: 23px;
+  line-height: 1.2;
+}
+
+:where(.is-desktop) .panel--pad {
+  padding: 18px 18px 16px;
+}

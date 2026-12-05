@@ -1,0 +1,44 @@
+.field {
+  display: block;
+  margin: 0 0 18px;
+}
+.field > .label {
+  display: block;
+  margin-bottom: 6px;
+}
+.textbox {
+  display: block;
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--lajvard);
+  background: #fffdf6;
+  font-size: 16px;
+  line-height: 1.4;
+}
+.textbox::placeholder {
+  color: #9aa0b3;
+}
+.field__hint {
+  display: block;
+  margin-top: 7px;
+  font-size: 12.5px;
+  color: var(--ink-2);
+}
+.form-result {
+  min-height: 1.5em;
+  margin-top: 12px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--firuze);
+}
+.form-result.is-bad {
+  color: var(--lak);
+}
+/* The buttons at the end of a form. */
+.form-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 10px;
+  padding-bottom: 4px;
+}

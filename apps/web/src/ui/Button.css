@@ -1,0 +1,142 @@
+.suit {
+  fill: currentColor;
+}
+.icon {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  width: 1em;
+  height: 1em;
+  flex: none;
+}
+.emblem {
+  flex: none;
+  width: 22px;
+  height: 22px;
+}
+
+/* Every button has all four corners cut. It has two layers with the same
+   shape: an edge and a face. --fill is the face, --edge the edge, --fg the
+   text, --bw the width of the edge. */
+.cut {
+  position: relative;
+  isolation: isolate;
+  border: 0;
+  background: none;
+  color: var(--fg, var(--lajvard));
+  transition: transform 0.06s;
+}
+.cut::before,
+.cut::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+}
+.cut::before {
+  inset: 0;
+  background: var(--edge, var(--lajvard));
+  clip-path: var(--shape);
+}
+.cut::after {
+  inset: var(--bw, 1.5px);
+  background: var(--fill, var(--card));
+  clip-path: var(--shape-in);
+}
+/* A pressed button moves down 1 px. Nothing else changes. */
+.cut:active {
+  transform: translateY(1px);
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 38px;
+  padding: 8px 16px;
+  font-weight: 600;
+  font-size: 14px;
+  line-height: 1.3;
+  white-space: nowrap;
+  text-decoration: none;
+}
+.btn--dark {
+  --fill: var(--lajvard);
+  --edge: var(--lajvard);
+  --fg: var(--gach);
+}
+.btn--main {
+  --fill: var(--zaferan);
+  --edge: var(--zaferan-d);
+  --fg: var(--lajvard-d);
+  min-height: 42px;
+  padding: 10px 20px;
+}
+.btn--quiet {
+  --fill: var(--gach);
+  --edge: var(--khat);
+  --fg: var(--ink-2);
+  font-weight: 500;
+}
+
+/* Buttons on a lapis bar. */
+.barbtn {
+  --fill: var(--lajvard);
+  --edge: #8a93ad;
+  --fg: var(--gach);
+}
+.barbtn--lang {
+  min-height: 32px;
+  padding: 4px 11px;
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+.barbtn--back {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  min-height: 34px;
+  padding: 4px 10px 4px 6px;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+html[dir="rtl"] .barbtn--back {
+  padding: 4px 6px 4px 10px;
+}
+html[dir="rtl"] .barbtn--back .icon {
+  transform: scaleX(-1);
+}
+.barbtn--close {
+  min-height: 30px;
+  padding: 3px 11px;
+  font-size: 13px;
+}
+
+@media (hover: hover) {
+  .btn:hover {
+    --fill: #fff;
+  }
+  .btn--dark:hover {
+    --fill: #213a78;
+  }
+  .btn--main:hover {
+    --fill: #eeb53a;
+  }
+  .barbtn:hover {
+    --edge: var(--zaferan);
+  }
+}
+
+.linkbtn {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--lajvard);
+  font-weight: 600;
+  font-size: 14px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
