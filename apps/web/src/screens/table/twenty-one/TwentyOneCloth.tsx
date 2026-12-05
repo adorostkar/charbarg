@@ -6,13 +6,13 @@ import {
 } from "@charbarg/engine";
 import type { TableInfo } from "@charbarg/protocol";
 import type { ReactNode } from "react";
+import { Filled } from "../../../i18n/Filled.tsx";
 import { useI18n } from "../../../i18n/I18n.tsx";
 import { Button } from "../../../ui/Button.tsx";
 import { Cloth, ClothArt } from "../../../ui/Cloth.tsx";
 import { cx } from "../../../ui/cx.ts";
 import { CardBack, PlayingCard } from "../../../ui/PlayingCard.tsx";
 import { EmptySeatMark, SeatMark } from "../../../ui/SeatMark.tsx";
-import { Filled } from "../charbarg/CharbargParts.tsx";
 import { freeSeats } from "../../lobby/lobby.ts";
 import { COUNTDOWN_SECONDS } from "../common.ts";
 import { personFace, type SeatFace } from "../seats.ts";

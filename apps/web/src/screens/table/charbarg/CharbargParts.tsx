@@ -1,12 +1,10 @@
 import type { Card } from "@charbarg/engine";
-import { Fragment, type ReactNode } from "react";
 import { useI18n } from "../../../i18n/I18n.tsx";
-import type { MessageKey } from "../../../i18n/messages.ts";
 import { Button } from "../../../ui/Button.tsx";
 import { cx } from "../../../ui/cx.ts";
-import { isRedSuit, SuitIcon } from "../../../ui/Icon.tsx";
 import {
   CardBack,
+  CardName,
   PlayingCard,
   rankText,
   suitOf,
@@ -18,51 +16,6 @@ import type { Play } from "./charbargTable.ts";
 function useCardLabel(): (card: Card) => string {
   const { t } = useI18n();
   return (card) => `${rankText(card)} ${t(`s_${suitOf(card)}`)}`;
-}
-
-/**
- * The name of a card inside a line of text: the rank and the suit mark.
- * Ranks are Latin and the card reads left to right, also in Persian.
- * `colour` shows hearts and diamonds in red, on an ivory ground.
- */
-export function CardName(props: { card: Card; colour?: boolean }) {
-  const label = useCardLabel();
-  const suit = suitOf(props.card);
-  return (
-    <bdi
-      className={cx(
-        "cb-card-name",
-        props.colour && isRedSuit(suit) && "cb-card-name--red",
-      )}
-      dir="ltr"
-      role="img"
-      aria-label={label(props.card)}
-    >
-      {rankText(props.card)}
-      <SuitIcon suit={suit} />
-    </bdi>
-  );
-}
-
-/**
- * A text of the messages with parts of the page in its places: the
- * text for `key`, where `{0}`, `{1}` and so on are filled with `parts`.
- */
-export function Filled(props: { text: MessageKey; parts: ReactNode[] }) {
-  const { t } = useI18n();
-  // Marks that no text holds stand in for the places, then the text is
-  // cut at them.
-  const marks = props.parts.map((_, index) => `\uE000${index}\uE001`);
-  const pieces = t(props.text, ...marks).split(/\uE000(\d+)\uE001/);
-  return (
-    <>
-      {pieces.map((piece, index) => (
-        <Fragment key={index}>
-          {index % 2 === 0 ? piece : props.parts[Number(piece)]}
-        </Fragment>
-      ))}
-    </>
-  );
 }
 
 /**

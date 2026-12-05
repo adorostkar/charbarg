@@ -1,16 +1,15 @@
 import type { Card, Seat as GameSeat } from "@charbarg/engine";
 import { useState, type ReactNode } from "react";
 import { useI18n } from "../../../i18n/I18n.tsx";
-import { Hand } from "../../../ui/PlayingCard.tsx";
+import { Filled } from "../../../i18n/Filled.tsx";
+import { CardName, Hand } from "../../../ui/PlayingCard.tsx";
 import { COUNTDOWN_SECONDS, seatAt, sideOf } from "../common.ts";
 import { MySeat, Seat } from "../Seat.tsx";
 import type { SeatFace } from "../seats.ts";
 import { TableCloth } from "../TableCloth.tsx";
 import { CharbargCount } from "./CharbargCount.tsx";
 import {
-  CardName,
   DeckMark,
-  Filled,
   PlayControls,
   SurStamp,
   TableCards,

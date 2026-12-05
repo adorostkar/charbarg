@@ -3,6 +3,7 @@ import { render, screen, within as inside } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { describe, expect, test, vi } from "vitest";
+import { Filled } from "../../../src/i18n/Filled.tsx";
 import { I18nProvider } from "../../../src/i18n/I18n.tsx";
 import type { Lang } from "../../../src/i18n/format.ts";
 import {
@@ -13,11 +14,10 @@ import {
   sampleThreeState,
   sampleTwoState,
 } from "../../../src/sample/charbarg/game.ts";
+import { CardName } from "../../../src/ui/PlayingCard.tsx";
 import { CharbargCount } from "../../../src/screens/table/charbarg/CharbargCount.tsx";
 import {
-  CardName,
   DeckMark,
-  Filled,
   PlayControls,
   SurStamp,
   TableCards,
