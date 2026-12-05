@@ -1,0 +1,141 @@
+import {
+  type Bot,
+  type Game,
+  type GameTypes,
+  hokm,
+  hokmBot,
+  type Step,
+} from "@charbarg/engine";
+import type { GameId, GameOptions } from "@charbarg/protocol";
+
+/** Who holds a seat when a game starts. */
+export interface SeatedPlayer {
+  /** The person in the seat, or `null` for a bot. */
+  userId: string | null;
+}
+
+/** What a game gets from its table to start. */
+export interface GameStart<Carry> {
+  /** One entry per seat of the table. `null` for an empty seat. */
+  seats: (SeatedPlayer | null)[];
+  variant: string | null;
+  /** The settings the host of the table chose. */
+  options: GameOptions;
+  /**
+   * What the game before left behind at this table, or `null` for the
+   * first game. See `HostedGame.finish`.
+   */
+  carry: Carry | null;
+  /** A fresh secret seed. It must never reach a browser. */
+  seed: string;
+}
+
+/** A game that was started. */
+export interface StartedGame<T extends GameTypes> {
+  step: Step<T>;
+  /**
+   * `seatMap[gameSeat]` is the table seat of that game seat. A game that
+   * wants no holes puts only the taken seats here. A game that keeps one
+   * game seat per table seat puts 0, 1, 2, ... here.
+   */
+  seatMap: number[];
+}
+
+/**
+ * A game the server can host. To add a game to the site, register it
+ * here. The table host needs nothing else.
+ *
+ * `start` and `finish` are the small piece between a table and the
+ * engine. A match game like Hokm needs nothing from the table but its
+ * seats: see `plainGame`. A game of hands like 21 or poker lives on from
+ * hand to hand: chips, a shoe of cards, the dealer button. That data is
+ * the `Carry`. The server keeps it with the table and never sends it to a
+ * browser.
+ */
+export interface HostedGame<T extends GameTypes = GameTypes, Carry = unknown> {
+  id: GameId;
+  game: Game<T>;
+  /** Plays a bot seat. Without it, a bot plays the default action. */
+  bot?: Bot<T>;
+  /**
+   * - `match`: one game from sitting down to the end, like a Hokm match.
+   *   Nobody joins while it is in play.
+   * - `hands`: one game is one hand, like in 21 or poker. Hands follow
+   *   each other. People sit down and leave between hands.
+   */
+  mode: "match" | "hands";
+  /** Start the next game at a table. Throws if the setup is not valid. */
+  start(input: GameStart<Carry>): StartedGame<T>;
+  /**
+   * Called when a game was played to its end. Returns what the next game
+   * at this table must know. Without it, nothing is carried over.
+   */
+  finish?(input: {
+    state: T["state"];
+    result: T["result"];
+    /** The seats this game was started with: who played where. */
+    seats: (SeatedPlayer | null)[];
+    seatMap: number[];
+    carry: Carry | null;
+  }): Carry;
+  /**
+   * How long to wait after these events before the next turn starts, in
+   * milliseconds. It leaves people time to see the end of a trick or of a
+   * hand. The default is no wait.
+   */
+  pauseAfter?(events: T["event"][]): number;
+}
+
+/**
+ * The `start` of a game that needs only its seats: the taken seats sit
+ * next to each other in the game, and the settings of the table are the
+ * settings of the game.
+ */
+export function plainStart<T extends GameTypes>(
+  game: Game<T>,
+): HostedGame<T, never>["start"] {
+  return ({ seats, options, seed }) => {
+    const seatMap = seats.flatMap((seat, index) => (seat ? [index] : []));
+    return {
+      step: game.create({ seatCount: seatMap.length, options, seed }),
+      seatMap,
+    };
+  };
+}
+
+/** The games of one server, by id. */
+export class GameRegistry {
+  readonly #games = new Map<GameId, HostedGame>();
+
+  register<T extends GameTypes, Carry>(entry: HostedGame<T, Carry>): this {
+    // The host treats states, views, actions and carried data as plain
+    // data, so it does not need the types of each game.
+    this.#games.set(entry.id, entry as unknown as HostedGame);
+    return this;
+  }
+
+  get(id: GameId): HostedGame | undefined {
+    return this.#games.get(id);
+  }
+
+  ids(): GameId[] {
+    return [...this.#games.keys()];
+  }
+}
+
+/** The games this server hosts. */
+export function defaultGames(): GameRegistry {
+  return new GameRegistry().register({
+    id: "hokm",
+    game: hokm,
+    bot: hokmBot,
+    mode: "match",
+    start: plainStart(hokm),
+    pauseAfter: (events) =>
+      events.some((event) => event.type === "handEnded")
+        ? 4000
+        : events.some((event) => event.type === "trickWon")
+          ? 1500
+          : 0,
+  });
+}

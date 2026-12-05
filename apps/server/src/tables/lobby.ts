@@ -1,0 +1,151 @@
+import type { CreateTableRequest, TableInfo } from "@charbarg/protocol";
+import type { Context } from "../context.ts";
+import type { TableRow, UserRow } from "../db/schema.ts";
+import { ApiFailure } from "../errors.ts";
+import { newId } from "../util/secrets.ts";
+import type { GameRegistry } from "./registry.ts";
+import { insertTable, loadOpenTables } from "./store.ts";
+import { Table, type TableListener } from "./table.ts";
+
+/**
+ * All open tables of the site. It knows who sits where, so that a person
+ * sits at one table at a time, and it decides who may see which table.
+ */
+export class Lobby implements TableListener {
+  readonly #ctx: Context;
+  readonly #games: GameRegistry;
+  readonly #tables = new Map<string, Table>();
+  /** The table each seated person sits at. */
+  readonly #seatedAt = new Map<string, string>();
+
+  constructor(ctx: Context, games: GameRegistry) {
+    this.#ctx = ctx;
+    this.#games = games;
+  }
+
+  /** Read the open tables from the database. Call once at start. */
+  async load(): Promise<void> {
+    for (const stored of await loadOpenTables(this.#ctx.db)) {
+      const entry = this.#games.get(stored.table.game);
+      if (!entry) {
+        this.#ctx.log.warn(
+          `Table ${stored.table.id} is for ${stored.table.game}, which this server does not host. It is left alone.`,
+        );
+        continue;
+      }
+      const table = new Table(this.#ctx, this, entry, stored);
+      this.#tables.set(table.id, table);
+      for (const seat of table.seats) {
+        if (seat.kind === "person") this.#seatedAt.set(seat.user.id, table.id);
+      }
+    }
+  }
+
+  seatedAt(userId: string): string | undefined {
+    return this.#seatedAt.get(userId);
+  }
+
+  seatChanged(userId: string, tableId: string | null): void {
+    if (tableId === null) this.#seatedAt.delete(userId);
+    else this.#seatedAt.set(userId, tableId);
+  }
+
+  changed(table: Table): void {
+    if (table.status === "closed") this.#tables.delete(table.id);
+  }
+
+  /** The tables a person may see, newest first. */
+  list(user: UserRow): TableInfo[] {
+    return [...this.#tables.values()]
+      .filter((table) => table.canSee(user))
+      .sort((a, b) => b.row.created_at - a.row.created_at)
+      .map((table) => table.info(user));
+  }
+
+  /**
+   * A table by id. A table the person may not see is treated as if it
+   * did not exist, so nobody can find out which tables there are.
+   */
+  find(user: UserRow, tableId: string): Table {
+    const table = this.#tables.get(tableId);
+    if (!table?.canSee(user)) {
+      throw new ApiFailure("not_found", "No such table");
+    }
+    return table;
+  }
+
+  /** Open a table. The host gets seat 0. */
+  async create(user: UserRow, request: CreateTableRequest): Promise<Table> {
+    const entry = this.#games.get(request.game);
+    if (!entry) {
+      throw new ApiFailure(
+        "game_unavailable",
+        `This server cannot host ${request.game} yet`,
+      );
+    }
+    try {
+      // The game itself knows if its settings make sense. Try them on a
+      // full table. Nothing of this game is kept.
+      entry.start({
+        seats: Array.from({ length: entry.game.maxSeats }, () => ({
+          userId: null,
+        })),
+        variant: request.variant,
+        options: request.options,
+        carry: null,
+        seed: "check",
+      });
+    } catch (error) {
+      throw new ApiFailure(
+        "bad_request",
+        `These settings do not fit the game: ${(error as Error).message}`,
+      );
+    }
+    if (this.#seatedAt.has(user.id)) {
+      throw new ApiFailure("already_seated", "You sit at a table already");
+    }
+
+    const now = this.#ctx.now();
+    const row: TableRow = {
+      id: newId(),
+      game: request.game,
+      variant: request.variant,
+      name: request.name,
+      host_id: user.id,
+      visibility: request.visibility,
+      bots_allowed: request.botsAllowed ? 1 : 0,
+      voice: request.voice ? 1 : 0,
+      turn_seconds: request.turnSeconds,
+      stake: request.stake,
+      options: JSON.stringify(request.options),
+      carry: null,
+      seat_count: entry.game.maxSeats,
+      status: "waiting",
+      created_at: now,
+      closed_at: null,
+    };
+    const hostSeat = {
+      table_id: row.id,
+      seat: 0,
+      kind: "person" as const,
+      user_id: user.id,
+      stands_in_for: null,
+      sat_at: now,
+    };
+    // Keep the place before the first wait: see `Table.sit`.
+    this.#seatedAt.set(user.id, row.id);
+    try {
+      await insertTable(this.#ctx.db, row, hostSeat);
+    } catch (error) {
+      this.#seatedAt.delete(user.id);
+      throw error;
+    }
+    const table = new Table(this.#ctx, this, entry, {
+      table: row,
+      hostName: user.name,
+      seats: [{ ...hostSeat, user_name: user.name }],
+    });
+    this.#tables.set(table.id, table);
+    return table;
+  }
+}

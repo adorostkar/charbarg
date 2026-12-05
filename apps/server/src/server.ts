@@ -12,7 +12,10 @@ import {
 } from "./http/auth-routes.ts";
 import { inviteRoutes } from "./http/invite-routes.ts";
 import { siteRoutes } from "./http/site-routes.ts";
+import { tableRoutes } from "./http/table-routes.ts";
 import { createMailer, type Mailer } from "./mail/mailer.ts";
+import { Lobby } from "./tables/lobby.ts";
+import { defaultGames, type GameRegistry } from "./tables/registry.ts";
 
 export interface ServerOptions {
   config: Config;
@@ -22,11 +25,14 @@ export interface ServerOptions {
   mailer?: Mailer;
   /** The default is the real clock. */
   now?: () => number;
+  /** The games to host. The default is the games of the site. */
+  games?: GameRegistry;
 }
 
 export interface Server {
   app: FastifyInstance;
   ctx: Context;
+  lobby: Lobby;
 }
 
 /** Build the server. It does not listen yet: call `app.listen`. */
@@ -112,8 +118,14 @@ export async function createServer(options: ServerOptions): Promise<Server> {
   );
 
   authRoutes(app, ctx);
-  siteRoutes(app, ctx);
+  const games = options.games ?? defaultGames();
+  const lobby = new Lobby(ctx, games);
+  // The tables that were open when the server stopped are open again.
+  await lobby.load();
+
+  siteRoutes(app, ctx, games);
+  tableRoutes(app, lobby);
   inviteRoutes(app, ctx);
 
-  return { app, ctx };
+  return { app, ctx, lobby };
 }

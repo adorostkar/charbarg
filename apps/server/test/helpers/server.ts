@@ -10,6 +10,8 @@ import { migrate } from "../../src/db/migrations.ts";
 import type { Db, UserRow } from "../../src/db/schema.ts";
 import { DevMailer, type Mail } from "../../src/mail/mailer.ts";
 import { createServer } from "../../src/server.ts";
+import type { Lobby } from "../../src/tables/lobby.ts";
+import type { GameRegistry } from "../../src/tables/registry.ts";
 import { createTestDatabase, type TestDatabase } from "./database.ts";
 
 export const ADMIN = {
@@ -107,6 +109,7 @@ export class Client {
 export interface TestServer {
   app: FastifyInstance;
   ctx: Context;
+  lobby: Lobby;
   db: Db;
   config: Config;
   mailer: DevMailer;
@@ -137,6 +140,8 @@ export async function startTestServer(
   options: {
     database?: TestDatabase;
     env?: Record<string, string>;
+    /** The games to host. The default is the games of the site. */
+    games?: GameRegistry;
   } = {},
 ): Promise<TestServer & { database: TestDatabase }> {
   const database = options.database ?? (await createTestDatabase());
@@ -150,11 +155,12 @@ export async function startTestServer(
   await migrate(db);
   const mailer = new DevMailer();
   let offset = 0;
-  const { app, ctx } = await createServer({
+  const { app, ctx, lobby } = await createServer({
     config,
     db,
     mailer,
     now: () => Date.now() + offset,
+    ...(options.games ? { games: options.games } : {}),
   });
   await app.ready();
   const stop = async () => {
@@ -192,6 +198,7 @@ export async function startTestServer(
     member,
     app,
     ctx,
+    lobby,
     db,
     config,
     mailer,

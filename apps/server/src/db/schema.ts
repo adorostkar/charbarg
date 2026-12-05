@@ -1,4 +1,10 @@
-import type { Locale, Role } from "@charbarg/protocol";
+import type {
+  GameId,
+  Locale,
+  Role,
+  TableStatus,
+  TableVisibility,
+} from "@charbarg/protocol";
 import type { Kysely } from "kysely";
 
 /**
@@ -63,12 +69,55 @@ export interface SettingRow {
   value: string;
 }
 
+/** A table in the lobby. Its settings do not change after it is opened. */
+export interface TableRow {
+  id: string;
+  game: GameId;
+  variant: string | null;
+  name: string;
+  /** The user who opened the table. */
+  host_id: string;
+  visibility: TableVisibility;
+  bots_allowed: number;
+  voice: number;
+  /** Seconds for one turn, or `null` for no timer. */
+  turn_seconds: number | null;
+  /** In the smallest unit of the site currency. */
+  stake: number;
+  /** The settings of the game. JSON. */
+  options: string;
+  /**
+   * What the last game left for the next one, such as chips or a shoe of
+   * cards. JSON, or `null`. It can hold hidden cards: it must never be
+   * sent to a browser.
+   */
+  carry: string | null;
+  seat_count: number;
+  status: TableStatus;
+  created_at: number;
+  closed_at: number | null;
+}
+
+/** A seat that is taken. An empty seat has no row. */
+export interface TableSeatRow {
+  table_id: string;
+  seat: number;
+  kind: "person" | "bot";
+  /** The person in the seat. `null` for a bot. One seat per person. */
+  user_id: string | null;
+  /** For a bot: the person who left this seat and may take it back. */
+  stands_in_for: string | null;
+  sat_at: number;
+}
+
 export interface Schema {
   users: UserRow;
   sessions: SessionRow;
   invites: InviteRow;
   password_resets: PasswordResetRow;
   settings: SettingRow;
+  tables: TableRow;
+  table_seats: TableSeatRow;
 }
 
 /**
@@ -81,6 +130,8 @@ export const TABLES_IN_COPY_ORDER = [
   "invites",
   "password_resets",
   "settings",
+  "tables",
+  "table_seats",
 ] as const satisfies readonly (keyof Schema)[];
 
 export type Db = Kysely<Schema>;

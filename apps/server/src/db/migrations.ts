@@ -94,6 +94,49 @@ const migrations: Record<string, Migration> = {
         .execute();
     },
   },
+
+  "003_tables": {
+    async up(db: Kysely<unknown>) {
+      await db.schema
+        .createTable("tables")
+        .addColumn("id", "text", (c) => c.primaryKey())
+        .addColumn("game", "text", (c) => c.notNull())
+        .addColumn("variant", "text")
+        .addColumn("name", "text", (c) => c.notNull())
+        .addColumn("host_id", "text", (c) => c.notNull().references("users.id"))
+        .addColumn("visibility", "text", (c) => c.notNull())
+        .addColumn("bots_allowed", "integer", (c) => c.notNull())
+        .addColumn("voice", "integer", (c) => c.notNull())
+        .addColumn("turn_seconds", "real")
+        .addColumn("stake", "bigint", (c) => c.notNull())
+        .addColumn("options", "text", (c) => c.notNull())
+        .addColumn("carry", "text")
+        .addColumn("seat_count", "integer", (c) => c.notNull())
+        .addColumn("status", "text", (c) => c.notNull())
+        .addColumn("created_at", "bigint", (c) => c.notNull())
+        .addColumn("closed_at", "bigint")
+        .execute();
+      await db.schema
+        .createIndex("tables_status")
+        .on("tables")
+        .column("status")
+        .execute();
+
+      await db.schema
+        .createTable("table_seats")
+        .addColumn("table_id", "text", (c) =>
+          c.notNull().references("tables.id").onDelete("cascade"),
+        )
+        .addColumn("seat", "integer", (c) => c.notNull())
+        .addColumn("kind", "text", (c) => c.notNull())
+        // A person sits at one table at a time.
+        .addColumn("user_id", "text", (c) => c.unique().references("users.id"))
+        .addColumn("stands_in_for", "text", (c) => c.references("users.id"))
+        .addColumn("sat_at", "bigint", (c) => c.notNull())
+        .addPrimaryKeyConstraint("table_seats_pk", ["table_id", "seat"])
+        .execute();
+    },
+  },
 };
 
 /** Bring the database up to date. Safe to run at every start. */

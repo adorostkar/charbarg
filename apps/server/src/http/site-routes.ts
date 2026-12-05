@@ -7,14 +7,19 @@ import {
 } from "../accounts/settings.ts";
 import { listMembers } from "../accounts/users.ts";
 import type { Context } from "../context.ts";
+import type { GameRegistry } from "../tables/registry.ts";
 import { route } from "./route.ts";
 
-export function siteRoutes(app: FastifyInstance, ctx: Context): void {
+export function siteRoutes(
+  app: FastifyInstance,
+  ctx: Context,
+  games: GameRegistry,
+): void {
   route(app, API.getSite, "user", async () => {
     const { currency } = await getSettings(ctx.db);
     return {
       currency: { code: currency, decimals: currencyDecimals(currency) },
-      games: [],
+      games: games.ids(),
     };
   });
 
