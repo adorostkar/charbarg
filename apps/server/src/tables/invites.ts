@@ -113,6 +113,7 @@ export async function checkGuestInvite(
     .where("id", "=", invite.invited_by)
     .executeTakeFirstOrThrow();
   return {
+    email: invite.email,
     table: { id: table.id, name: table.row.name, game: table.row.game },
     invitedBy: inviter.name,
   };
@@ -120,7 +121,13 @@ export async function checkGuestInvite(
 
 /**
  * Come in as a guest from a guest link. The link works once. The guest is
- * a user with no email and no password, who may use this one table only.
+ * a user with no login email and no password, who may use this one table
+ * only.
+ *
+ * A guest stays tied to the address of the invite. If the same address
+ * was a guest before, that guest row is used again, with the new name and
+ * the new table. So one person is one guest, however often they are
+ * invited, and what was recorded for them stays together.
  */
 export async function joinAsGuest(
   ctx: Context,
@@ -129,18 +136,25 @@ export async function joinAsGuest(
 ): Promise<UserRow> {
   const { invite, table } = await findGuestInvite(ctx, lobby, input.token);
   const now = ctx.now();
-  const guest: UserRow = {
-    id: newId(),
-    email: null,
-    name: input.name,
-    password_hash: null,
-    role: "guest",
-    locale: input.locale,
-    guest_table_id: table.id,
-    invited_by: invite.invited_by,
-    created_at: now,
-  };
-  await checkThenWrite(ctx.db, async (trx) => {
+  const guest = await checkThenWrite(ctx.db, async (trx) => {
+    const before = await trx
+      .selectFrom("users")
+      .selectAll()
+      .where("role", "=", "guest")
+      .where("guest_email", "=", invite.email)
+      .executeTakeFirst();
+    const guest: UserRow = {
+      id: before?.id ?? newId(),
+      email: null,
+      name: input.name,
+      password_hash: null,
+      role: "guest",
+      locale: input.locale,
+      guest_table_id: table.id,
+      guest_email: invite.email,
+      invited_by: invite.invited_by,
+      created_at: before?.created_at ?? now,
+    };
     // Take the link first. If two requests use one link at the same
     // time, only one of them changes the row.
     const taken = await trx
@@ -152,7 +166,21 @@ export async function joinAsGuest(
     if (taken.numUpdatedRows === 0n) {
       throw new ApiFailure("invalid_token", BAD_LINK);
     }
-    await trx.insertInto("users").values(guest).execute();
+    if (before) {
+      const { id, ...changes } = guest;
+      await trx
+        .updateTable("users")
+        .set(changes)
+        .where("id", "=", id)
+        .execute();
+      // The logins from the earlier visit end.
+      await trx.deleteFrom("sessions").where("user_id", "=", id).execute();
+    } else {
+      await trx.insertInto("users").values(guest).execute();
+    }
+    return guest;
   });
+  // A seat from the earlier visit, at another table, is given up.
+  if (lobby.seatedAt(guest.id) !== table.id) await lobby.giveUpSeat(guest.id);
   return guest;
 }

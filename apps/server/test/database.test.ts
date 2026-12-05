@@ -1,3 +1,4 @@
+import { type Kysely, sql } from "kysely";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { databaseKind, openDatabase } from "../src/db/database.ts";
 import { migrate } from "../src/db/migrations.ts";
@@ -12,6 +13,7 @@ const user: UserRow = {
   role: "admin",
   locale: "fa",
   guest_table_id: null,
+  guest_email: null,
   invited_by: null,
   // Larger than 32 bits, as every real time is.
   created_at: 1_800_000_000_123,
@@ -102,6 +104,95 @@ describe("database", () => {
     ).rejects.toThrow();
     await db.deleteFrom("users").where("id", "=", "u1").execute();
     expect(await db.selectFrom("sessions").selectAll().execute()).toEqual([]);
+  });
+
+  it("fills in the address of guests that were made before it was kept", async () => {
+    // Go back to the shape before the step that added the column.
+    await sql`drop index users_guest_email`.execute(db);
+    await sql`alter table users drop column guest_email`.execute(db);
+    await sql`delete from kysely_migration where name = '005_guest_email'`.execute(
+      db,
+    );
+    const old = db as unknown as Kysely<{
+      users: Omit<UserRow, "guest_email">;
+      tables: Record<string, unknown>;
+      table_invites: Record<string, unknown>;
+    }>;
+    const { guest_email: _, ...admin } = user;
+    void _;
+    const guest = (id: string) => ({
+      ...admin,
+      id,
+      email: null,
+      password_hash: null,
+      role: "guest" as const,
+      guest_table_id: "t1",
+    });
+    await old
+      .insertInto("users")
+      .values([admin, guest("g1"), guest("g2"), guest("g3"), guest("g4")])
+      .execute();
+    await old
+      .insertInto("tables")
+      .values({
+        id: "t1",
+        game: "hokm",
+        variant: null,
+        name: "Old table",
+        host_id: "u1",
+        visibility: "private",
+        bots_allowed: 1,
+        voice: 0,
+        turn_seconds: null,
+        stake: 0,
+        options: "{}",
+        carry: null,
+        seat_count: 4,
+        status: "waiting",
+        created_at: 1,
+        closed_at: null,
+      })
+      .execute();
+    const invite = (id: string, email: string, guestId: string | null) => ({
+      id,
+      table_id: "t1",
+      email,
+      token_hash: `hash-${id}`,
+      invited_by: "u1",
+      created_at: 1,
+      expires_at: 2,
+      used_at: guestId === null ? null : 1,
+      guest_user_id: guestId,
+    });
+    await old
+      .insertInto("table_invites")
+      .values([
+        // g1: one guest, one address.
+        invite("i1", "mina@example.com", "g1"),
+        // g2 and g3: the same person, invited twice, became two guests.
+        invite("i2", "reza@example.com", "g2"),
+        invite("i3", "reza@example.com", "g3"),
+        // An invite that nobody used.
+        invite("i4", "unused@example.com", null),
+        // g4 has no invite row.
+      ])
+      .execute();
+
+    await migrate(db);
+
+    const rows = await db
+      .selectFrom("users")
+      .select(["id", "guest_email"])
+      .orderBy("id")
+      .execute();
+    expect(rows).toEqual([
+      { id: "g1", guest_email: "mina@example.com" },
+      // Two rows cannot share one address. Both are left without one.
+      { id: "g2", guest_email: null },
+      { id: "g3", guest_email: null },
+      { id: "g4", guest_email: null },
+      { id: "u1", guest_email: null },
+    ]);
   });
 
   it("refuses an address that is not SQLite or PostgreSQL", () => {

@@ -75,6 +75,7 @@ export async function createAdmin(
       role: "admin",
       locale: input.locale,
       guest_table_id: null,
+      guest_email: null,
       invited_by: null,
       created_at: ctx.now(),
     };

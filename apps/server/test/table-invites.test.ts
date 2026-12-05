@@ -43,7 +43,8 @@ describe("table invites and guests", () => {
     await ali.ok(API.inviteToTable, { email }, id());
     const browser = server.client();
     const { user } = await browser.ok(API.joinAsGuest, {
-      token: linkToken(server.mailer.last(email)),
+      // The server keeps addresses in lower case.
+      token: linkToken(server.mailer.last(email.toLowerCase())),
       name,
       locale: "en",
     });
@@ -175,6 +176,8 @@ describe("table invites and guests", () => {
     // Looking at the link does not use it up.
     for (let i = 0; i < 2; i++) {
       expect(await browser.ok(API.checkGuestInvite, { token })).toEqual({
+        // The address of the invite, for the guest page to show.
+        email: "mina@example.com",
         table: { id: tableId, name: "Friday night", game: "hokm" },
         invitedBy: "Ali",
       });
@@ -406,6 +409,238 @@ describe("table invites and guests", () => {
       (await server.client().fail(API.checkGuestInvite, { token: unused }))
         .code,
     ).toBe("invalid_token");
+  });
+
+  it("keeps the invited address on the guest, but not as a login", async () => {
+    const { browser: mina, user } = await guest("Mina@Example.com", "Mina");
+    expect(user.email).toBeNull();
+    const row = await server.db
+      .selectFrom("users")
+      .selectAll()
+      .where("id", "=", user.id)
+      .executeTakeFirstOrThrow();
+    expect(row).toMatchObject({
+      role: "guest",
+      email: null,
+      password_hash: null,
+      guest_email: "mina@example.com",
+      guest_table_id: tableId,
+    });
+    expect((await mina.ok(API.getSession)).user?.email).toBeNull();
+
+    // The address is not a login: no password works and no reset mail goes out.
+    expect(
+      (
+        await server
+          .client()
+          .fail(API.login, { email: "mina@example.com", password: "x" })
+      ).code,
+    ).toBe("invalid_credentials");
+    const mailsBefore = server.mailer.outbox.length;
+    await server.client().ok(API.forgotPassword, { email: "mina@example.com" });
+    await server.idle();
+    expect(server.mailer.outbox).toHaveLength(mailsBefore);
+    // And it does not stand in the way of an invite to the site.
+    await ali.ok(API.createInvite, { email: "mina@example.com" });
+  });
+
+  it("uses the same guest again when the same address is invited again", async () => {
+    const first = await guest("mina@example.com", "Mina");
+    await first.browser.ok(API.sitDown, {}, id());
+
+    // Another evening: Sara opens a table and invites the same address.
+    const second = (
+      await sara.ok(API.createTable, { ...hokmTable, name: "Saturday" })
+    ).table;
+    await sara.ok(
+      API.inviteToTable,
+      { email: "MINA@example.com" },
+      { tableId: second.id },
+    );
+    const again = server.client();
+    const { user } = await again.ok(API.joinAsGuest, {
+      token: linkToken(server.mailer.last("mina@example.com")),
+      name: "Mina K",
+      locale: "fa",
+    });
+
+    // The same guest: same id, with the new name and the new table.
+    expect(user).toMatchObject({
+      id: first.user.id,
+      name: "Mina K",
+      locale: "fa",
+      guestTableId: second.id,
+    });
+    const guests = await server.db
+      .selectFrom("users")
+      .select(["id", "guest_email"])
+      .where("role", "=", "guest")
+      .execute();
+    expect(guests).toEqual([
+      { id: first.user.id, guest_email: "mina@example.com" },
+    ]);
+
+    // The login of the first evening has ended, and so has the seat there.
+    expect(await first.browser.ok(API.getSession)).toEqual({ user: null });
+    const old = (await ali.ok(API.getTable, undefined, id())).table;
+    expect(old.seats.map((seat) => seat.kind)).toEqual([
+      "person",
+      "empty",
+      "empty",
+      "empty",
+    ]);
+    // At the new table the guest can sit down. The old table is gone for them.
+    expect((await again.ok(API.listTables)).tables.map((t) => t.name)).toEqual([
+      "Saturday",
+    ]);
+    expect(
+      (await again.ok(API.sitDown, {}, { tableId: second.id })).table.you.seat,
+    ).toBe(1);
+    expect((await again.fail(API.getTable, undefined, id())).code).toBe(
+      "not_found",
+    );
+
+    // Another address is another guest.
+    const other = await guest("reza@example.com", "Reza");
+    expect(other.user.id).not.toBe(first.user.id);
+  });
+
+  it("makes one guest when two links for one address are used at the same moment", async () => {
+    const second = (
+      await sara.ok(API.createTable, { ...hokmTable, name: "Saturday" })
+    ).table;
+    await ali.ok(API.inviteToTable, { email: "mina@example.com" }, id());
+    const firstToken = linkToken(server.mailer.last("mina@example.com"));
+    await sara.ok(
+      API.inviteToTable,
+      { email: "mina@example.com" },
+      { tableId: second.id },
+    );
+    const secondToken = linkToken(server.mailer.last("mina@example.com"));
+    expect(secondToken).not.toBe(firstToken);
+
+    // On PostgreSQL both calls are held after they looked for a guest with
+    // this address, until both have looked. So both have seen "no such
+    // guest" before either of them writes. On SQLite the calls run one
+    // after the other inside the database anyway.
+    const db =
+      databaseKind(server.database.url) === "postgres"
+        ? server.db.withPlugin(holdReadsTogether("users", 2))
+        : server.db;
+    const outcomes = await Promise.allSettled(
+      [firstToken, secondToken].map((token) =>
+        joinAsGuest({ ...server.ctx, db }, server.lobby, {
+          token,
+          name: "Mina",
+          locale: "en",
+        }),
+      ),
+    );
+    // Both links work, and both lead to the same guest.
+    expect(outcomes.map((o) => o.status)).toEqual(["fulfilled", "fulfilled"]);
+    const ids = outcomes.map(
+      (o) => (o as PromiseFulfilledResult<{ id: string }>).value.id,
+    );
+    expect(ids[0]).toBe(ids[1]);
+    const guests = await server.db
+      .selectFrom("users")
+      .select("id")
+      .where("role", "=", "guest")
+      .execute();
+    expect(guests).toEqual([{ id: ids[0] }]);
+  });
+
+  it("turns a guest into the member when they sign up with the same address", async () => {
+    const { browser: mina, user: asGuest } = await guest(
+      "mina@example.com",
+      "Mina",
+    );
+    await mina.ok(API.sitDown, {}, id());
+
+    await ali.ok(API.createInvite, { email: "mina@example.com" });
+    const browser = server.client();
+    const { user: asMember } = await browser.ok(API.signUp, {
+      token: linkToken(server.mailer.last("mina@example.com")),
+      name: "Mina Karimi",
+      password: "mina password",
+      locale: "en",
+    });
+
+    // The member is the guest row: the id stays, so what was recorded for
+    // the guest belongs to the member.
+    expect(asMember).toMatchObject({
+      id: asGuest.id,
+      name: "Mina Karimi",
+      email: "mina@example.com",
+      role: "member",
+      guestTableId: null,
+    });
+    const rows = await server.db
+      .selectFrom("users")
+      .select(["id", "role", "email", "guest_email", "guest_table_id"])
+      .where((eb) =>
+        eb.or([
+          eb("email", "=", "mina@example.com"),
+          eb("guest_email", "=", "mina@example.com"),
+        ]),
+      )
+      .execute();
+    expect(rows).toEqual([
+      {
+        id: asGuest.id,
+        role: "member",
+        email: "mina@example.com",
+        guest_email: null,
+        guest_table_id: null,
+      },
+    ]);
+
+    // The guest login is over and the guest seat is given up.
+    expect(await mina.ok(API.getSession)).toEqual({ user: null });
+    expect(
+      (await ali.ok(API.getTable, undefined, id())).table.seats[1],
+    ).toEqual({
+      kind: "empty",
+    });
+    // The member can log in, and is a member like any other.
+    await server.client().ok(API.login, {
+      email: "mina@example.com",
+      password: "mina password",
+    });
+    expect((await browser.ok(API.listInvites)).invites).toEqual([]);
+    expect((await ali.ok(API.listInvites)).invites[0]).toMatchObject({
+      email: "mina@example.com",
+      status: "accepted",
+    });
+  });
+
+  it("does not show guests in the list of members", async () => {
+    await guest("mina@example.com", "Mina");
+    await guest("reza@example.com", "Reza");
+    const before = (await ali.ok(API.listMembers)).members.map((m) => m.name);
+    expect(before).toEqual(["Ali", "Sara", "Omid"]);
+
+    // Mina signs up: now she is in the list, once, as a member.
+    await ali.ok(API.createInvite, { email: "mina@example.com" });
+    await server.client().ok(API.signUp, {
+      token: linkToken(server.mailer.last("mina@example.com")),
+      name: "Mina",
+      password: "mina password",
+      locale: "en",
+    });
+    const { members } = await ali.ok(API.listMembers);
+    expect(members.map((m) => m.name).sort()).toEqual([
+      "Ali",
+      "Mina",
+      "Omid",
+      "Sara",
+    ]);
+    expect(members.find((m) => m.name === "Mina")).toMatchObject({
+      email: "mina@example.com",
+      role: "member",
+      invitedBy: { name: "Ali" },
+    });
+    expect(JSON.stringify(members)).not.toContain("Reza");
   });
 
   it("keeps invites and guests over a restart", async () => {

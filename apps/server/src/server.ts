@@ -125,7 +125,7 @@ export async function createServer(options: ServerOptions): Promise<Server> {
 
   siteRoutes(app, ctx, games);
   tableRoutes(app, ctx, lobby);
-  inviteRoutes(app, ctx);
+  inviteRoutes(app, ctx, lobby);
 
   return { app, ctx, lobby };
 }

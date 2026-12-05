@@ -28,6 +28,12 @@ export interface UserRow {
   locale: Locale;
   /** The one table a guest may use. */
   guest_table_id: string | null;
+  /**
+   * For a guest: the address the invite was sent to, in lower case. It
+   * ties the guest to a person: one guest row per address. It is not a
+   * login, so `email` stays `null`. `null` for admin and members.
+   */
+  guest_email: string | null;
   /** The user who invited this one. */
   invited_by: string | null;
   created_at: number;

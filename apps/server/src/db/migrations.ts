@@ -163,6 +163,39 @@ const migrations: Record<string, Migration> = {
         .execute();
     },
   },
+
+  "005_guest_email": {
+    async up(db: Kysely<unknown>) {
+      await db.schema
+        .alterTable("users")
+        .addColumn("guest_email", "text")
+        .execute();
+      // One guest per address. Rows with no guest address do not count.
+      await db.schema
+        .createIndex("users_guest_email")
+        .unique()
+        .on("users")
+        .column("guest_email")
+        .execute();
+      // A guest from before this step: take the address from the invite.
+      await sql`
+        update users set guest_email = (
+          select min(table_invites.email) from table_invites
+          where table_invites.guest_user_id = users.id
+        )
+        where role = 'guest'
+          and guest_email is null
+          and (
+            select count(*) from users as other
+            join table_invites on table_invites.guest_user_id = other.id
+            where other.role = 'guest' and table_invites.email = (
+              select min(mine.email) from table_invites as mine
+              where mine.guest_user_id = users.id
+            )
+          ) = 1
+      `.execute(db);
+    },
+  },
 };
 
 /** Bring the database up to date. Safe to run at every start. */

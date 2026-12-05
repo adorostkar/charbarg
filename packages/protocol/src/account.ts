@@ -81,6 +81,11 @@ export type UpdateMeRequest = z.infer<typeof UpdateMeRequest>;
 
 /** What a guest link leads to. */
 export const GuestCheckResponse = z.object({
+  /**
+   * The address the invite was sent to. The guest cannot change it: what
+   * the guest wins or loses is kept under this address.
+   */
+  email: z.string(),
   table: z.object({ id: Id, name: z.string(), game: GameId }),
   /** The name of the person who sent the invite. */
   invitedBy: z.string(),

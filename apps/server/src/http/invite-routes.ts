@@ -9,10 +9,15 @@ import {
 } from "../accounts/invites.ts";
 import { toMe } from "../accounts/users.ts";
 import type { Context } from "../context.ts";
+import type { Lobby } from "../tables/lobby.ts";
 import { logIn } from "./auth-routes.ts";
 import { limit, route } from "./route.ts";
 
-export function inviteRoutes(app: FastifyInstance, ctx: Context): void {
+export function inviteRoutes(
+  app: FastifyInstance,
+  ctx: Context,
+  lobby: Lobby,
+): void {
   route(app, API.listInvites, "member", ({ user }) => listInvites(ctx, user));
 
   route(app, API.createInvite, "member", async ({ body, user }) => {
@@ -40,6 +45,9 @@ export function inviteRoutes(app: FastifyInstance, ctx: Context): void {
   route(app, API.signUp, "public", async ({ body, request, reply }) => {
     limit(ctx.limits.tokenIp, request.ip);
     const user = await signUp(ctx, body);
+    // A guest who becomes a member is no longer a guest of a table. A
+    // seat they held as a guest is given up.
+    await lobby.giveUpSeat(user.id);
     await logIn(ctx, reply, user.id);
     return { user: toMe(user) };
   });

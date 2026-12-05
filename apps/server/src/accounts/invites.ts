@@ -182,6 +182,9 @@ export async function checkInvite(ctx: Context, token: string) {
  * Make an account from a sign-up link. The account gets the email the
  * invite was sent to, so the link proves that the email is theirs. The
  * link works once.
+ *
+ * If a guest was invited to a table with the same address before, that
+ * guest becomes the member: see below.
  */
 export async function signUp(
   ctx: Context,
@@ -198,10 +201,11 @@ export async function signUp(
     role: "member",
     locale: input.locale,
     guest_table_id: null,
+    guest_email: null,
     invited_by: invite.invited_by,
     created_at: now,
   };
-  await checkThenWrite(ctx.db, async (trx) => {
+  return checkThenWrite(ctx.db, async (trx) => {
     // Take the invite first. If two requests use one link at the same
     // time, only one of them changes the row.
     const taken = await trx
@@ -217,7 +221,29 @@ export async function signUp(
     if (await findUserByEmail(trx, invite.email)) {
       throw new ApiFailure("already_member", "This email has an account");
     }
-    await trx.insertInto("users").values(user).execute();
+    // Was this person here before as a guest, with the same address? Then
+    // the guest row becomes the member. It keeps its id, so everything
+    // that was recorded for the guest now belongs to the member.
+    const guest = await trx
+      .selectFrom("users")
+      .select("id")
+      .where("role", "=", "guest")
+      .where("guest_email", "=", invite.email)
+      .executeTakeFirst();
+    if (!guest) {
+      await trx.insertInto("users").values(user).execute();
+      return user;
+    }
+    const member: UserRow = { ...user, id: guest.id };
+    const { id, ...changes } = member;
+    await trx.updateTable("users").set(changes).where("id", "=", id).execute();
+    await trx
+      .updateTable("invites")
+      .set({ accepted_by: id })
+      .where("id", "=", invite.id)
+      .execute();
+    // The logins of the guest end. The member logs in anew.
+    await trx.deleteFrom("sessions").where("user_id", "=", id).execute();
+    return member;
   });
-  return user;
 }

@@ -62,6 +62,13 @@ export class Lobby implements TableListener {
       .map((table) => table.info(user));
   }
 
+  /** Make a person leave the table they sit at, if they sit at one. */
+  async giveUpSeat(userId: string): Promise<void> {
+    const tableId = this.#seatedAt.get(userId);
+    const table = tableId === undefined ? undefined : this.#tables.get(tableId);
+    if (table) await table.leave(userId);
+  }
+
   /** An open table by id, whoever asks. Only for code that checked access. */
   get(tableId: string): Table | undefined {
     return this.#tables.get(tableId);
