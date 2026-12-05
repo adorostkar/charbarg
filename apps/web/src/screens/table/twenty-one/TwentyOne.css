@@ -404,18 +404,21 @@
   font-weight: 700;
 }
 
+/* On desktop --tight does the same in a short window, such as a small
+   laptop: smaller gaps, cards and stars, and a wider line of text. */
 :where(.is-desktop) .t21-cloth {
   width: 100%;
   max-width: 1000px;
   justify-self: center;
-  gap: 12px;
-  padding: 16px 22px 14px;
+  gap: calc(12px - var(--tight, 0) * 6px);
+  padding: calc(16px - var(--tight, 0) * 6px) 22px
+    calc(14px - var(--tight, 0) * 6px);
 }
 :where(.is-desktop) .t21-dealer .monogram,
 :where(.is-desktop) .t21-seat .monogram,
 :where(.is-desktop) .t21-seat .empty-seat {
-  width: 40px;
-  height: 40px;
+  width: calc(40px - var(--tight, 0) * 8px);
+  height: calc(40px - var(--tight, 0) * 8px);
   font-size: 16px;
 }
 :where(.is-desktop) .t21-dealer b,
@@ -431,10 +434,10 @@
 }
 /* On desktop every large fan has cards of one width. */
 :where(.is-desktop) .t21-fan {
-  --fw: 58px;
+  --fw: calc(58px - var(--tight, 0) * 14px);
 }
 :where(.is-desktop) .t21-fan--mini {
-  --fw: 44px;
+  --fw: calc(44px - var(--tight, 0) * 8px);
 }
 :where(.is-desktop) .t21-fan--mini .playing-card__pip {
   display: grid;
@@ -479,18 +482,18 @@
   font-size: 13.5px;
 }
 :where(.is-desktop) .t21-hands {
-  min-height: 64px;
+  min-height: calc(64px - var(--tight, 0) * 12px);
 }
 :where(.is-desktop) .t21-me,
 :where(.is-desktop) .t21-now,
 :where(.is-desktop) .t21-ctl {
-  max-width: 560px;
+  max-width: calc(560px + var(--tight, 0) * 200px);
   width: 100%;
   align-self: center;
 }
 :where(.is-desktop) .t21-me .monogram {
-  width: 42px;
-  height: 42px;
+  width: calc(42px - var(--tight, 0) * 8px);
+  height: calc(42px - var(--tight, 0) * 8px);
   font-size: 17px;
 }
 :where(.is-desktop) .t21-me .t21-name b {
