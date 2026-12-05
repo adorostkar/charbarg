@@ -1,8 +1,11 @@
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { API, CLOSE_CODES, type CreateTableRequest } from "@charbarg/protocol";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { testGames } from "./helpers/games.ts";
 import { type Client, linkToken, startTestServer } from "./helpers/server.ts";
-import { TableSocket } from "./helpers/socket.ts";
+import { LobbySocket, TableSocket } from "./helpers/socket.ts";
 
 type TestServer = Awaited<ReturnType<typeof startTestServer>>;
 
@@ -631,6 +634,64 @@ describe("the socket of a table", () => {
       }
       // It is gone: a new socket finds no such table.
       expect(await connect(tableId, sara).closed).toBe(CLOSE_CODES.notFound);
+    });
+  });
+
+  describe("with the built web app served by the same server", () => {
+    it("still opens the sockets, and gives no page for a socket address", async () => {
+      // On the real site WEB_DIR is set: the server also sends the pages,
+      // for every address that is not a call. The sockets must not be
+      // taken for pages.
+      const dir = await mkdtemp(join(tmpdir(), "charbarg-server-web-"));
+      await writeFile(
+        join(dir, "index.html"),
+        "<!doctype html><title>x</title>",
+      );
+      await server.close();
+      process.env.WEB_DIR = dir;
+      try {
+        server = await startTestServer({
+          games: testGames(),
+          env: { BOT_DELAY_MS: "0" },
+          listen: true,
+        });
+        ali = await server.admin();
+        // The pages are served: this is the setup of the real site.
+        const page = await fetch(`${server.address}/tables/some-table`);
+        expect(page.status).toBe(200);
+        expect(await page.text()).toContain("<title>x</title>");
+
+        const tableId = await open(ali);
+        const table = connect(tableId, ali);
+        expect(await table.waitFor((m) => m.type === "table")).toMatchObject({
+          table: { id: tableId, you: { seat: 0 } },
+        });
+        const lobby = new LobbySocket(server.address!, ali);
+        try {
+          const list = await lobby.waitFor((m) => m.type === "tables");
+          expect(list.tables.map((t) => t.id)).toEqual([tableId]);
+        } finally {
+          await lobby.close();
+        }
+        // The rules of the sockets hold as before.
+        expect(await connect(tableId, null).closed).toBe(
+          CLOSE_CODES.unauthorized,
+        );
+        expect(await connect("no-such-table", ali).closed).toBe(
+          CLOSE_CODES.notFound,
+        );
+        // An address that looks like a socket but is none gets no page.
+        const none = await fetch(
+          `${server.address}/api/tables/${tableId}/ws/more`,
+        );
+        expect(none.status).toBe(404);
+        expect(await none.json()).toMatchObject({
+          error: { code: "not_found" },
+        });
+      } finally {
+        delete process.env.WEB_DIR;
+        await rm(dir, { recursive: true, force: true });
+      }
     });
   });
 });
