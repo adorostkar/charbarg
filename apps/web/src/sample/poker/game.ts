@@ -9,17 +9,18 @@ import {
   type PokerState,
   type PokerVariant,
 } from "@charbarg/engine";
-import type {
-  PublicUser,
-  SeatInfo,
-  SheetHand,
-  SheetPlayer,
-  TableInfo,
+import {
+  pokerHandEndMs,
+  type PublicUser,
+  type SeatInfo,
+  type SheetHand,
+  type SheetPlayer,
+  type TableInfo,
 } from "@charbarg/protocol";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Lang } from "../../i18n/format.ts";
 import {
-  NEXT_HAND_MS,
+  wasShowdown,
   type PokerGameMessage,
 } from "../../screens/table/poker/pokerTable.ts";
 import { samplePeople, type SampleId } from "../people.ts";
@@ -46,6 +47,12 @@ const BUY_IN = 100;
 const BUY_IN_MONEY = 10_000;
 /** How long a bot takes to act, in milliseconds. */
 const BOT_MS = 900;
+/**
+ * From the end of a hand to the start of the next one, in milliseconds:
+ * the default of the server. A showdown and the cards of the board that
+ * came with the last step stay on the cloth for longer, as on the server.
+ */
+export const SAMPLE_NEXT_HAND_MS = 4000;
 /** The score sheet keeps this many hands. */
 const HANDS_KEPT = 10;
 
@@ -302,10 +309,24 @@ function sheetOf(table: SampleTable): SheetPlayer[] {
   return lines;
 }
 
+/** When the next hand starts after a hand that is over. */
+function nextHandAt(hand: SampleHand): number {
+  const boardCards = hand.events.reduce(
+    (count, event) =>
+      count + (event.type === "boardDealt" ? event.cards.length : 0),
+    0,
+  );
+  const showdown = wasShowdown(poker.view(hand.state, "spectator"));
+  return (
+    hand.now + pokerHandEndMs({ boardCards, showdown }) + SAMPLE_NEXT_HAND_MS
+  );
+}
+
 /** The message the server would send to my seat for this step of a hand. */
 function messageOf(
   hand: SampleHand,
   turnSeconds: number | null,
+  people: Record<string, PublicUser>,
 ): PokerGameMessage {
   return {
     type: "game",
@@ -313,7 +334,10 @@ function messageOf(
     seq: hand.seq,
     // One game seat for each table seat, in the same order.
     seatMap: Array.from({ length: SEATS }, (_, index) => index),
-    players: [],
+    // The players of the hand: a person by name, `null` for a bot.
+    players: hand.players.map((key) =>
+      key === null ? null : { user: people[key] ?? null, left: false },
+    ),
     view: poker.view(hand.state, hand.players[ME] === null ? "spectator" : ME),
     events: hand.events,
     turn: poker.seatsToAct(hand.state).map((seat) => ({
@@ -382,7 +406,7 @@ export function useSamplePoker(
       if (!running) return;
       const timer = setTimeout(
         () => setTable((old) => deal(old, variant, seed)),
-        NEXT_HAND_MS,
+        Math.max(0, nextHandAt(hand) - Date.now()),
       );
       return () => clearTimeout(timer);
     }
@@ -403,11 +427,11 @@ export function useSamplePoker(
     return () => clearTimeout(timer);
   }, [hand, running, variant, seed, turnSeconds, play]);
 
+  const people = useMemo(() => samplePeople(lang), [lang]);
   const message = useMemo(
-    () => (hand ? messageOf(hand, turnSeconds) : null),
-    [hand, turnSeconds],
+    () => (hand ? messageOf(hand, turnSeconds, people) : null),
+    [hand, turnSeconds, people],
   );
-  const people = samplePeople(lang);
   const players = table.seats.filter((seat) => chipsOf(seat) > 0).length;
   const info: TableInfo = {
     id: `poker-${variant}`,
@@ -421,7 +445,8 @@ export function useSamplePoker(
     turnSeconds,
     stake: BUY_IN_MONEY,
     chipValue: BUY_IN_MONEY / BUY_IN,
-    nextHandAt: null,
+    nextHandAt:
+      hand && running && poker.result(hand.state) ? nextHandAt(hand) : null,
     options: { smallBlind: SMALL_BLIND, bigBlind: BIG_BLIND },
     status: running ? "playing" : "waiting",
     // The names follow the language of the page.

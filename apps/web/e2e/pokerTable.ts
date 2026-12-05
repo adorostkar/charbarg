@@ -120,9 +120,18 @@ export async function takeTurn(
    */
   const send = async (target: Locator) => {
     if (!(await target.isVisible())) return false;
-    const pressed = await target.elementHandle();
-    await target.click();
-    await pressed?.waitForElementState("hidden");
+    // The button may go away at this moment: the step before it has just
+    // been taken. Then there is nothing to press.
+    const pressed = await target
+      .elementHandle({ timeout: 2000 })
+      .catch(() => null);
+    if (!pressed) return false;
+    try {
+      await pressed.click({ timeout: 5000 });
+    } catch {
+      return false;
+    }
+    await pressed.waitForElementState("hidden");
     return true;
   };
   const press = (name: string | RegExp) => send(button(page, name));

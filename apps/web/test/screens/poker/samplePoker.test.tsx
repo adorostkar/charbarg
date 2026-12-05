@@ -1,7 +1,9 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { useSamplePoker } from "../../../src/sample/poker/game.ts";
-import { NEXT_HAND_MS } from "../../../src/screens/table/poker/pokerTable.ts";
+import {
+  SAMPLE_NEXT_HAND_MS,
+  useSamplePoker,
+} from "../../../src/sample/poker/game.ts";
 
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
@@ -11,7 +13,8 @@ function run(poker: { current: ReturnType<typeof useSamplePoker> }) {
   for (let step = 0; step < 400; step++) {
     const { message } = poker.current;
     if (message && message.view.turn === 0) return;
-    act(() => void vi.advanceTimersByTime(NEXT_HAND_MS + 100));
+    // The end of a hand with a showdown stays for some seconds more.
+    act(() => void vi.advanceTimersByTime(SAMPLE_NEXT_HAND_MS + 8000));
   }
 }
 

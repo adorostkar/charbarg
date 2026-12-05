@@ -1,5 +1,4 @@
 import type { PokerAction } from "@charbarg/engine";
-import type { TableInfo } from "@charbarg/protocol";
 import { useState } from "react";
 import { Link } from "react-router";
 import { useI18n } from "../../../i18n/I18n.tsx";
@@ -17,12 +16,10 @@ import {
   gameSeatOf,
   handNumber,
   myLine,
-  NEXT_HAND_MS,
-  seatOwners,
   viewerSeat,
   type PokerFrame,
   type PokerGameMessage,
-  type SeatOwner,
+  type HandPlayers,
 } from "./pokerTable.ts";
 
 /** The pictures of a step of a hand, from the step before it. */
@@ -52,28 +49,6 @@ export type PokerTableProps = Omit<
 };
 
 /**
- * Stand-in: who held each seat when a hand started. The `game` message
- * has seats but no people, and a seat can change hands while its cards
- * are still in play. The page keeps the people of the first moment it
- * saw the hand. Delete this when the server says who plays the hand.
- */
-function useDealtTo(
-  table: TableInfo,
-  gameId: string | null,
-): readonly SeatOwner[] | null {
-  const [dealt, setDealt] = useState<{
-    gameId: string | null;
-    owners: SeatOwner[] | null;
-  }>({ gameId: null, owners: null });
-  if (dealt.gameId !== gameId) {
-    const owners = gameId === null ? null : seatOwners(table);
-    setDealt({ gameId, owners });
-    return owners;
-  }
-  return dealt.owners;
-}
-
-/**
  * The poker table. It fills the window and does not scroll.
  *
  * It is driven by the messages of the table socket: `table` for the
@@ -97,18 +72,15 @@ export function PokerTableScreen(
   const myDeadline =
     game?.turn.find((turn) => turn.seat === mine)?.deadline ?? null;
   const secondsLeft = useSecondsLeft(myDeadline, clockOffset);
-  const nextHandIn = useSecondsLeft(
-    game?.view.result ? game.now + NEXT_HAND_MS : null,
-    clockOffset,
-  );
-  const dealtTo = useDealtTo(rest.table, game?.gameId ?? null);
+  // The table says when the next hand starts, on the clock of the server.
+  const nextHandIn = useSecondsLeft(rest.table.nextHandAt, clockOffset);
   return (
     <PokerTableView
       {...rest}
       frame={frame}
       handKey={game?.gameId ?? null}
       seatMap={game?.seatMap ?? null}
-      dealtTo={dealtTo}
+      players={game?.players ?? null}
       secondsLeft={secondsLeft}
       nextHandIn={nextHandIn}
       notice={notice}
@@ -127,7 +99,8 @@ export function PokerTableView(
     /** The id of the hand of `frame`. */
     handKey: string | null;
     seatMap: readonly number[] | null;
-    dealtTo: readonly SeatOwner[] | null;
+    /** Who plays the hand of `frame`, by game seat. */
+    players: HandPlayers | null;
     secondsLeft: number | null;
     nextHandIn: number | null;
     notice: TableNotice | null;
@@ -238,7 +211,7 @@ export function PokerTableView(
           frame={frame}
           handKey={props.handKey}
           seatMap={props.seatMap}
-          dealtTo={props.dealtTo}
+          players={props.players}
           faceOf={parts.faceOf}
           voiceOf={parts.voiceOf}
           secondsLeft={props.secondsLeft}

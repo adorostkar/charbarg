@@ -8,7 +8,12 @@ import {
   type PokerVariant,
   type PokerView,
 } from "@charbarg/engine";
-import type { GameMessage, SheetPlayer, TableInfo } from "@charbarg/protocol";
+import {
+  POKER_HAND_END,
+  type GameMessage,
+  type SheetPlayer,
+  type TableInfo,
+} from "@charbarg/protocol";
 
 /**
  * The `game` message of the table socket, with the poker types in place
@@ -116,9 +121,10 @@ export type PokerSaid = Extract<PokerEvent, { type: "acted" | "drew" }>;
 
 /**
  * One picture of the table. Most of the time it is the view of the last
- * message. When all bets are in before the last card, the cards of the
- * board come one street after the other: each street is a picture that
- * is held for a moment, before the result shows.
+ * message. When all bets are in before the last card, the rest of the
+ * board comes one card after the other: each card is a picture that is
+ * held for a moment, before the result shows. The server waits as long
+ * before the next hand: both read `POKER_HAND_END` of the protocol.
  */
 export interface PokerFrame {
   view: PokerView;
@@ -132,20 +138,6 @@ export interface PokerFrame {
   /** The person may act on this picture. A held picture is not live. */
   live: boolean;
 }
-
-/**
- * How long one street of the board stays when the rest of the board is
- * dealt at once, in milliseconds. It is short: the server starts the next
- * hand a few seconds after the result, and the result must be seen too.
- */
-export const RUNOUT_MS = 650;
-
-/**
- * Stand-in: the server waits this long after a hand before the next one
- * (its setting NEXT_HAND_SECONDS). It does not say so to the page yet.
- * Delete this when the table carries the time of the next hand.
- */
-export const NEXT_HAND_MS = 4000;
 
 /** The best hand of hole cards with the board, or `null` with too few cards. */
 function handOf(
@@ -278,7 +270,7 @@ export function framesFor(
 
   const frames: PokerFrame[] = [];
   // The hand ended in this step and cards of the board came with it:
-  // show them street by street.
+  // show them card by card.
   if (
     before &&
     view.result &&
@@ -286,9 +278,18 @@ export function framesFor(
   ) {
     let held: PokerView = { ...before, turn: null, legalActions: [] };
     for (const event of events) {
-      held = afterEvent(held, event);
-      if (event.type === "boardDealt") {
-        frames.push({ view: held, said, holdMs: RUNOUT_MS, live: false });
+      if (event.type !== "boardDealt") {
+        held = afterEvent(held, event);
+        continue;
+      }
+      for (const card of event.cards) {
+        held = afterEvent(held, { ...event, cards: [card] });
+        frames.push({
+          view: held,
+          said,
+          holdMs: POKER_HAND_END.boardCardMs,
+          live: false,
+        });
       }
     }
   }
@@ -560,20 +561,19 @@ export function lastHands(table: TableInfo): LastHand[] {
 
 // ------------------------------------------------- who plays the hand
 
-/** Who held a table seat at one moment. */
-export interface SeatOwner {
-  /** The id of the person, "bot" for a bot, `null` for nobody. */
-  key: string | null;
-  name: string | null;
-}
+/** Who plays a hand: one entry per game seat, as the server sends it. */
+export type HandPlayers = GameMessage["players"];
 
-/** Who holds each seat of the table now. */
-export function seatOwners(table: TableInfo): SeatOwner[] {
+/**
+ * The players of a hand as they sit at the table now. The sample pages
+ * and the tests use it, where no server says who plays.
+ */
+export function playersAt(table: TableInfo): HandPlayers {
   return table.seats.map((seat) =>
     seat.kind === "person"
-      ? { key: seat.user.id, name: seat.user.name }
+      ? { user: seat.user, left: false }
       : seat.kind === "bot"
-        ? { key: "bot", name: null }
-        : { key: null, name: null },
+        ? { user: null, left: false }
+        : null,
   );
 }

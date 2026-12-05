@@ -533,6 +533,7 @@ test.describe("Five-Card Draw", () => {
     // The second player keeps all five.
     await expect(now(second.page)).toContainText("Change cards");
     await button(second.page, "Keep all 5").click();
+    await expect(button(second.page, "Keep all 5")).toBeHidden();
     await expect(seat(first.page, second.name)).toContainText("Kept all 5");
 
     // The second betting round, then both hands of five are face up.

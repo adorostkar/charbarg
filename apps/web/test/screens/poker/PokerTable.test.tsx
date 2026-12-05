@@ -1,5 +1,5 @@
 import { poker, type PokerAction } from "@charbarg/engine";
-import type { TableInfo } from "@charbarg/protocol";
+import { POKER_HAND_END, type TableInfo } from "@charbarg/protocol";
 import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
@@ -22,9 +22,7 @@ import {
   PokerTableView,
 } from "../../../src/screens/table/poker/PokerTableScreen.tsx";
 import {
-  NEXT_HAND_MS,
-  RUNOUT_MS,
-  seatOwners,
+  playersAt,
   type PokerGameMessage,
 } from "../../../src/screens/table/poker/pokerTable.ts";
 import { ToastProvider } from "../../../src/ui/Toast.tsx";
@@ -88,7 +86,7 @@ function moment(
       frame={made.frame}
       handKey={made.frame ? MOMENT_HAND : null}
       seatMap={null}
-      dealtTo={made.frame ? seatOwners(made.table) : null}
+      players={made.frame ? playersAt(made.table) : null}
       secondsLeft={made.secondsLeft}
       nextHandIn={made.nextHandIn}
       notice={made.notice ?? null}
@@ -257,18 +255,32 @@ describe("the seats around the board", () => {
 
   test("the seat of a player who left during the hand keeps their name on their cards", () => {
     const made = POKER_MOMENTS.play!("en");
-    const dealtTo = seatOwners(made.table);
+    const players = playersAt(made.table);
     // Sara left, and Kaveh took her seat in the same hand.
     const seats = made.table.seats.map((seat, index) =>
       index === 5 && seat.kind === "person"
         ? { ...seat, user: { id: "kaveh", name: "Kaveh" }, chips: 100 }
         : seat,
     );
-    render(moment("play", { table: { ...made.table, seats }, dealtTo }));
+    render(moment("play", { table: { ...made.table, seats }, players }));
     const seat = within(cloth().getByRole("group", { name: "Sara" }));
     expect(seat.getByText("(left)")).toBeTruthy();
     expect(seat.getByText("148")).toBeTruthy();
     expect(cloth().queryByText("Kaveh")).toBeNull();
+  });
+
+  test("a player who left and whose seat is still empty plays on under their name", () => {
+    const made = POKER_MOMENTS.play!("en");
+    const players = playersAt(made.table).map((player, seat) =>
+      seat === 2 && player ? { ...player, left: true } : player,
+    );
+    const seats = made.table.seats.map((seat, index) =>
+      index === 2 ? ({ kind: "empty" } as const) : seat,
+    );
+    render(moment("play", { table: { ...made.table, seats }, players }));
+    const seat = within(cloth().getByRole("group", { name: "Dariush" }));
+    expect(seat.getByText("(left)")).toBeTruthy();
+    expect(seat.getByText("40")).toBeTruthy();
   });
 });
 
@@ -729,23 +741,21 @@ describe("the table driven by the messages of the server", () => {
     expect(cloth().getByText("You raised to 50")).toBeTruthy();
 
     hand.play({ type: "call" });
+    // The table says when the next hand starts: 7 seconds from now.
     const now = Date.now();
-    page.rerender(live({ game: hand.message(now) }));
+    const ended = { ...tableOfTwo(), nextHandAt: now + 7000 };
+    page.rerender(live({ game: hand.message(now), table: ended }));
     const board = () => document.querySelectorAll(".pk-board [role='img']");
-    expect(board()).toHaveLength(3);
-    expect(document.querySelector(".pk-showdown")).toBeNull();
-    act(() => void vi.advanceTimersByTime(RUNOUT_MS));
-    expect(board()).toHaveLength(4);
-    act(() => void vi.advanceTimersByTime(RUNOUT_MS));
-    expect(board()).toHaveLength(5);
-    expect(document.querySelector(".pk-showdown")).toBeNull();
-    act(() => void vi.advanceTimersByTime(RUNOUT_MS));
+    for (const count of [1, 2, 3, 4, 5]) {
+      expect(board()).toHaveLength(count);
+      expect(document.querySelector(".pk-showdown")).toBeNull();
+      act(() => void vi.advanceTimersByTime(POKER_HAND_END.boardCardMs));
+    }
     expect(document.querySelector(".pk-showdown")).toBeTruthy();
-    // The seconds to the next hand count from the end of the hand.
-    const left = Math.ceil((NEXT_HAND_MS - 3 * RUNOUT_MS) / 1000);
-    expect(
-      cloth().getByText(new RegExp(`Next hand in ${left} second`)),
-    ).toBeTruthy();
+    // Five cards took four seconds: three are left.
+    expect(cloth().getByText("Next hand in 3 seconds")).toBeTruthy();
+    act(() => void vi.advanceTimersByTime(2000));
+    expect(cloth().getByText("Next hand in 1 second")).toBeTruthy();
 
     // The next hand is another game: its first picture shows at once.
     const next = liveHand([40, 60], "g2");

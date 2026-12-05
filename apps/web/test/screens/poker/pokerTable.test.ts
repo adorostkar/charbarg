@@ -9,6 +9,7 @@ import {
   type PokerVariant,
   type PokerView,
 } from "@charbarg/engine";
+import { POKER_HAND_END } from "@charbarg/protocol";
 import { describe, expect, test } from "vitest";
 import { POKER_MOMENTS } from "../../../src/sample/poker/moments.ts";
 import {
@@ -23,7 +24,6 @@ import {
   lastHands,
   potLines,
   quickAmounts,
-  RUNOUT_MS,
   seatsAround,
   sheetRows,
   termsOf,
@@ -205,7 +205,7 @@ describe("the pictures of a hand", () => {
     expect(framesFor(then.view, game.message(mine))[0]!.said).toBeNull();
   });
 
-  test("all-in before the flop: the board comes street by street, then the result", () => {
+  test("all-in before the flop: the board comes card by card, then the result", () => {
     const game = hand([50, 50]);
     const first = game.turn()!;
     game.play({ type: "raise", amount: 50 });
@@ -216,21 +216,18 @@ describe("the pictures of a hand", () => {
 
     const frames = framesFor(before.view, last);
     expect(frames.map((frame) => frame.view.board.length)).toEqual([
-      3, 4, 5, 5,
+      1, 2, 3, 4, 5, 5,
     ]);
+    // Each card stays as long as the server waits for it.
     expect(frames.map((frame) => frame.holdMs)).toEqual([
-      RUNOUT_MS,
-      RUNOUT_MS,
-      RUNOUT_MS,
+      ...Array<number>(5).fill(POKER_HAND_END.boardCardMs),
       0,
     ]);
     expect(frames.map((frame) => frame.live)).toEqual([
-      false,
-      false,
-      false,
+      ...Array<boolean>(5).fill(false),
       true,
     ]);
-    for (const held of frames.slice(0, 3)) {
+    for (const held of frames.slice(0, 5)) {
       // Nobody can act, the pot is not paid yet, both hands are face up.
       expect(held.view.result).toBeNull();
       expect(held.view.turn).toBeNull();
@@ -241,12 +238,18 @@ describe("the pictures of a hand", () => {
         true,
       );
     }
+    // A hand has a name once five cards make it: from the flop on.
+    expect(frames[1]!.view.seats.map((seat) => seat?.hand)).toEqual([
+      null,
+      null,
+    ]);
+    expect(frames[2]!.view.seats.every((seat) => seat?.hand)).toBe(true);
     // With the whole board the held picture names the same hands as the server.
-    expect(frames[2]!.view.seats.map((seat) => seat?.hand?.category)).toEqual(
+    expect(frames[4]!.view.seats.map((seat) => seat?.hand?.category)).toEqual(
       last.view.seats.map((seat) => seat?.hand?.category),
     );
-    expect(frames[2]!.view.board).toEqual(last.view.board);
-    expect(frames[3]!.view).toBe(last.view);
+    expect(frames[4]!.view.board).toEqual(last.view.board);
+    expect(frames[5]!.view).toBe(last.view);
   });
 
   test("the first picture after a new connection is the view as it is", () => {

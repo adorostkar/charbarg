@@ -14,7 +14,7 @@ import {
   PokerTableScreen,
   PokerTableView,
 } from "../../screens/table/poker/PokerTableScreen.tsx";
-import { seatOwners } from "../../screens/table/poker/pokerTable.ts";
+import { playersAt } from "../../screens/table/poker/pokerTable.ts";
 import { useToast } from "../../ui/Toast.tsx";
 import { sampleChat } from "../hokm.ts";
 import { sampleMe } from "../people.ts";
@@ -73,7 +73,7 @@ function MomentView(props: { moment: PokerMoment }) {
       frame={moment.frame}
       handKey={moment.frame ? MOMENT_HAND : null}
       seatMap={null}
-      dealtTo={moment.frame ? seatOwners(moment.table) : null}
+      players={moment.frame ? playersAt(moment.table) : null}
       secondsLeft={moment.secondsLeft}
       nextHandIn={moment.nextHandIn}
       notice={moment.notice ?? null}

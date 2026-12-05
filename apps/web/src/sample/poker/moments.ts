@@ -386,8 +386,15 @@ function watched(lang: Lang): { table: TableInfo; shown: PokerView } {
       watchers: [p.behrouz, p.ali],
       you: { ...mine.you, seat: null, canSit: true },
     },
-    // A person who watches gets the view of no seat.
-    shown: { ...shown, viewer: "spectator", cards: [], hand: null },
+    // A person who watches gets the view of no seat. The seat I left is
+    // empty, and its cards are gone from the cloth.
+    shown: {
+      ...shown,
+      viewer: "spectator",
+      cards: [],
+      hand: null,
+      seats: shown.seats.map((seat, index) => (index === 0 ? null : seat)),
+    },
   };
 }
 

@@ -229,10 +229,6 @@ in `messages.ts` there.
 `src/site/pokerTable.tsx` makes the calls that only a table of hands
 has: sit down at a chosen seat, buy in again, seat a bot, remove a bot.
 
-Two stand-ins wait for the server. Each is marked in the code:
-`useDealtTo` (who plays the hand in play) and `NEXT_HAND_MS` (when the
-next hand starts).
-
 | Address                        | What it shows                               |
 | ------------------------------ | ------------------------------------------- |
 | `/sample/poker/holdem`         | My own table of No-Limit Hold'em.           |
