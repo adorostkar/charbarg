@@ -52,7 +52,7 @@ export function drawForHakem(
 }
 
 function handOf(state: HokmState, seat: Seat): Card[] {
-  const hand = state.hands[seat];
+  const hand = Number.isInteger(seat) ? state.hands[seat] : undefined;
   if (!hand) throw new Error(`no such seat: ${seat}`);
   return hand;
 }

@@ -10,6 +10,7 @@ import {
   type HokmEvent,
   type HokmState,
   type Seat,
+  type Viewer,
 } from "../../../src/index.ts";
 import { allCards, play, playState } from "./support.ts";
 
@@ -386,7 +387,9 @@ describe("Hokm: views", () => {
   });
 
   it("refuses a viewer that is not a seat", () => {
-    expect(() => hokm.view(state, 4)).toThrow("no such seat");
+    for (const viewer of [4, -1, 0.5, "0", "watcher"]) {
+      expect(() => hokm.view(state, viewer as Viewer)).toThrow("no such seat");
+    }
   });
 });
 
