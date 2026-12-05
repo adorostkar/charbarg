@@ -230,7 +230,7 @@ test("they play a whole hand, with chat, a reaction, a page that comes back, and
   expect(await takeTurn(admin)).toBe(false);
 });
 
-test("leaving a match for two says what it means for a player alone", async () => {
+test("leaving a match for two says what it means for a player alone, and the seat can be taken back", async () => {
   await kaveh.getByRole("button", { name: "Leave the table" }).click();
   const question = kaveh.getByRole("dialog", { name: "Leave the table?" });
   await expect(question.getByText("A bot takes your seat")).toBeVisible();
@@ -243,8 +243,33 @@ test("leaving a match for two says what it means for a player alone", async () =
   await expect(
     cloth(golnar).getByText(`for ${KAVEH.name}`, { exact: true }),
   ).toBeVisible();
-  await leaveTable(golnar);
-  await expect(lobby(golnar)).toBeVisible();
+
+  // Kaveh opens the table again. He watches it from the seat that was
+  // his: the bot is at the bottom, "for you", and Golnar sits across.
+  await kaveh.goto(golnar.url());
+  await expect(
+    cloth(kaveh).getByText("A bot plays in your seat"),
+  ).toBeVisible();
+  await expect(kaveh.locator(".my-seat")).toContainText("for you");
+  await expect(cloth(kaveh).locator(".seat--n")).toContainText(GOLNAR.name);
+  // His side is still "You" on the score line, and he sees no card of
+  // the hand the bot holds.
+  await expect(
+    kaveh.locator(".score-line").getByText("You", { exact: true }),
+  ).toBeVisible();
+  await expect(handCards(kaveh)).toHaveCount(0);
+  // He takes the seat back, and holds the cards again.
+  await kaveh.getByRole("button", { name: "Take my seat back" }).click();
+  await expect(handCards(kaveh).first()).toBeVisible();
+  await expect(kaveh.locator(".my-seat")).not.toContainText("for you");
+  await expect(
+    cloth(golnar).getByText(`for ${KAVEH.name}`, { exact: true }),
+  ).toHaveCount(0);
+
+  for (const page of [kaveh, golnar]) {
+    await leaveTable(page);
+    await expect(lobby(page)).toBeVisible();
+  }
 });
 
 test("three players: two people and a bot, each alone", async () => {

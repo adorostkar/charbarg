@@ -407,7 +407,8 @@ npm run shots -w @charbarg/web
     browsers play a whole hand at a table for two, and a third person
     watches and never gets a card that a player holds. It has the chat,
     a reaction, a page that is lost and comes back, the count at the end
-    of the hand, leaving, and a table of three with a bot. At a table
+    of the hand, leaving, taking the seat back from the bot, and a table
+    of three with a bot. At a table
     with a turn timer the time of a player runs out: the game plays a
     card, and both players read which. One person plays a hand against
     a bot with the site in Persian. It also plays a card on the sample
