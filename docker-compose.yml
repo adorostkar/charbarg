@@ -19,6 +19,9 @@ services:
       # on the machine.
       HOST: 0.0.0.0
       PORT: 3000
+      # This is a real site, whatever .env says. With it the server
+      # refuses the settings that are for a test server only.
+      NODE_ENV: production
       # nginx on this machine is the one proxy in front of the site.
       TRUST_PROXY: ${TRUST_PROXY:-1}
     ports:
