@@ -125,6 +125,14 @@ test("a person says per shodam: the hand stops, the points are counted, and she 
       result(page).getByRole("heading", { name: title }),
     ).toBeVisible({ timeout: 15_000 });
     await expect(result(page).getByText("Match over · 5 hands")).toBeVisible();
+    // The end says why the match is over in the middle of a hand.
+    await expect(
+      result(page).getByText(
+        page === elham
+          ? "You said per shodam: the last hand was stopped and counted."
+          : `${ELHAM.name} said per shodam: the last hand was stopped and counted.`,
+      ),
+    ).toBeVisible();
     await expect(deck(page)).toHaveAccessibleName("8 cards left in the deck");
   }
   expect(await matchPoints(elham)).toEqual([66, 34]);
@@ -200,6 +208,11 @@ test("a bot says per shodam and wins the match", async ({ browser }) => {
     result(azadeh).getByRole("heading", { name: "Bot won the match" }),
   ).toBeVisible({ timeout: 15_000 });
   await expect(result(azadeh).getByText("Match over · 5 hands")).toBeVisible();
+  await expect(
+    result(azadeh).getByText(
+      "Bot said per shodam: the last hand was stopped and counted.",
+    ),
+  ).toBeVisible();
   expect(await matchPoints(azadeh)).toEqual([30, 62]);
   await expect(sheetRows(azadeh)).toHaveText([
     /^5\s*per shodam\s*\+0\s*\+2\s*30 – 62$/,

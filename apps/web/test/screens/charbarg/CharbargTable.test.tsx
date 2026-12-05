@@ -897,6 +897,11 @@ describe("per shodam", () => {
       "Your team won the match",
     );
     expect(layer().getByText("Match over · 5 hands")).toBeTruthy();
+    expect(
+      layer().getByText(
+        "You said per shodam: the last hand was stopped and counted.",
+      ),
+    ).toBeTruthy();
     expect(layer().getByText("Kaveh owes you")).toBeTruthy();
     expect(onTable().getAllByRole("img")).toHaveLength(3);
   });

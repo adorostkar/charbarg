@@ -339,6 +339,14 @@ export function CharbargTableView(
                       label: words.short[index]!,
                       points,
                     }))}
+                    // The match was stopped in the middle of a hand.
+                    note={
+                      result.stoppedBy === undefined
+                        ? undefined
+                        : shown.viewer === result.stoppedBy
+                          ? t("cb_psEndYou")
+                          : t("cb_psEnd", nameOf(result.stoppedBy))
+                    }
                     stake={table.stake}
                     debts={end?.debts ?? null}
                     meId={props.me.id}

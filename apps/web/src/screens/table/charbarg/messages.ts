@@ -88,7 +88,8 @@ export const charbargEn = {
     "{0} said per shodam in hand {1}. The hand stopped there and was counted.",
   cb_psSheetYou:
     "You said per shodam in hand {0}. The hand stopped there and was counted.",
-  cb_psEnd: "The match was stopped by per shodam.",
+  cb_psEnd: "{0} said per shodam: the last hand was stopped and counted.",
+  cb_psEndYou: "You said per shodam: the last hand was stopped and counted.",
   cb_outNote:
     "The best sides were level. This hand is played to its last card: nobody may say per shodam.",
   // Not in the design: the end of a match with no teams.
@@ -170,7 +171,8 @@ export const charbargFa: Record<keyof typeof charbargEn, string> = {
   cb_psOn1: "ادامهٔ دور تا ۱ ثانیهٔ دیگر",
   cb_psSheet: "{0} در دور {1} گفت پر شدم. دور همان‌جا تمام و شمرده شد.",
   cb_psSheetYou: "در دور {0} گفتید پر شدم. دور همان‌جا تمام و شمرده شد.",
-  cb_psEnd: "بازی با «پر شدم» تمام شد.",
+  cb_psEnd: "{0} گفت پر شدم: دور آخر همان‌جا تمام و شمرده شد.",
+  cb_psEndYou: "گفتید پر شدم: دور آخر همان‌جا تمام و شمرده شد.",
   cb_outNote:
     "بالاترین امتیازها مساوی بود. این دور تا آخرین برگ بازی می‌شود و کسی نمی‌تواند بگوید پر شدم.",
   cb_wonYou: "شما بازی را بردید",
