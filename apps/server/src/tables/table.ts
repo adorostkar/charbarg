@@ -357,6 +357,11 @@ export class Table {
     );
   }
 
+  /** Tell the lobby and the people at the table that the table changed. */
+  announce(): void {
+    this.#changed();
+  }
+
   /** Remember that an email was invited. Returns a way to undo it. */
   addInvited(email: string): () => void {
     if (this.#invited.has(email)) return () => {};

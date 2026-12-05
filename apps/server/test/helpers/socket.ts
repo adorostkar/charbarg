@@ -1,22 +1,24 @@
 import {
   fillPath,
+  LobbyServerMessage,
   SOCKETS,
   type TableClientMessage,
   TableServerMessage,
 } from "@charbarg/protocol";
 import { WebSocket } from "ws";
+import type { z } from "zod";
 import type { Client } from "./server.ts";
 
 /**
- * One real WebSocket to a table, as a browser would open it. It keeps
- * every message it gets: as the raw text, to search for things that must
- * not be there, and checked against the protocol.
+ * One real WebSocket, as a browser would open it. It keeps every message
+ * it gets: as the raw text, to search for things that must not be there,
+ * and checked against the protocol.
  */
-export class TableSocket {
+class RecordingSocket<Message extends { type: string }> {
   /** The text of every message that arrived, in order. */
   readonly raw: string[] = [];
   /** The same messages, checked against the protocol. */
-  readonly messages: TableServerMessage[] = [];
+  readonly messages: Message[] = [];
   /** The close code, once the socket is closed. -1 if it never opened. */
   readonly closed: Promise<number>;
   /** Why the connection was refused, if it was. */
@@ -25,25 +27,22 @@ export class TableSocket {
   #waiting: (() => void)[] = [];
 
   constructor(
-    address: string,
-    tableId: string,
+    url: string,
+    schema: z.ZodType<Message>,
     browser: Client | null,
     headers: Record<string, string> = {},
   ) {
-    this.#socket = new WebSocket(
-      address.replace(/^http/, "ws") + fillPath(SOCKETS.table, { tableId }),
-      {
-        headers: {
-          ...(browser?.cookie ? { cookie: browser.cookie } : {}),
-          ...headers,
-        },
+    this.#socket = new WebSocket(url.replace(/^http/, "ws"), {
+      headers: {
+        ...(browser?.cookie ? { cookie: browser.cookie } : {}),
+        ...headers,
       },
-    );
+    });
     this.#socket.on("message", (data) => {
       const text = String(data);
       this.raw.push(text);
       // A message that the protocol does not know fails the test here.
-      this.messages.push(TableServerMessage.parse(JSON.parse(text)));
+      this.messages.push(schema.parse(JSON.parse(text)));
       for (const wake of this.#waiting.splice(0)) wake();
     });
     this.closed = new Promise((resolve) => {
@@ -60,18 +59,18 @@ export class TableSocket {
   }
 
   /** Wait for the first message that fits, among those that came and will come. */
-  async waitFor<T extends TableServerMessage>(
-    fits: (message: TableServerMessage) => message is T,
+  async waitFor<T extends Message>(
+    fits: (message: Message) => message is T,
     timeoutMs?: number,
   ): Promise<T>;
   async waitFor(
-    fits: (message: TableServerMessage) => boolean,
+    fits: (message: Message) => boolean,
     timeoutMs?: number,
-  ): Promise<TableServerMessage>;
+  ): Promise<Message>;
   async waitFor(
-    fits: (message: TableServerMessage) => boolean,
+    fits: (message: Message) => boolean,
     timeoutMs = 5000,
-  ): Promise<TableServerMessage> {
+  ): Promise<Message> {
     const deadline = Date.now() + timeoutMs;
     let checked = 0;
     for (;;) {
@@ -96,11 +95,11 @@ export class TableSocket {
   }
 
   /** The newest message of one type, or `undefined`. */
-  last<K extends TableServerMessage["type"]>(
+  last<K extends Message["type"]>(
     type: K,
-  ): Extract<TableServerMessage, { type: K }> | undefined {
+  ): Extract<Message, { type: K }> | undefined {
     return this.messages.findLast((message) => message.type === type) as
-      Extract<TableServerMessage, { type: K }> | undefined;
+      Extract<Message, { type: K }> | undefined;
   }
 
   send(message: TableClientMessage | Record<string, unknown> | string): void {
@@ -113,5 +112,40 @@ export class TableSocket {
   async close(): Promise<void> {
     this.#socket.close();
     await this.closed;
+  }
+}
+
+/** A real WebSocket to one table. */
+export class TableSocket extends RecordingSocket<TableServerMessage> {
+  constructor(
+    address: string,
+    tableId: string,
+    browser: Client | null,
+    headers: Record<string, string> = {},
+  ) {
+    super(
+      address + fillPath(SOCKETS.table, { tableId }),
+      TableServerMessage,
+      browser,
+      headers,
+    );
+  }
+}
+
+/** A real WebSocket to the lobby. */
+export class LobbySocket extends RecordingSocket<LobbyServerMessage> {
+  constructor(
+    address: string,
+    browser: Client | null,
+    headers: Record<string, string> = {},
+  ) {
+    super(address + SOCKETS.lobby, LobbyServerMessage, browser, headers);
+  }
+
+  /** The names of the tables in the newest list, sorted. */
+  names(): string[] {
+    return (this.messages.at(-1)?.tables ?? [])
+      .map((table) => table.name)
+      .sort();
   }
 }

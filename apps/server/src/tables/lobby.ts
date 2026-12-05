@@ -1,4 +1,5 @@
 import type { CreateTableRequest, TableInfo } from "@charbarg/protocol";
+import type { LobbyConnection } from "./connection.ts";
 import type { Context } from "../context.ts";
 import type { TableRow, UserRow } from "../db/schema.ts";
 import { ApiFailure } from "../errors.ts";
@@ -17,6 +18,10 @@ export class Lobby implements TableListener {
   readonly #tables = new Map<string, Table>();
   /** The table each seated person sits at. */
   readonly #seatedAt = new Map<string, string>();
+  /** The open sockets of people who look at the lobby. */
+  readonly #watching = new Set<LobbyConnection>();
+  /** Is a message to the lobby sockets on its way? */
+  #telling = false;
 
   constructor(ctx: Context, games: GameRegistry) {
     this.#ctx = ctx;
@@ -53,6 +58,34 @@ export class Lobby implements TableListener {
 
   changed(table: Table): void {
     if (table.status === "closed") this.#tables.delete(table.id);
+    this.#tell();
+  }
+
+  /**
+   * Send everyone in the lobby their list of tables, soon. Many changes
+   * in a row give one message. Each person gets only the tables they may
+   * see.
+   */
+  #tell(): void {
+    if (this.#telling) return;
+    this.#telling = true;
+    setImmediate(() => {
+      this.#telling = false;
+      for (const connection of this.#watching) {
+        connection.send({ type: "tables", tables: this.list(connection.user) });
+      }
+    });
+  }
+
+  /** A person opened the lobby. They get their list at once. */
+  watch(connection: LobbyConnection): void {
+    this.#watching.add(connection);
+    connection.send({ type: "tables", tables: this.list(connection.user) });
+  }
+
+  /** A lobby socket was closed. */
+  unwatch(connection: LobbyConnection): void {
+    this.#watching.delete(connection);
   }
 
   /** The tables a person may see, newest first. */
@@ -161,6 +194,7 @@ export class Lobby implements TableListener {
       game: null,
     });
     this.#tables.set(table.id, table);
+    this.#tell();
     return table;
   }
 }

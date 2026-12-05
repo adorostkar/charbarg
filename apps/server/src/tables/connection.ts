@@ -1,4 +1,7 @@
-import type { TableServerMessage } from "@charbarg/protocol";
+import type {
+  LobbyServerMessage,
+  TableServerMessage,
+} from "@charbarg/protocol";
 import type { UserRow } from "../db/schema.ts";
 
 /**
@@ -11,4 +14,10 @@ export interface Connection {
   send(message: TableServerMessage): void;
   /** Close the socket with one of the `CLOSE_CODES`. */
   close(code: number): void;
+}
+
+/** One open WebSocket to the lobby. The server only sends on it. */
+export interface LobbyConnection {
+  readonly user: UserRow;
+  send(message: LobbyServerMessage): void;
 }

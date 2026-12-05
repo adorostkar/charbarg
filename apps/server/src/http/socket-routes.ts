@@ -1,5 +1,6 @@
 import {
   CLOSE_CODES,
+  type LobbyServerMessage,
   SOCKETS,
   TableClientMessage,
   type TableServerMessage,
@@ -14,13 +15,31 @@ import { RateLimiter } from "../util/rate-limit.ts";
 /** How many messages one socket may send in ten seconds. */
 const MESSAGES_PER_TEN_SECONDS = 40;
 
-function sender(socket: WebSocket) {
-  return (message: TableServerMessage) => {
+function sender<Message = TableServerMessage>(socket: WebSocket) {
+  return (message: Message) => {
     if (socket.readyState === socket.OPEN) socket.send(JSON.stringify(message));
   };
 }
 
 export function socketRoutes(app: FastifyInstance, lobby: Lobby): void {
+  /**
+   * The socket of the lobby. The server sends the list of tables when it
+   * opens and after every change. The client sends nothing.
+   */
+  app.get(SOCKETS.lobby, { websocket: true }, (socket, request) => {
+    const user = request.user;
+    if (!user) {
+      socket.close(CLOSE_CODES.unauthorized);
+      return;
+    }
+    const connection = { user, send: sender<LobbyServerMessage>(socket) };
+    // This socket is for listening. A client that talks on it is wrong.
+    socket.on("message", () => socket.close(CLOSE_CODES.rateLimited));
+    socket.on("close", () => lobby.unwatch(connection));
+    socket.on("error", () => socket.close());
+    lobby.watch(connection);
+  });
+
   /**
    * The socket of one table. A person who sits at the table plays through
    * it. A person who does not sit there watches. The login cookie says

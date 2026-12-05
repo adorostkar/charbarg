@@ -146,6 +146,10 @@ TEST_DATABASE_URL=postgres://user@localhost:5432/postgres npm test -w @charbarg/
   (`/api/tables/:tableId/ws`). It uses the login cookie, and it refuses
   pages of other sites like every other call. A person who is not
   seated watches: they read the chat and cannot write.
+- The lobby has its own WebSocket (`/api/lobby/ws`). The server sends
+  each person their list of tables when it opens and after every
+  change. A person gets only the tables they may see. The client sends
+  nothing on it.
 - A socket may send 40 messages in ten seconds, a person 8 chat lines or
   reactions in ten seconds. The chat lives in memory: the last 50 lines,
   until the server stops.

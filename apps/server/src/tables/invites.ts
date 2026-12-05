@@ -81,6 +81,8 @@ export async function inviteToTable(
     ctx.log.error(`Could not send a table invite: ${String(error)}`);
     throw new ApiFailure("mail_failed", "The email could not be sent");
   }
+  // The table may now show in the lobby of the invited member.
+  if (member) table.announce();
 }
 
 const BAD_LINK = "This link is wrong, too old, or was used before";
