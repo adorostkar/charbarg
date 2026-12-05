@@ -46,3 +46,16 @@ export function Specimen(props: {
     </div>
   );
 }
+
+/** The sample players of the design. Their names follow the language. */
+export interface SampleNames {
+  ali: string;
+  shirin: string;
+  babak: string;
+  mina: string;
+}
+
+export const SAMPLE_NAMES: Record<"en" | "fa", SampleNames> = {
+  en: { ali: "Ali", shirin: "Shirin", babak: "Babak", mina: "Mina" },
+  fa: { ali: "علی", shirin: "شیرین", babak: "بابک", mina: "مینا" },
+};

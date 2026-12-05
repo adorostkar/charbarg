@@ -8,8 +8,10 @@ import {
   Panels,
   TextBoxes,
 } from "./Basics.tsx";
+import { CardsAndCloth } from "./Cards.tsx";
 import { BarsAndSheets } from "./Chrome.tsx";
 import "./gallery.css";
+import { SAMPLE_NAMES } from "./parts.tsx";
 
 /**
  * Every component of the design system in every state.
@@ -18,7 +20,7 @@ import "./gallery.css";
  */
 export function GalleryPage() {
   const { lang } = useI18n();
-  const userName = lang === "fa" ? "علی" : "Ali";
+  const names = SAMPLE_NAMES[lang];
   return (
     <main className="gallery">
       <div className="specimen__box specimen__box--bar">
@@ -37,7 +39,8 @@ export function GalleryPage() {
       <TextBoxes />
       <OptionPickers />
       <EmblemsAndIcons />
-      <BarsAndSheets userName={userName} />
+      <BarsAndSheets userName={names.ali} />
+      <CardsAndCloth />
     </main>
   );
 }

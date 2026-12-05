@@ -1,0 +1,129 @@
+import type { Card, Suit } from "@charbarg/engine";
+import type { CSSProperties } from "react";
+import { useI18n } from "../i18n/I18n.tsx";
+import { cx } from "./cx.ts";
+import { isRedSuit, SuitIcon } from "./Icon.tsx";
+
+export function suitOf(card: Card): Suit {
+  return card.charAt(1) as Suit;
+}
+
+/** The rank as printed on the card. Ranks are always Latin: A, K, Q, J, 10 to 2. */
+export function rankText(card: Card): string {
+  const rank = card.charAt(0);
+  return rank === "T" ? "10" : rank;
+}
+
+function faceClass(card: Card): string {
+  const rank = card.charAt(0);
+  return cx(
+    "playing-card",
+    isRedSuit(suitOf(card)) && "playing-card--red",
+    "JQK".includes(rank) && "playing-card--court",
+    rank === "A" && "playing-card--ace",
+  );
+}
+
+/** What a screen reader says for a card: "K Clubs". */
+function useCardName(): (card: Card) => string {
+  const { t } = useI18n();
+  return (card) => `${rankText(card)} ${t(`s_${suitOf(card)}`)}`;
+}
+
+/** The drawing on a card: rank and suit in two corners, one large suit. */
+function CardFace(props: { card: Card }) {
+  const suit = suitOf(props.card);
+  const index = (
+    <>
+      <b>{rankText(props.card)}</b>
+      <SuitIcon suit={suit} />
+    </>
+  );
+  return (
+    <>
+      <span className="playing-card__index">{index}</span>
+      <span className="playing-card__pip">
+        <SuitIcon suit={suit} />
+      </span>
+      <span className="playing-card__index playing-card__index--end">
+        {index}
+      </span>
+    </>
+  );
+}
+
+/**
+ * A playing card, drawn in SVG and CSS. Its width is the CSS value `--w`.
+ * Cards are never mirrored, also not in Persian.
+ */
+export function PlayingCard(props: {
+  card: Card;
+  className?: string;
+  style?: CSSProperties;
+}) {
+  const name = useCardName();
+  return (
+    <span
+      className={cx(faceClass(props.card), props.className)}
+      style={props.style}
+      role="img"
+      aria-label={name(props.card)}
+    >
+      <CardFace card={props.card} />
+    </span>
+  );
+}
+
+/**
+ * My hand: a row of cards I can play from.
+ *
+ * `playable` holds the cards I may play now. Those are lifted, and the
+ * others get a turquoise tint. When it is not my turn, pass `null`: then
+ * no card is marked and none can be played.
+ *
+ * The order of the cards is the order given. It does not change in Persian.
+ */
+export function Hand(props: {
+  cards: readonly Card[];
+  playable: readonly Card[] | null;
+  onPlay: (card: Card) => void;
+}) {
+  const { cards, playable, onPlay } = props;
+  const name = useCardName();
+  return (
+    <div className="hand">
+      {cards.map((card) => {
+        const ok = playable !== null && playable.includes(card);
+        return (
+          <span className="hand__slot" key={card}>
+            <button
+              type="button"
+              className={cx(
+                faceClass(card),
+                playable !== null && (ok ? "is-ok" : "is-no"),
+              )}
+              aria-label={name(card)}
+              aria-disabled={!ok}
+              onClick={() => {
+                if (ok) onPlay(card);
+              }}
+            >
+              <CardFace card={card} />
+            </button>
+          </span>
+        );
+      })}
+    </div>
+  );
+}
+
+/** The cards another player holds, as small card backs. */
+export function CardBacks(props: { count: number }) {
+  return (
+    <span className="card-backs" aria-hidden="true">
+      {Array.from({ length: props.count }, (_, i) => (
+        <i key={i} />
+      ))}
+    </span>
+  );
+}
