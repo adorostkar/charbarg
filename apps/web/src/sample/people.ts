@@ -51,7 +51,8 @@ export function sampleMe(lang: Lang): Me {
   return {
     ...samplePeople(lang).ali,
     email: "ali@example.com",
-    role: "member",
+    // The sample person is the admin, so the admin page can be reviewed.
+    role: "admin",
     locale: lang,
     guestTableId: null,
   };

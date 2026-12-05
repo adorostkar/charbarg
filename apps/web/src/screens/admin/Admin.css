@@ -1,0 +1,119 @@
+/* The admin settings. One column on the phone. */
+.admin {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 22px 16px 96px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
+}
+.admin .page-hello {
+  margin-bottom: -4px;
+}
+.admin .panel--pad + .panel--pad {
+  margin-top: 0;
+}
+.admin__settings {
+  display: grid;
+  gap: 24px;
+  align-content: start;
+}
+/* The currencies: a sign above the name, four in a row. */
+.tiles--currency {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.tiles--currency .tile {
+  padding: 8px 4px 7px;
+  font-size: 13px;
+}
+.tiles--currency b {
+  font-size: 19px;
+  line-height: 1.25;
+}
+/* The label of the tiles is only for screen readers: no room for it. */
+.admin .field > .label:has(.sr-only) {
+  margin: 0;
+}
+.admin__save {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.admin__save .form-result {
+  min-height: 0;
+  margin: 0;
+}
+
+/* A small button with one sign, such as − and +. */
+.icon-btn {
+  flex: none;
+  width: 36px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  font-size: 18px;
+}
+/* A number with a button on each side to make it one less or one more. */
+.stepper {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.stepper .icon-btn {
+  font-size: 21px;
+  font-weight: 600;
+  line-height: 1;
+}
+.stepper output {
+  min-width: 1.8em;
+  text-align: center;
+  font-size: 24px;
+  font-weight: 800;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The list of members: the name with the email under it. */
+.stats-table--members .stats-name {
+  align-items: flex-start;
+  font-weight: 400;
+}
+.stats-table--members .stats-name .monogram {
+  margin-top: 2px;
+}
+.member-name {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.35;
+  white-space: normal;
+}
+.member-name b {
+  font-weight: 700;
+}
+.member-name small {
+  font-size: 12.5px;
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+.stats-table--members .is-num {
+  vertical-align: top;
+}
+.stats-table--members td.is-wide {
+  vertical-align: top;
+  color: var(--ink-2);
+}
+
+/* On desktop: the settings in a column of 400 px, the members beside it. */
+:where(.is-desktop) .admin {
+  grid-template-columns: 400px minmax(0, 1fr);
+  gap: 24px 56px;
+  padding: 34px 28px 60px;
+}
+:where(.is-desktop) .admin .page-hello {
+  grid-column: 1 / -1;
+}
+:where(.is-desktop) .stats-table--members .is-num {
+  padding-inline-start: 28px;
+}

@@ -147,6 +147,54 @@ test("my name opens my account, with sign out", async () => {
   expect(server.sent("POST /api/auth/logout")).toHaveLength(1);
 });
 
+describe("the admin settings", () => {
+  const boss = person({ role: "admin" });
+  const adminAnswers = {
+    "GET /api/admin/settings": { currency: "EUR", inviteLimit: 5 },
+    "GET /api/admin/members": { members: [] },
+  };
+
+  test("only the admin has the way to them, from the account sheet", async () => {
+    fakeServer({ ...signedIn(boss), ...adminAnswers });
+    open("/");
+    await heading("Tables");
+    await press("Your account: Sara");
+    await userEvent.click(screen.getByRole("link", { name: "Admin settings" }));
+    await heading("Admin settings");
+    expect(path()).toBe("/admin");
+  });
+
+  test("a member who types the address lands in the lobby", async () => {
+    fakeServer(signedIn(person()));
+    open("/admin");
+    await heading("Tables");
+    expect(path()).toBe("/");
+  });
+
+  test("a new currency is saved, and the site shows money in it", async () => {
+    const server = fakeServer({
+      ...signedIn(boss, [table()]),
+      ...adminAnswers,
+      "PATCH /api/admin/settings": { currency: "USD", inviteLimit: 5 },
+    });
+    open("/admin");
+    await heading("Admin settings");
+    await press("Dollar");
+    server.set("GET /api/site", {
+      ...SITE,
+      currency: { code: "USD", decimals: 2 },
+    });
+    await press("Save");
+    await screen.findByText("Saved.");
+    expect(server.sent("PATCH /api/admin/settings")).toEqual([
+      { currency: "USD" },
+    ]);
+    await userEvent.click(screen.getByRole("link", { name: "Charbarg" }));
+    await heading("Tables");
+    expect(await screen.findByText("Stake $10")).toBeTruthy();
+  });
+});
+
 describe("the lobby", () => {
   test("sit down asks the server and goes to the table", async () => {
     const seated = table({ you: { ...table().you, seat: 1, canSit: false } });

@@ -16,6 +16,7 @@ const PAGES = [
   { name: "new-password", path: "/sample/reset-password" },
   { name: "sign-up", path: "/sample/join" },
   { name: "guest", path: "/sample/guest" },
+  { name: "admin", path: "/sample/admin" },
   { name: "gallery", path: "/gallery" },
 ];
 

@@ -7,6 +7,7 @@ import { useLoad } from "../api/useLoad.ts";
 import { useI18n } from "../i18n/I18n.tsx";
 import { sampleDebts } from "../sample/lobby.ts";
 import { sampleStats } from "../sample/stats.ts";
+import { AdminScreen } from "../screens/admin/AdminScreen.tsx";
 import { BadLinkScreen } from "../screens/auth/BadLinkScreen.tsx";
 import { ServerDownScreen } from "../screens/auth/ServerDownScreen.tsx";
 import type { InviteDraft } from "../screens/lobby/InviteForm.tsx";
@@ -185,5 +186,42 @@ export function TablePage() {
       }}
       onSendInvite={sendInvite}
     />
+  );
+}
+
+/** The admin settings. Only the admin gets here. */
+export function AdminPage() {
+  const { reload } = useSession();
+  const tables = useTables();
+  const shell = useShell(tables.state.status === "ok" ? tables.state.data : []);
+  const admin = useLoad(async () => {
+    const [settings, { members }] = await Promise.all([
+      call(API.getAdminSettings, null),
+      call(API.listMembers, null),
+    ]);
+    return { settings, members };
+  }, "admin");
+
+  if (admin.state.status === "failed") {
+    return <ServerDownScreen onRetry={() => void admin.reload()} />;
+  }
+  return (
+    <SiteShell {...shell}>
+      {admin.state.status === "ok" && (
+        <AdminScreen
+          settings={admin.state.data.settings}
+          members={admin.state.data.members}
+          onSaveCurrency={async (currency) => {
+            await call(API.updateAdminSettings, { currency });
+            // The whole site shows money in the new currency from now on.
+            await Promise.all([admin.reload(), reload()]);
+          }}
+          onSetInviteLimit={async (inviteLimit) => {
+            await call(API.updateAdminSettings, { inviteLimit });
+            await admin.reload();
+          }}
+        />
+      )}
+    </SiteShell>
   );
 }

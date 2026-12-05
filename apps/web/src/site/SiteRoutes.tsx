@@ -5,6 +5,7 @@ import {
   FORGOT_PASSWORD_PATH,
   SIGN_IN_PATH,
 } from "../screens/auth/AuthLayout.tsx";
+import { ADMIN_PATH } from "../screens/shell/SiteShell.tsx";
 import { SessionProvider } from "../session/Session.tsx";
 import {
   ForgotPasswordPage,
@@ -13,8 +14,8 @@ import {
   ResetPasswordPage,
   SignInPage,
 } from "./gettingIn.tsx";
-import { SignedIn, SignedOut } from "./guards.tsx";
-import { LobbyPage, StatsPage, TablePage } from "./pages.tsx";
+import { AdminOnly, SignedIn, SignedOut } from "./guards.tsx";
+import { AdminPage, LobbyPage, StatsPage, TablePage } from "./pages.tsx";
 
 /**
  * The pages of the real site, wired to the server.
@@ -52,6 +53,14 @@ function ServerRoutes() {
           <Route path="/" element={<LobbyPage />} />
           <Route path="/stats" element={<StatsPage />} />
           <Route path={WEB_PATHS.table} element={<TablePage />} />
+          <Route
+            path={ADMIN_PATH}
+            element={
+              <AdminOnly>
+                <AdminPage />
+              </AdminOnly>
+            }
+          />
         </Route>
 
         <Route path="*" element={<Navigate to="/" replace />} />

@@ -17,6 +17,15 @@ export const LANG_NAMES: Record<Lang, string> = {
  */
 export type Currency = SiteInfo["currency"];
 
+/**
+ * The language tag for dates. Persian text shows dates of the Gregorian
+ * calendar with Persian month names and digits ("مارس ۲۰۲۶"), as the
+ * design does.
+ */
+export function dateLocale(lang: Lang): string {
+  return lang === "fa" ? "fa-u-ca-gregory" : "en";
+}
+
 export function dirOf(lang: Lang): Dir {
   return lang === "fa" ? "rtl" : "ltr";
 }

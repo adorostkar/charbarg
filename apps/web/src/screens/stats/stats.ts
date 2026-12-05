@@ -1,5 +1,5 @@
 import { GAME_RULES, type GameId, type PublicUser } from "@charbarg/protocol";
-import type { Lang } from "../../i18n/format.ts";
+import { dateLocale, type Lang } from "../../i18n/format.ts";
 import type { MessageKey } from "../../i18n/messages.ts";
 
 /*
@@ -120,5 +120,7 @@ export function agoText(
   if (days < 7) return t("ago_days", days);
   if (days < 14) return t("ago_week");
   if (days < 35) return t("ago_weeks", Math.floor(days / 7));
-  return new Intl.DateTimeFormat(lang, { dateStyle: "medium" }).format(endedAt);
+  return new Intl.DateTimeFormat(dateLocale(lang), {
+    dateStyle: "medium",
+  }).format(endedAt);
 }

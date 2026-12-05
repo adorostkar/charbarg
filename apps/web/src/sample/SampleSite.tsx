@@ -21,16 +21,18 @@ import { GuestJoinScreen } from "../screens/auth/GuestJoinScreen.tsx";
 import { NewPasswordScreen } from "../screens/auth/NewPasswordScreen.tsx";
 import { SignInScreen } from "../screens/auth/SignInScreen.tsx";
 import { SignUpScreen } from "../screens/auth/SignUpScreen.tsx";
+import { AdminScreen } from "../screens/admin/AdminScreen.tsx";
 import { LobbyScreen } from "../screens/lobby/LobbyScreen.tsx";
 import { StatsScreen } from "../screens/stats/StatsScreen.tsx";
 import type { SiteShellData } from "../screens/shell/SiteShell.tsx";
-import { SiteShell } from "../screens/shell/SiteShell.tsx";
+import { ADMIN_PATH, SiteShell } from "../screens/shell/SiteShell.tsx";
 import type { ChatLine } from "../screens/table/Chat.tsx";
 import {
   HokmTableScreen,
   type TableVoice,
 } from "../screens/table/HokmTableScreen.tsx";
 import { useToast } from "../ui/Toast.tsx";
+import { SAMPLE_SETTINGS, sampleMembers } from "./admin.ts";
 import { sampleChat, sampleReaction, useSampleHokm } from "./hokm.ts";
 import {
   MY_TABLE_ID,
@@ -207,6 +209,22 @@ export function SampleTablePage() {
   );
 }
 
+export function SampleAdminPage() {
+  const { lang } = useI18n();
+  const shell = useSampleShell();
+  return (
+    <SiteShell {...shell}>
+      <AdminScreen
+        settings={SAMPLE_SETTINGS}
+        members={sampleMembers(lang)}
+        // Only the server can save these.
+        onSaveCurrency={async () => {}}
+        onSetInviteLimit={async () => {}}
+      />
+    </SiteShell>
+  );
+}
+
 /** The address under which the sample pages are. */
 export const SAMPLE_BASE = "/sample";
 
@@ -271,6 +289,7 @@ export function SampleRoutes() {
         <Route path="/" element={<SampleLobbyPage />} />
         <Route path="/stats" element={<SampleStatsPage />} />
         <Route path="/tables/:tableId" element={<SampleTablePage />} />
+        <Route path={ADMIN_PATH} element={<SampleAdminPage />} />
         {SampleAuthRoutes()}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
