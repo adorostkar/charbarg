@@ -33,6 +33,11 @@ export function NewTableForm(props: {
   games: readonly GameId[];
   /** The name of the person who opens the table, for the default name. */
   ownerName: string;
+  /**
+   * The site has voice. On a site without it the form has no choice of
+   * voice, and the table opens without. Left out means it has.
+   */
+  voice?: boolean;
   /** Open the table. If it throws, the form shows the text of the refusal. */
   onCreate: (request: CreateTableRequest) => void | Promise<void>;
   onCancel: () => void;
@@ -47,6 +52,7 @@ export function NewTableForm(props: {
     setDraft((old) => ({ ...old, ...change }));
   const fields = fieldsFor(draft.game);
   const seats = seatChoices(draft);
+  const siteVoice = props.voice !== false;
 
   const { busy, error, setError, run } = useSubmit();
 
@@ -55,7 +61,10 @@ export function NewTableForm(props: {
     if (draft.game === "poker" && blindsOf(draft) === null) {
       return setError("nt_blindsBad");
     }
-    void run(() => props.onCreate(toRequest(draft, currency, defaultName)));
+    const request = toRequest(draft, currency, defaultName);
+    void run(() =>
+      props.onCreate(siteVoice ? request : { ...request, voice: false }),
+    );
   };
 
   return (
@@ -182,16 +191,18 @@ export function NewTableForm(props: {
         </FieldGroup>
       )}
 
-      <FieldGroup label={t("nt_voice")} hint={t("nt_voiceHint")}>
-        <Segmented
-          value={draft.voice ? "on" : "off"}
-          onChange={(value) => set({ voice: value === "on" })}
-          options={[
-            { value: "on", label: t("nt_voiceOn") },
-            { value: "off", label: t("nt_voiceOff") },
-          ]}
-        />
-      </FieldGroup>
+      {siteVoice && (
+        <FieldGroup label={t("nt_voice")} hint={t("nt_voiceHint")}>
+          <Segmented
+            value={draft.voice ? "on" : "off"}
+            onChange={(value) => set({ voice: value === "on" })}
+            options={[
+              { value: "on", label: t("nt_voiceOn") },
+              { value: "off", label: t("nt_voiceOff") },
+            ]}
+          />
+        </FieldGroup>
+      )}
 
       <FieldGroup label={t("nt_timer")}>
         <Segmented

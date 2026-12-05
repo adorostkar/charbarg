@@ -14,12 +14,13 @@ import { NewTableForm } from "../../src/screens/new-table/NewTableForm.tsx";
 const euro = { code: "EUR", decimals: 2 };
 const games = orderGames(GAME_IDS);
 
-function open(onCreate = vi.fn()) {
+function open(onCreate = vi.fn(), siteVoice = true) {
   render(
     <I18nProvider currency={euro} lang="en">
       <NewTableForm
         games={games}
         ownerName="Ali"
+        voice={siteVoice}
         onCreate={onCreate}
         onCancel={() => {}}
       />
@@ -66,6 +67,7 @@ describe("what the form shows for each game", () => {
 describe("what the form sends", () => {
   test("a Hokm table with the starting choices", async () => {
     const onCreate = open();
+    expect(group("Voice at the table")).not.toBeNull();
     await choose("Open the table");
     expect(sent(onCreate)).toEqual({
       game: "hokm",
@@ -78,6 +80,14 @@ describe("what the form sends", () => {
       stake: 1000,
       options: {},
     });
+  });
+
+  test("on a site without voice the form has no choice of voice, and the table opens without", async () => {
+    const onCreate = open(vi.fn(), false);
+    expect(group("Voice at the table")).toBeNull();
+    expect(group("Turn timer")).not.toBeNull();
+    await choose("Open the table");
+    expect(sent(onCreate).voice).toBe(false);
   });
 
   test("each choice goes into the request", async () => {
