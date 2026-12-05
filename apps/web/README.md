@@ -49,6 +49,7 @@ The link starts with the address of the pages (`http://localhost:5173`).
 | `/`                      | The lobby.                                            |
 | `/tables/:id`            | A table.                                              |
 | `/stats`                 | The stats and leaderboard page.                       |
+| `/debts`                 | Who owes whom: my accounts, and mark as paid.         |
 | `/admin`                 | The admin settings. Only for the admin.               |
 | `/gallery`               | Every component in every state. It needs no server.   |
 | `/sample/...`            | The pages with sample data. They need no server.      |
@@ -76,11 +77,16 @@ How the code is laid out:
 
 Not wired yet:
 
-- Who owes whom and the stats have no calls on the server. On the real
-  site they say that nothing is owed and that no game is finished. Made-up
-  people and money show only under `/sample`.
-  Their shapes are in `src/screens/lobby/lobby.ts` and
-  `src/screens/stats/stats.ts`.
+- The stats are not read from the server yet. On the real site they say
+  that no game is finished. Made-up people and numbers show only under
+  `/sample`. Their shapes are in `src/screens/stats/stats.ts`.
+
+Who owes whom comes from the server (`getAccounts`, `getAccount`,
+`markPaid`): the box in the lobby, the page `/debts` with the games and
+payments behind each amount, and "Mark as paid" for the person who is
+owed. The pages show the amounts as the server sends them and compute
+no debts. `/sample/debts`, `/sample/debts-empty` and `/sample/empty`
+show them with sample data and with nothing owed.
 
 Live play: `src/site/tableSocket.ts` keeps what the socket of a table
 sends (the table, the newest step of the game, its end, the chat, the

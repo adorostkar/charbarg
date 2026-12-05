@@ -161,5 +161,13 @@ export function signedIn(me: Me, tables: TableInfo[] = []) {
     "GET /api/session": { user: me },
     "GET /api/site": SITE,
     "GET /api/tables": { tables },
+    // Nothing is owed, unless a test says more.
+    "GET /api/accounts": {
+      owedToMe: 0,
+      iOwe: 0,
+      net: 0,
+      accounts: [],
+      others: [],
+    },
   };
 }

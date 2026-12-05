@@ -4,7 +4,7 @@ import {
   type AccountSummary,
   type TableInfo,
 } from "@charbarg/protocol";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { call, failureCode } from "../api/client.ts";
 import { errorKey, errorKeyOf } from "../api/errorText.ts";
@@ -19,8 +19,8 @@ import {
   type GoodbyeKind,
 } from "../screens/auth/GoodbyeScreen.tsx";
 import { ServerDownScreen } from "../screens/auth/ServerDownScreen.tsx";
+import { DEBTS_PATH, DebtsScreen } from "../screens/debts/DebtsScreen.tsx";
 import type { InviteDraft } from "../screens/lobby/InviteForm.tsx";
-import type { Debt } from "../screens/lobby/lobby.ts";
 import { LobbyScreen, tablePath } from "../screens/lobby/LobbyScreen.tsx";
 import { SiteShell } from "../screens/shell/SiteShell.tsx";
 import { StatsScreen } from "../screens/stats/StatsScreen.tsx";
@@ -56,10 +56,17 @@ function useSendInvite(): (invite: InviteDraft) => Promise<void> {
 }
 
 /**
- * Who owes whom has no calls on the server yet. Until it has, the real
- * site shows that nothing is owed. It never shows made-up names or money.
+ * Who owes whom, as the server says it. The server counts the games
+ * that ended before each read, so a page asks when it opens. `null`
+ * until the answer is here.
  */
-const NO_DEBTS: readonly Debt[] = [];
+function useAccounts() {
+  const accounts = useLoad(() => call(API.getAccounts, null), "accounts");
+  return {
+    accounts: accounts.state.status === "ok" ? accounts.state.data : null,
+    reload: accounts.reload,
+  };
+}
 
 /** What the frame of the main pages needs. */
 function useShell(tables: readonly TableInfo[]) {
@@ -67,7 +74,6 @@ function useShell(tables: readonly TableInfo[]) {
   const { signOut } = useSession();
   return {
     me,
-    debts: NO_DEBTS,
     inviteTable: tables.find((table) => table.you.canInvite) ?? null,
     onSendInvite: useSendInvite(),
     onSignOut: () => void signOut(),
@@ -82,6 +88,7 @@ export function LobbyPage() {
   const tables = useLobbyTables();
   const list = tables.state.status === "ok" ? tables.state.data : [];
   const shell = useShell(list);
+  const { accounts } = useAccounts();
 
   if (tables.state.status === "failed") {
     return <ServerDownScreen onRetry={tables.retry} />;
@@ -93,7 +100,7 @@ export function LobbyPage() {
           me={me}
           site={site}
           tables={list}
-          debts={shell.debts}
+          accounts={accounts}
           onSit={async (table) => {
             try {
               await call(API.sitDown, {}, { tableId: table.id });
@@ -113,6 +120,32 @@ export function LobbyPage() {
           onSendInvite={shell.onSendInvite}
         />
       )}
+    </SiteShell>
+  );
+}
+
+/** Who owes whom: my accounts, the lines behind each, and mark as paid. */
+export function DebtsPage() {
+  const { me } = useMe();
+  const tables = useLobbyTables();
+  const shell = useShell(tables.state.status === "ok" ? tables.state.data : []);
+  const { accounts, reload } = useAccounts();
+  const loadAccount = useCallback(
+    (userId: string) => call(API.getAccount, null, { userId }),
+    [],
+  );
+  return (
+    <SiteShell {...shell}>
+      <DebtsScreen
+        me={me}
+        accounts={accounts}
+        loadAccount={loadAccount}
+        onMarkPaid={async (userId, amount) => {
+          await call(API.markPaid, { amount }, { userId });
+          // The totals and the lines of that account are read again.
+          await reload();
+        }}
+      />
     </SiteShell>
   );
 }
@@ -321,7 +354,7 @@ export function TablePage() {
       guestEmail={guest ? guestEmailOf(me.id) : null}
       onPlayAgain={forgetGame}
       // The page of who owes whom is not built yet.
-      onSeeAccounts={() => {}}
+      onSeeAccounts={() => navigate(DEBTS_PATH)}
       onLeave={() => void run(leave)}
     />
   );

@@ -7,7 +7,6 @@ import type {
   TableInfo,
 } from "@charbarg/protocol";
 import type { Lang } from "../i18n/format.ts";
-import type { Debt } from "../screens/lobby/lobby.ts";
 import { samplePeople } from "./people.ts";
 
 /*
@@ -223,16 +222,4 @@ export function sampleNewTable(
       left: null,
     },
   };
-}
-
-export function sampleDebts(lang: Lang): Debt[] {
-  const p = samplePeople(lang);
-  return [
-    { from: p.kaveh, to: p.ali, amount: 4000 },
-    { from: p.babak, to: p.ali, amount: 4500 },
-    { from: p.ali, to: p.mina, amount: 2000 },
-    { from: p.omid, to: p.leila, amount: 3000 },
-    { from: p.saman, to: p.dariush, amount: 1500 },
-    { from: p.roya, to: p.kaveh, amount: 2500 },
-  ];
 }

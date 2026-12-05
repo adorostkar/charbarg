@@ -1,0 +1,138 @@
+/* Who owes whom: one account for each person, with the lines behind it. */
+.account {
+  border-bottom: 1px solid var(--hair);
+}
+.account:last-child {
+  border-bottom: 0;
+}
+.account__head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 0 10px;
+  width: 100%;
+  padding: 11px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: start;
+}
+.account__head .monogram {
+  width: 32px;
+  height: 32px;
+  font-size: 14px;
+  background: var(--lajvard);
+  color: var(--gach);
+}
+.account__name {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.35;
+}
+.account__name b {
+  font-size: 15.5px;
+}
+.account__name span,
+.account__amount span {
+  font-size: 12.5px;
+  color: var(--ink-2);
+}
+.account__amount {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  line-height: 1.3;
+  text-align: end;
+}
+.account__amount b {
+  font-size: 17px;
+  white-space: nowrap;
+}
+.account__amount .account__even {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+.account__head > .icon {
+  font-size: 17px;
+  color: var(--ink-2);
+}
+.account__head[aria-expanded="true"] > .icon {
+  transform: rotate(180deg);
+}
+.account__body {
+  padding: 0 0 15px;
+}
+.account__lines {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+  border-top: 1px solid var(--hair);
+}
+.account__lines li {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 0 10px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--hair);
+}
+.account__lines .emblem {
+  width: 24px;
+  height: 24px;
+  margin-top: 1px;
+}
+.account__paid-mark {
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  font-size: 17px;
+  color: var(--ink-2);
+}
+.account__lines .recent__text b {
+  font-size: 14px;
+}
+.account__lines li > b {
+  font-size: 14px;
+  white-space: nowrap;
+}
+.account__lines .account__paid {
+  font-weight: 600;
+  color: var(--ink-2);
+}
+.account__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.account__foot .note {
+  margin: 0;
+}
+
+/* A page or a panel with nothing to show yet: a line and what it waits for. */
+.empty-state {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+  padding: 18px 0 14px;
+  color: var(--ink-2);
+}
+.empty-state b {
+  font-size: 16px;
+  color: var(--ink);
+}
+.empty-state span {
+  max-width: 46em;
+  font-size: 14px;
+}
+.empty-state .btn {
+  margin-top: 10px;
+}
+/* The box in the lobby when nothing is owed. */
+.ledger__net--none b {
+  font-size: 20px;
+  color: var(--ink);
+}

@@ -13,14 +13,11 @@ import { ContextBox, Ltr } from "../../ui/ContextBox.tsx";
 import { Monogram } from "../../ui/Monogram.tsx";
 import { Sheet } from "../../ui/Sheet.tsx";
 import { TabBar, TopBar } from "../../ui/TopBar.tsx";
+import { DEBTS_PATH } from "../debts/DebtsScreen.tsx";
 import { InviteForm, type InviteDraft } from "../lobby/InviteForm.tsx";
-import { Ledger } from "../lobby/Ledger.tsx";
-import type { Debt } from "../lobby/lobby.ts";
 
 /** What the pages inside the shell can open. */
 interface SiteSheets {
-  /** The full list of who owes whom. */
-  openLedger: () => void;
   /** The invite form. `to` is the choice it starts with. */
   openInvite: (to?: InviteDraft["to"]) => void;
 }
@@ -36,7 +33,6 @@ export function useSiteSheets(): SiteSheets {
 /** What the shell needs to know. The lobby and the stats page share it. */
 export interface SiteShellData {
   me: Me;
-  debts: readonly Debt[];
   /** The table I can invite people to, if I have one. */
   inviteTable: TableInfo | null;
   onSendInvite: (invite: InviteDraft) => void | Promise<void>;
@@ -47,21 +43,18 @@ export interface SiteShellData {
 export const ADMIN_PATH = "/admin";
 
 type OpenSheet =
-  | { kind: "ledger" }
-  | { kind: "invite"; to: InviteDraft["to"] }
-  | { kind: "account" };
+  { kind: "invite"; to: InviteDraft["to"] } | { kind: "account" };
 
 /**
  * The frame of the main pages: the top bar, the page, and on the phone the
- * bottom bar. It also owns the sheets that the bars open: who owes whom,
- * invite a friend, and my account.
+ * bottom bar. It also owns the sheets that the bars open: invite a
+ * friend, and my account.
  */
 export function SiteShell(props: SiteShellData & { children: ReactNode }) {
   const { t } = useI18n();
   const [sheet, setSheet] = useState<OpenSheet | null>(null);
   const sheets = useMemo<SiteSheets>(
     () => ({
-      openLedger: () => setSheet({ kind: "ledger" }),
       openInvite: (to = "site") => setSheet({ kind: "invite", to }),
     }),
     [],
@@ -76,6 +69,7 @@ export function SiteShell(props: SiteShellData & { children: ReactNode }) {
         nav={[
           { to: "/", label: t("navTables") },
           { to: "/stats", label: t("tabStats") },
+          { to: DEBTS_PATH, label: t("tabDebts") },
         ]}
       />
       {props.children}
@@ -83,7 +77,7 @@ export function SiteShell(props: SiteShellData & { children: ReactNode }) {
         items={[
           { key: "tables", label: t("tabTables"), to: "/" },
           { key: "stats", label: t("tabStats"), to: "/stats" },
-          { key: "debts", label: t("tabDebts"), onClick: sheets.openLedger },
+          { key: "debts", label: t("tabDebts"), to: DEBTS_PATH },
           {
             key: "invite",
             label: t("tabInvite"),
@@ -91,13 +85,6 @@ export function SiteShell(props: SiteShellData & { children: ReactNode }) {
           },
         ]}
       />
-      <Sheet
-        open={sheet?.kind === "ledger"}
-        onClose={close}
-        title={t("ledger")}
-      >
-        <Ledger debts={props.debts} meId={props.me.id} full />
-      </Sheet>
       <Sheet
         open={sheet?.kind === "invite"}
         onClose={close}

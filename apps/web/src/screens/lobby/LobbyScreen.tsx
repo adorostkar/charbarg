@@ -1,13 +1,14 @@
 import {
   fillPath,
   WEB_PATHS,
+  type AccountsResponse,
   type CreateTableRequest,
   type Me,
   type SiteInfo,
   type TableInfo,
 } from "@charbarg/protocol";
 import { useState } from "react";
-import { Link } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { orderGames } from "../../games.ts";
 import { useI18n } from "../../i18n/I18n.tsx";
 import { Button, buttonClass } from "../../ui/Button.tsx";
@@ -16,6 +17,7 @@ import { Medallion } from "../../ui/Medallion.tsx";
 import { Panel, SectionHead } from "../../ui/Panel.tsx";
 import { Chips } from "../../ui/Pickers.tsx";
 import { Sheet } from "../../ui/Sheet.tsx";
+import { DEBTS_PATH } from "../debts/DebtsScreen.tsx";
 import { NewTableForm } from "../new-table/NewTableForm.tsx";
 import { useSiteSheets } from "../shell/SiteShell.tsx";
 import { InviteForm, type InviteDraft } from "./InviteForm.tsx";
@@ -27,7 +29,6 @@ import {
   myTable,
   openTablesKey,
   otherTables,
-  type Debt,
   type GameFilter,
 } from "./lobby.ts";
 import { TableRow } from "./TableRow.tsx";
@@ -49,7 +50,8 @@ export function LobbyScreen(props: {
   tables: readonly TableInfo[];
   /** Is it my turn at the table where I sit? The banner says so. */
   myTurn?: boolean;
-  debts: readonly Debt[];
+  /** Who owes whom, as the server says it. `null`: not known yet. */
+  accounts: AccountsResponse | null;
   /** The time for the greeting. The default is now. */
   now?: Date;
   onSit: (table: TableInfo) => void;
@@ -59,6 +61,7 @@ export function LobbyScreen(props: {
 }) {
   const { t, num } = useI18n();
   const sheets = useSiteSheets();
+  const navigate = useNavigate();
   const [filter, setFilter] = useState<GameFilter>("all");
   const [formOpen, setFormOpen] = useState(false);
   const [now] = useState(() => props.now ?? new Date());
@@ -159,18 +162,24 @@ export function LobbyScreen(props: {
               onInvite={() => sheets.openInvite("table")}
             />
           ))}
-          {list.length === 0 && (
-            <p className="table-list__empty">{t("none")}</p>
-          )}
+          {list.length === 0 &&
+            (filter === "all" ? (
+              // No table at all: what to do about it.
+              <div className="empty-state">
+                <b>{t("em_lob")}</b>
+                <span>{t("em_lobText")}</span>
+              </div>
+            ) : (
+              <p className="table-list__empty">{t("none")}</p>
+            ))}
         </div>
       </div>
 
       <aside className="lobby__side">
         <Panel title={t("ledger")}>
           <Ledger
-            debts={props.debts}
-            meId={props.me.id}
-            onSeeAll={sheets.openLedger}
+            accounts={props.accounts}
+            onSeeAll={() => navigate(DEBTS_PATH)}
           />
         </Panel>
         <Panel title={t("invite")}>

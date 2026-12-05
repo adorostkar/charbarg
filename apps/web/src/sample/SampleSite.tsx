@@ -24,6 +24,7 @@ import {
   ForgotPasswordScreen,
   LinkSentScreen,
 } from "../screens/auth/ForgotPasswordScreen.tsx";
+import { DEBTS_PATH, DebtsScreen } from "../screens/debts/DebtsScreen.tsx";
 import { GoodbyeScreen } from "../screens/auth/GoodbyeScreen.tsx";
 import { GuestJoinScreen } from "../screens/auth/GuestJoinScreen.tsx";
 import { NewPasswordScreen } from "../screens/auth/NewPasswordScreen.tsx";
@@ -37,13 +38,9 @@ import type { SiteShellData } from "../screens/shell/SiteShell.tsx";
 import { ADMIN_PATH, SiteShell } from "../screens/shell/SiteShell.tsx";
 import { HokmTableScreen } from "../screens/table/HokmTableScreen.tsx";
 import { useToast } from "../ui/Toast.tsx";
+import { NO_ACCOUNTS, sampleAccount, sampleAccounts } from "./accounts.ts";
 import { SAMPLE_SETTINGS, sampleMembers } from "./admin.ts";
-import {
-  MY_TABLE_ID,
-  sampleDebts,
-  sampleNewTable,
-  sampleTables,
-} from "./lobby.ts";
+import { MY_TABLE_ID, sampleNewTable, sampleTables } from "./lobby.ts";
 import { SampleCharbargRoutes } from "./charbarg/pages.tsx";
 import { SampleTwentyOneRoutes } from "./twenty-one/pages.tsx";
 import { SampleMomentPage } from "./moments.tsx";
@@ -111,7 +108,6 @@ export function useSampleShell(): SiteShellData {
   const tables = useSampleTables();
   return {
     me: sampleMe(lang),
-    debts: sampleDebts(lang),
     inviteTable: tables.find((table) => table.you.canInvite) ?? null,
     // Only the server can send an email. The form then says "sent".
     onSendInvite: () => {},
@@ -154,15 +150,22 @@ function withMyBot(
  * The sample lobby. `bot` shows a table where a bot plays in my seat:
  * `seat` when I sit nowhere, `busy` when I sit at another table.
  */
-export function SampleLobbyPage(props: { bot?: "seat" | "busy" }) {
-  const { t } = useI18n();
+export function SampleLobbyPage(props: {
+  bot?: "seat" | "busy";
+  /** Nothing is owed yet. */
+  empty?: boolean;
+}) {
+  const { t, lang } = useI18n();
+  const [now] = useState(() => Date.now());
   const toast = useToast();
   const { added, addTable } = useSampleSite();
   const shell = useSampleShell();
   const all = useSampleTables();
-  const tables = props.bot
-    ? withMyBot(all, shell.me, props.bot === "busy")
-    : all;
+  const tables = props.empty
+    ? []
+    : props.bot
+      ? withMyBot(all, shell.me, props.bot === "busy")
+      : all;
   return (
     <SiteShell {...shell}>
       <LobbyScreen
@@ -170,7 +173,7 @@ export function SampleLobbyPage(props: { bot?: "seat" | "busy" }) {
         site={SAMPLE_SITE}
         tables={tables}
         myTurn
-        debts={shell.debts}
+        accounts={props.empty ? NO_ACCOUNTS : sampleAccounts(lang, now)}
         // Only the server can seat a person or let them watch.
         onSit={() => {}}
         onWatch={() => {}}
@@ -181,6 +184,25 @@ export function SampleLobbyPage(props: { bot?: "seat" | "busy" }) {
           toast(t("created"));
         }}
         onSendInvite={shell.onSendInvite}
+      />
+    </SiteShell>
+  );
+}
+
+/** The sample page of who owes whom. `empty`: nothing is owed yet. */
+export function SampleDebtsPage(props: { empty?: boolean }) {
+  const { lang } = useI18n();
+  const toast = useToast();
+  const shell = useSampleShell();
+  const [now] = useState(() => Date.now());
+  return (
+    <SiteShell {...shell}>
+      <DebtsScreen
+        me={shell.me}
+        accounts={props.empty ? NO_ACCOUNTS : sampleAccounts(lang, now)}
+        loadAccount={async (userId) => sampleAccount(lang, userId, now)}
+        // Only the server can mark an amount as paid.
+        onMarkPaid={async () => toast("—")}
       />
     </SiteShell>
   );
@@ -351,7 +373,10 @@ export function SampleRoutes() {
         <Route path="/" element={<SampleLobbyPage />} />
         <Route path="/bot-seat" element={<SampleLobbyPage bot="seat" />} />
         <Route path="/bot-busy" element={<SampleLobbyPage bot="busy" />} />
+        <Route path="/empty" element={<SampleLobbyPage empty />} />
         <Route path="/stats" element={<SampleStatsPage />} />
+        <Route path={DEBTS_PATH} element={<SampleDebtsPage />} />
+        <Route path="/debts-empty" element={<SampleDebtsPage empty />} />
         {/* The key gives each table its own game. */}
         <Route path="/tables/:tableId" element={<KeyedTablePage />} />
         <Route path="/moments/:moment" element={<SampleMomentPage />} />

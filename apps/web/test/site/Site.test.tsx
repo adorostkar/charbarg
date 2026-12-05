@@ -287,8 +287,59 @@ describe("the admin settings", () => {
   });
 });
 
-describe("what the server cannot tell yet", () => {
-  test("who owes whom says that nothing is owed, with no made-up people", async () => {
+describe("who owes whom, from the server", () => {
+  const kaveh = { id: "u-kaveh", name: "Kaveh", guest: false };
+  const mina = { id: "u-mina", name: "Mina", guest: false };
+  /** My accounts: Kaveh owes me `owed` euros, and I owe Mina 20. */
+  const accounts = (owed: number) => ({
+    owedToMe: owed * 100,
+    iOwe: 2000,
+    net: owed * 100 - 2000,
+    accounts: [
+      { user: kaveh, balance: owed * 100, games: 2, lastAt: 1 },
+      { user: mina, balance: -2000, games: 1, lastAt: 1 },
+    ],
+    others: [
+      {
+        from: { id: "g1", name: "Sina", guest: true },
+        to: { id: "u-omid", name: "Omid", guest: false },
+        amount: 500,
+      },
+    ],
+  });
+  const game = (id: string, amount: number) => ({
+    kind: "game",
+    id,
+    at: Date.now() - 3 * 24 * 60 * 60 * 1000,
+    amount,
+    gameId: `g-${id}`,
+    game: "hokm",
+    tableName: "Evening Hokm",
+  });
+
+  test("the box in the lobby shows what the server says, and leads to the page", async () => {
+    fakeServer({
+      ...signedIn(person(), [table()]),
+      "GET /api/accounts": accounts(40),
+    });
+    open("/");
+    await heading("Tables");
+    const ledger = within(
+      screen
+        .getByRole("heading", { name: "Who owes whom" })
+        .closest("section")!,
+    );
+    expect(await ledger.findByText("Kaveh owes you")).toBeTruthy();
+    expect(ledger.getByText("is owed to you in total")).toBeTruthy();
+    expect(ledger.getByText("You owe Mina")).toBeTruthy();
+    await userEvent.click(
+      ledger.getByRole("button", { name: "See all accounts" }),
+    );
+    await heading("Who owes whom");
+    expect(path()).toBe("/debts");
+  });
+
+  test("with nothing owed, the box and the page say so, with no made-up people", async () => {
     fakeServer(signedIn(person(), [table()]));
     open("/");
     await heading("Tables");
@@ -297,11 +348,134 @@ describe("what the server cannot tell yet", () => {
         .getByRole("heading", { name: "Who owes whom" })
         .closest("section")!,
     );
-    expect(ledger.getByText("Nobody owes anything yet.")).toBeTruthy();
+    expect(await ledger.findByText("Nothing is owed")).toBeTruthy();
     expect(ledger.queryByRole("listitem")).toBeNull();
     expect(ledger.queryByRole("button")).toBeNull();
+
+    await userEvent.click(screen.getAllByRole("link", { name: "Debts" })[0]!);
+    await heading("Who owes whom");
+    expect(screen.getByText("Nothing is owed")).toBeTruthy();
+    expect(document.querySelector(".stats-summary")).toBeNull();
   });
 
+  test("the page shows my totals, the lines behind an amount, and the others", async () => {
+    const server = fakeServer({
+      ...signedIn(person(), []),
+      "GET /api/accounts": accounts(40),
+      "GET /api/accounts/u-kaveh": {
+        user: kaveh,
+        balance: 4000,
+        lines: [
+          game("a", -3000),
+          {
+            kind: "payment",
+            id: "p",
+            at: Date.now() - 8 * 24 * 60 * 60 * 1000,
+            amount: -1000,
+            markedBy: { id: "u-sara", name: "Sara", guest: false },
+          },
+          game("b", 8000),
+        ],
+      },
+    });
+    open("/debts");
+    await heading("Who owes whom");
+    await waitFor(() =>
+      expect(document.querySelector(".stats-summary")!.textContent).toBe(
+        "€40is owed to you€20is what you owe+€20in total",
+      ),
+    );
+    // A guest is shown by name, with a mark.
+    expect(screen.getByText("Sina (guest) owes Omid")).toBeTruthy();
+    // The lines load when the row opens.
+    expect(server.sent("GET /api/accounts/u-kaveh")).toHaveLength(0);
+    await userEvent.click(screen.getByRole("button", { name: /^Kaveh/ }));
+    expect(await screen.findByText("Kaveh paid you")).toBeTruthy();
+    expect(screen.getByText("8 days ago · marked by you")).toBeTruthy();
+    expect(screen.getAllByText("3 days ago · Won")).toHaveLength(1);
+    expect(screen.getAllByText("3 days ago · Lost")).toHaveLength(1);
+    // I owe Mina: only she can mark it.
+    await userEvent.click(screen.getByRole("button", { name: /^Mina/ }));
+    expect(screen.queryByRole("button", { name: "Mark as paid" })).toBeNull();
+  });
+
+  test("a part of what is owed is marked as paid, and the amounts are read again", async () => {
+    let owed = 40;
+    const server = fakeServer({
+      ...signedIn(person(), []),
+      "GET /api/accounts": () => accounts(owed),
+      "GET /api/accounts/u-kaveh": () => ({
+        user: kaveh,
+        balance: owed * 100,
+        lines: [game("a", 4000)],
+      }),
+      "POST /api/accounts/u-kaveh/payments": (body: unknown) => {
+        owed -= (body as { amount: number }).amount / 100;
+        return { user: kaveh, balance: owed * 100, lines: [] };
+      },
+    });
+    open("/debts");
+    await userEvent.click(
+      await screen.findByRole("button", { name: /^Kaveh/ }),
+    );
+    await press("Mark as paid");
+    const form = within(
+      await screen.findByRole("dialog", { name: "Mark as paid" }),
+    );
+    expect(form.getByText("How much did Kaveh pay you?")).toBeTruthy();
+    const box = form.getByLabelText("Amount (€)") as HTMLInputElement;
+    // The box starts with all that is owed.
+    expect(box.value).toBe("40");
+
+    // More than is owed is not sent.
+    await userEvent.clear(box);
+    await userEvent.type(box, "50");
+    await userEvent.click(form.getByRole("button", { name: "Mark as paid" }));
+    expect(form.getByText("Enter an amount between 1 and 40.")).toBeTruthy();
+    expect(server.sent("POST /api/accounts/u-kaveh/payments")).toHaveLength(0);
+
+    await userEvent.clear(box);
+    await userEvent.type(box, "15");
+    await userEvent.click(form.getByRole("button", { name: "Mark as paid" }));
+    await waitFor(() =>
+      expect(server.sent("POST /api/accounts/u-kaveh/payments")).toEqual([
+        { amount: 1500 },
+      ]),
+    );
+    expect(await screen.findByText("Marked as paid.")).toBeTruthy();
+    await waitFor(() =>
+      expect(document.querySelector(".stats-summary")!.textContent).toBe(
+        "€25is owed to you€20is what you owe+€5in total",
+      ),
+    );
+  });
+
+  test("a refusal of the server shows in the form", async () => {
+    fakeServer({
+      ...signedIn(person(), []),
+      "GET /api/accounts": accounts(40),
+      "GET /api/accounts/u-kaveh": { user: kaveh, balance: 4000, lines: [] },
+      "POST /api/accounts/u-kaveh/payments": {
+        refuse: "more_than_owed",
+        status: 409,
+      },
+    });
+    open("/debts");
+    await userEvent.click(
+      await screen.findByRole("button", { name: /^Kaveh/ }),
+    );
+    await press("Mark as paid");
+    const form = within(
+      await screen.findByRole("dialog", { name: "Mark as paid" }),
+    );
+    await userEvent.click(form.getByRole("button", { name: "Mark as paid" }));
+    expect(
+      await form.findByText("This is more than this person owes you."),
+    ).toBeTruthy();
+  });
+});
+
+describe("what the server cannot tell yet", () => {
   test("the stats page shows zeros and no games, with no made-up people", async () => {
     fakeServer(signedIn(person(), []));
     open("/stats");
@@ -323,7 +497,7 @@ describe("the lobby", () => {
     const server = fakeServer(signedIn(person(), []));
     open("/");
     await heading("Tables");
-    expect(screen.getByText("No table is open yet.")).toBeTruthy();
+    expect(screen.getByText("You are not seated at a table.")).toBeTruthy();
     // The list comes over the socket: the page never asks for it.
     expect(server.sent("GET /api/tables")).toHaveLength(0);
 

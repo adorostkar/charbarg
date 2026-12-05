@@ -41,7 +41,7 @@ test("the admin signs in and invites a member, who signs up from the mail", asyn
   const admin = await newPerson(browser);
   await signIn(admin, ADMIN.email, ADMIN.password);
   await expect(lobby(admin)).toBeVisible();
-  await expect(admin.getByText("No table is open yet.")).toBeVisible();
+  await expect(admin.getByText("You are not seated at a table.")).toBeVisible();
 
   const panel = invitePanel(admin);
   await panel.getByLabel("Email address").fill(SARA.email);

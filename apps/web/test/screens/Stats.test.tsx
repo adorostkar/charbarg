@@ -167,7 +167,8 @@ test("when a game ended, in words", () => {
   expect(ago(1)).toBe("Yesterday");
   expect(ago(6)).toBe("6 days ago");
   expect(ago(7)).toBe("A week ago");
-  expect(ago(13)).toBe("A week ago");
+  expect(ago(8)).toBe("8 days ago");
+  expect(ago(13)).toBe("13 days ago");
   expect(ago(14)).toBe("2 weeks ago");
   expect(ago(34)).toBe("4 weeks ago");
   expect(ago(35)).toBe("Oct 31, 2026");

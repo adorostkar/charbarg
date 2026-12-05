@@ -113,8 +113,9 @@ export function leaderboard(
 const DAY = 24 * 60 * 60 * 1000;
 
 /**
- * When a game ended, in words: "Yesterday", "3 days ago", "A week ago".
- * After five weeks it is the date.
+ * When a game ended, in words: "Yesterday", "3 days ago", "A week ago",
+ * "12 days ago", "2 weeks ago". Days are counted up to two weeks, then
+ * whole weeks. After five weeks it is the date.
  */
 export function agoText(
   endedAt: number,
@@ -126,8 +127,8 @@ export function agoText(
   const days = Math.round((midnight(now) - midnight(endedAt)) / DAY);
   if (days <= 0) return t("ago_today");
   if (days === 1) return t("ago_yesterday");
-  if (days < 7) return t("ago_days", days);
-  if (days < 14) return t("ago_week");
+  if (days === 7) return t("ago_week");
+  if (days < 14) return t("ago_days", days);
   if (days < 35) return t("ago_weeks", Math.floor(days / 7));
   return new Intl.DateTimeFormat(dateLocale(lang), {
     dateStyle: "medium",

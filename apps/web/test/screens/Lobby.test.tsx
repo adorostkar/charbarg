@@ -1,12 +1,13 @@
 import type { TableInfo } from "@charbarg/protocol";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter } from "react-router";
+import { MemoryRouter, useLocation } from "react-router";
 import { describe, expect, test, vi } from "vitest";
 import { I18nProvider } from "../../src/i18n/I18n.tsx";
 import type { Lang } from "../../src/i18n/format.ts";
 import { en } from "../../src/i18n/messages.ts";
-import { sampleDebts, sampleTables } from "../../src/sample/lobby.ts";
+import { NO_ACCOUNTS, sampleAccounts } from "../../src/sample/accounts.ts";
+import { sampleTables } from "../../src/sample/lobby.ts";
 import { sampleMe } from "../../src/sample/people.ts";
 import { SAMPLE_SITE } from "../../src/sample/site.ts";
 import { LobbyScreen } from "../../src/screens/lobby/LobbyScreen.tsx";
@@ -22,12 +23,18 @@ import { SiteShell } from "../../src/screens/shell/SiteShell.tsx";
 const tables = sampleTables("en");
 const byId = (id: string) => tables.find((table) => table.id === id)!;
 
+/** Shows the address the page is at, for the tests. */
+function Where() {
+  return <output data-where>{useLocation().pathname}</output>;
+}
+const at = () => document.querySelector("[data-where]")!.textContent;
+
 function lobby(
   over: Partial<Parameters<typeof LobbyScreen>[0]> = {},
   lang: Lang = "en",
 ) {
   const me = sampleMe(lang);
-  const debts = sampleDebts(lang);
+  const accounts = sampleAccounts(lang, Date.now());
   const all = over.tables ?? sampleTables(lang);
   const onSendInvite = over.onSendInvite ?? (() => {});
   return (
@@ -35,16 +42,16 @@ function lobby(
       <MemoryRouter>
         <SiteShell
           me={me}
-          debts={debts}
           inviteTable={all.find((table) => table.you.canInvite) ?? null}
           onSendInvite={onSendInvite}
           onSignOut={() => {}}
         >
+          <Where />
           <LobbyScreen
             me={me}
             site={SAMPLE_SITE}
             tables={all}
-            debts={debts}
+            accounts={accounts}
             now={new Date(2026, 11, 5, 20, 0)}
             onSit={() => {}}
             onWatch={() => {}}
@@ -258,7 +265,7 @@ test("the line under the greeting counts the open tables", () => {
   );
   expect(line(false, 6)).toBe("6 tables are open.");
   expect(line(false, 1)).toBe("1 table is open.");
-  expect(line(false, 0)).toBe("No table is open yet.");
+  expect(line(false, 0)).toBe("You are not seated at a table.");
 });
 
 test("the greeting follows the time of day", () => {
@@ -293,14 +300,40 @@ describe("who owes whom", () => {
     expect(panel.queryByText("Omid owes Leila")).toBeNull();
   });
 
-  test("the link opens the full list in a sheet", async () => {
+  test("a person who is even with me has no line in the box", () => {
+    render(lobby());
+    const panel = within(
+      screen
+        .getByRole("heading", { name: "Who owes whom" })
+        .closest("section")!,
+    );
+    // Dariush and I are even: 35 lost, 35 paid.
+    expect(panel.queryByText(/Dariush/)).toBeNull();
+    expect(panel.getAllByRole("listitem")).toHaveLength(3);
+  });
+
+  test("with nothing owed the box says so, and what it waits for", () => {
+    render(lobby({ accounts: NO_ACCOUNTS }));
+    const panel = within(
+      screen
+        .getByRole("heading", { name: "Who owes whom" })
+        .closest("section")!,
+    );
+    expect(panel.getByText("Nothing is owed")).toBeTruthy();
+    expect(
+      panel.getByText("You owe nobody, and nobody owes you."),
+    ).toBeTruthy();
+    expect(
+      panel.queryByRole("button", { name: "See all accounts" }),
+    ).toBeNull();
+  });
+
+  test("the link leads to the page with all accounts", async () => {
     render(lobby());
     await userEvent.click(
       screen.getByRole("button", { name: "See all accounts" }),
     );
-    const sheet = within(screen.getByRole("dialog", { name: "Who owes whom" }));
-    expect(sheet.getByText("Everyone else")).toBeTruthy();
-    expect(sheet.getByText("Omid owes Leila")).toBeTruthy();
+    expect(at()).toBe("/debts");
   });
 });
 

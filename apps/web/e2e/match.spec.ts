@@ -22,7 +22,7 @@ const MINA: Person = {
   password: "mina-password-1",
 };
 
-test("two people play a whole match against each other, and can start another", async ({
+test("two people play a whole match for a stake, see who owes whom, and can start another", async ({
   browser,
 }) => {
   test.setTimeout(15 * 60_000);
@@ -84,6 +84,16 @@ test("two people play a whole match against each other, and can start another", 
     result(babak).getByText(/^Match over · \d+ hands$/),
   ).toBeVisible();
 
+  // The stake is 10 a player. The two sit in the first two seats, so the
+  // one who lost owes the stake to the one who won: the slip says so to
+  // each of them, from their own side.
+  const [winner, loser] = babakWon ? [babak, mina] : [mina, babak];
+  const [WINNER, LOSER] = babakWon ? [BABAK, MINA] : [MINA, BABAK];
+  await expect(
+    result(winner).getByText(`${LOSER.name} owes you`),
+  ).toBeVisible();
+  await expect(result(loser).getByText(`You owe ${WINNER.name}`)).toBeVisible();
+
   // Another match: back to the table before a game. The bots are gone.
   await babak.getByRole("button", { name: "Play another match" }).click();
   await expect(cloth(babak).getByText("Before the game")).toBeVisible();
@@ -91,4 +101,66 @@ test("two people play a whole match against each other, and can start another", 
     cloth(babak).getByText(MINA.name, { exact: true }),
   ).toBeVisible();
   await expect(cloth(babak).getByText("2 seats are free")).toBeVisible();
+
+  // Who owes whom: both see the same amount, with opposite signs.
+  const summary = (page: typeof babak) => page.locator(".stats-summary");
+  const account = (page: typeof babak, name: string) =>
+    page.locator(".account", { hasText: name });
+  await winner.goto("/debts");
+  await expect(summary(winner)).toHaveText(
+    "€10is owed to you€0is what you owe+€10in total",
+  );
+  await expect(account(winner, LOSER.name)).toContainText("owes you€10");
+  await loser.goto("/debts");
+  await expect(summary(loser)).toHaveText(
+    "€0is owed to you€10is what you owe−€10in total",
+  );
+  await expect(account(loser, WINNER.name)).toContainText("you owe€10");
+
+  // Behind the amount is the match. Only the one who is owed can mark
+  // it as paid.
+  await account(loser, WINNER.name).getByRole("button").first().click();
+  await expect(account(loser, WINNER.name)).toContainText("Whole match");
+  await expect(account(loser, WINNER.name)).toContainText("Today · Lost");
+  await expect(
+    loser.getByText(`Only ${WINNER.name} can mark this as paid.`),
+  ).toBeVisible();
+  await expect(loser.getByRole("button", { name: "Mark as paid" })).toHaveCount(
+    0,
+  );
+
+  // The winner marks a part as paid: 4 of the 10. The rest stays open.
+  await account(winner, LOSER.name).getByRole("button").first().click();
+  await expect(account(winner, LOSER.name)).toContainText("Today · Won");
+  await winner.getByRole("button", { name: "Mark as paid" }).click();
+  const pay = winner.getByRole("dialog", { name: "Mark as paid" });
+  await expect(pay.getByLabel("Amount (€)")).toHaveValue("10");
+  await pay.getByLabel("Amount (€)").fill("4");
+  await pay.getByRole("button", { name: "Mark as paid" }).click();
+  await expect(winner.getByText("Marked as paid.")).toBeVisible();
+  await expect(summary(winner)).toHaveText(
+    "€6is owed to you€0is what you owe+€6in total",
+  );
+  await expect(account(winner, LOSER.name)).toContainText(
+    `${LOSER.name} paid you`,
+  );
+  await expect(account(winner, LOSER.name)).toContainText(
+    "Today · marked by you",
+  );
+
+  // The loser sees the new amount, and the payment with who marked it.
+  await loser.reload();
+  await expect(summary(loser)).toHaveText(
+    "€0is owed to you€6is what you owe−€6in total",
+  );
+  await account(loser, WINNER.name).getByRole("button").first().click();
+  await expect(account(loser, WINNER.name)).toContainText(
+    `You paid ${WINNER.name}`,
+  );
+  await expect(account(loser, WINNER.name)).toContainText(
+    `Today · marked by ${WINNER.name}`,
+  );
+  // The box in the lobby says the same.
+  await loser.goto("/");
+  await expect(loser.getByText(`You owe ${WINNER.name}`)).toBeVisible();
 });
