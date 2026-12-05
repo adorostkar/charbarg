@@ -102,3 +102,15 @@
 :where(.is-desktop) .result__numbers b {
   font-size: 54px;
 }
+
+/* The buttons under a result. */
+.result__acts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+.result .linkbtn {
+  color: var(--gach);
+}

@@ -21,6 +21,11 @@ const PAGES = [
     name: "table-hand-end-hakem-koti",
     path: "/sample/moments/hand-end-hakem-koti",
   },
+  { name: "table-match-end", path: "/sample/moments/match-end" },
+  {
+    name: "table-match-end-no-stake",
+    path: "/sample/moments/match-end-no-stake",
+  },
   { name: "sign-in", path: "/sample/signin" },
   { name: "forgot-password", path: "/sample/forgot-password" },
   { name: "link-sent", path: "/sample/link-sent" },

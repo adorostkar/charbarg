@@ -1,4 +1,4 @@
-import { hokm, type HokmEvent } from "@charbarg/engine";
+import { hokm, type HokmEvent, type HokmState } from "@charbarg/engine";
 import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
@@ -56,6 +56,9 @@ function table(
     onStart: () => {},
     onFillBots: () => {},
     onSit: null,
+    end: null,
+    onPlayAgain: () => {},
+    onSeeAccounts: () => {},
     ...over,
   };
   return (
@@ -487,6 +490,130 @@ describe("the end of a hand", () => {
     const layer = ended({ ...plain, winner: 1, tricksWon: [4, 7] }, 1);
     expect(layer.getByText("Babak stays the Hakem.")).toBeTruthy();
     expect(layer.getByText("1 point for them")).toBeTruthy();
+  });
+});
+
+describe("the end of the match", () => {
+  /** Play the sample hand on with the rules until the match is over. */
+  function finished(): HokmGameMessage {
+    // We need 3 more points: with 6 to 5 on the board, one hand ends it.
+    let state: HokmState = { ...sampleHokmState(), score: [6, 5] };
+    let events: HokmEvent[] = [];
+    while (state.phase !== "finished") {
+      const [seat] = hokm.seatsToAct(state);
+      ({ state, events } = hokm.apply(
+        state,
+        seat!,
+        hokm.defaultAction(state, seat!),
+      ));
+    }
+    return sampleMessage({ id: "g", state, seq: 99, events, now: 0 }, null);
+  }
+  const game = finished();
+  const weWon = game.view.result!.winner === 0;
+  const debts = [
+    {
+      from: { id: "babak", name: "Babak" },
+      to: { id: "ali", name: "Ali" },
+      amount: 2000,
+    },
+    {
+      from: { id: "mina", name: "Mina" },
+      to: { id: "shirin", name: "Shirin" },
+      amount: 2000,
+    },
+  ];
+  const layer = () => within(document.querySelector<HTMLElement>(".result")!);
+
+  test("says who won and the points, and the buttons lead on", async () => {
+    const onPlayAgain = vi.fn();
+    const onSeeAccounts = vi.fn();
+    render(
+      table({
+        game,
+        end: { reason: "finished", debts, leftBy: null },
+        onPlayAgain,
+        onSeeAccounts,
+      }),
+    );
+    expect(
+      layer().getByRole("heading", {
+        name: weWon ? "Your team won the match" : "They won the match",
+      }),
+    ).toBeTruthy();
+    expect(
+      layer().getByText(`Match over · ${game.view.history.length} hands`),
+    ).toBeTruthy();
+    const [we, they] = game.view.result!.score;
+    expect(
+      layer().getByRole("img", { name: `We ${we}, They ${they}` }),
+    ).toBeTruthy();
+
+    expect(
+      layer().getByText("Who owes whom · stake €20 a player"),
+    ).toBeTruthy();
+    const mine = layer().getByText("Babak owes you").closest("li")!;
+    expect(mine.querySelector("b")!.className).toBe("is-plus");
+    expect(layer().getByText("Mina owes Shirin")).toBeTruthy();
+
+    await userEvent.click(
+      layer().getByRole("button", { name: "Play another match" }),
+    );
+    expect(onPlayAgain).toHaveBeenCalledTimes(1);
+    await userEvent.click(
+      layer().getByRole("button", { name: "See all accounts" }),
+    );
+    expect(onSeeAccounts).toHaveBeenCalledTimes(1);
+    expect(
+      layer()
+        .getByRole("link", { name: "Back to the lobby" })
+        .getAttribute("href"),
+    ).toBe("/");
+  });
+
+  test("a table with no stake says that nothing is added", () => {
+    const free = { ...sampleTables("en")[0]!, stake: 0 };
+    render(table({ game, table: free }));
+    expect(
+      layer().getByText(
+        "This table has no stake. Nothing is added to who owes whom.",
+      ),
+    ).toBeTruthy();
+    expect(
+      layer().queryByRole("button", { name: "See all accounts" }),
+    ).toBeNull();
+  });
+
+  test("with a stake and no accounts from the server, it claims nothing", () => {
+    render(table({ game }));
+    expect(layer().queryByText(/Added to the accounts/)).toBeNull();
+    expect(
+      layer().queryByRole("button", { name: "See all accounts" }),
+    ).toBeNull();
+    expect(
+      layer().getByRole("button", { name: "Play another match" }),
+    ).toBeTruthy();
+  });
+
+  test("a guest has no way to the lobby", () => {
+    render(table({ game, me: { ...sampleMe("en"), role: "guest" } }));
+    expect(
+      screen.queryByRole("link", { name: "Back to the lobby" }),
+    ).toBeNull();
+    expect(screen.queryByRole("link", { name: "Lobby" })).toBeNull();
+  });
+
+  test("the last trick is held before the end shows", () => {
+    vi.useFakeTimers();
+    const before = sampleMessage(
+      { id: "g", state: sampleHokmState(), seq: 0, events: [], now: 0 },
+      null,
+    );
+    const { rerender } = render(table({ game: before }));
+    rerender(table({ game }));
+    expect(document.querySelector(".result")).toBeNull();
+    act(() => vi.advanceTimersByTime(1600));
+    expect(document.querySelector(".result")).toBeTruthy();
   });
 });
 

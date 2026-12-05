@@ -5,6 +5,7 @@ import type {
 } from "@charbarg/protocol";
 import { useState } from "react";
 import type { Lang } from "../i18n/format.ts";
+import type { Debt } from "../screens/lobby/lobby.ts";
 import type { ChatLine } from "../screens/table/Chat.tsx";
 import type {
   HokmTableProps,
@@ -78,6 +79,29 @@ export function withBots(table: TableInfo): TableInfo {
   };
 }
 
+/**
+ * What a match adds to who owes whom: each player of the team that lost
+ * owes the stake to one player of the team that won. `won`: my team won.
+ * The server does not send this yet.
+ */
+export function sampleMatchDebts(
+  lang: Lang,
+  stake: number,
+  won: boolean,
+): Debt[] | null {
+  if (stake === 0) return null;
+  const p = samplePeople(lang);
+  const pairs = [
+    [p.babak, p.ali],
+    [p.mina, p.shirin],
+  ] as const;
+  return pairs.map(([they, we]) =>
+    won
+      ? { from: they, to: we, amount: stake }
+      : { from: we, to: they, amount: stake },
+  );
+}
+
 /** What I wrote, the last reaction and the voice marks, kept for a visit. */
 export function useSampleTalk(
   lang: Lang,
@@ -138,7 +162,14 @@ export function useSampleTable(
   seed: string | null,
 ): Pick<
   HokmTableProps,
-  "table" | "onAction" | "onStart" | "onFillBots" | "onSit" | "onSendInvite"
+  | "table"
+  | "onAction"
+  | "onStart"
+  | "onFillBots"
+  | "onSit"
+  | "onSendInvite"
+  | "end"
+  | "onPlayAgain"
 > & { game: ReturnType<typeof useSampleHokm>["message"] } {
   const waiting = tableId === NEW_TABLE_ID;
   const [bots, setBots] = useState(false);
@@ -150,11 +181,23 @@ export function useSampleTable(
   const table: TableInfo = game.message
     ? { ...seated, status: "playing", you: { ...seated.you, canStart: false } }
     : seated;
+  const result = game.message?.view.result;
+  const begin = () => game.begin(seed ?? `sample ${Date.now()}`);
   return {
     table,
     game: game.message,
+    end: result
+      ? {
+          reason: "finished",
+          debts: sampleMatchDebts(lang, table.stake, result.winner === 0),
+          leftBy: null,
+        }
+      : null,
+    // At my own table the next match waits for my start. At the table
+    // of the design the host starts it at once.
+    onPlayAgain: waiting ? game.clear : begin,
     onAction: game.act,
-    onStart: () => game.begin(seed ?? `sample ${Date.now()}`),
+    onStart: begin,
     onFillBots: () => setBots(true),
     onSit: null,
     // Only the server can send an email. The form then says "sent".

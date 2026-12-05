@@ -13,6 +13,7 @@ import { Navigate, useParams } from "react-router";
 import { useI18n } from "../i18n/I18n.tsx";
 import type { Lang } from "../i18n/format.ts";
 import { HokmTableView } from "../screens/table/HokmTableScreen.tsx";
+import type { GameEnd } from "../screens/table/moments/MatchEnd.tsx";
 import {
   framesFor,
   HAND_RESULT_MS,
@@ -23,9 +24,11 @@ import {
   sampleHistory,
   sampleHokmState,
   sampleMessage,
+  type PastHand,
 } from "./hokm.ts";
 import { sampleMe } from "./people.ts";
 import {
+  sampleMatchDebts,
   sampleTableInPlay,
   sampleTableWaiting,
   useSampleTalk,
@@ -43,6 +46,8 @@ import {
 interface Moment {
   table: TableInfo;
   frame: TableFrame | null;
+  /** How the game ended, for the moments after a game. */
+  end?: GameEnd;
 }
 
 /** The pictures a step of the game gives, as the table screen makes them. */
@@ -94,6 +99,38 @@ function handEndFrame(
     nextHakem,
     holdMs: HAND_RESULT_MS,
     live: false,
+  };
+}
+
+/** The picture of a match that is over, after the hands in `more`. */
+function matchEndFrame(more: readonly PastHand[]): TableFrame {
+  const history = sampleHistory(undefined, more);
+  const last = history.at(-1)!;
+  const view: HokmView = {
+    ...hokm.view(sampleHokmState(), 0),
+    phase: "finished",
+    handNumber: last.handNumber,
+    hakem: last.hakem,
+    trump: last.trump,
+    turn: null,
+    hand: [],
+    cardCounts: [0, 0, 0, 0],
+    trick: [],
+    tricksWon: last.tricksWon,
+    score: last.score,
+    history,
+    legalActions: [],
+    result: { winner: last.winner, score: last.score },
+  };
+  return {
+    view,
+    deal: null,
+    wonBy: null,
+    fresh: false,
+    handEnded: null,
+    nextHakem: null,
+    holdMs: 0,
+    live: true,
   };
 }
 
@@ -166,13 +203,40 @@ const MOMENTS: Record<string, (lang: Lang) => Moment> = {
       nextHakem: 1,
     }),
   }),
+  /** The end of the match: we won 7 to 5 in 12 hands, for a stake. */
+  "match-end": (lang) => {
+    const table = sampleTableInPlay(lang);
+    return {
+      table,
+      frame: matchEndFrame([
+        [1, "H", [7, 4]],
+        [2, "C", [7, 5]],
+        [2, "D", [7, 6]],
+      ]),
+      end: {
+        reason: "finished",
+        debts: sampleMatchDebts(lang, table.stake, true),
+        leftBy: null,
+      },
+    };
+  },
+  /** The end of a match with no stake: they won 7 to 5 in 11 hands. */
+  "match-end-no-stake": (lang) => ({
+    table: { ...sampleTableInPlay(lang), stake: 0 },
+    frame: matchEndFrame([
+      [1, "H", [7, 3]],
+      // Babak is the Hakem and they take all seven tricks: Kot, 2 points.
+      [1, "S", [0, 7]],
+    ]),
+    end: { reason: "finished", debts: null, leftBy: null },
+  }),
 };
 
 export const SAMPLE_MOMENTS = Object.keys(MOMENTS);
 
 function MomentView(props: { moment: Moment }) {
   const { lang } = useI18n();
-  const { table, frame } = props.moment;
+  const { table, frame, end } = props.moment;
   const talk = useSampleTalk(lang, table);
   return (
     <HokmTableView
@@ -187,6 +251,9 @@ function MomentView(props: { moment: Moment }) {
       onStart={() => {}}
       onFillBots={() => {}}
       onSit={null}
+      end={end ?? null}
+      onPlayAgain={() => {}}
+      onSeeAccounts={() => {}}
     />
   );
 }

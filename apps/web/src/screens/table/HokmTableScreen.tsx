@@ -41,6 +41,7 @@ import {
   type TableFrame,
 } from "./hokmTable.ts";
 import { BeforeGameCloth, viewerTableSeat } from "./moments/BeforeGame.tsx";
+import { MatchEnd, type GameEnd } from "./moments/MatchEnd.tsx";
 import { seatFace } from "./seats.ts";
 
 /**
@@ -105,6 +106,12 @@ export interface HokmTableProps {
   onFillBots: (() => void) | null;
   /** Take a seat. `null` when I sit already or may not sit. */
   onSit: (() => void) | null;
+  /** How the game ended, once it is over. */
+  end: GameEnd | null;
+  /** Put the finished game away and go back to the table before a game. */
+  onPlayAgain: () => void;
+  /** Open the page of who owes whom. */
+  onSeeAccounts: () => void;
 }
 
 /**
@@ -339,6 +346,23 @@ export function HokmTableView(
             voiceOf={(seat) => voiceButton(tableSeatOf(seat), false)}
             onPlay={(card) => play({ type: "playCard", card })}
             onChooseTrump={(suit) => play({ type: "chooseTrump", suit })}
+            layer={
+              // The match is over, and its last trick was shown.
+              view?.result &&
+              frame.live && (
+                <MatchEnd
+                  won={view.result.winner === we}
+                  hands={view.history.length}
+                  points={weFirst(view.result.score, we)}
+                  stake={table.stake}
+                  debts={props.end?.debts ?? null}
+                  meId={props.me.id}
+                  lobby={props.me.role !== "guest"}
+                  onPlayAgain={props.onPlayAgain}
+                  onSeeAccounts={props.onSeeAccounts}
+                />
+              )
+            }
           />
         ) : (
           <BeforeGameCloth

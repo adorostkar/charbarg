@@ -37,7 +37,7 @@ import { samplePeople } from "./people.ts";
 const ME: Seat = 0;
 
 /** The nine hands before this one: Hakem, trump, tricks for team 0 and 1. */
-const PAST: [hakem: Seat, trump: Suit, tricks: [number, number]][] = [
+const PAST: PastHand[] = [
   [2, "S", [7, 4]],
   [2, "D", [5, 7]],
   [3, "C", [2, 7]],
@@ -49,23 +49,41 @@ const PAST: [hakem: Seat, trump: Suit, tricks: [number, number]][] = [
   [1, "S", [5, 7]],
 ];
 
-/** The lines of the first `count` hands of the sample match. */
-export function sampleHistory(count = PAST.length): HokmHandSummary[] {
+/** One hand for the score sheet: Hakem, trump, tricks for team 0 and 1. */
+export type PastHand = [hakem: Seat, trump: Suit, tricks: [number, number]];
+
+/**
+ * The lines of the first `count` hands of the sample match, and then of
+ * the hands in `more`. A hand won 7 to 0 counts as the rules say.
+ */
+export function sampleHistory(
+  count = PAST.length,
+  more: readonly PastHand[] = [],
+): HokmHandSummary[] {
   const score: [number, number] = [0, 0];
-  return PAST.slice(0, count).map(([hakem, trump, tricksWon], index) => {
-    const winner = tricksWon[0] > tricksWon[1] ? 0 : 1;
-    score[winner] += 1;
-    return {
-      handNumber: index + 1,
-      hakem,
-      trump,
-      tricksWon,
-      winner,
-      kot: "none",
-      points: 1,
-      score: [score[0], score[1]],
-    };
-  });
+  return [...PAST.slice(0, count), ...more].map(
+    ([hakem, trump, tricksWon], index) => {
+      const winner = tricksWon[0] > tricksWon[1] ? 0 : 1;
+      const kot =
+        Math.min(...tricksWon) > 0
+          ? "none"
+          : winner === hakem % 2
+            ? "kot"
+            : "hakemKot";
+      const points = kot === "none" ? 1 : kot === "kot" ? 2 : 3;
+      score[winner] += points;
+      return {
+        handNumber: index + 1,
+        hakem,
+        trump,
+        tricksWon,
+        winner,
+        kot,
+        points,
+        score: [score[0], score[1]],
+      };
+    },
+  );
 }
 
 /** The tenth hand, five tricks in, with three cards on the table. */
@@ -234,6 +252,8 @@ export function useSampleHokm(
   message: HokmGameMessage | null;
   act: (action: HokmAction) => void;
   begin: (seed: string) => void;
+  /** Put the game away: no game is in play any more. */
+  clear: () => void;
 } {
   const [game, setGame] = useState<SampleGame | null>(first);
   const [started, setStarted] = useState(0);
@@ -282,7 +302,7 @@ export function useSampleHokm(
     setStarted(started + 1);
     setGame(sampleNewGame(`sample-game-${started + 1}`, seed));
   };
-  return { message, act, begin };
+  return { message, act, begin, clear: () => setGame(null) };
 }
 
 /** The chat of the sample table: three lines and one note. */

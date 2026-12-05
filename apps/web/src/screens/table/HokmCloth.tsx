@@ -40,6 +40,8 @@ export function HokmCloth(props: {
   voiceOf?: (seat: GameSeat) => ReactNode;
   onPlay: (card: Card) => void;
   onChooseTrump: (suit: Suit) => void;
+  /** A layer over the cloth, such as the end of the match. */
+  layer?: ReactNode;
 }) {
   const { t } = useI18n();
   const { frame, faceOf } = props;
@@ -147,8 +149,7 @@ export function HokmCloth(props: {
         )
       }
       layer={
-        ended &&
-        frame.nextHakem !== null && (
+        ended && frame.nextHakem !== null ? (
           <HandEnd
             hand={ended}
             we={we}
@@ -160,6 +161,8 @@ export function HokmCloth(props: {
             }}
             seconds={Math.ceil(frame.holdMs / 1000)}
           />
+        ) : (
+          props.layer
         )
       }
     />

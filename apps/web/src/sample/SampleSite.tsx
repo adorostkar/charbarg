@@ -167,7 +167,15 @@ export function SampleTablePage() {
   const [search] = useSearchParams();
   const table = useSampleTable(lang, tableId, search.get("seed"));
   const talk = useSampleTalk(lang, table.table);
-  return <HokmTableScreen me={sampleMe(lang)} {...table} {...talk} />;
+  return (
+    <HokmTableScreen
+      me={sampleMe(lang)}
+      {...table}
+      {...talk}
+      // The page of who owes whom is not built yet.
+      onSeeAccounts={() => {}}
+    />
+  );
 }
 
 function KeyedTablePage() {
