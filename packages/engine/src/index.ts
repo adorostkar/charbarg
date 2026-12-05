@@ -4,6 +4,7 @@ export * from "./core/game.ts";
 export * from "./core/rng.ts";
 export * from "./core/shuffle.ts";
 export * from "./games/hokm/index.ts";
+export * from "./games/shelem/index.ts";
 export * from "./games/twenty-one/index.ts";
 export * from "./trick/choose.ts";
 export * from "./trick/teams.ts";
