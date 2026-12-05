@@ -6,6 +6,7 @@ export * from "./core/shuffle.ts";
 export * from "./games/hokm/index.ts";
 export * from "./games/poker/index.ts";
 export * from "./games/shelem/index.ts";
+export * from "./games/spades/index.ts";
 export * from "./games/twenty-one/index.ts";
 export * from "./trick/choose.ts";
 export * from "./trick/teams.ts";
