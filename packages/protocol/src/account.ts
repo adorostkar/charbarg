@@ -155,6 +155,13 @@ export const SiteInfo = z.object({
   currency: z.object({ code: CurrencyCode, decimals: z.int().min(0).max(4) }),
   /** The games this server can host now. */
   games: z.array(GameId),
+  /**
+   * Does this site have voice at the tables? It says what the site is
+   * set up for, not whether the voice service answers at this moment.
+   * On a site without voice a new table never has voice: the server
+   * stores `voice: false`, whatever the form sent.
+   */
+  voice: z.boolean(),
 });
 export type SiteInfo = z.infer<typeof SiteInfo>;
 

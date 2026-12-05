@@ -462,15 +462,62 @@ describe("a site without voice", () => {
   let server: TestServer;
   afterEach(() => server.close());
 
-  it("says that voice is off, and takes no events", async () => {
+  it("does not show the voice of a table from the time when the site had voice", async () => {
+    // The site has voice. A table is opened with voice.
+    const voice = await new FakeVoice().start();
+    const withVoice = { VOICE_API_URL: voice.url, VOICE_SECRET };
+    server = await startTestServer({ games: testGames(), env: withVoice });
+    const ali = await server.admin();
+    expect((await ali.ok(API.getSite)).voice).toBe(true);
+    const { table } = await ali.ok(API.createTable, voiceTable);
+    expect(table.voice).toBe(true);
+    expect((await ali.ok(API.listTables)).tables[0]!.voice).toBe(true);
+    // A table that did not ask for voice has none, on any site.
+    await ali.ok(API.leaveTable, undefined, { tableId: table.id });
+    const quiet = await ali.ok(API.createTable, {
+      ...voiceTable,
+      voice: false,
+    });
+    expect(quiet.table.voice).toBe(false);
+    await ali.ok(API.leaveTable, undefined, { tableId: quiet.table.id });
+    const kept = (await ali.ok(API.createTable, voiceTable)).table;
+    await server.stop();
+    await voice.stop();
+
+    // The site starts again without voice. The table is still there.
+    server = await startTestServer({
+      database: server.database,
+      games: testGames(),
+    });
+    const again = server.client();
+    again.cookie = ali.cookie;
+    expect((await again.ok(API.getSite)).voice).toBe(false);
+    const seen = (await again.ok(API.getTable, undefined, { tableId: kept.id }))
+      .table;
+    expect(seen.voice).toBe(false);
+    // The call for voice says why there is none.
+    expect(
+      await again.ok(API.joinVoice, undefined, { tableId: kept.id }),
+    ).toEqual({ status: "unavailable", reason: "off" });
+    // The table keeps its setting: it has voice again once the site has.
+    const [row] = await server.db
+      .selectFrom("tables")
+      .select("voice")
+      .where("id", "=", kept.id)
+      .execute();
+    expect(row!.voice).toBe(1);
+  });
+
+  it("gives a new table no voice, and takes no events", async () => {
     server = await startTestServer({ games: testGames() });
     const ali = await server.admin();
+    expect((await ali.ok(API.getSite)).voice).toBe(false);
+    // The form asks for voice. The table does not claim it.
     const { table } = await ali.ok(API.createTable, voiceTable);
-    // The table keeps its setting: voice works once the site has it.
-    expect(table.voice).toBe(true);
+    expect(table.voice).toBe(false);
     expect(
-      await ali.ok(API.joinVoice, undefined, { tableId: table.id }),
-    ).toEqual({ status: "unavailable", reason: "off" });
+      (await ali.fail(API.joinVoice, undefined, { tableId: table.id })).code,
+    ).toBe("bad_request");
     const reply = await server.app.inject({
       method: "POST",
       url: VOICE_EVENTS_PATH,

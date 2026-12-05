@@ -249,7 +249,8 @@ export class Lobby implements TableListener {
       host_id: user.id,
       visibility: request.visibility,
       bots_allowed: request.botsAllowed ? 1 : 0,
-      voice: request.voice ? 1 : 0,
+      // A table never claims voice that the site does not have.
+      voice: request.voice && this.#ctx.config.voice !== null ? 1 : 0,
       turn_seconds: request.turnSeconds,
       stake: request.stake,
       options: JSON.stringify(request.options),

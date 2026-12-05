@@ -322,9 +322,11 @@ and who may talk. The code is in `src/voice/`.
 - A call to the voice service that fails is tried again a few times.
   At the start, the server looks at the rooms that are left from before
   and sets them right.
-- With no `VOICE_API_URL` the site runs without voice. A table keeps
-  its voice setting, and the call answers `unavailable`, with the
-  reason `off`. If the voice service does not answer, the reason is
+- With no `VOICE_API_URL` the site runs without voice, and says so
+  (`voice` in the site info), so the pages can hide the choice. A new
+  table then never has voice, whatever the form asked for. A table from
+  the time when the site had voice keeps its setting, does not show it,
+  and the call answers `unavailable`, with the reason `off`. If the voice service does not answer, the reason is
   `down`. The rest of the site does not need the voice service.
 - No package was added for this. A token is a few lines with
   `node:crypto` (`src/voice/jwt.ts`), and the calls to the voice service

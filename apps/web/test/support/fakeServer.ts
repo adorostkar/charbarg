@@ -94,6 +94,7 @@ export function fakeServer(routes: Record<string, Answer | Handler>) {
 export const SITE: SiteInfo = {
   currency: { code: "EUR", decimals: 2 },
   games: ["hokm", "twenty-one"],
+  voice: true,
 };
 
 export function person(over: Partial<Me> = {}): Me {

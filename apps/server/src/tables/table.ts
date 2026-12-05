@@ -749,7 +749,9 @@ export class Table {
       host: this.host,
       visibility: this.row.visibility,
       botsAllowed: this.row.bots_allowed === 1,
-      voice: this.row.voice === 1,
+      // A table from the time when the site had voice keeps its setting,
+      // and shows it only while the site has voice.
+      voice: this.row.voice === 1 && this.#ctx.config.voice !== null,
       turnSeconds: this.row.turn_seconds,
       stake: this.row.stake,
       options: JSON.parse(this.row.options) as GameOptions,

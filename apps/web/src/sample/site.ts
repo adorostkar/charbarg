@@ -7,4 +7,5 @@ import { GAME_IDS, type SiteInfo } from "@charbarg/protocol";
 export const SAMPLE_SITE: SiteInfo = {
   currency: { code: "EUR", decimals: 2 },
   games: [...GAME_IDS],
+  voice: true,
 };

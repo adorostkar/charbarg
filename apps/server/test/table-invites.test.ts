@@ -194,7 +194,8 @@ describe("table invites and guests", () => {
       name: "For money",
       host: { name: "Omid" },
       stake: 2000,
-      voice: true,
+      // The form asked for voice. This site has none.
+      voice: false,
       turnSeconds: 30,
       botsAllowed: false,
       visibility: "private",

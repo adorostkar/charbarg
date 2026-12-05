@@ -35,6 +35,20 @@ describe("tables in the lobby", () => {
   const seatKinds = (table: { seats: { kind: string }[] }) =>
     table.seats.map((seat) => seat.kind);
 
+  it("tells that the site has no voice, and gives no new table voice then", async () => {
+    // This server has no voice settings.
+    expect((await sara.ok(API.getSite)).voice).toBe(false);
+    // The form asks for voice. The table does not claim it.
+    const table = await open(ali, { voice: true });
+    expect(table.voice).toBe(false);
+    expect((await sara.ok(API.listTables)).tables[0]!.voice).toBe(false);
+    const [row] = await server.db
+      .selectFrom("tables")
+      .select("voice")
+      .execute();
+    expect(row!.voice).toBe(0);
+  });
+
   it("tells which games the server hosts", async () => {
     expect((await sara.ok(API.getSite)).games).toEqual([
       "hokm",
@@ -54,7 +68,8 @@ describe("tables in the lobby", () => {
       name: "Friday night",
       visibility: "open",
       botsAllowed: true,
-      voice: true,
+      // The form asked for voice. This site has none.
+      voice: false,
       turnSeconds: 20,
       stake: 2000,
       options: {},

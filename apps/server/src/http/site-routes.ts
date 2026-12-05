@@ -20,6 +20,7 @@ export function siteRoutes(
     return {
       currency: { code: currency, decimals: currencyDecimals(currency) },
       games: games.ids(),
+      voice: ctx.config.voice !== null,
     };
   });
 
