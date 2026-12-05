@@ -8,7 +8,7 @@ import { seatAt, sideOf } from "../common.ts";
 import { MySeat, Seat } from "../Seat.tsx";
 import type { SeatFace } from "../seats.ts";
 import { TableCloth } from "../TableCloth.tsx";
-import { CharbargCount } from "./CharbargCount.tsx";
+import { CharbargCount, CharbargStop } from "./CharbargCount.tsx";
 import {
   DeckMark,
   PlayControls,
@@ -18,9 +18,13 @@ import {
 import { useSideWords } from "./CharbargScore.tsx";
 import {
   bySide,
-  hasSide,
   capturesOf,
+  hasSide,
+  mayStop,
   nowLine,
+  sidesOf,
+  STOP_MS,
+  stopsWith,
   surOf,
   viewerSeat,
   type Play,
@@ -42,8 +46,11 @@ export function CharbargCloth(props: {
   secondsLeft: number | null;
   /** The speaker mark of the player at a game seat, if the table has voice. */
   voiceOf?: (seat: GameSeat) => ReactNode;
-  /** Play a card. `capture` is empty when the card stays on the table. */
-  onPlay: (card: Card, capture: Card[]) => void;
+  /**
+   * Play a card. `capture` is empty when the card stays on the table.
+   * `perShodam`: I also say "per shodam" with it.
+   */
+  onPlay: (card: Card, capture: Card[], perShodam: boolean) => void;
   /** News about the people at the table: a slip on the cloth. */
   slip?: ReactNode;
   /** A layer over the cloth, such as the end of the match. */
@@ -52,6 +59,8 @@ export function CharbargCloth(props: {
   watchBrief?: ReactNode;
   /** A card that is chosen from the start, for the picture of a moment. */
   pick?: Card;
+  /** "Per shodam" is switched on from the start, for such a picture. */
+  say?: boolean;
 }) {
   const { t, num } = useI18n();
   // With no turn timer the countdown starts later: see `tableTimes.tsx`.
@@ -66,16 +75,26 @@ export function CharbargCloth(props: {
   const standIn = watching && hasSide(view);
   const myTurn = frame.live && !watching && view.turn === me;
   const nameOf = (seat: GameSeat) => faceOf(seat).name;
-  const labels = useSideWords(view, nameOf).short;
+  const words = useSideWords(view, nameOf);
+  const labels = words.short;
 
-  // The card I chose and the way it captures. Both are forgotten when
-  // the card is gone or the turn is over.
-  const [choice, setChoice] = useState<{ card: Card; way: number } | null>(
-    props.pick ? { card: props.pick, way: 0 } : null,
-  );
+  // The card I chose, the way it captures, and whether I say "per
+  // shodam" with it. All are forgotten when the card is gone or the turn
+  // is over. Another card or another way starts without "per shodam".
+  const [choice, setChoice] = useState<{
+    card: Card;
+    way: number;
+    say?: boolean;
+  } | null>(props.pick ? { card: props.pick, way: 0, say: props.say } : null);
   const ways = myTurn && choice !== null ? capturesOf(view, choice.card) : null;
   const picked = ways !== null && choice !== null ? choice.card : null;
   const way = Math.min(choice?.way ?? 0, Math.max(0, (ways?.length ?? 1) - 1));
+  // I may say "per shodam" with the play that is chosen now.
+  const canStop =
+    picked !== null &&
+    ways !== null &&
+    stopsWith(view, picked, ways[way] ?? []);
+  const saying = canStop && choice?.say === true;
 
   const counting =
     myTurn && props.secondsLeft !== null && props.secondsLeft <= countFrom;
@@ -115,6 +134,12 @@ export function CharbargCloth(props: {
       ? t("cb_took1", nameOf(play.seat))
       : t("cb_took", nameOf(play.seat), taken);
   };
+  /** The words for the side that won with the count, by its engine number. */
+  const wonBy = (winner: number | null): string | null => {
+    if (winner === null) return null;
+    const index = sidesOf(view).findIndex((side) => side.side === winner);
+    return words.won(index);
+  };
   const line = nowLine(frame, picked);
   let now: ReactNode = "";
   let hint: ReactNode = "";
@@ -122,7 +147,13 @@ export function CharbargCloth(props: {
     now = t("yourTurn");
     const name = line.picked && <CardName card={line.picked.card} />;
     hint = !line.picked ? (
-      t("cb_tap")
+      mayStop(view) ? (
+        t("cb_psMay")
+      ) : view.mustPlayOut ? (
+        t("cb_outHint")
+      ) : (
+        t("cb_tap")
+      )
     ) : line.picked.ways === 0 ? (
       <Filled text="cb_none" parts={[name]} />
     ) : line.picked.ways === 1 ? (
@@ -194,9 +225,18 @@ export function CharbargCloth(props: {
                 chosen={way}
                 onChoose={(index) => setChoice({ card: picked, way: index })}
                 onPlay={() => {
-                  props.onPlay(picked, ways[way] ?? []);
+                  props.onPlay(picked, ways[way] ?? [], saying);
                   setChoice(null);
                 }}
+                stop={
+                  canStop
+                    ? {
+                        on: saying,
+                        onToggle: () =>
+                          setChoice({ card: picked, way, say: !saying }),
+                      }
+                    : null
+                }
               />
             )}
             {/* A card is not played with one tap. I choose it first, and
@@ -214,7 +254,23 @@ export function CharbargCloth(props: {
         )
       }
       layer={
-        count ? (
+        frame.stop ? (
+          <CharbargStop
+            // Each count has its own countdown.
+            key={`${frame.stop.handNumber}:${frame.stop.card}`}
+            stop={frame.stop}
+            labels={labels}
+            points={bySide(view, frame.stop.points)}
+            score={bySide(view, frame.stop.score)}
+            by={
+              frame.stop.seat === me && !watching
+                ? null
+                : nameOf(frame.stop.seat)
+            }
+            won={wonBy(frame.stop.winner)}
+            seconds={Math.ceil(STOP_MS / 1000)}
+          />
+        ) : count ? (
           <CharbargCount
             // A new hand gets a new countdown.
             key={count.hand.handNumber}

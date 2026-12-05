@@ -209,13 +209,14 @@ or four players. `charbargTable.ts` makes the pictures of a match from
 the messages of the server. The text of the game is in `messages.ts`
 there, and `src/i18n/messages.ts` takes it in.
 
-| Address                           | What it shows                               |
-| --------------------------------- | ------------------------------------------- |
-| `/sample/charbarg/two`            | Two players, in the middle of a hand.       |
-| `/sample/charbarg/four`           | Two teams, in the middle of a hand.         |
-| `/sample/charbarg/three`          | Three players, each alone.                  |
-| `/sample/charbarg/new`            | My own table before the match, with bots.   |
-| `/sample/charbarg/moments/<name>` | One moment of the table as a fixed picture. |
+| Address                           | What it shows                                |
+| --------------------------------- | -------------------------------------------- |
+| `/sample/charbarg/two`            | Two players, in the middle of a hand.        |
+| `/sample/charbarg/four`           | Two teams, in the middle of a hand.          |
+| `/sample/charbarg/three`          | Three players, each alone.                   |
+| `/sample/charbarg/close`          | Two teams at 55 to 40: I may say per shodam. |
+| `/sample/charbarg/new`            | My own table before the match, with bots.    |
+| `/sample/charbarg/moments/<name>` | One moment of the table as a fixed picture.  |
 
 The real rules run in the browser and bots play the other seats.
 `/sample/charbarg/new?seats=2` (or `3`, `4`) sets the number of seats,
@@ -225,6 +226,16 @@ card that captures nothing), `capture`, `sur`, `count` (the end of a
 hand), `match-end`, `timeout-you` and `timeout-other` (the time of a
 player ran out, and the game played a card for them), `seat-bot` (a
 bot plays in my seat, and I watch from it), `wait`, `wait-two`.
+
+"Per shodam": a player whose side has 62 points or more for sure may
+stop the hand with the card they play. The moments for it: `per-shodam`
+(the switch beside the button that plays the card, turned on),
+`per-shodam-win` (the count of what each side has, and who wins),
+`per-shodam-end` (the end of that match), `per-shodam-level` (the best
+sides are level: the hand goes on), `play-out` (a hand that must be
+played to its last card). The server decides who may say it: the page
+shows the switch only for a play that the legal actions list with
+`perShodam`.
 
 ### The 21 table
 

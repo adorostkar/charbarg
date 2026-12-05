@@ -214,6 +214,8 @@ function SheetBody(props: { view: SeenView; nameOf: NameOf; full?: boolean }) {
   const points = bySide(view, view.score);
   const rows = sheetRows(view);
   const three = sides.length > 2;
+  // The hand that was stopped with "per shodam": always the last one.
+  const stopped = rows.find((row) => row.stoppedBy !== null);
 
   const team = (index: number) => {
     const { seats } = sides[index]!;
@@ -278,7 +280,10 @@ function SheetBody(props: { view: SeenView; nameOf: NameOf; full?: boolean }) {
           <tbody>
             {rows.map((row) => (
               <tr key={row.number}>
-                <td>{num(row.number)}</td>
+                <td>
+                  {num(row.number)}
+                  {row.stoppedBy !== null && <small>{t("cb_psTag")}</small>}
+                </td>
                 {row.points.map((gained, index) => (
                   <td className="is-num" key={index}>
                     <bdi dir="ltr">{`+${num(gained)}`}</bdi>
@@ -294,6 +299,16 @@ function SheetBody(props: { view: SeenView; nameOf: NameOf; full?: boolean }) {
             ))}
           </tbody>
         </table>
+      )}
+      {stopped && stopped.stoppedBy !== null && (
+        <p className="note cb-sheet__note">
+          {view.viewer === stopped.stoppedBy
+            ? t("cb_psSheetYou", stopped.number)
+            : t("cb_psSheet", nameOf(stopped.stoppedBy), stopped.number)}
+        </p>
+      )}
+      {view.mustPlayOut && view.result === null && (
+        <p className="note cb-sheet__note">{t("cb_outNote")}</p>
       )}
     </>
   );

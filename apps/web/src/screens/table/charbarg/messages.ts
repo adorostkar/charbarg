@@ -66,6 +66,31 @@ export const charbargEn = {
   cb_lastTakeYou1:
     "You made the last capture and took the 1 card left on the table.",
   cb_cMatch: "Match",
+  // Not in the design, from here to the end of "per shodam": a player
+  // stops the hand because their side has 62 points or more for sure.
+  cb_psSay: "Say per shodam",
+  cb_psTag: "per shodam",
+  cb_psText:
+    "The hand stops and the points are counted. The side with the most points wins the match.",
+  cb_psAnd: "{0} and say per shodam",
+  // The place of these two is one short line.
+  cb_psMay: "You may say per shodam",
+  cb_outHint: "Played to the last card",
+  cb_psYou: "You said per shodam",
+  cb_psBy: "{0} said per shodam",
+  cb_psWith: "With {0}. Only the cards won so far count.",
+  cb_rClubs7: "7 clubs or more",
+  cb_psLevel:
+    "The best sides are level. Nothing is counted, and the hand goes on. Nobody may say per shodam again in this hand.",
+  cb_psOn: "The hand goes on in {0} seconds",
+  cb_psOn1: "The hand goes on in 1 second",
+  cb_psSheet:
+    "{0} said per shodam in hand {1}. The hand stopped there and was counted.",
+  cb_psSheetYou:
+    "You said per shodam in hand {0}. The hand stopped there and was counted.",
+  cb_psEnd: "The match was stopped by per shodam.",
+  cb_outNote:
+    "The best sides were level. This hand is played to its last card: nobody may say per shodam.",
   // Not in the design: the end of a match with no teams.
   cb_wonYou: "You won the match",
   cb_wonBy: "{0} won the match",
@@ -128,6 +153,26 @@ export const charbargFa: Record<keyof typeof charbargEn, string> = {
   cb_lastTakeYou1:
     "آخرین برداشت با شما بود و ۱ برگِ مانده روی زمین را هم برداشتید.",
   cb_cMatch: "جمع",
+  cb_psSay: "بگو پر شدم",
+  cb_psTag: "پر شدم",
+  cb_psText:
+    "این دور همین‌جا تمام می‌شود و امتیازها شمرده می‌شود. طرفی که بیشترین امتیاز را دارد بازی را می‌برد.",
+  cb_psAnd: "{0} و بگو پر شدم",
+  cb_psMay: "می‌توانید بگویید پر شدم",
+  cb_outHint: "تا آخرین برگ بازی می‌شود",
+  cb_psYou: "گفتید پر شدم",
+  cb_psBy: "{0} گفت پر شدم",
+  cb_psWith: "با {0}. فقط برگ‌هایی که تا این‌جا برده شده شمرده می‌شود.",
+  cb_rClubs7: "۷ گشنیز یا بیشتر",
+  cb_psLevel:
+    "بالاترین امتیازها مساوی است. چیزی حساب نمی‌شود و دور ادامه دارد. در این دور دیگر کسی نمی‌تواند بگوید پر شدم.",
+  cb_psOn: "ادامهٔ دور تا {0} ثانیهٔ دیگر",
+  cb_psOn1: "ادامهٔ دور تا ۱ ثانیهٔ دیگر",
+  cb_psSheet: "{0} در دور {1} گفت پر شدم. دور همان‌جا تمام و شمرده شد.",
+  cb_psSheetYou: "در دور {0} گفتید پر شدم. دور همان‌جا تمام و شمرده شد.",
+  cb_psEnd: "بازی با «پر شدم» تمام شد.",
+  cb_outNote:
+    "بالاترین امتیازها مساوی بود. این دور تا آخرین برگ بازی می‌شود و کسی نمی‌تواند بگوید پر شدم.",
   cb_wonYou: "شما بازی را بردید",
   cb_wonBy: "{0} بازی را برد",
   cb_lvStake:

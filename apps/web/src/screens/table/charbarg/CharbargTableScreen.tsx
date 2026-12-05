@@ -156,6 +156,8 @@ export function CharbargTableView(
     notice: TableNotice | null;
     /** A card that is chosen from the start, for the picture of a moment. */
     pick?: Card;
+    /** "Per shodam" is switched on from the start, for such a picture. */
+    say?: boolean;
   },
 ) {
   const { t, money } = useI18n();
@@ -301,10 +303,18 @@ export function CharbargTableView(
               const { tableSeat } = playerOf(seat);
               return tableSeat === null ? null : parts.voiceOf(tableSeat);
             }}
-            onPlay={(card, capture) => play({ type: "play", card, capture })}
+            onPlay={(card, capture, perShodam) =>
+              play({
+                type: "play",
+                card,
+                capture,
+                ...(perShodam ? { perShodam: true as const } : {}),
+              })
+            }
             slip={lateSlip || parts.slip}
             watchBrief={parts.watchBrief}
             pick={props.pick}
+            say={props.say}
             layer={
               leftEnd ? (
                 <LeftEnd

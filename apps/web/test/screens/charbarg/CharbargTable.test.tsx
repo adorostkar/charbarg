@@ -18,8 +18,10 @@ import {
 import {
   sampleFourState,
   sampleGame,
+  sampleLevelState,
   sampleMessage,
   sampleNewGame,
+  samplePerShodamState,
   sampleStep,
   sampleSurState,
   sampleThreeState,
@@ -40,6 +42,8 @@ import { CharbargTableScreen } from "../../../src/screens/table/charbarg/Charbar
 import {
   CAPTURE_HOLD_MS,
   COUNT_MS,
+  LAST_CARD_HOLD_MS,
+  STOP_MS,
   type CharbargGameMessage,
 } from "../../../src/screens/table/charbarg/charbargTable.ts";
 import { ToastProvider } from "../../../src/ui/Toast.tsx";
@@ -760,6 +764,288 @@ describe("a turn that ran out", () => {
     const late = sampleStep(sampleGame(sampleFourState()), 0, play("QD"), true);
     render(table({ game: sampleMessage(late, 20) }, "phone", "fa"));
     expect(slip()).toBe("وقت شما تمام شدبازی به جای شما Q را بازی کرد.");
+  });
+});
+
+describe("per shodam", () => {
+  const closeGame = () => sampleGame(samplePerShodamState());
+  const layer = () => within(document.querySelector<HTMLElement>(".result")!);
+  const say = () => screen.getByRole("button", { name: "Say per shodam" });
+  /** The numbers of a row of the count, one for each side. */
+  const cells = (name: string | RegExp) =>
+    within(layer().getByRole("row", { name }))
+      .getAllByRole("cell")
+      .map((cell) => cell.textContent);
+
+  test("I may say it: a switch beside the play, and the card goes out with it only when the switch is on", async () => {
+    const onAction = vi.fn();
+    render(table({ game: sampleMessage(closeGame(), 20), onAction }));
+    expect(line()).toBe("Your turnYou may say per shodam");
+    // No card is chosen yet: nothing to say it with.
+    expect(screen.queryByRole("button", { name: "Say per shodam" })).toBeNull();
+    await userEvent.click(card("4 Clubs"));
+    expect(say().getAttribute("aria-pressed")).toBe("false");
+    // One tap on it stops nothing: it says what it does, and waits.
+    await userEvent.click(say());
+    expect(onAction).not.toHaveBeenCalled();
+    expect(say().getAttribute("aria-pressed")).toBe("true");
+    expect(
+      screen.getByText(
+        "The hand stops and the points are counted. The side with the most points wins the match.",
+      ),
+    ).toBeTruthy();
+    // Another way to capture starts without it again.
+    await userEvent.click(
+      screen.getByRole("button", { name: "5 Diamonds, 2 Clubs" }),
+    );
+    expect(say().getAttribute("aria-pressed")).toBe("false");
+    await userEvent.click(say());
+    await userEvent.click(
+      screen.getByRole("button", { name: "Take 2 cards and say per shodam" }),
+    );
+    expect(onAction).toHaveBeenCalledExactlyOnceWith({
+      type: "play",
+      card: "4C",
+      capture: ["5D", "2C"],
+      perShodam: true,
+    });
+  });
+
+  test("with the switch off the play is a plain play, and each way to capture shows once", async () => {
+    const onAction = vi.fn();
+    render(table({ game: sampleMessage(closeGame(), 20), onAction }));
+    await userEvent.click(card("4 Clubs"));
+    expect(
+      within(screen.getByRole("group", { name: "Choose what to take" }))
+        .getAllByRole("button")
+        .map((button) => button.getAttribute("aria-label")),
+    ).toEqual(["7 Spades", "5 Diamonds, 2 Clubs"]);
+    await userEvent.click(say());
+    await userEvent.click(say());
+    await userEvent.click(screen.getByRole("button", { name: "Take 1 card" }));
+    expect(onAction).toHaveBeenCalledExactlyOnceWith(play("4C", "7S"));
+  });
+
+  test("the switch is there only for a play that allows it", async () => {
+    // Only the two of clubs takes my team to 62.
+    const state = samplePerShodamState();
+    state.score = [53, 40];
+    render(table({ game: sampleMessage(sampleGame(state), 20) }));
+    await userEvent.click(card("Q Diamonds"));
+    expect(screen.queryByRole("button", { name: "Say per shodam" })).toBeNull();
+    await userEvent.click(card("4 Clubs"));
+    expect(screen.queryByRole("button", { name: "Say per shodam" })).toBeNull();
+    await userEvent.click(
+      screen.getByRole("button", { name: "5 Diamonds, 2 Clubs" }),
+    );
+    expect(say()).toBeTruthy();
+  });
+
+  test("far from 62 the page has no such control and no such hint", async () => {
+    render(table());
+    expect(line()).toBe("Your turnTap a card");
+    await userEvent.click(card("4 Clubs"));
+    expect(screen.queryByRole("button", { name: "Say per shodam" })).toBeNull();
+  });
+
+  test("I said it and my team wins: the capture, the count of what each side has, then the end of the match", () => {
+    vi.useFakeTimers();
+    const before = closeGame();
+    const after = sampleStep(before, 0, {
+      ...play("4C", "5D", "2C"),
+      perShodam: true,
+    });
+    const { rerender } = render(table({ game: sampleMessage(before, 20) }));
+    rerender(
+      table({
+        game: sampleMessage(after, 20),
+        end: {
+          reason: "finished",
+          debts: sampleCharbargDebts(sampleFourTable("en"), [0, 2]),
+          leftBy: null,
+        },
+      }),
+    );
+    // First the capture is held, as for any play.
+    expect(taken()).toEqual(["5 Diamonds", "2 Clubs", "4 Clubs"]);
+    expect(document.querySelector(".result")).toBeNull();
+    act(() => vi.advanceTimersByTime(CAPTURE_HOLD_MS));
+    // Then the count: who said it, with which card, and what each side has.
+    expect(layer().getByRole("heading").textContent).toBe(
+      "You said per shodam",
+    );
+    expect(layer().getByText("Hand 5")).toBeTruthy();
+    expect(layer().getByText(/^With/).textContent).toBe(
+      "With 4. Only the cards won so far count.",
+    );
+    expect(layer().getByRole("columnheader", { name: "We" })).toBeTruthy();
+    // No side has 7 clubs, so nobody gets the points for the clubs.
+    expect(cells(/^7 clubs or more/)).toEqual(["–2 clubs", "–3 clubs"]);
+    expect(cells(/^Two of clubs/)).toEqual(["2", "–"]);
+    expect(cells(/^Points/)).toEqual(["+9", "+1"]);
+    expect(
+      layer().getByRole("img", { name: "Points: We 64, They 41" }),
+    ).toBeTruthy();
+    expect(layer().getByText("Your team won the match")).toBeTruthy();
+    expect(layer().queryByText(/^The hand goes on/)).toBeNull();
+    // The cards that are left stay on the table and in my hand.
+    expect(onTable().getAllByRole("img")).toHaveLength(3);
+    expect(document.querySelectorAll(".hand .playing-card")).toHaveLength(3);
+    // After the count, the end of the match.
+    act(() => vi.advanceTimersByTime(STOP_MS));
+    expect(layer().getByRole("heading").textContent).toBe(
+      "Your team won the match",
+    );
+    expect(layer().getByText("Match over · 5 hands")).toBeTruthy();
+    expect(layer().getByText("Kaveh owes you")).toBeTruthy();
+    expect(onTable().getAllByRole("img")).toHaveLength(3);
+  });
+
+  test("another player said it and the best sides are level: the count says so, and the hand goes on", () => {
+    vi.useFakeTimers();
+    const before = sampleGame(sampleLevelState());
+    const after = sampleStep(before, 1, { ...play("9H"), perShodam: true });
+    const { rerender } = render(table({ game: sampleMessage(before, 20) }));
+    rerender(table({ game: sampleMessage(after, 20) }));
+    expect(layer().getByRole("heading").textContent).toBe(
+      "Kaveh said per shodam",
+    );
+    expect(cells(/^7 clubs or more/)).toEqual(["–1 club", "77 clubs"]);
+    expect(cells(/^Points/)).toEqual(["+10", "+9"]);
+    expect(
+      layer().getByRole("img", { name: "Points: We 62, They 62" }),
+    ).toBeTruthy();
+    expect(
+      layer().getByText(
+        "The best sides are level. Nothing is counted, and the hand goes on. Nobody may say per shodam again in this hand.",
+      ),
+    ).toBeTruthy();
+    expect(layer().getByText("The hand goes on in 5 seconds")).toBeTruthy();
+    act(() => vi.advanceTimersByTime(1000));
+    act(() => vi.advanceTimersByTime(1000));
+    expect(layer().getByText("The hand goes on in 3 seconds")).toBeTruthy();
+    act(() => vi.advanceTimersByTime(STOP_MS - 2000));
+    // The hand goes on with the same points, and Leila must play.
+    expect(document.querySelector(".result")).toBeNull();
+    expect(
+      document
+        .querySelector(".score-line .match-points")!
+        .getAttribute("aria-label"),
+    ).toBe("Points: We 52, They 53");
+    expect(line()).toContain("Leila’s turn");
+  });
+
+  test("in a hand that must be played out, my turn says so and the sheet says why", () => {
+    const state = sampleLevelState();
+    state.turn = 0;
+    state.mustPlayOut = true;
+    render(table({ game: sampleMessage(sampleGame(state), 20) }));
+    expect(line()).toBe("Your turnPlayed to the last card");
+    expect(
+      within(document.querySelector<HTMLElement>(".score-box")!).getByText(
+        "The best sides were level. This hand is played to its last card: nobody may say per shodam.",
+      ),
+    ).toBeTruthy();
+  });
+
+  test("a person who watches reads who said it and which team won, by name", () => {
+    vi.useFakeTimers();
+    const before = closeGame();
+    const after = sampleStep(before, 0, { ...play("QD"), perShodam: true });
+    const seen = (game: SampleGame) => ({
+      table: watched(sampleFourTable("en")),
+      game: sampleMessage(game, 20, "spectator"),
+    });
+    const { rerender } = render(table(seen(before)));
+    rerender(table(seen(after)));
+    // The card is laid first, then the count.
+    act(() => vi.advanceTimersByTime(LAST_CARD_HOLD_MS));
+    expect(layer().getByRole("heading").textContent).toBe(
+      "Ali said per shodam",
+    );
+    expect(layer().getByText("Ali & Leila won the match")).toBeTruthy();
+  });
+
+  test("two players: a bot says it and wins, and the count names each player", () => {
+    vi.useFakeTimers();
+    // The other player has 60 points and two aces in the pile.
+    const state = sampleTwoState();
+    state.score = [30, 60];
+    state.captured[1] = ["AS", "AD"];
+    state.turn = 1;
+    const before = sampleGame(state);
+    const bot = charbarg
+      .view(state, 1)
+      .legalActions.find((action) => action.perShodam)!;
+    const after = sampleStep(before, 1, bot);
+    const withBot: TableInfo = {
+      ...sampleTwoTable("en"),
+      botsAllowed: true,
+      seats: [
+        sampleTwoTable("en").seats[0]!,
+        { kind: "bot", standsInFor: null, chips: null },
+      ],
+    };
+    const { rerender } = render(
+      table({ table: withBot, game: sampleMessage(before, 20) }),
+    );
+    rerender(table({ table: withBot, game: sampleMessage(after, 20) }));
+    act(() => vi.advanceTimersByTime(CAPTURE_HOLD_MS));
+    expect(layer().getByRole("heading").textContent).toBe(
+      "Bot said per shodam",
+    );
+    expect(layer().getByRole("columnheader", { name: "You" })).toBeTruthy();
+    expect(layer().getByRole("columnheader", { name: "Bot" })).toBeTruthy();
+    expect(layer().getByText("Bot won the match")).toBeTruthy();
+  });
+
+  test("three players: the count has three sides, and the one with the most points wins", () => {
+    vi.useFakeTimers();
+    const state = sampleThreeState();
+    state.score = [61, 20, 30];
+    state.captured[0] = ["AH", "AD"];
+    const before = sampleGame(state);
+    const mine = charbarg
+      .view(state, 0)
+      .legalActions.find((action) => action.perShodam)!;
+    const after = sampleStep(before, 0, mine);
+    const three = { table: sampleThreeTable("en") };
+    const { rerender } = render(
+      table({ ...three, game: sampleMessage(before, 20) }),
+    );
+    rerender(table({ ...three, game: sampleMessage(after, 20) }));
+    act(() => vi.advanceTimersByTime(CAPTURE_HOLD_MS));
+    expect(layer().getAllByRole("columnheader")).toHaveLength(3);
+    expect(layer().getByText("You won the match")).toBeTruthy();
+  });
+
+  test("the score sheet marks the hand that was stopped, and says who stopped it", () => {
+    vi.useFakeTimers();
+    const before = closeGame();
+    const after = sampleStep(before, 0, { ...play("QD"), perShodam: true });
+    const { rerender } = render(table({ game: sampleMessage(before, 20) }));
+    rerender(table({ game: sampleMessage(after, 20) }));
+    act(() => vi.advanceTimersByTime(LAST_CARD_HOLD_MS));
+    act(() => vi.advanceTimersByTime(STOP_MS));
+    const sheet = within(document.querySelector<HTMLElement>(".score-box")!);
+    expect(sheet.getAllByRole("row")[1]!.textContent).toBe(
+      "5per shodam+7+162 – 41",
+    );
+    expect(
+      sheet.getByText(
+        "You said per shodam in hand 5. The hand stopped there and was counted.",
+      ),
+    ).toBeTruthy();
+  });
+
+  test("in Persian", async () => {
+    render(table({ game: sampleMessage(closeGame(), 20) }, "phone", "fa"));
+    expect(line()).toBe("نوبت شماستمی‌توانید بگویید پر شدم");
+    await userEvent.click(screen.getByRole("button", { name: "4 گشنیز" }));
+    await userEvent.click(screen.getByRole("button", { name: "بگو پر شدم" }));
+    expect(
+      screen.getByRole("button", { name: "۱ برگ را بردار و بگو پر شدم" }),
+    ).toBeTruthy();
   });
 });
 

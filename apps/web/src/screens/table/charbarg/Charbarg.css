@@ -168,6 +168,20 @@ html[lang="fa"] .cb-sur b {
   --edge: var(--gach);
   --fg: var(--gach);
 }
+/* "Per shodam": a switch beside the button that plays the card. Saffron
+   when it is on, with a line above that says what it does. */
+.cb-ctl__row > .btn.cb-ctl__say {
+  flex: 0 1 auto;
+}
+.cb-ctl__row > .btn.cb-ctl__say[aria-pressed="true"] {
+  --fill: var(--zaferan);
+  --edge: var(--zaferan-d);
+  --fg: var(--lajvard-d);
+}
+.cb-ctl p.cb-ctl__stop {
+  font-weight: 700;
+  opacity: 1;
+}
 
 /* The controls and my hand share the place under my row. */
 .cb-bottom {
@@ -305,6 +319,19 @@ html[lang="fa"] .cb-sur b {
   font-size: 27px;
   font-weight: 800;
   line-height: 1.1;
+}
+/* What "per shodam" led to: the side that wins, in saffron, or the
+   words that the sides are level. */
+.cb-stop__end {
+  margin: 0;
+  max-width: 30em;
+  text-align: center;
+}
+.cb-stop__end--won {
+  color: var(--zaferan);
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1.3;
 }
 /* Three sides need the room: less air between the columns. */
 .cb-count--three th,

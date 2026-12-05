@@ -121,11 +121,24 @@ export function PlayControls(props: {
   chosen: number;
   onChoose: (way: number) => void;
   onPlay: () => void;
+  /**
+   * I may say "per shodam" with this play. Then the controls have a
+   * second choice. It is a switch, not a play: I turn it on, read what
+   * it does, and play the card with the main button. So one tap by
+   * mistake stops nothing.
+   */
+  stop?: { on: boolean; onToggle: () => void } | null;
 }) {
   const { t, dir } = useI18n();
   const label = useCardLabel();
-  const { ways } = props;
+  const { ways, stop } = props;
   const take = ways[props.chosen] ?? [];
+  const what =
+    ways.length === 0
+      ? t("cb_put")
+      : take.length === 1
+        ? t("cb_take1")
+        : t("cb_takeN", take.length);
   return (
     <div className="cb-ctl" dir={dir}>
       {ways.length === 0 && <p>{t("cb_stays")}</p>}
@@ -149,14 +162,24 @@ export function PlayControls(props: {
           ))}
         </div>
       )}
+      {stop?.on && (
+        <p className="cb-ctl__stop" role="status">
+          {t("cb_psText")}
+        </p>
+      )}
       <div className="cb-ctl__row">
         <Button kind="main" onClick={props.onPlay}>
-          {ways.length === 0
-            ? t("cb_put")
-            : take.length === 1
-              ? t("cb_take1")
-              : t("cb_takeN", take.length)}
+          {stop?.on ? t("cb_psAnd", what) : what}
         </Button>
+        {stop && (
+          <Button
+            className="cb-ctl__say"
+            aria-pressed={stop.on}
+            onClick={stop.onToggle}
+          >
+            {t("cb_psSay")}
+          </Button>
+        )}
       </div>
     </div>
   );

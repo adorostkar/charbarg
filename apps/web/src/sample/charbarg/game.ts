@@ -99,20 +99,34 @@ function stateInPlay(setup: {
   dealer: Seat;
   mine: Card[];
   table: Card[];
-  /** How many cards each side won in this hand. */
-  won: number[];
+  /**
+   * How many cards each side won in this hand, taken from the deck in
+   * its order. Or the cards themselves, where the points of a pile
+   * matter.
+   */
+  won: (number | Card[])[];
   /** How many cards each other seat holds. */
   held: number;
+  /** The cards of other seats, where they matter. */
+  others?: Record<number, Card[]>;
   surs?: number[];
   past: CharbargHandScore[][];
 }): CharbargState {
   const { seatCount, mine, table } = setup;
-  const rest = standardDeck().filter(
-    (card) => !mine.includes(card) && !table.includes(card),
+  const named = [
+    ...mine,
+    ...table,
+    ...setup.won.flatMap((pile) => (typeof pile === "number" ? [] : pile)),
+    ...Object.values(setup.others ?? {}).flat(),
+  ];
+  const rest = standardDeck().filter((card) => !named.includes(card));
+  const captured = setup.won.map((pile) =>
+    typeof pile === "number" ? rest.splice(0, pile) : [...pile],
   );
-  const captured = setup.won.map((count) => rest.splice(0, count));
   const hands = Array.from({ length: seatCount }, (_, seat) =>
-    seat === ME ? [...mine] : rest.splice(0, setup.held),
+    seat === ME
+      ? [...mine]
+      : (setup.others?.[seat]?.slice() ?? rest.splice(0, setup.held)),
   );
   const past = history(
     (setup.dealer - setup.past.length + 4 * seatCount) % seatCount,
@@ -130,6 +144,7 @@ function stateInPlay(setup: {
     table: [...table],
     captured,
     surs: setup.surs ?? setup.won.map(() => 0),
+    mustPlayOut: false,
     lastCapturer: null,
     score:
       past.at(-1)?.score ??
@@ -178,6 +193,59 @@ export function sampleSurState(): CharbargState {
     held: 3,
     past: FOUR_PAST,
   });
+}
+
+/**
+ * Two teams, hand 5, 55 to 40: my team has 7 points for sure in its
+ * pile, so I may say "per shodam" with any card. With my four of clubs
+ * I can take the two of clubs too. Not in the design.
+ */
+export function samplePerShodamState(): CharbargState {
+  return stateInPlay({
+    seatCount: 4,
+    dealer: 3,
+    mine: ["4C", "QD", "9S", "JH"],
+    table: ["7S", "5D", "KH", "2C", "4H"],
+    won: [
+      ["TD", "AS", "AH", "JS", "JD", "3S", "6S", "8H", "9D"],
+      ["AD", "KC", "QC", "6C", "8D", "3H"],
+    ],
+    held: 4,
+    past: [
+      ...FOUR_PAST,
+      [handScore(8, 2, 1, false, true, 1), handScore(5, 2, 3, true, false)],
+      [handScore(6, 3, 2, true, true, 1), handScore(7, 1, 2, false, false)],
+    ],
+  });
+}
+
+/**
+ * Two teams, hand 6, 52 to 53: Kaveh must play, and may say "per
+ * shodam". His team has 9 points for sure and mine 10: both come to 62.
+ * His nine takes nothing. Not in the design.
+ */
+export function sampleLevelState(): CharbargState {
+  return {
+    ...stateInPlay({
+      seatCount: 4,
+      dealer: 0,
+      mine: ["4C", "QD", "9S"],
+      table: ["KH", "QS"],
+      won: [
+        ["TD", "2C", "AS", "AH", "AD", "JS", "JD", "7H", "8S"],
+        ["AC", "JC", "3C", "5C", "6C", "8C", "9C"],
+      ],
+      held: 3,
+      others: { 1: ["9H", "5S", "KD"] },
+      past: [
+        ...FOUR_PAST,
+        [handScore(7, 2, 2, false, false), handScore(6, 2, 2, true, true)],
+        [handScore(5, 3, 2, true, false), handScore(8, 1, 2, false, true)],
+        [handScore(6, 2, 3, true, true), handScore(7, 2, 1, false, false)],
+      ],
+    }),
+    turn: 1,
+  };
 }
 
 /** Three players, each alone, in the first hand. Not in the design. */
@@ -278,6 +346,9 @@ const BOT_MS = 900;
  */
 function pauseAfter(events: readonly CharbargEvent[]): number {
   if (events.some((event) => event.type === "handEnded")) return 5000;
+  // The count after "per shodam" gets the same look, also when the
+  // sides are level and the hand goes on.
+  if (events.some((event) => event.type === "perShodam")) return 5000;
   const played = events.find((event) => event.type === "cardPlayed");
   if (!played || played.captured.length === 0) return 0;
   // A sur gets a longer look than another capture.

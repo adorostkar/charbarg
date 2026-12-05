@@ -4,7 +4,9 @@ import {
   sampleFourState,
   sampleGame,
   sampleMessage,
+  sampleLevelState,
   sampleNewGame,
+  samplePerShodamState,
   sampleStep,
   sampleSurState,
   sampleThreeState,
@@ -18,9 +20,12 @@ import {
   COUNT_MS,
   framesFor,
   LAST_CARD_HOLD_MS,
+  mayStop,
   nowLine,
   sheetRows,
   sidesOf,
+  STOP_MS,
+  stopsWith,
   surOf,
   timedOutPlay,
   type CharbargGameMessage,
@@ -328,8 +333,20 @@ describe("the score sheet", () => {
   test("the finished hands, newest first, with my side first", () => {
     const mine = sampleMessage(sampleGame(sampleFourState()), null, 0).view;
     expect(sheetRows(mine)).toEqual([
-      { number: 2, points: [14, 11], surs: [1, 0], score: [23, 22] },
-      { number: 1, points: [9, 11], surs: [0, 0], score: [9, 11] },
+      {
+        number: 2,
+        points: [14, 11],
+        surs: [1, 0],
+        score: [23, 22],
+        stoppedBy: null,
+      },
+      {
+        number: 1,
+        points: [9, 11],
+        surs: [0, 0],
+        score: [9, 11],
+        stoppedBy: null,
+      },
     ]);
     const theirs = sampleMessage(sampleGame(sampleFourState()), null, 1).view;
     expect(sheetRows(theirs)[0]).toEqual({
@@ -337,7 +354,139 @@ describe("the score sheet", () => {
       points: [11, 14],
       surs: [0, 1],
       score: [22, 23],
+      stoppedBy: null,
     });
+  });
+
+  test("a hand that was stopped with per shodam names the seat that said it", () => {
+    const stopped = sampleStep(sampleGame(samplePerShodamState()), 0, {
+      ...play("4C", "5D", "2C"),
+      perShodam: true,
+    });
+    const [last] = sheetRows(sampleMessage(stopped, null).view);
+    expect(last).toEqual({
+      number: 5,
+      points: [9, 1],
+      surs: [0, 0],
+      score: [64, 41],
+      stoppedBy: 0,
+    });
+  });
+});
+
+describe("per shodam", () => {
+  const close = () => sampleMessage(sampleGame(samplePerShodamState()), null);
+  const say = (card: Card, ...capture: Card[]): CharbargAction => ({
+    ...play(card, ...capture),
+    perShodam: true,
+  });
+
+  test("I may say it when my side has 62 points for sure, and only on my turn", () => {
+    expect(mayStop(close().view)).toBe(true);
+    expect(stopsWith(close().view, "QD", [])).toBe(true);
+    // The order of the cards I take does not matter.
+    expect(stopsWith(close().view, "4C", ["2C", "5D"])).toBe(true);
+    expect(stopsWith(close().view, "4C", ["KH"])).toBe(false);
+    const far = sampleMessage(sampleGame(sampleFourState()), null).view;
+    expect(mayStop(far)).toBe(false);
+    expect(stopsWith(far, "QD", [])).toBe(false);
+    const theirs = sampleMessage(sampleGame(samplePerShodamState()), null, 1);
+    expect(mayStop(theirs.view)).toBe(false);
+  });
+
+  test("sometimes only the capture that takes my side to 62 allows it", () => {
+    // 53 points, and 7 for sure in the pile: the two of clubs makes 62.
+    const state = samplePerShodamState();
+    state.score = [53, 40];
+    const { view } = sampleMessage(sampleGame(state), null);
+    expect(mayStop(view)).toBe(true);
+    expect(stopsWith(view, "4C", ["5D", "2C"])).toBe(true);
+    expect(stopsWith(view, "4C", ["7S"])).toBe(false);
+    expect(stopsWith(view, "QD", [])).toBe(false);
+  });
+
+  test("it wins the match: the capture is held, then the count of what each side has, then the end", () => {
+    const game = sampleGame(samplePerShodamState());
+    const { before, message } = step(game, 0, say("4C", "5D", "2C"));
+    const frames = framesFor(before.view, message);
+    expect(frames.map((frame) => frame.holdMs)).toEqual([
+      CAPTURE_HOLD_MS,
+      STOP_MS,
+      0,
+    ]);
+    const [held, counted, end] = frames;
+    expect(held!.taking?.captured).toEqual(["5D", "2C"]);
+    expect(counted!.live).toBe(false);
+    expect(counted!.count).toBeNull();
+    expect(counted!.stop).toMatchObject({
+      seat: 0,
+      card: "4C",
+      handNumber: 5,
+      score: [64, 41],
+      winner: 0,
+    });
+    expect(counted!.stop!.points.map((side) => side.total)).toEqual([9, 1]);
+    // Under the count the match is not over yet, and the cards that are
+    // left stay where they are: they count for nobody.
+    expect(counted!.view.result).toBeNull();
+    expect(counted!.view.table).toEqual(["7S", "KH", "4H"]);
+    expect(counted!.view.hand).toEqual(["QD", "9S", "JH"]);
+    expect(counted!.view.stockCount).toBe(16);
+    expect(counted!.view.score).toEqual([64, 41]);
+    expect(end!.live).toBe(true);
+    expect(end!.stop).toBeNull();
+    expect(end!.view.result).toMatchObject({ winner: 0, stoppedBy: 0 });
+    expect(end!.view.table).toEqual(["7S", "KH", "4H"]);
+  });
+
+  test("the best sides are level: the count, then the hand goes on and must be played out", () => {
+    const game = sampleGame(sampleLevelState());
+    const { before, message } = step(game, 1, say("9H"));
+    const frames = framesFor(before.view, message);
+    // The card took nothing, so no capture is held before the count.
+    expect(frames.map((frame) => frame.holdMs)).toEqual([STOP_MS, 0]);
+    const [counted, on] = frames;
+    expect(counted!.stop).toMatchObject({
+      seat: 1,
+      card: "9H",
+      handNumber: 6,
+      score: [62, 62],
+      winner: null,
+    });
+    expect(counted!.view.table).toEqual(["KH", "QS", "9H"]);
+    // Nothing was added to the match points.
+    expect(on!.view.score).toEqual([52, 53]);
+    expect(on!.view.result).toBeNull();
+    expect(on!.view.turn).toBe(2);
+    expect(on!.view.mustPlayOut).toBe(true);
+    expect(on!.live).toBe(true);
+    // The line beside my name does not repeat the play under the count.
+    expect(nowLine(counted!, null)).toEqual({ kind: "still", last: null });
+  });
+
+  test("a card that takes nothing and wins the match is laid on the table first", () => {
+    const game = sampleGame(samplePerShodamState());
+    const { before, message } = step(game, 0, say("QD"));
+    const frames = framesFor(before.view, message);
+    expect(frames.map((frame) => frame.holdMs)).toEqual([
+      LAST_CARD_HOLD_MS,
+      STOP_MS,
+      0,
+    ]);
+    expect(frames[0]!.fresh).toBe("QD");
+    expect(frames[1]!.stop?.score).toEqual([62, 41]);
+  });
+
+  test("a plain end of a hand has no such count", () => {
+    const { view } = close();
+    const frames = framesFor(
+      view,
+      sampleMessage(
+        sampleStep(sampleGame(samplePerShodamState()), 0, play("QD")),
+        null,
+      ),
+    );
+    expect(frames.every((frame) => frame.stop === null)).toBe(true);
   });
 });
 

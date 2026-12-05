@@ -1,6 +1,7 @@
 import {
   type Card,
   type CharbargEvent,
+  type CharbargHandScore,
   type CharbargHandSummary,
   type CharbargSur,
   type CharbargView,
@@ -108,6 +109,52 @@ export function capturesOf(view: CharbargView, card: Card): Card[][] | null {
     .filter((capture) => capture.length > 0);
 }
 
+/**
+ * I may say "per shodam" with some play of mine now: my side then has
+ * 62 points or more for sure.
+ */
+export function mayStop(view: CharbargView): boolean {
+  return view.legalActions.some((action) => action.perShodam === true);
+}
+
+/**
+ * I may say "per shodam" with this play: this card, taking these cards
+ * of the table (none when the card stays). Sometimes only the capture
+ * that takes my side to 62 allows it.
+ */
+export function stopsWith(
+  view: CharbargView,
+  card: Card,
+  capture: readonly Card[],
+): boolean {
+  const key = [...capture].sort().join();
+  return view.legalActions.some(
+    (action) =>
+      action.perShodam === true &&
+      action.card === card &&
+      [...action.capture].sort().join() === key,
+  );
+}
+
+/**
+ * A player said "per shodam" with a card: the hand was stopped and the
+ * points so far were counted.
+ */
+export interface Stop {
+  seat: Seat;
+  card: Card;
+  handNumber: number;
+  /** What each side has for sure in this hand, item by item. */
+  points: CharbargHandScore[];
+  /** The match points of each side with these points added. */
+  score: number[];
+  /**
+   * The side with the most points: it wins the match. `null`: the best
+   * sides are level, nothing is counted and the hand goes on.
+   */
+  winner: number | null;
+}
+
 /** A card that was played, and the cards it took from the table. */
 export interface Play {
   seat: Seat;
@@ -135,6 +182,7 @@ export interface Count {
  * - A card that takes cards: the card lies on the table beside the cards
  *   it takes, all of them marked.
  * - The end of a hand: the count, before the next hand.
+ * - "Per shodam": who said it, and the count of what each side has.
  */
 export interface TableFrame {
   view: SeenView;
@@ -146,6 +194,8 @@ export interface TableFrame {
   fresh: Card | null;
   /** The count of the hand that just ended. The layer shows it. */
   count: Count | null;
+  /** A player just said "per shodam". The layer shows that count. */
+  stop: Stop | null;
   /**
    * How long this picture stays before the next one may show, in
    * milliseconds. 0 for the picture of the game as it is now.
@@ -167,6 +217,11 @@ export const LAST_CARD_HOLD_MS = 900;
  * this long after a hand, and the layer counts these seconds down.
  */
 export const COUNT_MS = 5000;
+/**
+ * How long the count after "per shodam" stays, in milliseconds: as long
+ * as the count of a hand.
+ */
+export const STOP_MS = 5000;
 
 /** A view that nobody can act on. */
 function still(view: CharbargView): CharbargView {
@@ -221,6 +276,7 @@ export function framesFor(
   let play: Play | null = null;
   let taken: Count["taken"] = null;
   let ended: CharbargHandSummary | null = null;
+  let stop: Stop | null = null;
   for (const event of events) {
     if (event.type === "cardPlayed") {
       const { seat, card, captured, sur } = event;
@@ -233,6 +289,15 @@ export function framesFor(
           (play !== null && play.captured.length > 0) ||
           before?.lastCapturer !== null,
       };
+    } else if (event.type === "perShodam" && play) {
+      stop = {
+        seat: event.seat,
+        card: play.card,
+        handNumber: (before ?? view).handNumber,
+        points: event.points,
+        score: event.score,
+        winner: event.winner,
+      };
     } else if (event.type === "handEnded") {
       // The event is the summary of the hand, plus its type.
       ended = event;
@@ -240,7 +305,13 @@ export function framesFor(
   }
 
   const frames: TableFrame[] = [];
-  const quiet = { taking: null, last: null, fresh: null, count: null };
+  const quiet = {
+    taking: null,
+    last: null,
+    fresh: null,
+    count: null,
+    stop: null,
+  };
   const captured = play !== null && play.captured.length > 0;
   if (play && before && (captured || ended)) {
     frames.push({
@@ -253,7 +324,19 @@ export function framesFor(
       live: false,
     });
   }
-  if (ended) {
+  if (stop) {
+    // The table as the play left it: the cards in the hands, on the
+    // table and in the deck stay where they are, and count for nobody.
+    // The end of the match, if this is one, shows after the count.
+    frames.push({
+      ...quiet,
+      view: still({ ...view, result: null }),
+      last: play,
+      stop,
+      holdMs: STOP_MS,
+      live: false,
+    });
+  } else if (ended) {
     // The table of the hand that ended, cleared, with its final numbers.
     const from = before ?? view;
     const won = [...from.capturedCounts];
@@ -289,7 +372,7 @@ export function framesFor(
     view,
     // After the count, the last play of the old hand is no news.
     last: ended ? null : play,
-    fresh: play && !captured && !ended ? play.card : null,
+    fresh: play && !captured && !ended && !stop ? play.card : null,
     holdMs: 0,
     live: true,
   });
@@ -312,7 +395,10 @@ export type NowLine =
 export function nowLine(frame: TableFrame, picked: Card | null): NowLine {
   const { view } = frame;
   if (view.turn === null || !frame.live) {
-    return { kind: "still", last: frame.count ? null : frame.last };
+    return {
+      kind: "still",
+      last: frame.count || frame.stop ? null : frame.last,
+    };
   }
   if (view.viewer === "spectator" || view.turn !== view.viewer) {
     return { kind: "other", seat: view.turn, last: frame.last };
@@ -344,6 +430,8 @@ export interface SheetRow {
   surs: number[];
   /** The match points of each side after this hand. */
   score: number[];
+  /** The seat that stopped this hand with "per shodam", if one did. */
+  stoppedBy: Seat | null;
 }
 
 /** The rows of the score sheet, newest first. */
@@ -360,6 +448,7 @@ export function sheetRows(view: SeenView): SheetRow[] {
         hand.points.map((side) => side.surs),
       ),
       score: bySide(view, hand.score),
+      stoppedBy: hand.stoppedBy ?? null,
     }))
     .reverse();
 }

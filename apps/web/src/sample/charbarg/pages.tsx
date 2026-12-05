@@ -38,7 +38,9 @@ import {
   ME,
   sampleFourState,
   sampleGame,
+  sampleLevelState,
   sampleMessage,
+  samplePerShodamState,
   sampleStep,
   sampleSurState,
   sampleThreeState,
@@ -97,6 +99,13 @@ const IN_PLAY: Record<
     state: sampleThreeState,
     chat: () => [],
     talking: 1,
+  },
+  // Two teams, close to the end: I may say "per shodam".
+  close: {
+    table: sampleFourTable,
+    state: samplePerShodamState,
+    chat: () => [],
+    talking: 2,
   },
 };
 
@@ -198,6 +207,8 @@ interface Moment {
   frame: TableFrame | null;
   /** The card of my hand that is chosen. */
   pick?: Card;
+  /** "Per shodam" is switched on for the chosen card. */
+  say?: boolean;
   /** Seconds left of my turn, as the countdown shows them. */
   secondsLeft?: number;
   end?: GameEnd;
@@ -270,6 +281,32 @@ function timedOutMoment(lang: Lang, players: number): Moment {
   };
 }
 
+/** I say "per shodam" with my four of clubs, which takes two cards. */
+function saidByMe() {
+  const before = sampleGame(samplePerShodamState());
+  const after = sampleStep(before, ME, {
+    type: "play",
+    card: "4C",
+    capture: ["5D", "2C"],
+    perShodam: true,
+  });
+  return { before, after };
+}
+/** Kaveh says "per shodam" with his nine, and the sides are level. */
+function saidByKaveh() {
+  const before = sampleGame(sampleLevelState());
+  const after = sampleStep(before, 1, {
+    type: "play",
+    card: "9H",
+    capture: [],
+    perShodam: true,
+  });
+  return { before, after };
+}
+/** The picture with the count after "per shodam". */
+const stopFrame = (step: { before: SampleGame; after: SampleGame }) =>
+  framesOf(step.after, step.before).find((frame) => frame.stop !== null)!;
+
 /** Every moment by name. The name is the last part of the address. */
 const MOMENTS: Record<string, (lang: Lang) => Moment> = {
   /** Two players: my turn, and the timer counts down. */
@@ -340,6 +377,7 @@ const MOMENTS: Record<string, (lang: Lang) => Moment> = {
         taking: null,
         last: null,
         fresh: null,
+        stop: null,
         count: {
           hand: view.history.at(-1)!,
           taken: { seat: 1, cards: 3, lastCapture: true },
@@ -380,6 +418,7 @@ const MOMENTS: Record<string, (lang: Lang) => Moment> = {
         last: null,
         fresh: null,
         count: null,
+        stop: null,
         holdMs: 0,
         live: true,
       },
@@ -388,6 +427,50 @@ const MOMENTS: Record<string, (lang: Lang) => Moment> = {
         debts: sampleCharbargDebts(table, [0, 2]),
         leftBy: null,
       },
+    };
+  },
+  /** I may say "per shodam": the switch is on for my four of clubs. */
+  "per-shodam": (lang) => ({
+    table: sampleFourTable(lang),
+    frame: liveOf(samplePerShodamState()),
+    pick: "4C",
+    say: true,
+    secondsLeft: 6,
+  }),
+  /** I said it: the hand stops, the points are counted, my team wins. */
+  "per-shodam-win": (lang) => ({
+    table: sampleFourTable(lang),
+    frame: stopFrame(saidByMe()),
+  }),
+  /** The end of that match: the last hand was stopped. */
+  "per-shodam-end": (lang) => {
+    const table = sampleFourTable(lang);
+    return {
+      table,
+      frame: framesOf(saidByMe().after, saidByMe().before).at(-1)!,
+      end: {
+        reason: "finished",
+        debts: sampleCharbargDebts(table, [0, 2]),
+        leftBy: null,
+      },
+    };
+  },
+  /** Kaveh said it, and the best sides are level: the hand goes on. */
+  "per-shodam-level": (lang) => ({
+    table: sampleFourTable(lang),
+    frame: stopFrame(saidByKaveh()),
+  }),
+  /** After that, the hand must be played to its last card: my turn. */
+  "play-out": (lang) => {
+    let game = saidByKaveh().after;
+    while (game.state.turn !== ME) {
+      const seat = game.state.turn!;
+      game = sampleStep(game, seat, charbarg.defaultAction(game.state, seat));
+    }
+    return {
+      table: sampleFourTable(lang),
+      frame: framesOf(game).at(-1)!,
+      secondsLeft: 6,
     };
   },
   /** My time ran out: the game played a card for me. */
@@ -444,6 +527,7 @@ function MomentView(props: { moment: Moment }) {
       secondsLeft={props.moment.secondsLeft ?? null}
       notice={null}
       pick={props.moment.pick}
+      say={props.moment.say}
       {...talk}
       onAction={() => {}}
       onSendInvite={() => {}}
