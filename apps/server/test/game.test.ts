@@ -1062,22 +1062,22 @@ describe("a game at a table", () => {
 
   describe("one clock for one turn", () => {
     /**
-     * Ali and Sara at a table of three with bots and a turn timer of 30
-     * seconds, on a server whose bots wait a minute before they play:
-     * in these tests a bot that stands in never gets to play. The test
-     * moves the clock of the server, so nothing here waits for real.
+     * Ali and Sara at a table of three with bots and a turn timer of
+     * five minutes, on a server whose bots wait an hour before they
+     * play. So no clock of the game runs out by itself here, however
+     * slow the machine is: the test moves the clock of the server.
      */
     const slowBots = async () => {
       await server.stop();
       server = await startTestServer({
         database: server.database,
         games: testGames(),
-        env: { BOT_DELAY_MS: "60000" },
+        env: { BOT_DELAY_MS: "3600000" },
       });
       const table = await server.lobby.create(users.Ali!, {
         ...base,
         botsAllowed: true,
-        turnSeconds: 30,
+        turnSeconds: 300,
       });
       await table.sit(users.Sara!, 1);
       // What a page gets: each step, and if a clock made it.
@@ -1109,11 +1109,11 @@ describe("a game at a table", () => {
       const [turn] = table.game!.turn();
       const ends = turn!.deadline!;
       expect(turn!.seat).toBe(0);
-      expect(ends - server.ctx.now()).toBeGreaterThan(25_000);
+      expect(ends - server.ctx.now()).toBeGreaterThan(250_000);
 
       // Five times: leave before the time is up, and sit down again.
       for (let round = 0; round < 5; round++) {
-        server.advance(2000);
+        server.advance(20_000);
         await leaveAndSit(table, "Ali");
         // The turn ends when it always did.
         expect(table.game!.turn()).toEqual([{ seat: 0, deadline: ends }]);
@@ -1137,8 +1137,8 @@ describe("a game at a table", () => {
       const first = view(table, "Ali").hand[0]!;
       const ends = table.game!.turn()[0]!.deadline!;
       await table.leave(users.Ali!.id);
-      // The bot would play in a minute. The 30 seconds of the turn pass.
-      server.advance(31_000);
+      // The bot would play in an hour. The five minutes of the turn pass.
+      server.advance(301_000);
       expect(server.ctx.now()).toBeGreaterThan(ends);
       expect(table.game!.seq).toBe(0);
 
@@ -1152,11 +1152,11 @@ describe("a game at a table", () => {
       expect(view(table, "Ali").viewer).toBe(0);
       const [next] = table.game!.turn();
       expect(next!.seat).toBe(1);
-      expect(next!.deadline! - server.ctx.now()).toBeGreaterThan(25_000);
+      expect(next!.deadline! - server.ctx.now()).toBeGreaterThan(250_000);
 
       // Leaving and sitting again and again cannot hold a turn open
       // either: each time after the end plays at once.
-      server.advance(31_000);
+      server.advance(301_000);
       await leaveAndSit(table, "Sara");
       expect(steps.at(-1)).toEqual({ seq: 2, seat: 1, timedOut: [1] });
     });
@@ -1168,13 +1168,13 @@ describe("a game at a table", () => {
       await table.leave(users.Sara!.id);
       await play(table, "Ali");
       const began = server.ctx.now();
-      server.advance(20_000);
+      server.advance(200_000);
       await table.sit(users.Sara!, undefined);
-      // She gets what is left of the 30 seconds of that turn.
+      // She gets what is left of the five minutes of that turn.
       const [turn] = table.game!.turn();
       expect(turn!.seat).toBe(1);
-      expect(turn!.deadline).toBeGreaterThanOrEqual(began + 29_000);
-      expect(turn!.deadline).toBeLessThanOrEqual(began + 31_000);
+      expect(turn!.deadline).toBeGreaterThanOrEqual(began + 299_000);
+      expect(turn!.deadline).toBeLessThanOrEqual(began + 301_000);
       expect(steps.map((step) => step.seq)).toEqual([1]);
     });
   });
