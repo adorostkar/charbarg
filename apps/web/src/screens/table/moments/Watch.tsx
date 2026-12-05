@@ -42,6 +42,11 @@ export function WatchBrief(props: {
  * here: the brief says so and leads to that table.
  */
 export function SeatBackBrief(props: {
+  /**
+   * Why the bot plays: I was away too long, or I left the match myself.
+   * Left out: the page does not know, and says it in words for both.
+   */
+  why?: "away" | "left";
   /** Take the seat back. `null`: the server does not let me now. */
   onTake: (() => void) | null;
   /** The table where I sit now, if that is why I cannot take it back. */
@@ -52,7 +57,17 @@ export function SeatBackBrief(props: {
   return (
     <div className="table-brief" dir={dir}>
       <b>{t("sb_T")}</b>
-      <p>{otherTable ? t("ot_brief", otherTable.name) : t("sb_any")}</p>
+      <p>
+        {otherTable
+          ? t("ot_brief", otherTable.name)
+          : t(
+              props.why === "away"
+                ? "sb_away"
+                : props.why === "left"
+                  ? "sb_left"
+                  : "sb_any",
+            )}
+      </p>
       {(otherTable || props.onTake) && (
         <div className="table-brief__acts">
           {otherTable ? (

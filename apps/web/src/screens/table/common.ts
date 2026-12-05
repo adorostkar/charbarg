@@ -1,3 +1,4 @@
+import { GAME_RULES, type TableInfo } from "@charbarg/protocol";
 import { aceHighValue, suitOf, type Card, type Suit } from "@charbarg/engine";
 
 /*
@@ -79,4 +80,24 @@ export const COUNTDOWN_SECONDS = 8;
 /** Whole seconds until a deadline. Never below zero. */
 export function secondsLeft(deadline: number, now: number): number {
   return Math.max(0, Math.ceil((deadline - now) / 1000));
+}
+
+/**
+ * A table of hands (poker, 21), not of matches. There a seat that is
+ * given up becomes free and the player leaves with the chips: no bot
+ * stands in, and no match ends.
+ */
+export function isHandsTable(table: Pick<TableInfo, "game">): boolean {
+  return GAME_RULES[table.game].stake !== "match";
+}
+
+/**
+ * Does the game play for a seat whose time ran out? With a turn timer it
+ * does. At 21 every seat acts at once and has a time limit also with no
+ * timer.
+ */
+export function turnsAreTimed(
+  table: Pick<TableInfo, "game" | "turnSeconds">,
+): boolean {
+  return table.turnSeconds !== null || table.game === "twenty-one";
 }

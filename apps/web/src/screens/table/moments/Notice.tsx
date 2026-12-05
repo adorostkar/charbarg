@@ -8,7 +8,9 @@ import { Slip } from "./Slip.tsx";
 /**
  * News about the people at the table:
  * - `offline`: my own connection is lost. The page tries again. A layer
- *   over the cloth says so. `seconds`: how long my seat is still kept.
+ *   over the cloth says so. `lostFor`: for how many seconds it has been
+ *   lost; the frame counts my seat down from it. `seconds` is for a
+ *   fixed picture: how long my seat is still kept.
  * - `away`: another player lost the connection. `seconds`: how long the
  *   seat is still kept, when the server said until when.
  * - `left`: a player left for good, and a bot plays in the seat.
@@ -17,7 +19,7 @@ import { Slip } from "./Slip.tsx";
  * All but `offline` show as a slip on the cloth.
  */
 export type TableNotice =
-  | { kind: "offline"; seconds?: number | null }
+  | { kind: "offline"; seconds?: number | null; lostFor?: number }
   | { kind: "away"; name: string; seconds?: number | null }
   | { kind: "left"; name: string }
   | { kind: "back" };
@@ -27,8 +29,7 @@ export const NOTICE_MS = 8000;
 
 /**
  * How long the server keeps the seat of a person with no connection, in
- * seconds. The page counts it down while its own connection is lost: it
- * cannot ask the server then. (The server can be set to another time.)
+ * seconds, when the site does not say (`SiteInfo.seatGraceSeconds`).
  */
 export const SEAT_KEPT_SECONDS = 120;
 
@@ -146,9 +147,10 @@ export function useTableNotice(
 
   if (!connected) {
     const lostAt = link.lostAt ?? now;
-    const left = SEAT_KEPT_SECONDS - Math.floor((now - lostAt) / 1000);
-    // Only a person with a seat has a seat that is kept.
-    return { kind: "offline", seconds: seated ? Math.max(0, left) : null };
+    return {
+      kind: "offline",
+      lostFor: Math.max(0, Math.floor((now - lostAt) / 1000)),
+    };
   }
   if (news && away) {
     return {
@@ -172,23 +174,38 @@ export function NoticeSlip(props: {
   notice: TableNotice;
   /** The table allows bots: a bot takes the seat of a player who is gone. */
   bots: boolean;
-  /** The table has a turn timer. */
+  /** The game plays for a seat whose time ran out. */
   timer?: boolean;
+  /** A table of hands: a seat that is given up becomes free. */
+  hands?: boolean;
 }) {
   const { t } = useI18n();
   const { notice } = props;
   if (notice.kind === "offline") return null;
+  // What happens to the seat of a player who stays away.
+  const then = props.hands ? "free" : props.bots ? "bot" : "end";
   return (
     <Slip status>
       {notice.kind === "away" && (
         <>
           <b>{t("r_T", notice.name)}</b>
           {notice.seconds == null
-            ? t(props.bots ? "r_onBot" : "r_onEnd", notice.name)
+            ? t(
+                then === "free"
+                  ? "r_onFree"
+                  : then === "bot"
+                    ? "r_onBot"
+                    : "r_onEnd",
+                notice.name,
+              )
             : [
                 t("rc_goes", notice.seconds),
                 props.timer && t("rc_timer", notice.name),
-                props.bots ? t("rc_thenBot", notice.name) : t("of_thenEnd"),
+                then === "free"
+                  ? t("rc_thenFree")
+                  : then === "bot"
+                    ? t("rc_thenBot", notice.name)
+                    : t("of_thenEnd"),
               ]
                 .filter(Boolean)
                 .join(" ")}
@@ -222,8 +239,10 @@ export function OfflineLayer(props: {
   playing: boolean;
   /** The table allows bots. */
   bots: boolean;
-  /** The table has a turn timer. */
+  /** The game plays for a seat whose time ran out. */
   timer: boolean;
+  /** A table of hands: a seat that is given up becomes free. */
+  hands?: boolean;
   /** Try to connect now. Without it there is no button. */
   onRetry?: () => void;
 }) {
@@ -243,7 +262,13 @@ export function OfflineLayer(props: {
             {t(props.timer ? "of_timer" : "of_noTimer")}
           </p>
           <p className="result__small">
-            {t(props.bots ? "of_thenBot" : "of_thenEnd")}
+            {t(
+              props.hands
+                ? "of_thenFree"
+                : props.bots
+                  ? "of_thenBot"
+                  : "of_thenEnd",
+            )}
           </p>
         </>
       )}

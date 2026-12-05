@@ -28,13 +28,14 @@ import { InviteForm } from "../lobby/InviteForm.tsx";
 import { freeSeats } from "../lobby/lobby.ts";
 import { useGameName } from "../lobby/TableRow.tsx";
 import { Chat } from "./Chat.tsx";
-import type { Side } from "./common.ts";
+import { isHandsTable, turnsAreTimed, type Side } from "./common.ts";
 import { BeforeGameCloth } from "./moments/BeforeGame.tsx";
 import { TableGuestProvider } from "./moments/Guest.tsx";
 import { leaveKind, LeaveQuestion } from "./moments/Leave.tsx";
 import {
   NoticeSlip,
   OfflineLayer,
+  SEAT_KEPT_SECONDS,
   type TableNotice,
 } from "./moments/Notice.tsx";
 import { SeatBackBrief, WatchBrief } from "./moments/Watch.tsx";
@@ -306,11 +307,16 @@ export function TableShell(
       <NoticeSlip
         notice={notice}
         bots={table.botsAllowed}
-        timer={table.turnSeconds !== null}
+        timer={turnsAreTimed(table)}
+        hands={isHandsTable(table)}
       />
     ),
     watchBrief: !watching ? null : standIn ? (
-      <SeatBackBrief onTake={props.onSit} otherTable={props.otherTable} />
+      <SeatBackBrief
+        why={table.you.left?.why}
+        onTake={props.onSit}
+        otherTable={props.otherTable}
+      />
     ) : (
       <WatchBrief
         free={freeSeats(table)}
@@ -429,10 +435,22 @@ export function TableShell(
           // My connection is lost: a layer over the cloth, for every game.
           <div className="table-body__layer">
             <OfflineLayer
-              seconds={notice.seconds ?? null}
+              seconds={
+                notice.lostFor === undefined
+                  ? (notice.seconds ?? null)
+                  : // Only a person with a seat has a seat that is kept.
+                    watching
+                    ? null
+                    : Math.max(
+                        0,
+                        (props.seatGraceSeconds ?? SEAT_KEPT_SECONDS) -
+                          notice.lostFor,
+                      )
+              }
               playing={props.cloth !== null}
               bots={table.botsAllowed}
-              timer={table.turnSeconds !== null}
+              timer={turnsAreTimed(table)}
+              hands={isHandsTable(table)}
               onRetry={props.onRetry}
             />
           </div>

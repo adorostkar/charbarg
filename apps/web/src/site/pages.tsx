@@ -178,7 +178,7 @@ export function StatsPage() {
  */
 export function TablePage() {
   const { tableId = "" } = useParams();
-  const { me } = useMe();
+  const { me, site } = useMe();
   const { signOut } = useSession();
   // A guest who left the table: the goodbye page, with what is kept.
   const [bye, setBye] = useState<{
@@ -351,6 +351,7 @@ export function TablePage() {
       onSit={table.you.canSit ? () => void sit() : null}
       otherTable={otherTable}
       onRetry={retry}
+      seatGraceSeconds={site.seatGraceSeconds}
       guestEmail={guest ? guestEmailOf(me.id) : null}
       onPlayAgain={forgetGame}
       // The page of who owes whom is not built yet.

@@ -1,6 +1,6 @@
 import { hokm, type HokmEvent, type HokmState } from "@charbarg/engine";
 import { HAKEM_SEARCH } from "@charbarg/protocol";
-import { act, render, screen, within } from "@testing-library/react";
+import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, test, vi } from "vitest";
@@ -1004,6 +1004,13 @@ describe("news about the people at the table", () => {
     ).toBeTruthy();
     await userEvent.click(layer().getByRole("button", { name: "Try now" }));
     expect(onRetry).toHaveBeenCalledTimes(1);
+
+    // The time comes from the site, when it says another.
+    cleanup();
+    render(table({ connected: false, seatGraceSeconds: 45 }));
+    expect(
+      layer().getByText("Your seat is kept for 45 more seconds."),
+    ).toBeTruthy();
   });
 
   test("when my connection is back, a slip says that the game went on", () => {

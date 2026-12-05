@@ -95,6 +95,11 @@ export interface TableShellProps {
    * it. What a guest wins or loses is kept under it.
    */
   guestEmail?: string | null;
+  /**
+   * How long the server keeps the seat of a person with no connection,
+   * in seconds (`SiteInfo.seatGraceSeconds`). Left out means 120.
+   */
+  seatGraceSeconds?: number;
   /** Try to connect again now, while my connection is lost. */
   onRetry?: () => void;
   /** Give up my seat, after I said yes to "Leave the table?". */

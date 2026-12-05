@@ -214,6 +214,10 @@ export const en = {
   rc_goes: "The game goes on. The seat is kept for {0} more seconds.",
   rc_timer: "If {0}’s time runs out, the game plays for {0}.",
   rc_thenBot: "After that, a bot takes the seat, and {0} can take it back.",
+  rc_thenFree: "After that, the seat is free again.",
+  r_onFree: "The game goes on. If {0} stays away, the seat becomes free.",
+  of_thenFree:
+    "After that, your seat is free again, and you leave with your chips.",
   of_T: "Connection lost",
   of_try: "Trying to reconnect…",
   of_keep: "Your seat is kept for {0} more seconds.",
@@ -409,6 +413,14 @@ export const en = {
   wt_team: "Team {0}",
   sb_T: "A bot plays in your seat",
   sb_any: "The match goes on, and the result still counts for you.",
+  sb_away:
+    "You were away for more than 2 minutes. The match went on, and the result still counts for you.",
+  sb_left:
+    "You left this match. It goes on, and the result still counts for you.",
+  ae_T: "You were away too long",
+  ae_text:
+    "Your connection was lost for more than 2 minutes. This table has no bots, so the match ended.",
+  ae_sit: "Sit down again",
   sb_take: "Take my seat back",
   sb_done: "You have your seat back.",
   sb_lobby: "A bot plays in your seat. The result still counts for you.",
@@ -755,6 +767,10 @@ export const fa: Record<MessageKey, string> = {
   rc_timer: "اگر وقت {0} تمام شود، بازی به جای او بازی می‌کند.",
   rc_thenBot:
     "بعد از آن، ربات جای او می‌نشیند و {0} می‌تواند صندلی‌اش را پس بگیرد.",
+  rc_thenFree: "بعد از آن، صندلی دوباره خالی می‌شود.",
+  r_onFree: "بازی ادامه دارد. اگر {0} برنگردد، صندلی خالی می‌شود.",
+  of_thenFree:
+    "بعد از آن، صندلی شما دوباره خالی می‌شود و با ژتون‌هایتان از میز بلند می‌شوید.",
   of_T: "ارتباط قطع شد",
   of_try: "در حال وصل شدن دوباره…",
   of_keep: "صندلی شما تا {0} ثانیهٔ دیگر نگه داشته می‌شود.",
@@ -953,6 +969,14 @@ export const fa: Record<MessageKey, string> = {
   wt_team: "تیم {0}",
   sb_T: "ربات جای شما بازی می‌کند",
   sb_any: "بازی ادامه دارد و نتیجه همچنان به حساب شماست.",
+  sb_away:
+    "بیشتر از ۲ دقیقه نبودید. بازی ادامه پیدا کرد و نتیجه همچنان به حساب شماست.",
+  sb_left:
+    "شما از این بازی بلند شدید. بازی ادامه دارد و نتیجه همچنان به حساب شماست.",
+  ae_T: "غیبت شما طولانی شد",
+  ae_text:
+    "ارتباط شما بیشتر از ۲ دقیقه قطع بود. این میز ربات ندارد و بازی تمام شد.",
+  ae_sit: "دوباره می‌نشینم",
   sb_take: "صندلی‌ام را پس می‌گیرم",
   sb_done: "صندلی‌تان را پس گرفتید.",
   sb_lobby: "ربات جای شما بازی می‌کند. نتیجه همچنان به حساب شماست.",

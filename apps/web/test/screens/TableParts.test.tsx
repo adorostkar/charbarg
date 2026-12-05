@@ -4,7 +4,13 @@ import { MemoryRouter } from "react-router";
 import { describe, expect, test } from "vitest";
 import { I18nProvider } from "../../src/i18n/I18n.tsx";
 import { sampleTableWaiting } from "../../src/sample/table.tsx";
+import { isHandsTable, turnsAreTimed } from "../../src/screens/table/common.ts";
 import { BeforeGameCloth } from "../../src/screens/table/moments/BeforeGame.tsx";
+import {
+  NoticeSlip,
+  OfflineLayer,
+} from "../../src/screens/table/moments/Notice.tsx";
+import { SeatBackBrief } from "../../src/screens/table/moments/Watch.tsx";
 import { LeftEnd } from "../../src/screens/table/moments/LeftEnd.tsx";
 import { MatchEnd } from "../../src/screens/table/moments/MatchEnd.tsx";
 import { ResultNumbers } from "../../src/screens/table/moments/Result.tsx";
@@ -409,5 +415,66 @@ describe("who plays a game seat", () => {
     );
     expect(screen.getByText("Left the table")).toBeTruthy();
     expect(screen.queryByText("Partner")).toBeNull();
+  });
+});
+
+describe("a lost connection at a table of hands", () => {
+  test("the slip says that the seat becomes free, not that a bot sits in or a match ends", () => {
+    render(
+      within(
+        <NoticeSlip
+          notice={{ kind: "away", name: "Pari", seconds: 96 }}
+          bots
+          timer
+          hands
+        />,
+      ),
+    );
+    expect(document.querySelector(".slip")!.textContent).toBe(
+      "Pari lost the connectionThe game goes on. The seat is kept for 96 more seconds. If Pari’s time runs out, the game plays for Pari. After that, the seat is free again.",
+    );
+  });
+
+  test("my own layer says that my seat is free again and that I leave with my chips", () => {
+    render(
+      within(<OfflineLayer seconds={96} playing bots timer={false} hands />),
+    );
+    expect(
+      screen.getByText(
+        "After that, your seat is free again, and you leave with your chips.",
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText(/a bot takes your seat/)).toBeNull();
+    expect(screen.queryByText(/the match ends/)).toBeNull();
+  });
+
+  test("poker and 21 are tables of hands, and 21 has a time limit also with no timer", () => {
+    expect(isHandsTable({ game: "poker" })).toBe(true);
+    expect(isHandsTable({ game: "twenty-one" })).toBe(true);
+    expect(isHandsTable({ game: "hokm" })).toBe(false);
+    expect(turnsAreTimed({ game: "poker", turnSeconds: null })).toBe(false);
+    expect(turnsAreTimed({ game: "twenty-one", turnSeconds: null })).toBe(true);
+    expect(turnsAreTimed({ game: "hokm", turnSeconds: 20 })).toBe(true);
+  });
+});
+
+describe("a bot plays in my seat: why", () => {
+  const text = () => document.querySelector(".table-brief p")!.textContent;
+
+  test("the line follows what the server says", () => {
+    const { rerender } = render(
+      within(<SeatBackBrief why="away" onTake={() => {}} />),
+    );
+    expect(text()).toBe(
+      "You were away for more than 2 minutes. The match went on, and the result still counts for you.",
+    );
+    rerender(within(<SeatBackBrief why="left" onTake={() => {}} />));
+    expect(text()).toBe(
+      "You left this match. It goes on, and the result still counts for you.",
+    );
+    rerender(within(<SeatBackBrief onTake={() => {}} />));
+    expect(text()).toBe(
+      "The match goes on, and the result still counts for you.",
+    );
   });
 });
