@@ -57,6 +57,14 @@ function savedLang(): Lang | null {
   }
 }
 
+function saveLang(lang: Lang): void {
+  try {
+    window.localStorage.setItem(STORAGE_KEY, lang);
+  } catch {
+    // No storage. The choice then lasts until the page is closed.
+  }
+}
+
 /**
  * Did the person choose a language in this browser: with the language
  * button, or with `?lang=` in the address? If not, the language is only
@@ -69,10 +77,13 @@ export function hasChosenLang(): boolean {
 /**
  * The language to start with:
  * `?lang=fa` in the address, then the last choice, then the browser.
+ * A language asked for in the address is a choice: it is kept.
  */
 export function startLang(): Lang {
+  const asked = askedLang();
+  if (asked) saveLang(asked);
   return (
-    askedLang() ??
+    asked ??
     savedLang() ??
     (window.navigator.language.toLowerCase().startsWith("fa") ? "fa" : "en")
   );
@@ -94,11 +105,7 @@ export function I18nProvider(props: {
 
   const setLang = useCallback((next: Lang) => {
     setLangState(next);
-    try {
-      window.localStorage.setItem(STORAGE_KEY, next);
-    } catch {
-      // No storage. The choice then lasts until the page is closed.
-    }
+    saveLang(next);
   }, []);
 
   // Before the first paint, so Persian never shows left to right.

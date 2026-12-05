@@ -115,6 +115,24 @@ describe("the language of the account", () => {
     );
   });
 
+  test("a language asked for in the address stays after the move to sign in", async () => {
+    const me = person({ locale: "en" });
+    fakeServer({
+      "GET /api/session": { user: null },
+      "POST /api/auth/login": { user: me },
+      "GET /api/site": SITE,
+      "GET /api/tables": { tables: [] },
+      "PATCH /api/me": { user: { ...me, locale: "fa" } },
+    });
+    open("/?lang=fa");
+    await heading("ورود");
+    expect(window.location.search).toBe("");
+    await type("نشانی ایمیل", "sara@example.com");
+    await type("رمز عبور", "long enough");
+    await press("ورود");
+    await heading("میزها");
+  });
+
   test("the language button saves the new language to the account", async () => {
     const me = person();
     const server = fakeServer({
