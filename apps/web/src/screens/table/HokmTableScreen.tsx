@@ -26,6 +26,7 @@ import { ScoreLine, ScoreSheet } from "../../ui/Score.tsx";
 import { Sheet } from "../../ui/Sheet.tsx";
 import { useToast } from "../../ui/Toast.tsx";
 import { MicButton, VoiceButton } from "../../ui/Voice.tsx";
+import { InviteForm, type InviteDraft } from "../lobby/InviteForm.tsx";
 import { Chat, type ChatLine } from "./Chat.tsx";
 import { useSecondsLeft, useTableFrame } from "./FramePlayer.ts";
 import { HokmCloth } from "./HokmCloth.tsx";
@@ -36,7 +37,11 @@ import {
   viewerSeat,
   weFirst,
   type HokmGameMessage,
+  type Side,
+  type TableFrame,
 } from "./hokmTable.ts";
+import { BeforeGameCloth, viewerTableSeat } from "./moments/BeforeGame.tsx";
+import { seatFace } from "./seats.ts";
 
 /**
  * Voice at the table, as the voice layer reports it. Seats are table seats.
@@ -75,18 +80,10 @@ const HANDLE_UP = (
   </svg>
 );
 
-/**
- * The Hokm table. It fills the window and does not scroll.
- *
- * It is driven by the messages of the table socket: `table` for the
- * people and the terms, `game` for the view of my seat with its legal
- * actions. What I do goes out through the callbacks. The screen sends
- * nothing by itself.
- */
-export function HokmTableScreen(props: {
+/** What the table screen shows and what it sends out. */
+export interface HokmTableProps {
   me: Me;
   table: TableInfo;
-  game: HokmGameMessage;
   chat: readonly ChatLine[];
   /** The last reaction that was sent at the table. */
   reaction: ReactionServerMessage | null;
@@ -97,21 +94,72 @@ export function HokmTableScreen(props: {
   onToggleMic: () => void;
   /** Mute or unmute the player at a table seat, for me only. */
   onToggleMute: (tableSeat: number) => void;
-}) {
+  /** Invite someone by email. A refusal is thrown and shown in the form. */
+  onSendInvite: (invite: InviteDraft) => void | Promise<void>;
+  /** Start the game. The button is dimmed until the server says I may. */
+  onStart: () => void;
+  /**
+   * Put bots in the empty seats, before the game.
+   * The protocol has no call for this yet. `null` hides the button.
+   */
+  onFillBots: (() => void) | null;
+  /** Take a seat. `null` when I sit already or may not sit. */
+  onSit: (() => void) | null;
+}
+
+/**
+ * The Hokm table. It fills the window and does not scroll.
+ *
+ * It is driven by the messages of the table socket: `table` for the
+ * people and the terms, `game` for the view of my seat with its legal
+ * actions. With no game (`null`), it shows the table before the game.
+ * What I do goes out through the callbacks. The screen sends nothing by
+ * itself.
+ */
+export function HokmTableScreen(
+  props: HokmTableProps & { game: HokmGameMessage | null },
+) {
+  const { game, ...rest } = props;
+  const { frame, clockOffset } = useTableFrame(game);
+  const me = frame ? viewerSeat(frame.view) : null;
+  const watching = frame?.view.viewer === "spectator";
+  const myDeadline =
+    game?.turn.find((turn) => turn.seat === me)?.deadline ?? null;
+  const secondsLeft = useSecondsLeft(watching ? null : myDeadline, clockOffset);
+  return (
+    <HokmTableView
+      {...rest}
+      frame={frame}
+      seatMap={game?.seatMap ?? null}
+      secondsLeft={secondsLeft}
+    />
+  );
+}
+
+/**
+ * The table screen for one picture of the table. `HokmTableScreen` feeds
+ * it the pictures of a game in order. The sample pages give it a fixed
+ * picture, to show one moment of the table.
+ */
+export function HokmTableView(
+  props: HokmTableProps & {
+    /** The picture of the game, or `null` when no game is in play. */
+    frame: TableFrame | null;
+    /** `seatMap[gameSeat]` is the table seat. `null`: they are the same. */
+    seatMap: readonly number[] | null;
+    /** Seconds left of my turn, or `null` when the table has no timer. */
+    secondsLeft: number | null;
+  },
+) {
   const { t } = useI18n();
   const toast = useToast();
   const desktop = useLayoutMode() === "desktop";
-  const { table, game, voice } = props;
+  const { table, frame, voice } = props;
 
-  const { frame, clockOffset } = useTableFrame(game);
-  const { view } = frame;
-  const me = viewerSeat(view);
-  const we = ourTeam(view);
-  const watching = view.viewer === "spectator";
-  const myDeadline =
-    game.turn.find((turn) => turn.seat === me)?.deadline ?? null;
-  const secondsLeft = useSecondsLeft(watching ? null : myDeadline, clockOffset);
+  const view = frame?.view ?? null;
+  const watching = view ? view.viewer === "spectator" : table.you.seat === null;
   const stamp = useFor(props.reaction, STAMP_MS);
+  const [inviteOpen, setInviteOpen] = useState(false);
 
   // The panel with the top bar: open at the start on desktop, closed on
   // the phone. After that the person decides.
@@ -155,28 +203,33 @@ export function HokmTableScreen(props: {
     return () => document.removeEventListener("click", onClick);
   }, [trayOpen]);
 
-  const tableSeatOf = (seat: GameSeat) => game.seatMap[seat] ?? seat;
-  const nameOf = (seat: GameSeat) => {
-    const info = table.seats[tableSeatOf(seat)];
-    if (info?.kind === "person") return info.user.name;
-    return info?.kind === "bot" ? t("bot") : "";
-  };
-  const others = (["n", "e", "w"] as const).map((side) => seatAt(side, me));
+  // The table seat at each side of the cloth. During a game the cloth is
+  // drawn from my game seat, before it from my table seat.
+  const tableSeatOf = (seat: GameSeat) => props.seatMap?.[seat] ?? seat;
+  const tableSeatAt = (side: Side) =>
+    view
+      ? tableSeatOf(seatAt(side, viewerSeat(view)))
+      : (viewerTableSeat(table) + ["s", "e", "n", "w"].indexOf(side)) %
+        table.seats.length;
+  const words = { bot: t("bot"), empty: t("emptySeat") };
+  const faceAt = (tableSeat: number) => seatFace(table, tableSeat, words);
+  const nameAt = (side: Side) => faceAt(tableSeatAt(side)).name;
+  const others = (["n", "e", "w"] as const).map(tableSeatAt);
   const watchers = table.watchers.map((person) => person.name);
 
-  const voiceButton = (seat: GameSeat, onPage: boolean) => {
-    if (!voice) return null;
-    const tableSeat = tableSeatOf(seat);
+  const voiceButton = (tableSeat: number, onPage: boolean) => {
+    const face = faceAt(tableSeat);
+    if (!voice || face.kind !== "person") return null;
     const muted = voice.muted.includes(tableSeat);
     return (
       <VoiceButton
-        name={nameOf(seat)}
+        name={face.name}
         talking={voice.talking.includes(tableSeat)}
         muted={muted}
         onPage={onPage}
         onToggle={() => {
           props.onToggleMute(tableSeat);
-          toast(t(muted ? "unmutedX" : "mutedX", nameOf(seat)));
+          toast(t(muted ? "unmutedX" : "mutedX", face.name));
         }}
       />
     );
@@ -191,12 +244,15 @@ export function HokmTableScreen(props: {
     props.onReact(reaction);
   };
   const play = (action: HokmAction) => {
-    if (frame.live) props.onAction(action);
+    if (frame?.live) props.onAction(action);
   };
 
-  const tricks = weFirst(view.tricksWon, we);
-  const points = weFirst(view.score, we);
-  const hands = sheetHands(view, nameOf);
+  const we = view ? ourTeam(view) : 0;
+  const tricks = weFirst(view?.tricksWon ?? [0, 0], we);
+  const points = weFirst(view?.score ?? [0, 0], we);
+  const hands = view
+    ? sheetHands(view, (seat) => faceAt(tableSeatOf(seat)).name)
+    : [];
   const info = [
     t("g_hokm"),
     t(table.visibility === "private" ? "priv" : "open"),
@@ -204,7 +260,6 @@ export function HokmTableScreen(props: {
   ]
     .filter(Boolean)
     .join(" · ");
-  const partner = seatAt("n", me);
   const chat = (inSheet: boolean) => (
     <Chat
       lines={props.chat}
@@ -219,10 +274,13 @@ export function HokmTableScreen(props: {
     <div className={cx("table-screen", barOpen && "is-open")}>
       <div className="table-panel" id={panelId}>
         <header className="table-bar">
-          <Link className="cut barbtn barbtn--back" to="/">
-            <Icon name="back" />
-            <span>{t("lobby")}</span>
-          </Link>
+          {/* A guest has only this table, so there is no way to the lobby. */}
+          {props.me.role !== "guest" && (
+            <Link className="cut barbtn barbtn--back" to="/">
+              <Icon name="back" />
+              <span>{t("lobby")}</span>
+            </Link>
+          )}
           <div className="table-bar__title">
             <h1>{table.name}</h1>
             <p>{info}</p>
@@ -235,8 +293,8 @@ export function HokmTableScreen(props: {
             stake={table.stake}
             hands={hands}
             teams={{
-              we: [nameOf(me), nameOf(partner)],
-              they: [nameOf(seatAt("e", me)), nameOf(seatAt("w", me))],
+              we: [nameAt("s"), nameAt("n")],
+              they: [nameAt("e"), nameAt("w")],
               tricks,
               points,
             }}
@@ -269,13 +327,25 @@ export function HokmTableScreen(props: {
 
       <div className="table-body">
         <ScoreLine tricks={tricks} points={points} />
-        <HokmCloth
-          frame={frame}
-          nameOf={nameOf}
-          secondsLeft={secondsLeft}
-          voiceOf={(seat) => voiceButton(seat, false)}
-          onPlay={(card) => play({ type: "playCard", card })}
-        />
+        {frame ? (
+          <HokmCloth
+            frame={frame}
+            faceOf={(seat) => faceAt(tableSeatOf(seat))}
+            secondsLeft={props.secondsLeft}
+            voiceOf={(seat) => voiceButton(tableSeatOf(seat), false)}
+            onPlay={(card) => play({ type: "playCard", card })}
+          />
+        ) : (
+          <BeforeGameCloth
+            table={table}
+            faceOf={faceAt}
+            voiceOf={(tableSeat) => voiceButton(tableSeat, false)}
+            onInvite={() => setInviteOpen(true)}
+            onFillBots={props.onFillBots}
+            onStart={props.onStart}
+            onSit={props.onSit}
+          />
+        )}
         <div className="table-body__stamp" aria-live="polite">
           {stamp && (
             <Stamp
@@ -294,12 +364,15 @@ export function HokmTableScreen(props: {
                 {mic}
               </div>
               <div className="voice-box__people">
-                {others.map((seat) => (
-                  <span className="voice-box__person" key={seat}>
-                    <b>{nameOf(seat)}</b>
-                    {voiceButton(seat, true)}
-                  </span>
-                ))}
+                {others.map(
+                  (seat) =>
+                    faceAt(seat).kind === "person" && (
+                      <span className="voice-box__person" key={seat}>
+                        <b>{faceAt(seat).name}</b>
+                        {voiceButton(seat, true)}
+                      </span>
+                    ),
+                )}
               </div>
               {watchers.length > 0 && (
                 <p className="voice-box__note">
@@ -351,6 +424,13 @@ export function HokmTableScreen(props: {
         title={t("chat")}
       >
         <div className="chat chat--in-sheet">{chat(true)}</div>
+      </Sheet>
+      <Sheet
+        open={inviteOpen}
+        onClose={() => setInviteOpen(false)}
+        title={t("invite")}
+      >
+        <InviteForm table={table} startTo="table" onSend={props.onSendInvite} />
       </Sheet>
     </div>
   );

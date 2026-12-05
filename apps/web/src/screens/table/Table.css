@@ -230,6 +230,15 @@
   font-size: 11.5px;
   opacity: 0.85;
 }
+.seat--empty .seat__name b {
+  font-weight: 500;
+  opacity: 0.9;
+}
+/* A player who lost the connection. */
+.seat.is-away .monogram,
+.seat.is-away .card-backs {
+  opacity: 0.45;
+}
 .hokm-cloth__mid {
   position: relative;
   min-height: 0;

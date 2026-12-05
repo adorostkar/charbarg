@@ -18,6 +18,7 @@ import {
 import { sampleTables } from "../../src/sample/lobby.ts";
 import { sampleMe, samplePeople } from "../../src/sample/people.ts";
 import { SAMPLE_SITE } from "../../src/sample/site.ts";
+import { sampleTableWaiting, withBots } from "../../src/sample/table.tsx";
 import { HokmTableScreen } from "../../src/screens/table/HokmTableScreen.tsx";
 import type { HokmGameMessage } from "../../src/screens/table/hokmTable.ts";
 import { ToastProvider } from "../../src/ui/Toast.tsx";
@@ -25,7 +26,10 @@ import { ToastProvider } from "../../src/ui/Toast.tsx";
 type Props = Parameters<typeof HokmTableScreen>[0];
 
 const startMessage = (now = 0): HokmGameMessage =>
-  sampleMessage({ state: sampleHokmState(), seq: 0, events: [], now }, 20);
+  sampleMessage(
+    { id: "g", state: sampleHokmState(), seq: 0, events: [], now },
+    20,
+  );
 
 function table(
   over: Partial<Props> = {},
@@ -44,6 +48,10 @@ function table(
     onReact: () => {},
     onToggleMic: () => {},
     onToggleMute: () => {},
+    onSendInvite: () => {},
+    onStart: () => {},
+    onFillBots: () => {},
+    onSit: null,
     ...over,
   };
   return (
@@ -83,7 +91,10 @@ describe("my hand follows the legal actions", () => {
 
   test("when it is not my turn no card is marked", () => {
     const state = { ...sampleHokmState(), turn: 1 };
-    const game = sampleMessage({ state, seq: 0, events: [], now: 0 }, 20);
+    const game = sampleMessage(
+      { id: "g", state, seq: 0, events: [], now: 0 },
+      20,
+    );
     render(table({ game }));
     expect(document.querySelector(".hand .is-ok, .hand .is-no")).toBeNull();
     expect(cloth().getByText("Babak’s turn")).toBeTruthy();
@@ -103,7 +114,124 @@ describe("my hand follows the legal actions", () => {
   });
 });
 
+describe("before the game", () => {
+  const waiting = sampleTableWaiting("en");
+  const button = (name: string) => screen.getByRole("button", { name });
+
+  test("says who is missing and the terms, and the start button is dimmed", async () => {
+    const onStart = vi.fn();
+    render(table({ table: waiting, game: null, onStart }));
+    expect(cloth().getByText("Waiting for 2 more players")).toBeTruthy();
+    expect(
+      cloth().getByText("Match to 7 points · Stake €20 a player"),
+    ).toBeTruthy();
+    expect(cloth().getByText("Bots allowed · No timer")).toBeTruthy();
+    expect(cloth().getByText("You · Host")).toBeTruthy();
+    expect(cloth().getByText("2 seats are free")).toBeTruthy();
+    expect(cloth().getByText("Hokm needs 4 players.")).toBeTruthy();
+    expect(cloth().getAllByText("Empty seat")).toHaveLength(2);
+
+    expect(button("Start the game").getAttribute("aria-disabled")).toBe("true");
+    await userEvent.click(button("Start the game"));
+    expect(onStart).not.toHaveBeenCalled();
+    // The score sheet of the panel and of the side column.
+    expect(screen.getAllByText("No hand has been played yet.")).toHaveLength(2);
+  });
+
+  test("an empty seat and the invite button open the invite to my table", async () => {
+    const onSendInvite = vi.fn();
+    render(table({ table: waiting, game: null, onSendInvite }));
+    const [seat] = screen.getAllByRole("button", {
+      name: "Empty seat. Invite someone",
+    });
+    await userEvent.click(seat!);
+    const sheet = within(
+      screen.getByRole("dialog", { name: "Invite a friend" }),
+    );
+    await userEvent.type(sheet.getByLabelText("Email address"), "a@b.co");
+    await userEvent.click(sheet.getByRole("button", { name: "Send invite" }));
+    expect(onSendInvite).toHaveBeenCalledExactlyOnceWith({
+      to: "table",
+      tableId: waiting.id,
+      email: "a@b.co",
+    });
+    expect(button("Invite someone")).toBeTruthy();
+  });
+
+  test("bots fill the seats, and then the game can start", async () => {
+    const onFillBots = vi.fn();
+    const onStart = vi.fn();
+    const { rerender } = render(
+      table({ table: waiting, game: null, onFillBots, onStart }),
+    );
+    await userEvent.click(button("Fill the seats with bots"));
+    expect(onFillBots).toHaveBeenCalledTimes(1);
+
+    rerender(table({ table: withBots(waiting), game: null, onStart }));
+    expect(cloth().getByText("Everyone is here")).toBeTruthy();
+    expect(cloth().getByText("You can start")).toBeTruthy();
+    expect(cloth().getAllByText("Bot")).toHaveLength(2);
+    expect(document.querySelectorAll(".monogram--bot")).toHaveLength(2);
+    expect(screen.queryByRole("button", { name: "Invite someone" })).toBeNull();
+    // A bot has no voice.
+    expect(screen.getAllByRole("button", { name: /^Mute/ })).toHaveLength(2);
+    await userEvent.click(button("Start the game"));
+    expect(onStart).toHaveBeenCalledTimes(1);
+  });
+
+  test("a player who is not the host waits for the host", () => {
+    const full = withBots(waiting);
+    const guest = {
+      ...full,
+      you: { ...full.you, isHost: false, canStart: false, canInvite: false },
+    };
+    render(table({ table: guest, game: null }));
+    expect(screen.queryByRole("button", { name: "Start the game" })).toBeNull();
+    expect(cloth().getByText("Waiting for the host")).toBeTruthy();
+    expect(cloth().getByText("You")).toBeTruthy();
+  });
+
+  test("a person who watches can take a free seat", async () => {
+    const onSit = vi.fn();
+    const watched = {
+      ...waiting,
+      you: {
+        seat: null,
+        isHost: false,
+        canSit: true,
+        canStart: false,
+        canInvite: false,
+      },
+    };
+    render(table({ table: watched, game: null, onSit }));
+    await userEvent.click(button("Sit down"));
+    expect(onSit).toHaveBeenCalledTimes(1);
+    // Nobody can invite: an empty seat is only a mark.
+    expect(
+      screen.queryByRole("button", { name: "Empty seat. Invite someone" }),
+    ).toBeNull();
+  });
+});
+
 describe("the cloth", () => {
+  test("a bot that plays for a player who left says so, and a lost connection shows", () => {
+    const base = sampleTables("en")[0]!;
+    const seats = [...base.seats];
+    const mina = seats[3]!;
+    seats[3] = {
+      kind: "bot",
+      standsInFor: mina.kind === "person" ? mina.user : null,
+    };
+    const shirin = seats[2]!;
+    if (shirin.kind === "person") seats[2] = { ...shirin, connected: false };
+    render(table({ table: { ...base, seats } }));
+    const bot = cloth().getByText("Bot").closest(".seat")!;
+    expect(within(bot as HTMLElement).getByText("for Mina")).toBeTruthy();
+    const away = cloth().getByText("Shirin").closest(".seat")!;
+    expect(away.classList.contains("is-away")).toBe(true);
+    expect(within(away as HTMLElement).getByText("Reconnecting")).toBeTruthy();
+  });
+
   test("shows the seats, the Hakem, the trump and whose turn it is", () => {
     render(table());
     const partner = cloth().getByText("Shirin").closest(".seat")!;
@@ -198,7 +326,13 @@ describe("the turn timer", () => {
   test("a table with no timer shows nothing", () => {
     vi.useFakeTimers();
     const game = sampleMessage(
-      { state: sampleHokmState(), seq: 0, events: [], now: Date.now() },
+      {
+        id: "g",
+        state: sampleHokmState(),
+        seq: 0,
+        events: [],
+        now: Date.now(),
+      },
       null,
     );
     render(table({ game }));

@@ -1,17 +1,23 @@
 import { hokm, hokmBot, createRng, type HokmState } from "@charbarg/engine";
+import type { TableInfo } from "@charbarg/protocol";
 import { useMemo } from "react";
+import { useI18n } from "../i18n/I18n.tsx";
 import { sampleHokmState, sampleMessage } from "../sample/hokm.ts";
+import { sampleTableWaiting, withBots } from "../sample/table.tsx";
 import { HokmCloth } from "../screens/table/HokmCloth.tsx";
 import {
   framesFor,
   type HokmGameMessage,
   type TableFrame,
 } from "../screens/table/hokmTable.ts";
+import { BeforeGameCloth } from "../screens/table/moments/BeforeGame.tsx";
+import { Seat } from "../screens/table/Seat.tsx";
+import { personFace, seatFace, type SeatFace } from "../screens/table/seats.ts";
 import { Section, Specimen, Specimens, type SampleNames } from "./parts.tsx";
 
 /** The message my seat gets for a state of the game. */
 const messageOf = (state: HokmState): HokmGameMessage =>
-  sampleMessage({ state, seq: 0, events: [], now: 0 }, 20);
+  sampleMessage({ id: "gallery", state, seq: 0, events: [], now: 0 }, 20);
 
 /** The pictures of the Hokm cloth, made with the real rules. */
 function useFrames(): Record<string, TableFrame> {
@@ -60,25 +66,86 @@ function useFrames(): Record<string, TableFrame> {
   }, []);
 }
 
+/** The seats of the cloth in their kinds. */
+function SeatKinds(props: { names: SampleNames }) {
+  const { names } = props;
+  const seat = (face: Partial<SeatFace>, onInvite?: () => void) => (
+    <Seat
+      side="e"
+      face={{ ...personFace(names.mina), ...face }}
+      cards={5}
+      turn={false}
+      hakem={false}
+      partner={false}
+      onInvite={onInvite}
+    />
+  );
+  return (
+    <Specimens>
+      <Specimen name="Seat: a bot" on="cloth">
+        {seat({ kind: "bot", name: "Bot" })}
+      </Specimen>
+      <Specimen name="Seat: a bot that plays for a player who left" on="cloth">
+        {seat({ kind: "bot", name: "Bot", standsInFor: names.mina })}
+      </Specimen>
+      <Specimen name="Seat: a player who lost the connection" on="cloth">
+        {seat({ away: true })}
+      </Specimen>
+      <Specimen
+        name="Seat: empty, a button for a person who may invite"
+        on="cloth"
+      >
+        {seat({ kind: "empty", name: "Empty seat" }, () => {})}
+      </Specimen>
+      <Specimen name="Seat: empty, only a mark for everyone else" on="cloth">
+        {seat({ kind: "empty", name: "Empty seat" })}
+      </Specimen>
+    </Specimens>
+  );
+}
+
 /** The cloth of the Hokm table in its states. */
 export function TableStates(props: { names: SampleNames }) {
   const { names } = props;
+  const { t, lang } = useI18n();
   const frames = useFrames();
-  const nameOf = (seat: number) =>
-    [names.ali, names.babak, names.shirin, names.mina][seat] ?? "";
+  const faceOf = (seat: number) =>
+    personFace([names.ali, names.babak, names.shirin, names.mina][seat] ?? "");
   const cloth = (frame: TableFrame, secondsLeft: number | null) => (
     <div className="grow gallery-table">
       <HokmCloth
         frame={frame}
-        nameOf={nameOf}
+        faceOf={faceOf}
         secondsLeft={secondsLeft}
         onPlay={() => {}}
       />
     </div>
   );
+  const waiting = sampleTableWaiting(lang);
+  const before = (table: TableInfo) => (
+    <div className="grow gallery-table">
+      <BeforeGameCloth
+        table={table}
+        faceOf={(seat) =>
+          seatFace(table, seat, { bot: t("bot"), empty: t("emptySeat") })
+        }
+        onInvite={() => {}}
+        onFillBots={() => {}}
+        onStart={() => {}}
+        onSit={null}
+      />
+    </div>
+  );
   return (
     <Section title="The Hokm cloth in its states">
+      <SeatKinds names={names} />
       <Specimens wide>
+        <Specimen name="Before the game: two seats are empty, the start button is dimmed">
+          {before(waiting)}
+        </Specimen>
+        <Specimen name="Before the game: bots took the seats, the game can start">
+          {before(withBots(waiting))}
+        </Specimen>
         <Specimen name="My turn, with the countdown of the last 8 seconds (here 6)">
           {cloth(frames.now!, 6)}
         </Specimen>

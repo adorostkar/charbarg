@@ -25,14 +25,18 @@ function messagesAfter(
   ...plays: [seat: number, card: string][]
 ): HokmGameMessage[] {
   let state: HokmState = sampleHokmState();
-  const messages = [sampleMessage({ state, seq: 0, events: [], now: 0 }, 20)];
+  const messages = [
+    sampleMessage({ id: "g", state, seq: 0, events: [], now: 0 }, 20),
+  ];
   plays.forEach(([seat, card], index) => {
     const step = hokm.apply(state, seat, {
       type: "playCard",
       card: card as "AC",
     });
     state = step.state;
-    messages.push(sampleMessage({ ...step, seq: index + 1, now: 0 }, 20));
+    messages.push(
+      sampleMessage({ id: "g", ...step, seq: index + 1, now: 0 }, 20),
+    );
   });
   return messages;
 }
@@ -208,16 +212,30 @@ describe("the player of pictures", () => {
     player.subscribe(seen);
 
     player.push(won!);
-    expect(player.current().wonBy).toBe(0);
+    expect(player.current()!.wonBy).toBe(0);
     // The next card comes in while the trick is still held.
     player.push(led!);
     vi.advanceTimersByTime(TRICK_HOLD_MS - 1);
-    expect(player.current().wonBy).toBe(0);
+    expect(player.current()!.wonBy).toBe(0);
 
     vi.advanceTimersByTime(1);
-    expect(player.current().live).toBe(true);
-    expect(player.current().view).toBe(led!.view);
+    expect(player.current()!.live).toBe(true);
+    expect(player.current()!.view).toBe(led!.view);
     expect(seen).toHaveBeenCalled();
+  });
+
+  test("with no game there is no picture, and the end of a game clears the table", () => {
+    const [start] = messagesAfter();
+    const player = new FramePlayer();
+    expect(player.current()).toBeNull();
+    const seen = vi.fn();
+    player.subscribe(seen);
+    player.push(start!);
+    expect(player.current()!.view).toBe(start!.view);
+    expect(seen).toHaveBeenCalledTimes(1);
+    player.push(null);
+    expect(player.current()).toBeNull();
+    expect(seen).toHaveBeenCalledTimes(2);
   });
 
   test("the same message twice counts once", () => {
@@ -226,9 +244,9 @@ describe("the player of pictures", () => {
     player.push(won!);
     player.push(won!);
     vi.advanceTimersByTime(TRICK_HOLD_MS);
-    expect(player.current().view).toBe(won!.view);
+    expect(player.current()!.view).toBe(won!.view);
     vi.advanceTimersByTime(TRICK_HOLD_MS);
-    expect(player.current().wonBy).toBeNull();
+    expect(player.current()!.wonBy).toBeNull();
   });
 });
 
@@ -260,6 +278,11 @@ describe("the rows of the score sheet", () => {
       trump: "S",
       tricks: [7, 4],
     });
+  });
+
+  test("a hand gets its row when its trump is chosen", () => {
+    const fresh = hokm.create({ seatCount: 4, options: {}, seed: "sheet" });
+    expect(sheetHands(hokm.view(fresh.state, 0), nameOf)).toEqual([]);
   });
 
   test("the other team sees its own tricks first", () => {

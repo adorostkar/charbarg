@@ -1,7 +1,7 @@
 import type { Suit } from "@charbarg/engine";
 import { useI18n } from "../i18n/I18n.tsx";
 import { cx } from "./cx.ts";
-import { isRedSuit, STAR_OUTLINE, SuitIcon } from "./Icon.tsx";
+import { Icon, isRedSuit, STAR_OUTLINE, SuitIcon } from "./Icon.tsx";
 import { Monogram } from "./Monogram.tsx";
 
 /**
@@ -10,11 +10,14 @@ import { Monogram } from "./Monogram.tsx";
  * - `hakem`: gold marks the Hakem, wherever they sit. Gold never means "me".
  * - `turn`: a thin ivory outline that pulses slowly. With reduced motion
  *   it is a steady line.
+ * - `bot`: a bot sits here. The star is turquoise with a diamond, the same
+ *   diamond as a bot in the lobby.
  */
 export function SeatMark(props: {
   name: string;
   turn?: boolean;
   hakem?: boolean;
+  bot?: boolean;
 }) {
   return (
     <span
@@ -31,7 +34,51 @@ export function SeatMark(props: {
       >
         <path d={STAR_OUTLINE} vectorEffect="non-scaling-stroke" />
       </svg>
-      <Monogram name={props.name} />
+      {props.bot ? (
+        <span className="monogram monogram--bot" aria-hidden="true">
+          <svg viewBox="0 0 24 24">
+            <path d="M12 2 22 12 12 22 2 12Z" />
+          </svg>
+        </span>
+      ) : (
+        <Monogram name={props.name} />
+      )}
+    </span>
+  );
+}
+
+/**
+ * The mark of an empty seat: a dashed star.
+ * With `onInvite` it has a plus and is a button that invites someone to
+ * the seat.
+ */
+export function EmptySeatMark(props: {
+  /** What a screen reader says for the button. */
+  label: string;
+  onInvite?: () => void;
+}) {
+  const star = (
+    <svg
+      className="empty-seat__star"
+      viewBox="-13 -13 26 26"
+      aria-hidden="true"
+    >
+      <path d={STAR_OUTLINE} vectorEffect="non-scaling-stroke" />
+    </svg>
+  );
+  return props.onInvite ? (
+    <button
+      type="button"
+      className="empty-seat"
+      aria-label={props.label}
+      onClick={props.onInvite}
+    >
+      {star}
+      <Icon name="plus" />
+    </button>
+  ) : (
+    <span className="empty-seat" aria-hidden="true">
+      {star}
     </span>
   );
 }

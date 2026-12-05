@@ -78,8 +78,26 @@ Not wired yet:
   Their shapes are in `src/screens/lobby/lobby.ts` and
   `src/screens/stats/stats.ts`.
 - Live play. A table page shows who sits at the table, and lets a person
-  sit down, invite and leave. The Hokm table of the design is at
-  `/sample/tables/t1`. It runs the real rules of the engine in the browser.
+  sit down, invite and leave. The Hokm table of the design is under
+  `/sample`. It runs the real rules of the engine in the browser.
+
+The Hokm table with sample data:
+
+| Address                  | What it shows                                       |
+| ------------------------ | --------------------------------------------------- |
+| `/sample/tables/t1`      | The table in the middle of a hand.                  |
+| `/sample/tables/new`     | My own table before the game. The game starts here. |
+| `/sample/moments/<name>` | One moment of the table as a fixed picture.         |
+
+`/sample/tables/new?seed=abc` deals the same cards each time. The moments
+are for review and for the comparison with the mockup. Their names:
+
+- `wait`: before the game, two seats are empty.
+- `wait-bots`: before the game, bots took the empty seats.
+
+In the code, `src/screens/table/` has the table. `TableCloth.tsx` says
+where things lie on the cloth. Each moment has its parts and its look in
+its own files in `src/screens/table/moments/`.
 
 ## Check it
 

@@ -8,43 +8,69 @@ import {
 
 /**
  * Turns the messages of a game into the pictures the table shows, one
- * after the other. A finished trick and the result of a hand are held on
- * the table for a moment. Messages that come in during that moment wait
- * for their turn, so nothing is skipped.
+ * after the other. Some pictures are held on the table for a moment: a
+ * finished trick, the result of a hand. Messages that come in during
+ * that moment wait for their turn, so nothing is skipped.
+ *
+ * With no game there is no picture.
  */
 export class FramePlayer {
-  private frame: TableFrame;
+  private frame: TableFrame | null = null;
   private waiting: TableFrame[] = [];
-  private lastMessage: HokmGameMessage;
+  private lastMessage: HokmGameMessage | null = null;
   private timer: ReturnType<typeof setTimeout> | undefined;
   private listeners = new Set<() => void>();
   /** Add this to the local clock to get the clock of the server. */
-  clockOffset: number;
+  clockOffset = 0;
 
-  constructor(first: HokmGameMessage) {
-    this.frame = framesFor(null, first).at(-1)!;
-    this.lastMessage = first;
-    this.clockOffset = first.now - Date.now();
+  constructor(first: HokmGameMessage | null = null) {
+    if (first) this.take(null, first);
   }
 
-  /** Take in the next message. The same message twice counts once. */
-  push(message: HokmGameMessage): void {
+  /** Queue the pictures of a message. The first message shows at once. */
+  private take(before: HokmGameMessage | null, message: HokmGameMessage): void {
+    this.lastMessage = message;
+    this.clockOffset = message.now - Date.now();
+    const frames = framesFor(before?.view ?? null, message);
+    if (this.frame === null) this.frame = frames.shift() ?? null;
+    this.waiting.push(...frames);
+  }
+
+  /**
+   * Take in the next message. The same message twice counts once.
+   * `null` means there is no game any more: the table is cleared.
+   */
+  push(message: HokmGameMessage | null): void {
     const last = this.lastMessage;
-    if (message.gameId === last.gameId && message.seq === last.seq) {
+    if (message === null) {
+      if (last === null) return;
+      this.pause();
+      this.lastMessage = null;
+      this.frame = null;
+      this.waiting = [];
+      this.tell();
+      return;
+    }
+    if (last && message.gameId === last.gameId && message.seq === last.seq) {
       this.run();
       return;
     }
     // Another game starts fresh: there is nothing to hold from the old one.
-    const before = message.gameId === last.gameId ? last.view : null;
-    this.lastMessage = message;
-    this.clockOffset = message.now - Date.now();
-    this.waiting.push(...framesFor(before, message));
+    const sameGame = last !== null && message.gameId === last.gameId;
+    if (!sameGame && last !== null) {
+      this.pause();
+      this.frame = null;
+      this.waiting = [];
+    }
+    const hadFrame = this.frame !== null;
+    this.take(sameGame ? last : null, message);
+    if (!hadFrame) this.tell();
     this.run();
   }
 
   /** Show the pictures that wait, up to and with the next held one. */
   private run(): void {
-    if (this.timer !== undefined) return;
+    if (this.timer !== undefined || this.frame === null) return;
     if (this.frame.holdMs === 0) {
       if (this.waiting.length === 0) return;
       // Pictures that are not held need no time: go to the newest one.
@@ -82,12 +108,12 @@ export class FramePlayer {
     return () => this.listeners.delete(listener);
   };
 
-  current = (): TableFrame => this.frame;
+  current = (): TableFrame | null => this.frame;
 }
 
 /** The picture of the table to show now, for the newest message. */
-export function useTableFrame(message: HokmGameMessage): {
-  frame: TableFrame;
+export function useTableFrame(message: HokmGameMessage | null): {
+  frame: TableFrame | null;
   clockOffset: number;
 } {
   const [player] = useState(() => new FramePlayer(message));

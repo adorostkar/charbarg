@@ -115,6 +115,8 @@ export interface SheetHand {
  *
  * With `teams` it also shows both teams by name, with their tally and the
  * match points in large numbers. The phone panel uses that.
+ *
+ * Before the first hand it only says that no hand has been played.
  */
 export function ScoreSheet(props: {
   /** The match points to win the match. */
@@ -158,71 +160,76 @@ export function ScoreSheet(props: {
     <div className="score-sheet">
       <h2 className="heading score-sheet__title">{t("scoreTitle")}</h2>
       <p className="score-sheet__sub">
-        {t("scoreSub", props.target, money(props.stake))}
+        {props.stake > 0
+          ? t("scoreSub", props.target, money(props.stake))
+          : t("scoreSub0", props.target)}
       </p>
-      {teams && (
+      {props.hands.length === 0 && <p className="note">{t("ss_none")}</p>}
+      {props.hands.length > 0 && teams && (
         <div className="score-sheet__teams">
           {team("we", teams.we, teams.tricks[0])}
           <MatchPoints points={teams.points} />
           {team("they", teams.they, teams.tricks[1])}
         </div>
       )}
-      <table className="score-sheet__hands">
-        <thead>
-          <tr>
-            <th className="label" scope="col">
-              {t("colHand")}
-            </th>
-            <th className="label" scope="col">
-              {t("hakem")}
-            </th>
-            <th className="label" scope="col">
-              {t("trump")}
-            </th>
-            <th className="label is-num" scope="col">
-              {t("we")}
-            </th>
-            <th className="label is-num" scope="col">
-              {t("they")}
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {props.hands.map((hand) => {
-            const [we, they] = hand.tricks;
-            const winner = hand.current ? null : we > they ? "we" : "they";
-            return (
-              <tr
-                key={hand.number}
-                className={cx(hand.current && "is-current")}
-              >
-                <td>{num(hand.number)}</td>
-                <td>{hand.hakem}</td>
-                <td>
-                  {hand.trump && (
-                    <span
-                      className={cx(
-                        "score-sheet__suit",
-                        isRedSuit(hand.trump) && "score-sheet__suit--red",
-                      )}
-                      role="img"
-                      aria-label={t(`s_${hand.trump}`)}
-                    >
-                      <SuitIcon suit={hand.trump} />
-                    </span>
-                  )}
-                </td>
-                <td className={cx("is-num", winner === "we" && "is-win")}>
-                  {num(we)}
-                </td>
-                <td className={cx("is-num", winner === "they" && "is-win")}>
-                  {num(they)}
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
+      {props.hands.length > 0 && (
+        <table className="score-sheet__hands">
+          <thead>
+            <tr>
+              <th className="label" scope="col">
+                {t("colHand")}
+              </th>
+              <th className="label" scope="col">
+                {t("hakem")}
+              </th>
+              <th className="label" scope="col">
+                {t("trump")}
+              </th>
+              <th className="label is-num" scope="col">
+                {t("we")}
+              </th>
+              <th className="label is-num" scope="col">
+                {t("they")}
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {props.hands.map((hand) => {
+              const [we, they] = hand.tricks;
+              const winner = hand.current ? null : we > they ? "we" : "they";
+              return (
+                <tr
+                  key={hand.number}
+                  className={cx(hand.current && "is-current")}
+                >
+                  <td>{num(hand.number)}</td>
+                  <td>{hand.hakem}</td>
+                  <td>
+                    {hand.trump && (
+                      <span
+                        className={cx(
+                          "score-sheet__suit",
+                          isRedSuit(hand.trump) && "score-sheet__suit--red",
+                        )}
+                        role="img"
+                        aria-label={t(`s_${hand.trump}`)}
+                      >
+                        <SuitIcon suit={hand.trump} />
+                      </span>
+                    )}
+                  </td>
+                  <td className={cx("is-num", winner === "we" && "is-win")}>
+                    {num(we)}
+                  </td>
+                  <td className={cx("is-num", winner === "they" && "is-win")}>
+                    {num(they)}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      )}
     </div>
   );
 }

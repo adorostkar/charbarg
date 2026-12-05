@@ -81,6 +81,13 @@ describe("score sheet", () => {
     expect(screen.getByRole("img", { name: "Hearts" })).toBeTruthy();
   });
 
+  test("before the first hand it says so, and a table with no stake says that", () => {
+    render(within("en", <ScoreSheet target={7} stake={0} hands={[]} />));
+    expect(screen.getByText("Match to 7 points · No stake")).toBeTruthy();
+    expect(screen.getByText("No hand has been played yet.")).toBeTruthy();
+    expect(screen.queryByRole("table")).toBeNull();
+  });
+
   test("the teams show only when they are given", () => {
     const { rerender } = render(
       within("en", <ScoreSheet target={7} stake={2000} hands={hands} />),

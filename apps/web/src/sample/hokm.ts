@@ -14,7 +14,6 @@ import type {
   ChatMessage,
   ReactionServerMessage,
   Reaction,
-  TableInfo,
 } from "@charbarg/protocol";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Lang } from "../i18n/format.ts";
@@ -28,7 +27,8 @@ import { samplePeople } from "./people.ts";
  * send: a view for my seat, the events of each step, and the turn with its
  * deadline. The three other players are the engine's bot.
  *
- * It starts in the middle of the hand that the approved design shows.
+ * It starts in the middle of the hand that the approved design shows, or
+ * from the search for the first Hakem.
  */
 
 /** My seat in the sample game. Seat 1 (Babak) plays after me. */
@@ -140,13 +140,32 @@ export function sampleHokmState(): HokmState {
   };
 }
 
-/** One step of the sample game: the state, and the message it gives me. */
-interface SampleGame {
+/** One step of a sample game: the state, and the message it gives me. */
+export interface SampleGame {
+  /** Each game of a visit has its own id. */
+  id: string;
   state: HokmState;
   seq: number;
   events: HokmEvent[];
   /** When this step happened, by the clock of the "server". */
   now: number;
+}
+
+/** The sample game of the approved design: in the middle of a hand. */
+export function sampleGameInPlay(): SampleGame {
+  return {
+    id: "sample-game",
+    state: sampleHokmState(),
+    seq: 0,
+    events: [],
+    now: Date.now(),
+  };
+}
+
+/** A new game, from the search for the first Hakem. */
+export function sampleNewGame(id: string, seed: string): SampleGame {
+  const step = hokm.create({ seatCount: 4, options: {}, seed });
+  return { id, ...step, seq: 0, now: Date.now() };
 }
 
 /** The message the server would send to my seat for this step. */
@@ -156,7 +175,7 @@ export function sampleMessage(
 ): HokmGameMessage {
   return {
     type: "game",
-    gameId: "sample-game",
+    gameId: game.id,
     seq: game.seq,
     // The game seats are the table seats, in the same order.
     seatMap: [0, 1, 2, 3],
@@ -174,29 +193,32 @@ export function sampleMessage(
 const BOT_MS = 900;
 
 /**
- * Runs the sample game. `act` plays my action, as the server would after
- * it got an `action` message. A bot plays for the others. When my time
- * runs out, the safe action of the rules is played for me.
+ * Runs a sample game. `act` plays my action, as the server would after it
+ * got an `action` message. A bot plays for the others. When my time runs
+ * out, the safe action of the rules is played for me.
+ *
+ * `first` is the game to start with, or `null` for a table where no game
+ * is in play yet. `begin` starts a new game there.
  */
-export function useSampleHokm(table: TableInfo): {
-  message: HokmGameMessage;
+export function useSampleHokm(
+  turnSeconds: number | null,
+  first: () => SampleGame | null,
+): {
+  message: HokmGameMessage | null;
   act: (action: HokmAction) => void;
+  begin: (seed: string) => void;
 } {
-  const [game, setGame] = useState<SampleGame>(() => ({
-    state: sampleHokmState(),
-    seq: 0,
-    events: [],
-    now: Date.now(),
-  }));
+  const [game, setGame] = useState<SampleGame | null>(first);
+  const [started, setStarted] = useState(0);
 
   const play = useCallback(
     (seat: Seat, pick: (state: HokmState) => HokmAction) => {
       setGame((old) => {
         // A late timer may find that the game has moved on. Then do nothing.
-        if (!hokm.seatsToAct(old.state).includes(seat)) return old;
+        if (!old || !hokm.seatsToAct(old.state).includes(seat)) return old;
         try {
           const step = hokm.apply(old.state, seat, pick(old.state));
-          return { ...step, seq: old.seq + 1, now: Date.now() };
+          return { ...old, ...step, seq: old.seq + 1, now: Date.now() };
         } catch {
           return old;
         }
@@ -205,8 +227,8 @@ export function useSampleHokm(table: TableInfo): {
     [],
   );
 
-  const { turnSeconds } = table;
   useEffect(() => {
+    if (!game) return;
     const [seat] = hokm.seatsToAct(game.state);
     if (seat === undefined) return;
     const byRules = (state: HokmState) => hokm.defaultAction(state, seat);
@@ -229,14 +251,18 @@ export function useSampleHokm(table: TableInfo): {
   }, [game, turnSeconds, play]);
 
   const message = useMemo(
-    () => sampleMessage(game, turnSeconds),
+    () => (game ? sampleMessage(game, turnSeconds) : null),
     [game, turnSeconds],
   );
   const act = useCallback(
     (action: HokmAction) => play(ME, () => action),
     [play],
   );
-  return { message, act };
+  const begin = (seed: string) => {
+    setStarted(started + 1);
+    setGame(sampleNewGame(`sample-game-${started + 1}`, seed));
+  };
+  return { message, act, begin };
 }
 
 /** The chat of the sample table: three lines and one note. */

@@ -252,6 +252,7 @@ export function turnLine(
 /**
  * The rows of the score sheet, newest first: the hand in play, then every
  * finished hand. Tricks are turned so that "we" comes first.
+ * A hand gets its row when its trump is chosen.
  */
 export function sheetHands(
   view: HokmView,
@@ -265,7 +266,7 @@ export function sheetHands(
     tricks: weFirst(hand.tricksWon, we),
   }));
   const rows = past.reverse();
-  if (view.phase !== "finished") {
+  if (view.phase === "play") {
     rows.unshift({
       number: view.handNumber,
       hakem: nameOf(view.hakem),

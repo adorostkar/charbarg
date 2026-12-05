@@ -10,6 +10,8 @@ const PAGES = [
   { name: "lobby", path: "/sample" },
   { name: "stats", path: "/sample/stats" },
   { name: "table", path: "/sample/tables/t1" },
+  { name: "table-before-the-game", path: "/sample/moments/wait" },
+  { name: "table-before-the-game-bots", path: "/sample/moments/wait-bots" },
   { name: "sign-in", path: "/sample/signin" },
   { name: "forgot-password", path: "/sample/forgot-password" },
   { name: "link-sent", path: "/sample/link-sent" },

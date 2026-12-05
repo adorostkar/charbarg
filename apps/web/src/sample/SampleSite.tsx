@@ -1,4 +1,4 @@
-import type { ReactionServerMessage, TableInfo } from "@charbarg/protocol";
+import type { TableInfo } from "@charbarg/protocol";
 import {
   createContext,
   useContext,
@@ -6,7 +6,13 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { Navigate, Route, Routes } from "react-router";
+import {
+  Navigate,
+  Route,
+  Routes,
+  useParams,
+  useSearchParams,
+} from "react-router";
 import { useI18n } from "../i18n/I18n.tsx";
 import {
   FORGOT_PASSWORD_PATH,
@@ -26,23 +32,20 @@ import { LobbyScreen } from "../screens/lobby/LobbyScreen.tsx";
 import { StatsScreen } from "../screens/stats/StatsScreen.tsx";
 import type { SiteShellData } from "../screens/shell/SiteShell.tsx";
 import { ADMIN_PATH, SiteShell } from "../screens/shell/SiteShell.tsx";
-import type { ChatLine } from "../screens/table/Chat.tsx";
-import {
-  HokmTableScreen,
-  type TableVoice,
-} from "../screens/table/HokmTableScreen.tsx";
+import { HokmTableScreen } from "../screens/table/HokmTableScreen.tsx";
 import { useToast } from "../ui/Toast.tsx";
 import { SAMPLE_SETTINGS, sampleMembers } from "./admin.ts";
-import { sampleChat, sampleReaction, useSampleHokm } from "./hokm.ts";
 import {
   MY_TABLE_ID,
   sampleDebts,
   sampleNewTable,
   sampleTables,
 } from "./lobby.ts";
+import { SampleMomentPage } from "./moments.tsx";
 import { sampleMe, samplePeople } from "./people.ts";
 import { sampleStats } from "./stats.ts";
 import { SAMPLE_SITE } from "./site.ts";
+import { useSampleTable, useSampleTalk } from "./table.tsx";
 
 /*
  * The pages of the site, fed with sample data, under the address /sample.
@@ -154,59 +157,22 @@ export function SampleStatsPage() {
   );
 }
 
-/** The table where I sit in the sample: the Hokm table of the design. */
+/**
+ * A table of the sample: the Hokm table of the design in the middle of a
+ * hand (`t1`), or my own table before the game (`new`).
+ */
 export function SampleTablePage() {
   const { lang } = useI18n();
-  const me = sampleMe(lang);
-  const table = sampleTables(lang).find((one) => one.id === MY_TABLE_ID)!;
-  const mySeat = table.you.seat ?? 0;
-  const game = useSampleHokm(table);
+  const { tableId = MY_TABLE_ID } = useParams();
+  const [search] = useSearchParams();
+  const table = useSampleTable(lang, tableId, search.get("seed"));
+  const talk = useSampleTalk(lang, table.table);
+  return <HokmTableScreen me={sampleMe(lang)} {...table} {...talk} />;
+}
 
-  // What I wrote in this visit, after the sample lines.
-  const [sent, setSent] = useState<readonly ChatLine[]>([]);
-  const [reaction, setReaction] = useState<ReactionServerMessage | null>(null);
-  // There is no audio in the sample. Shirin (seat 2) shows as talking.
-  const [voice, setVoice] = useState<TableVoice>({
-    micOn: true,
-    talking: [2],
-    muted: [],
-  });
-
-  return (
-    <HokmTableScreen
-      me={me}
-      table={table}
-      game={game.message}
-      chat={[...sampleChat(lang), ...sent]}
-      reaction={reaction}
-      voice={table.voice ? voice : null}
-      onAction={game.act}
-      onSendChat={(text) =>
-        setSent((old) => [
-          ...old,
-          {
-            kind: "message",
-            message: {
-              id: `mine-${old.length}`,
-              from: me,
-              text,
-              at: Date.now(),
-            },
-          },
-        ])
-      }
-      onReact={(kind) => setReaction(sampleReaction(me, mySeat, kind))}
-      onToggleMic={() => setVoice((old) => ({ ...old, micOn: !old.micOn }))}
-      onToggleMute={(seat) =>
-        setVoice((old) => ({
-          ...old,
-          muted: old.muted.includes(seat)
-            ? old.muted.filter((one) => one !== seat)
-            : [...old.muted, seat],
-        }))
-      }
-    />
-  );
+function KeyedTablePage() {
+  const { tableId } = useParams();
+  return <SampleTablePage key={tableId} />;
 }
 
 export function SampleAdminPage() {
@@ -288,7 +254,9 @@ export function SampleRoutes() {
       <Routes>
         <Route path="/" element={<SampleLobbyPage />} />
         <Route path="/stats" element={<SampleStatsPage />} />
-        <Route path="/tables/:tableId" element={<SampleTablePage />} />
+        {/* The key gives each table its own game. */}
+        <Route path="/tables/:tableId" element={<KeyedTablePage />} />
+        <Route path="/moments/:moment" element={<SampleMomentPage />} />
         <Route path={ADMIN_PATH} element={<SampleAdminPage />} />
         {SampleAuthRoutes()}
         <Route path="*" element={<Navigate to="/" replace />} />
