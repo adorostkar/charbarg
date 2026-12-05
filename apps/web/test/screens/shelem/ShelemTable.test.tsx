@@ -5,6 +5,7 @@ import {
   type ShelemEvent,
   type ShelemState,
 } from "@charbarg/engine";
+import { SHELEM_ALL_PASSED } from "@charbarg/protocol";
 import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
@@ -30,11 +31,7 @@ import {
   TRICK_HOLD_MS,
 } from "../../../src/screens/table/hokmTable.ts";
 import { TIMEOUT_SLIP_MS } from "../../../src/screens/table/moments/Timeout.tsx";
-import {
-  ALL_PASSED_CALLS_MS,
-  ALL_PASSED_NOTE_MS,
-  type ShelemGameMessage,
-} from "../../../src/screens/table/shelem/shelemTable.ts";
+import { type ShelemGameMessage } from "../../../src/screens/table/shelem/shelemTable.ts";
 import { ShelemTableScreen } from "../../../src/screens/table/shelem/ShelemTableScreen.tsx";
 import { ToastProvider } from "../../../src/ui/Toast.tsx";
 
@@ -309,7 +306,7 @@ describe("all three before the dealer pass", () => {
 
     // Then the cloth says what happens, in the place of the pad. The new
     // cards are in my hand already, and I am still the dealer.
-    act(() => vi.advanceTimersByTime(ALL_PASSED_CALLS_MS));
+    act(() => vi.advanceTimersByTime(SHELEM_ALL_PASSED.callsMs));
     expect(stage()!.textContent).toBe(
       "All three passedThe same dealer deals the cards again.",
     );
@@ -321,7 +318,7 @@ describe("all three before the dealer pass", () => {
 
     // Then the bidding of the same hand starts anew: an empty pad, and
     // the seat after the dealer calls first.
-    act(() => vi.advanceTimersByTime(ALL_PASSED_NOTE_MS));
+    act(() => vi.advanceTimersByTime(SHELEM_ALL_PASSED.noteMs));
     expect(stage()).toBeNull();
     expect(rows()).toEqual(["Roya", "Kaveh", "Farhad", "You"]);
     expect(mine()).toContain("Roya is calling");
@@ -337,7 +334,7 @@ describe("all three before the dealer pass", () => {
       table({ game: message(step.state, step.events, 1) }, "phone", "fa"),
     );
     expect(mine()).toContain("هر سه نفر پاس دادندبرگ‌ها دوباره پخش می‌شوند");
-    act(() => vi.advanceTimersByTime(ALL_PASSED_CALLS_MS));
+    act(() => vi.advanceTimersByTime(SHELEM_ALL_PASSED.callsMs));
     expect(stage()!.textContent).toBe(
       "هر سه نفر پاس دادندهمان پخش‌کننده دوباره برگ‌ها را پخش می‌کند.",
     );

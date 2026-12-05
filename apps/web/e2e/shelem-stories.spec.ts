@@ -172,6 +172,25 @@ test("all three before the dealer pass, the last by the timer: the dealer is not
   // Two pass. The third person may pass too: the Pass button is not
   // dimmed, and the page says what that pass does.
   await passInTurn([bahram, neda]);
+  // From here the page of Bahram measures, by its own clock, how long
+  // his next call is open before the countdown of the last 8 seconds
+  // shows. He has no Pass button now, until the cards are dealt again.
+  const openBeforeCountdown = bahram.evaluate(
+    () =>
+      new Promise<number>((resolve) => {
+        let asked: number | null = null;
+        const timer = setInterval(() => {
+          const pass = [...document.querySelectorAll("button")].some(
+            (button) => button.textContent === "Pass",
+          );
+          if (asked === null && pass) asked = performance.now();
+          if (asked !== null && document.querySelector(".my-seat.is-count")) {
+            clearInterval(timer);
+            resolve(performance.now() - asked);
+          }
+        }, 50);
+      }),
+  );
   await expect(pass(hamid)).toBeVisible();
   await expect(pass(hamid)).not.toHaveAttribute("aria-disabled", "true");
   await expect(hamid.locator(".my-seat")).toContainText(
@@ -237,6 +256,13 @@ test("all three before the dealer pass, the last by the timer: the dealer is not
       all.map((card) => card.getAttribute("aria-label")),
     ),
   ).not.toEqual(cards);
+
+  // Bahram has the whole 20 seconds of his turn: the server held the
+  // timer while the page showed the moment. So his call is open for 12
+  // seconds before the countdown shows. Without the hold it would be
+  // 8.5 seconds.
+  expect(await openBeforeCountdown).toBeGreaterThan(11_000);
+  await expect(pass(bahram)).toBeVisible();
   await leaveAll([hamid, neda, admin, bahram]);
 });
 

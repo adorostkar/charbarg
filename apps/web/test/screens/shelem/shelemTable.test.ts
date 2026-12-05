@@ -8,6 +8,7 @@ import {
   type ShelemHandSummary,
   type ShelemState,
 } from "@charbarg/engine";
+import { SHELEM_ALL_PASSED } from "@charbarg/protocol";
 import { describe, expect, test } from "vitest";
 import { sampleMessageOf } from "../../../src/sample/sampleGame.ts";
 import {
@@ -24,8 +25,6 @@ import {
   TRICK_HOLD_MS,
 } from "../../../src/screens/table/hokmTable.ts";
 import {
-  ALL_PASSED_CALLS_MS,
-  ALL_PASSED_NOTE_MS,
   bidChoices,
   callRows,
   discardChoice,
@@ -268,7 +267,7 @@ describe("the pictures of a game", () => {
     // the old cards. The dealer has no call. Nobody can act.
     expect(calls).toMatchObject({
       allPassed: "calls",
-      holdMs: ALL_PASSED_CALLS_MS,
+      holdMs: SHELEM_ALL_PASSED.callsMs,
       live: false,
     });
     expect(calls!.view.bidding).toEqual([
@@ -285,7 +284,7 @@ describe("the pictures of a game", () => {
     // Then the words, with the new cards already in my hand.
     expect(note).toMatchObject({
       allPassed: "note",
-      holdMs: ALL_PASSED_NOTE_MS,
+      holdMs: SHELEM_ALL_PASSED.noteMs,
       live: false,
     });
     expect(note!.view.hand).toEqual(next!.view.hand);

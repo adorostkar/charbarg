@@ -302,8 +302,9 @@ finished trick stays on the table for a moment, and so does the result
 of a hand. When the three players before the dealer all pass, the cards
 are dealt again and the dealer is not asked: the pad shows the three
 passes for 1 second, then the cloth says "All three passed" for 2.5
-seconds (`ALL_PASSED_CALLS_MS`, `ALL_PASSED_NOTE_MS`), then the bidding
-starts anew. What a person may call, put down or play comes from the
+seconds, then the bidding starts anew. The times are `SHELEM_ALL_PASSED`
+in the protocol package, and the server holds the turn timer for as
+long. What a person may call, put down or play comes from the
 legal actions of the view. The rules and the scores are the server's.
 The text of the game is in `messages.ts` there. A person whose seat a
 bot holds sees the cloth from that seat (`standInGameSeat`): the bot at

@@ -13,7 +13,7 @@ import {
   type Team,
   type TrickPlay,
 } from "@charbarg/engine";
-import type { GameMessage } from "@charbarg/protocol";
+import { SHELEM_ALL_PASSED, type GameMessage } from "@charbarg/protocol";
 import { weFirst } from "../common.ts";
 import { HAND_RESULT_MS, TRICK_HOLD_MS } from "../hokmTable.ts";
 
@@ -159,20 +159,13 @@ export function penaltyTimes(hand: ShelemHandSummary): 1 | 2 | 3 {
 }
 
 /**
- * Nobody bid, and the cards are dealt again: how long the passes stay on
- * the pad, in milliseconds.
- */
-export const ALL_PASSED_CALLS_MS = 1000;
-/** How long the words that say so stay after that, in milliseconds. */
-export const ALL_PASSED_NOTE_MS = 2500;
-
-/**
  * One picture of the table. Most of the time it is the view of the last
  * message. Three moments get pictures of their own, held for a while:
  * - When a trick ends, the full trick, with the winning card marked.
  * - When a hand ends, the result of the hand, before the next hand.
  * - When nobody bids, the passes, and then the words that say the cards
- *   are dealt again.
+ *   are dealt again. The server holds the turn timer for as long: both
+ *   read the times from `SHELEM_ALL_PASSED`.
  */
 export interface ShelemFrame {
   view: ShelemView;
@@ -312,7 +305,7 @@ export function framesFor(
           bidding: [...before.bidding, { seat: lastPass, bid: "pass" }],
         }),
         allPassed: "calls",
-        holdMs: ALL_PASSED_CALLS_MS,
+        holdMs: SHELEM_ALL_PASSED.callsMs,
       });
     }
     // The new cards are dealt. Nobody calls until the words were read.
@@ -320,7 +313,7 @@ export function framesFor(
       ...held,
       view: still(view),
       allPassed: "note",
-      holdMs: ALL_PASSED_NOTE_MS,
+      holdMs: SHELEM_ALL_PASSED.noteMs,
     });
   }
   frames.push({
