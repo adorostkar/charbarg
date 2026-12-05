@@ -345,6 +345,7 @@ export const en = {
   err_not_found: "We could not find this. It may be gone.",
   err_rate_limited: "Too many tries. Wait a little and try again.",
   err_invalid_credentials: "The email or the password is not right.",
+  err_wrong_password: "The current password is not right.",
   err_invalid_token: "This link is wrong, too old, or was used before.",
   err_invite_limit_reached: "You have no invites left.",
   err_already_member: "This person is a member already.",
@@ -941,6 +942,7 @@ export const fa: Record<MessageKey, string> = {
   err_not_found: "پیدا نشد. شاید دیگر وجود ندارد.",
   err_rate_limited: "تعداد تلاش‌ها زیاد شد. کمی صبر کنید و دوباره امتحان کنید.",
   err_invalid_credentials: "ایمیل یا رمز عبور درست نیست.",
+  err_wrong_password: "رمز عبور فعلی درست نیست.",
   err_invalid_token:
     "این لینک درست نیست، مهلتش گذشته، یا قبلاً استفاده شده است.",
   err_invite_limit_reached: "دعوت‌نامه‌های شما تمام شده است.",

@@ -81,6 +81,11 @@ export const ERROR_CODES = [
   "rate_limited",
   /** Wrong email or password. */
   "invalid_credentials",
+  /**
+   * The current password is not right. Only `changePassword` gives it:
+   * the person is logged in, and stays logged in.
+   */
+  "wrong_password",
   /** The link is wrong, too old, or was used before. */
   "invalid_token",
   /** You have no invites left. */

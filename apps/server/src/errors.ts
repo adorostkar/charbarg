@@ -7,6 +7,7 @@ const STATUS: Record<ErrorCode, number> = {
   not_found: 404,
   rate_limited: 429,
   invalid_credentials: 401,
+  wrong_password: 403,
   invalid_token: 400,
   invite_limit_reached: 409,
   already_member: 409,

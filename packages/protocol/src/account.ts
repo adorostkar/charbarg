@@ -83,6 +83,14 @@ export const ResetPasswordRequest = z.object({
 });
 export type ResetPasswordRequest = z.infer<typeof ResetPasswordRequest>;
 
+/** Change my password while I am logged in. */
+export const ChangePasswordRequest = z.object({
+  /** The password I have now. */
+  currentPassword: z.string().min(1).max(200),
+  newPassword: NewPassword,
+});
+export type ChangePasswordRequest = z.infer<typeof ChangePasswordRequest>;
+
 export const UpdateMeRequest = z.object({
   name: DisplayName.optional(),
   locale: Locale.optional(),

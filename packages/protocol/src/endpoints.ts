@@ -2,6 +2,7 @@ import type { z } from "zod";
 import {
   AdminSettings,
   AskHostResponse,
+  ChangePasswordRequest,
   CreateInviteRequest,
   ForgotPasswordRequest,
   GuestCheckResponse,
@@ -159,6 +160,19 @@ export const API = {
     path: "/api/me",
     request: UpdateMeRequest,
     response: UserResponse,
+  }),
+  /**
+   * Change my password. It takes the password I have now: a wrong one
+   * is refused with `wrong_password`, and after 10 tries in 15 minutes
+   * with `rate_limited`. After it this login stays, every other login
+   * of the account ends, and reset links sent before stop working. Not
+   * for guests: they have no password.
+   */
+  changePassword: endpoint({
+    method: "POST",
+    path: "/api/me/password",
+    request: ChangePasswordRequest,
+    response: Empty,
   }),
   getSite: endpoint({
     method: "GET",

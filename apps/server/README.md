@@ -217,6 +217,14 @@ the start.
   One account gets at most 3 reset mails an hour, one address may ask 10
   times an hour.
 - A new password logs the account out on every device.
+- A person who is logged in changes their password with
+  `changePassword`. It takes the password they have now: a login alone
+  is not enough. A wrong one answers `wrong_password`, and after 10
+  tries in 15 minutes the call is refused for the account, also with
+  the right password, so it cannot be used to guess. After a change
+  this login stays, every other login of the account ends with its
+  sockets, and reset links sent before stop working. A guest has no
+  password and is refused.
 - A login that ends takes its open sockets with it: a log out closes
   the sockets of that device, a new password closes every socket of the
   account, and a guest who is logged out loses theirs. The close code is

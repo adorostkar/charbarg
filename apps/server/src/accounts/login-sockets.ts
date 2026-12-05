@@ -37,6 +37,14 @@ export class LoginSockets {
     this.#end((socket) => socket.user.id === userId);
   }
 
+  /** A person was logged out everywhere but at one device. */
+  endOthers(userId: string, keepToken: string): void {
+    const keep = hashToken(keepToken);
+    this.#end(
+      (socket) => socket.user.id === userId && socket.tokenHash !== keep,
+    );
+  }
+
   /** The guests of a table were logged out: the table closed. */
   endGuestsOf(tableId: string): void {
     this.#end(

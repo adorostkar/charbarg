@@ -1,5 +1,6 @@
 import { API } from "@charbarg/protocol";
 import type { FastifyInstance, FastifyReply } from "fastify";
+import { changePassword } from "../accounts/password-change.ts";
 import {
   checkPasswordReset,
   requestPasswordReset,
@@ -95,6 +96,11 @@ export function authRoutes(app: FastifyInstance, ctx: Context): void {
       ctx.limits.loginEmailIp.forgetAll(loginKey(email, ""));
       ctx.limits.loginEmail.forget(email);
     }
+    return {};
+  });
+
+  route(app, API.changePassword, "member", async ({ body, user, request }) => {
+    await changePassword(ctx, user, request.sessionToken!, body);
     return {};
   });
 

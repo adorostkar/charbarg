@@ -84,6 +84,23 @@ export async function endSession(ctx: Context, token: string): Promise<void> {
 }
 
 /**
+ * Log a user out everywhere but at the login of this cookie value. This
+ * is the part for the database. When it is saved, the caller must close
+ * the open sockets too: `ctx.sockets.endOthers`.
+ */
+export async function endOtherSessions(
+  db: Db,
+  userId: string,
+  keepToken: string,
+): Promise<void> {
+  await db
+    .deleteFrom("sessions")
+    .where("user_id", "=", userId)
+    .where("token_hash", "!=", hashToken(keepToken))
+    .execute();
+}
+
+/**
  * Log a user out everywhere. This is the part for the database, so that
  * it can be saved together with other changes. When they are saved, the
  * caller must close the open sockets too: `ctx.sockets.endUser`.

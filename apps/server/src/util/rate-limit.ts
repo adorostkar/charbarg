@@ -73,6 +73,12 @@ export function createLimits(now: () => number, on = true) {
      * addresses.
      */
     loginEmail: limiter(100, 15 * MINUTE),
+    /**
+     * Tries of the current password of one account, when a person who
+     * is logged in changes their password. A good one starts it from
+     * zero.
+     */
+    passwordCheck: limiter(10, 15 * MINUTE),
     /** Reset mails asked from one address. */
     forgotIp: limiter(10, 60 * MINUTE),
     /** Reset mails for one account. */
