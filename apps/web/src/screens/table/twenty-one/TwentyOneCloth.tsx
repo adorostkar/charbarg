@@ -98,13 +98,16 @@ function Outcome(props: { hand: TwentyOneHandView }) {
 }
 
 /**
- * Makes the seats of the other players smaller when they are taller
- * than their place, so they never lie over the dealer or over my row.
- * That happens in a short window: a phone browser with its bars
- * showing, a full table, and a question with a long text.
+ * Keeps the seats of the other players inside their place, so they
+ * never lie over the dealer or over my row. They can be too tall in a
+ * short window: a phone browser with its bars showing, a full table,
+ * and a question with a long text.
  *
- * It gives the two elements to watch: the place, and the seats in it.
- * The seats get `--fit`, a number from 0.5 to 1 to scale them by.
+ * It gives the two elements to watch: the place (a child of the cloth)
+ * and the seats in it. When the seats do not fit at the sizes of the
+ * design, the cloth gets `--tight: 1`: smaller cards and gaps for the
+ * dealer and for me. When they still do not fit, the seats get `--fit`,
+ * a number from 0.5 to 1 to scale them by.
  */
 function useFitInside() {
   const place = useRef<HTMLDivElement>(null);
@@ -112,9 +115,17 @@ function useFitInside() {
   useLayoutEffect(() => {
     const outer = place.current;
     const inner = content.current;
-    if (!outer || !inner || typeof ResizeObserver === "undefined") return;
+    const cloth = outer?.parentElement;
+    if (!outer || !inner || !cloth || typeof ResizeObserver === "undefined") {
+      return;
+    }
     const fit = () => {
-      // Both heights are those of the layout: scaling does not change them.
+      // Measure with the sizes of the design first. The heights are
+      // those of the layout: scaling the seats does not change them.
+      cloth.style.setProperty("--tight", "0");
+      if (inner.offsetHeight > outer.clientHeight) {
+        cloth.style.setProperty("--tight", "1");
+      }
       const asked = inner.offsetHeight;
       const scale = asked > 0 ? outer.clientHeight / asked : 1;
       inner.style.setProperty(

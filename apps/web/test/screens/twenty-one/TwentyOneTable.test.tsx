@@ -782,7 +782,7 @@ describe("Persian and the phone", () => {
     expect(screen.getAllByText("شرط از ۱۰ تا ۵۰۰").length).toBeGreaterThan(0);
   });
 
-  test("in a short window the seats of the others are made smaller, to fit their place", () => {
+  test("in a short window the cards get smaller, and then the seats of the others, to fit their place", () => {
     // The seats ask for 240 px, and their place has 180.
     vi.stubGlobal(
       "ResizeObserver",
@@ -799,12 +799,18 @@ describe("Persian and the phone", () => {
       document
         .querySelector<HTMLElement>(".t21-seats")!
         .style.getPropertyValue("--fit");
+    const tight = () =>
+      document
+        .querySelector<HTMLElement>(".t21-cloth")!
+        .style.getPropertyValue("--tight");
     const { unmount } = render(page({}, "phone"));
+    expect(tight()).toBe("1");
     expect(fit()).toBe("0.75");
     unmount();
-    // With room enough they keep their size.
+    // With room enough everything keeps the size of the design.
     place.mockReturnValue(300);
     render(page({}, "phone"));
+    expect(tight()).toBe("0");
     expect(fit()).toBe("1");
     asked.mockRestore();
     place.mockRestore();
