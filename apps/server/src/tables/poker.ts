@@ -1,4 +1,4 @@
-import { randomInt } from "node:crypto";
+import { createHash } from "node:crypto";
 import {
   checkPokerTableOptions,
   nextPokerButton,
@@ -40,6 +40,16 @@ export interface PokerCarry {
   button: number;
   /** Who got cards in the last hand. See `playerKey`. */
   played: string[];
+}
+
+/**
+ * Where the search for the first button of a table starts. It is drawn
+ * by chance from the secret seed of the first hand, through a hash, so
+ * it tells nothing about the cards. The same seed gives the same seat.
+ */
+function firstButton(seed: string, seats: number): number {
+  const drawn = createHash("sha256").update(`first button\n${seed}`).digest();
+  return drawn.readUInt32BE(0) % seats;
 }
 
 /** A name for a player that is the same from hand to hand. */
@@ -123,7 +133,7 @@ const hostedHand: Omit<Poker, "finish"> = {
           // The button moves on to the next seat that gets cards. The
           // first button of a table is drawn by chance.
           button: nextPokerButton(
-            carry?.button ?? randomInt(seats.length),
+            carry?.button ?? firstButton(seed, seats.length),
             dealtIn,
           ),
         },

@@ -104,6 +104,11 @@ export class GameRun {
       players: (GamePlayer | null)[];
       state: unknown;
       seq: number;
+      /**
+       * Only on a test server with deals that repeat: the seed of the
+       * bots, so that they choose the same every time.
+       */
+      botSeed?: string;
     },
   ) {
     this.#host = host;
@@ -116,7 +121,7 @@ export class GameRun {
     this.seq = game.seq;
     // Bots get their own random source. It has nothing to do with the
     // seed of the game, so a bot cannot give the cards away.
-    this.#botRng = createRng(seedRng(newSeed()));
+    this.#botRng = createRng(seedRng(game.botSeed ?? newSeed()));
   }
 
   /** The game seat a person plays right now, or -1. */

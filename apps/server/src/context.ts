@@ -39,6 +39,14 @@ export function createContext(
         "test server.",
     );
   }
+  if (parts.config.testDealSeed !== null) {
+    parts.log.warn(
+      "THE CARDS ARE NOT SECRET (TEST_DEAL_SEED is set). Every game is " +
+        "dealt from that value, the same every time, and anyone who " +
+        "knows it knows all the cards. This is only right for a test " +
+        "server.",
+    );
+  }
   return {
     ...parts,
     limits: createLimits(parts.now, parts.config.rateLimits),

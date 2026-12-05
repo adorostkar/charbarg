@@ -69,6 +69,13 @@ export interface Config {
    */
   rateLimits: boolean;
   /**
+   * For a test server only: with it, the cards of every game come from
+   * this value, so that a test in a browser gets the same cards every
+   * time. `null` on every real site: each game gets a fresh secret seed.
+   * It is refused together with an https `publicUrl`.
+   */
+  testDealSeed: string | null;
+  /**
    * The folder with the built web app, or `null`. With it, the server
    * also sends the pages of the site. See `http/web-routes.ts`.
    */
@@ -118,6 +125,7 @@ const Env = z.object({
   NEXT_HAND_SECONDS: seconds(TIMING.nextHandSeconds),
   ACT_TOGETHER_SECONDS: seconds(TIMING.actTogetherSeconds),
   RATE_LIMITS: z.enum(["on", "off"]).default("on"),
+  TEST_DEAL_SEED: z.string().min(1).max(200).optional(),
   WEB_DIR: z.string().optional(),
   VOICE_API_URL: z.url({ protocol: /^https?$/ }).optional(),
   VOICE_URL: z.url({ protocol: /^wss?$/ }).optional(),
@@ -172,6 +180,13 @@ export function loadConfig(
     throw new Error(`Bad settings:\n${z.prettifyError(parsed.error)}`);
   }
   const e = parsed.data;
+  if (e.TEST_DEAL_SEED !== undefined && e.PUBLIC_URL.startsWith("https:")) {
+    // On a real site, cards that anyone can work out would be a hole.
+    throw new Error(
+      "Bad settings:\nTEST_DEAL_SEED is for a test server only. " +
+        `It cannot be used with an https PUBLIC_URL (${e.PUBLIC_URL}).`,
+    );
+  }
   if (e.RATE_LIMITS === "off" && e.PUBLIC_URL.startsWith("https:")) {
     // A real site must never run without them by accident.
     throw new Error(
@@ -203,6 +218,7 @@ export function loadConfig(
     nextHandSeconds: e.NEXT_HAND_SECONDS,
     actTogetherSeconds: e.ACT_TOGETHER_SECONDS,
     rateLimits: e.RATE_LIMITS === "on",
+    testDealSeed: e.TEST_DEAL_SEED ?? null,
     webDir: e.WEB_DIR ?? null,
     voice: voiceConfig(e),
   };

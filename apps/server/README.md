@@ -48,6 +48,7 @@ All settings come from the environment. For development, put them in
 | `ACT_TOGETHER_SECONDS` | `30`                            | How long seats have that must act at the same time, at a table with no turn timer.                                                                                                                                                                     |
 | `RATE_LIMITS`          | `on`                            | `off` lifts the limits on tries of logins, links and mails. For a test server only: the server refuses to start with it on an https `PUBLIC_URL`, and says in its log that the limits are off.                                                         |
 | `WEB_DIR`              |                                 | The folder with the built web app (`apps/web/dist` after `npm run build -w @charbarg/web`). With it, the server also sends the pages of the site, on the same address as the calls. Without it, it sends no pages: in development they come from Vite. |
+| `TEST_DEAL_SEED`       |                                 | For a test server only: every game is dealt from this value, the same every time. See "Deals that repeat, for tests". The server refuses to start with it on an https `PUBLIC_URL`, and says in its log that the cards are not secret.                 |
 | `VOICE_API_URL`        |                                 | Where the server reaches the voice service, such as `http://voice:7880`. With it, voice is on. Without it, the site runs without voice. See "Voice at the table".                                                                                      |
 | `VOICE_SECRET`         |                                 | The secret that the server and the voice service share. At least 32 characters. Needed when voice is on.                                                                                                                                               |
 | `VOICE_KEY`            | `charbarg`                      | The name of that secret in the settings of the voice service.                                                                                                                                                                                          |
@@ -94,6 +95,68 @@ PostgreSQL server where the tests may create databases:
 ```sh
 TEST_DATABASE_URL=postgres://user@localhost:5432/postgres npm test -w @charbarg/server
 ```
+
+## Deals that repeat, for tests
+
+A test in a browser sometimes needs certain cards: a dealer who shows
+an ace, a hand to split, a Blind Nil that fails. On a real site every
+game gets a fresh secret seed, so no test can count on its cards. A
+test server can be started with `TEST_DEAL_SEED`:
+
+```sh
+TEST_DEAL_SEED=story-1 PUBLIC_URL=http://localhost:3000 npm start -w @charbarg/server
+```
+
+Then the seed of a game comes from three things only:
+
+1. the value of `TEST_DEAL_SEED`,
+2. the game (`hokm`, `twenty-one`, ...),
+3. which game of its table it is: 1 for the first game that is started
+   at the table, 2 for the next, and so on. A game that ended early
+   counts too.
+
+So the first game of every new table of one game gets the same seed. To
+get the same cards again, a test must also keep the same:
+
+- the variant and the settings of the table,
+- the number of seats of the table, and at 21 and poker which seats
+  play, with how many chips: the cards go round the seats that play,
+- every action up to that moment, in the same order. The deck is fixed
+  at the start, but who gets the next card depends on what was played.
+  At 21 the shoe goes on from round to round, so a later round also
+  depends on how many cards the rounds before took.
+
+The bots choose the same every time on such a server, as long as the
+game goes the same way. After a restart of the server in a game they
+may choose otherwise. The first button of a poker table comes from the
+seed of its first hand, also on a real site.
+
+To find a value with the cards a test needs, look at deals without a
+server:
+
+```sh
+npm run cli -w @charbarg/server -- show-deal --seed story-1 --game spades
+npm run cli -w @charbarg/server -- show-deal --seed story-1 --game twenty-one --players 0
+npm run cli -w @charbarg/server -- show-deal --seed story-1 --game poker --variant holdem \
+  --seats 4 --options '{"smallBlind":1,"bigBlind":2}'
+```
+
+It prints the state of the engine right after the start, with all
+hidden cards. `--players` names the seats of the table that play (all
+of them if left out), `--game-number` the game of the table (1 if left
+out). Try `story-1`, `story-2`, ... until the cards fit, then start the
+test server with that value.
+
+At 21 the round starts before any card is dealt, so the command shows
+the shoe: its first cards, in the order they are dealt. Each player
+gets one card, by seat, then the dealer gets the card that shows; then
+each player gets a second card, and the dealer the hidden one. With one
+player the dealer's cards are the second and the fourth of the shoe.
+
+The setting is a hole on purpose: anyone who knows the value knows all
+the cards. So it is off by default, the server refuses to start with it
+on an https `PUBLIC_URL`, and the log says "THE CARDS ARE NOT SECRET" at
+the start.
 
 ## How logins are kept safe
 

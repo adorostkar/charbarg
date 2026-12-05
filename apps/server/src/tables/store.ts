@@ -44,6 +44,16 @@ export async function saveSeatChips(
     .execute();
 }
 
+/** How many games were started at a table, with the ones that are over. */
+export async function countGames(db: Db, tableId: string): Promise<number> {
+  const { games } = await db
+    .selectFrom("games")
+    .select((eb) => eb.fn.countAll().as("games"))
+    .where("table_id", "=", tableId)
+    .executeTakeFirstOrThrow();
+  return Number(games);
+}
+
 /** Save the stays of people at a poker table that are over. */
 export async function insertVisits(
   db: Db,

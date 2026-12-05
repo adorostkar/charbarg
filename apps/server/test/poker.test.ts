@@ -985,6 +985,25 @@ describe("poker at a table", () => {
       );
     });
 
+    it("draws the first button of a table from the seed of its first hand", () => {
+      const seats = [seat("a"), seat("b"), seat("c"), seat("d"), null, null];
+      const buttonOf = (seed: string) =>
+        (
+          hostedPoker.start({ ...table, seats, carry: null, seed }).step
+            .state as PokerState
+        ).button;
+      const seen = new Set<number>();
+      for (let i = 0; i < 40; i++) {
+        const button = buttonOf(`seed ${i}`);
+        // The same seed gives the same seat, every time.
+        expect(buttonOf(`seed ${i}`)).toBe(button);
+        seen.add(button);
+      }
+      // By chance: over many tables every player gets the first button,
+      // and never an empty seat.
+      expect([...seen].sort()).toEqual([0, 1, 2, 3]);
+    });
+
     it("leaves the button and the players of the hand for the next one", () => {
       const started = hostedPoker.start({
         ...table,

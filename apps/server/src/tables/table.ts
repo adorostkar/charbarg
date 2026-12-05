@@ -24,6 +24,7 @@ import { ApiFailure } from "../errors.ts";
 import { RateLimiter } from "../util/rate-limit.ts";
 import { newId } from "../util/secrets.ts";
 import type { Connection } from "./connection.ts";
+import { testBotSeed, testGameSeed } from "./test-deals.ts";
 import {
   type GameHost,
   type GamePlayer,
@@ -46,6 +47,7 @@ import {
 } from "./sheet.ts";
 import {
   closeTable,
+  countGames,
   deleteSeat,
   endGame,
   insertGame,
@@ -241,6 +243,7 @@ export class Table {
         players,
         state: JSON.parse(row.state ?? "null"),
         seq: row.seq,
+        ...this.#botSeed(row.seed),
       });
     }
   }
@@ -426,6 +429,25 @@ export class Table {
    */
   #buyIn(): number | null {
     return this.entry.chips?.buyIn(this.#settings()) ?? null;
+  }
+
+  /**
+   * The seed of the next game: 256 secret random bits. Only on a test
+   * server with TEST_DEAL_SEED it comes from that setting, the game and
+   * which game of this table it is, so that the cards repeat.
+   */
+  async #newGameSeed(): Promise<string> {
+    const setting = this.#ctx.config.testDealSeed;
+    if (setting === null) return newSeed();
+    const before = await countGames(this.#ctx.db, this.id);
+    return testGameSeed(setting, this.row.game, before + 1);
+  }
+
+  /** Only on such a test server: the bots choose the same every time. */
+  #botSeed(gameSeed: string): { botSeed?: string } {
+    return this.#ctx.config.testDealSeed === null
+      ? {}
+      : { botSeed: testBotSeed(gameSeed) };
   }
 
   /** The lobby sockets of a person at this table changed. */
@@ -1333,7 +1355,7 @@ export class Table {
               : { userId: null, ...chipsOf(seat) },
       );
 
-      const seed = newSeed();
+      const seed = await this.#newGameSeed();
       const { step, seatMap } = this.entry.start({
         seats: seated,
         ...this.#settings(),
@@ -1405,6 +1427,7 @@ export class Table {
         players,
         state: step.state,
         seq: 0,
+        ...this.#botSeed(seed),
       });
       this.game = run;
       this.#changed();
