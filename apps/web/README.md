@@ -59,6 +59,12 @@ How it works:
 
 The preview is a tool for review. It is not part of the design.
 
+## The browser tab icon
+
+The icon is the four-leaf mark of the site on a lapis tile. The files are
+in `public/`: `favicon.svg`, a 32 px PNG for browsers that do not show SVG
+icons, and a 180 px PNG for the home screen of a phone.
+
 ## Fonts and table art
 
 The fonts and the table art come from `design/tilework/src/`.
