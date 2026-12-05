@@ -154,9 +154,11 @@ test("they play a hand, with chat, a reaction, a new connection, and a watcher w
   ).toBeVisible();
   await expect(handCards(admin)).toHaveCount(0);
   await expect(cloth(admin).getByText("You are watching")).toBeVisible();
+  // On a site with voice the line also says that the watcher hears the
+  // table, and that only players can talk.
   await expect(
     cloth(admin).getByText(
-      "All seats are taken. Only players can react and write.",
+      /^All seats are taken\. (You hear the table\. )?Only players can (talk, )?react and write\.$/,
     ),
   ).toBeVisible();
 
