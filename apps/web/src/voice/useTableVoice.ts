@@ -160,13 +160,13 @@ export function useTableVoice(
     session.current = made;
     setSnapshot(made.snapshot);
     // A browser holds the sound back on a page that was just opened.
-    // The first tap or key lets it play.
+    // The first tap or key lets it play. A phone counts a tap when the
+    // finger lifts, so these are the events to listen for.
     const tapped = () => made.tapped();
-    document.addEventListener("pointerdown", tapped, true);
-    document.addEventListener("keydown", tapped, true);
+    const taps = ["click", "touchend", "keydown"] as const;
+    for (const tap of taps) document.addEventListener(tap, tapped, true);
     return () => {
-      document.removeEventListener("pointerdown", tapped, true);
-      document.removeEventListener("keydown", tapped, true);
+      for (const tap of taps) document.removeEventListener(tap, tapped, true);
       made.stop();
       session.current = null;
       setSnapshot(IDLE);

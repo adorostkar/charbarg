@@ -57,6 +57,21 @@ export const openLiveKit: OpenLink = async (url, token, events) => {
     }
   };
 
+  /** Take away every audio element that plays no sound of the room. */
+  const tidy = () => {
+    const playing = new Set<Element>();
+    for (const person of room.remoteParticipants.values()) {
+      for (const publication of person.trackPublications.values()) {
+        for (const element of publication.track?.attachedElements ?? []) {
+          playing.add(element);
+        }
+      }
+    }
+    for (const element of [...sink.children]) {
+      if (!playing.has(element)) element.remove();
+    }
+  };
+
   /** Close the microphone for real: stop sending, and let go of it. */
   const closeMic = async () => {
     for (const publication of [...me.trackPublications.values()]) {
@@ -78,10 +93,13 @@ export const openLiveKit: OpenLink = async (url, token, events) => {
       listenTo(participant);
     })
     .on(RoomEvent.TrackSubscribed, (track) => {
-      if (track.kind === Track.Kind.Audio) sink.append(track.attach());
+      if (track.kind !== Track.Kind.Audio) return;
+      if (track.attachedElements.length === 0) sink.append(track.attach());
+      tidy();
     })
     .on(RoomEvent.TrackUnsubscribed, (track) => {
       for (const element of track.detach()) element.remove();
+      tidy();
     })
     .on(RoomEvent.ActiveSpeakersChanged, (speakers) => {
       events.talking(speakers.map((speaker) => speaker.identity));
