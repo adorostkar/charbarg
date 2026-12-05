@@ -200,6 +200,7 @@ export function useSampleTalk(
   | "onSendChat"
   | "onReact"
   | "onToggleMic"
+  | "onToggleSound"
   | "onToggleMute"
 > {
   const me = sampleMe(lang);
@@ -232,6 +233,9 @@ export function useSampleTalk(
         at: Date.now(),
       }),
     onToggleMic: () => setVoice((old) => ({ ...old, micOn: !old.micOn })),
+    // A person who watches has the sound in place of the microphone.
+    onToggleSound: () =>
+      setVoice((old) => ({ ...old, soundOn: old.soundOn === false })),
     onToggleMute: (seat) =>
       setVoice((old) => ({
         ...old,

@@ -277,6 +277,10 @@ const MOMENTS: Record<string, (lang: Lang) => Moment> = {
   /** Round 9 goes on without me: I was away too long in round 8. */
   away: (lang) => {
     const state = withoutMe(sampleBetState());
+    // The chips of the others, as the design has them in this picture.
+    [1310, 420, 1075].forEach((chips, index) => {
+      state.seats[index]!.stack = chips;
+    });
     return {
       table: asGone(
         sampleTwentyOneTable(lang, 9, state),

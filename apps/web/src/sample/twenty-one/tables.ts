@@ -179,6 +179,8 @@ export function asWatcher(table: TableInfo, me: PublicUser): TableInfo {
     seats: table.seats.map((seat, index) =>
       index === ME ? { kind: "empty" } : seat,
     ),
+    // I am among the people who watch now, as on the server.
+    watchers: [me, ...table.watchers],
     sheet: table.sheet && {
       ...table.sheet,
       players: table.sheet.players.filter((line) => line.user?.id !== me.id),
@@ -290,7 +292,7 @@ export function sampleTwentyOneChat(lang: Lang): ChatLine[] {
     line(
       "c1",
       p.yasaman,
-      fa ? "حسش هست. این دور مال منه." : "I can feel it. This round is mine.",
+      fa ? "حس می‌کنم این دور مال منه." : "I can feel it. This round is mine.",
     ),
     line(
       "c2",
