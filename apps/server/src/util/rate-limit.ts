@@ -32,6 +32,13 @@ export class RateLimiter {
     this.#windows.delete(key);
   }
 
+  /** Start every key that begins with this text from zero again. */
+  forgetAll(start: string): void {
+    for (const key of this.#windows.keys()) {
+      if (key.startsWith(start)) this.#windows.delete(key);
+    }
+  }
+
   #sweep(now: number): void {
     for (const [key, window] of this.#windows) {
       if (window.resetAt <= now) this.#windows.delete(key);
@@ -52,8 +59,20 @@ export function createLimits(now: () => number, on = true) {
   return {
     /** Login tries from one address. */
     loginIp: limiter(30, 15 * MINUTE),
-    /** Login tries for one account. A good login starts it from zero. */
-    loginEmail: limiter(10, 15 * MINUTE),
+    /**
+     * Login tries for one account from one address: see `loginKey`.
+     * This is the lock against guessing a password. It holds for the
+     * address that guesses, so a stranger who knows the email of a
+     * member cannot lock that member out. A good login starts it from
+     * zero.
+     */
+    loginEmailIp: limiter(10, 15 * MINUTE),
+    /**
+     * Login tries for one account, from all addresses together. It is
+     * far higher than the lock above, and stops a guesser who has many
+     * addresses.
+     */
+    loginEmail: limiter(100, 15 * MINUTE),
     /** Reset mails asked from one address. */
     forgotIp: limiter(10, 60 * MINUTE),
     /** Reset mails for one account. */
@@ -65,3 +84,12 @@ export function createLimits(now: () => number, on = true) {
   };
 }
 export type Limits = ReturnType<typeof createLimits>;
+
+/**
+ * The key of `loginEmailIp`: an account and an address together. An
+ * email holds no space, so `loginKey(email, "")` is the start of every
+ * key of that account.
+ */
+export function loginKey(email: string, ip: string): string {
+  return `${email} ${ip}`;
+}

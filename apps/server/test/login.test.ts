@@ -113,7 +113,7 @@ describe("login", () => {
     });
   });
 
-  it("stops guessing a password: 10 tries per account", async () => {
+  it("stops guessing a password: 10 tries per account from one address", async () => {
     const attacker = server.client("10.9.9.9");
     for (let i = 0; i < 10; i++) {
       const refused = await attacker.fail(API.login, {
@@ -122,15 +122,43 @@ describe("login", () => {
       });
       expect(refused.code).toBe("invalid_credentials");
     }
-    // Now even the right password is refused, from every address.
+    // Now even the right password is refused, from that address.
     expect(await attacker.fail(API.login, login)).toEqual({
       status: 429,
       code: "rate_limited",
     });
+    // The owner, at another address, is not locked out.
+    await server.client("10.1.1.1").ok(API.login, login);
+    // That good login does not lift the lock of the one who guesses.
+    expect((await attacker.fail(API.login, login)).code).toBe("rate_limited");
+    // After the window that address may try again.
+    server.advance(16 * 60 * 1000);
+    await attacker.ok(API.login, login);
+  });
+
+  it("stops a guesser with many addresses: 100 tries per account", async () => {
+    // Ten addresses, each up to its own lock, make 100 wrong tries.
+    for (let address = 0; address < 10; address++) {
+      const attacker = server.client(`10.9.9.${address}`);
+      for (let i = 0; i < 10; i++) {
+        const refused = await attacker.fail(API.login, {
+          ...login,
+          password: `guess ${address} ${i}`,
+        });
+        expect(refused.code).toBe("invalid_credentials");
+      }
+      // An address that is locked adds nothing to the count of the
+      // account, however often it tries.
+      for (let i = 0; i < 3; i++) {
+        expect((await attacker.fail(API.login, login)).code).toBe(
+          "rate_limited",
+        );
+      }
+    }
+    // Now the account is closed for every address, for the window.
     expect((await server.client("10.1.1.1").fail(API.login, login)).code).toBe(
       "rate_limited",
     );
-    // After the window the owner can log in again.
     server.advance(16 * 60 * 1000);
     await server.client("10.1.1.1").ok(API.login, login);
   });
@@ -390,7 +418,7 @@ describe("a test server with the rate limits off", () => {
       const browser = server.client("10.9.9.9");
       // With the limits on, the 11th wrong password and the 21st bad
       // link are refused with "rate_limited".
-      for (let i = 0; i < 40; i++) {
+      for (let i = 0; i < 110; i++) {
         expect(
           (
             await browser.fail(API.login, {

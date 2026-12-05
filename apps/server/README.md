@@ -166,8 +166,14 @@ the start.
 - The login cookie holds a random secret. The database keeps only a hash
   of it. Scripts cannot read the cookie (`HttpOnly`), and other sites
   cannot use it (`SameSite=Lax`, plus a check of the `Origin` header).
-- Wrong logins are counted: 10 tries per account and 30 per address in
-  15 minutes. After that the server answers `rate_limited`.
+- Wrong logins are counted, in 15 minutes: 10 tries for one account
+  from one address, 30 tries from one address for all accounts, and 100
+  tries for one account from all addresses. After that the server
+  answers `rate_limited`. So a person who guesses is locked out at
+  their own address, and cannot lock the owner out by knowing the email
+  alone. A good login lifts the lock of its own address and starts the
+  count of the account from zero. A password reset lifts every lock of
+  the account.
 - A wrong password and an unknown email get the same answer.
 
 ## How links in emails are kept safe

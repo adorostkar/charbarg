@@ -207,11 +207,20 @@ describe("password reset", () => {
   });
 
   it("lifts the lock from wrong logins", async () => {
-    for (let i = 0; i < 10; i++) {
+    // Enough wrong tries, from enough addresses, to lock this address
+    // and the account as a whole.
+    for (let i = 0; i < 100; i++) {
       await server
-        .client()
+        .client(i < 10 ? undefined : `10.9.9.${Math.floor(i / 10)}`)
         .fail(API.login, { email: ADMIN.email, password: `guess ${i}` });
     }
+    expect(
+      (
+        await server
+          .client("10.1.1.1")
+          .fail(API.login, { email: ADMIN.email, password: ADMIN.password })
+      ).code,
+    ).toBe("rate_limited");
     expect(
       (
         await server

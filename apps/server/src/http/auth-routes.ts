@@ -12,6 +12,7 @@ import {
 } from "../accounts/sessions.ts";
 import { checkLogin, toMe, updateUser } from "../accounts/users.ts";
 import type { Context } from "../context.ts";
+import { loginKey } from "../util/rate-limit.ts";
 import { limit, route } from "./route.ts";
 
 /** Put the login cookie on a reply. */
@@ -50,9 +51,14 @@ export function authRoutes(app: FastifyInstance, ctx: Context): void {
   }));
 
   route(app, API.login, "public", async ({ body, request, reply }) => {
+    // In this order. An address that is locked for an account is
+    // stopped at the second line, so it adds no more to the count of
+    // the account for everyone.
     limit(ctx.limits.loginIp, request.ip);
+    limit(ctx.limits.loginEmailIp, loginKey(body.email, request.ip));
     limit(ctx.limits.loginEmail, body.email);
     const user = await checkLogin(ctx, body.email, body.password);
+    ctx.limits.loginEmailIp.forget(loginKey(body.email, request.ip));
     ctx.limits.loginEmail.forget(body.email);
     await logIn(ctx, reply, user.id);
     return { user: toMe(user) };
@@ -85,7 +91,10 @@ export function authRoutes(app: FastifyInstance, ctx: Context): void {
     limit(ctx.limits.tokenIp, request.ip);
     const { email } = await resetPassword(ctx, body.token, body.password);
     // The owner proved who they are. Lift a lock from wrong logins.
-    if (email) ctx.limits.loginEmail.forget(email);
+    if (email) {
+      ctx.limits.loginEmailIp.forgetAll(loginKey(email, ""));
+      ctx.limits.loginEmail.forget(email);
+    }
     return {};
   });
 
