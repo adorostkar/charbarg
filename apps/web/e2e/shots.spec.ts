@@ -13,6 +13,8 @@ const PAGES = [
   { name: "table-before-the-game", path: "/sample/moments/wait" },
   { name: "table-before-the-game-bots", path: "/sample/moments/wait-bots" },
   { name: "table-first-hakem", path: "/sample/moments/deal" },
+  { name: "table-trump-i-choose", path: "/sample/moments/trump" },
+  { name: "table-trump-i-wait", path: "/sample/moments/trump-wait" },
   { name: "sign-in", path: "/sample/signin" },
   { name: "forgot-password", path: "/sample/forgot-password" },
   { name: "link-sent", path: "/sample/link-sent" },

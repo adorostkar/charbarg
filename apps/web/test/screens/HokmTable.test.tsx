@@ -11,6 +11,7 @@ import {
 } from "../../src/layout/LayoutMode.tsx";
 import {
   sampleChat,
+  sampleFirstHand,
   sampleHokmState,
   sampleMessage,
   sampleReaction,
@@ -253,6 +254,77 @@ describe("finding the first Hakem", () => {
     act(() => vi.advanceTimersByTime(3600));
     expect(document.querySelectorAll(".hand button")).toHaveLength(5);
     expect(cards()).toHaveLength(0);
+  });
+});
+
+describe("the trump choice", () => {
+  const firstHand = (hakem: number, viewer: number | "spectator" = 0) => ({
+    ...sampleMessage(
+      {
+        id: "g",
+        state: sampleFirstHand(hakem, ["AS", "KS", "9S", "QH", "7D"]),
+        seq: 0,
+        events: [],
+        now: 0,
+      },
+      null,
+    ),
+    view: hokm.view(
+      sampleFirstHand(hakem, ["AS", "KS", "9S", "QH", "7D"]),
+      viewer,
+    ),
+  });
+
+  test("the Hakem picks a suit, and only the button sends it", async () => {
+    const onAction = vi.fn();
+    render(table({ game: firstHand(0), onAction }));
+    expect(cloth().getByText("You are the Hakem")).toBeTruthy();
+    const suits = within(
+      cloth().getByRole("group", { name: "Choose the trump" }),
+    );
+    expect(
+      suits.getAllByRole("button").map((one) => one.getAttribute("aria-label")),
+    ).toEqual(["Spades", "Hearts", "Diamonds", "Clubs"]);
+    const go = cloth().getByRole("button", { name: "Pick a suit" });
+    expect(go.getAttribute("aria-disabled")).toBe("true");
+    await userEvent.click(go);
+
+    await userEvent.click(suits.getByRole("button", { name: "Hearts" }));
+    await userEvent.click(suits.getByRole("button", { name: "Spades" }));
+    expect(
+      suits
+        .getByRole("button", { name: "Spades" })
+        .getAttribute("aria-pressed"),
+    ).toBe("true");
+    expect(onAction).not.toHaveBeenCalled();
+
+    await userEvent.click(
+      cloth().getByRole("button", { name: "Spades is trump" }),
+    );
+    expect(onAction).toHaveBeenCalledExactlyOnceWith({
+      type: "chooseTrump",
+      suit: "S",
+    });
+    // My first five cards show, and none can be played yet.
+    expect(document.querySelectorAll(".hand button")).toHaveLength(5);
+    expect(document.querySelector(".hand .is-ok")).toBeNull();
+  });
+
+  test("the others wait for the Hakem, with their first five cards", () => {
+    render(table({ game: firstHand(1) }));
+    expect(cloth().getByText("Babak is choosing the trump")).toBeTruthy();
+    expect(cloth().getByText("Babak is the Hakem")).toBeTruthy();
+    expect(cloth().getByText("Choosing the trump")).toBeTruthy();
+    expect(cloth().getByText(/These are your first 5 cards/)).toBeTruthy();
+    expect(
+      cloth().queryByRole("group", { name: "Choose the trump" }),
+    ).toBeNull();
+  });
+
+  test("a person who watches has no cards to be told about", () => {
+    render(table({ game: firstHand(1, "spectator") }));
+    expect(cloth().getByText("Babak is choosing the trump")).toBeTruthy();
+    expect(cloth().queryByText(/first 5 cards/)).toBeNull();
   });
 });
 

@@ -334,6 +334,7 @@ export function HokmTableView(
             secondsLeft={props.secondsLeft}
             voiceOf={(seat) => voiceButton(tableSeatOf(seat), false)}
             onPlay={(card) => play({ type: "playCard", card })}
+            onChooseTrump={(suit) => play({ type: "chooseTrump", suit })}
           />
         ) : (
           <BeforeGameCloth

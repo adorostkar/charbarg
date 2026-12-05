@@ -1,4 +1,9 @@
-import { otherTeam, type Card, type Seat as GameSeat } from "@charbarg/engine";
+import {
+  otherTeam,
+  type Card,
+  type Seat as GameSeat,
+  type Suit,
+} from "@charbarg/engine";
 import type { ReactNode } from "react";
 import { useI18n } from "../../i18n/I18n.tsx";
 import { cx } from "../../ui/cx.ts";
@@ -10,11 +15,13 @@ import {
   seatAt,
   sideOf,
   sortHand,
+  trumpChoices,
   turnLine,
   viewerSeat,
   type TableFrame,
 } from "./hokmTable.ts";
 import { FirstHakemBrief, FirstHakemCards } from "./moments/FirstHakem.tsx";
+import { TrumpPicker, TrumpWait } from "./moments/TrumpChoice.tsx";
 import { MySeat, Seat } from "./Seat.tsx";
 import type { SeatFace } from "./seats.ts";
 import { TableCloth } from "./TableCloth.tsx";
@@ -35,6 +42,7 @@ export function HokmCloth(props: {
   /** The speaker mark of the player at a game seat, if the table has voice. */
   voiceOf?: (seat: GameSeat) => ReactNode;
   onPlay: (card: Card) => void;
+  onChooseTrump: (suit: Suit) => void;
 }) {
   const { t, dir } = useI18n();
   const { frame, faceOf } = props;
@@ -48,6 +56,8 @@ export function HokmCloth(props: {
     props.secondsLeft <= COUNTDOWN_SECONDS;
   const line = turnLine(frame, (seat) => faceOf(seat).name);
   const { deal } = frame;
+  // The Hakem must choose the trump now.
+  const choosing = view.phase === "chooseTrump" && view.turn !== null;
   // While the first Hakem is searched, nobody has the mark yet.
   const hakem = deal && !deal.done ? null : view.hakem;
 
@@ -78,6 +88,15 @@ export function HokmCloth(props: {
       middle={
         deal ? (
           <FirstHakemCards deal={deal} viewer={me} />
+        ) : choosing && myTurn ? (
+          // A new hand gets a new picker, with no suit picked.
+          <TrumpPicker
+            key={view.handNumber}
+            suits={trumpChoices(view)}
+            onChoose={props.onChooseTrump}
+          />
+        ) : choosing ? (
+          <TrumpWait hakem={faceOf(view.hakem).name} seated={!watching} />
         ) : (
           <div className="trick">
             {view.trick.map((play, index) => (

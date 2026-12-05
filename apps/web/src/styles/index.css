@@ -21,5 +21,6 @@
 @import "../screens/table/Table.css";
 @import "../screens/table/moments/BeforeGame.css";
 @import "../screens/table/moments/FirstHakem.css";
+@import "../screens/table/moments/TrumpChoice.css";
 @import "../screens/auth/Auth.css";
 @import "../screens/admin/Admin.css";

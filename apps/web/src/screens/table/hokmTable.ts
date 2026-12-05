@@ -76,6 +76,13 @@ export function sortHand(cards: readonly Card[]): Card[] {
   );
 }
 
+/** The suits the viewer may choose as trump now, from the legal actions. */
+export function trumpChoices(view: HokmView): Suit[] {
+  return view.legalActions.flatMap((action) =>
+    action.type === "chooseTrump" ? [action.suit] : [],
+  );
+}
+
 /** The cards the viewer may play now, from the legal actions of the view. */
 export function playableCards(view: HokmView): Card[] {
   return view.legalActions.flatMap((action) =>
@@ -297,10 +304,13 @@ export function turnLine(
     };
   }
   if (view.turn === null) return { main: null, hint: null };
-  if (watching || view.turn !== me) {
-    return { main: ["turnOf", nameOf(view.turn)], hint: null };
+  const mine = !watching && view.turn === me;
+  if (view.phase === "chooseTrump") {
+    return mine
+      ? { main: ["p_now"], hint: ["p_nowSub"] }
+      : { main: ["p_waitNow", nameOf(view.turn)], hint: ["p_waitSub"] };
   }
-  if (view.phase !== "play") return { main: ["yourTurn"], hint: null };
+  if (!mine) return { main: ["turnOf", nameOf(view.turn)], hint: null };
   const lead = view.trick[0];
   if (!lead) return { main: ["yourTurn"], hint: ["leadAny"] };
   const led = suitOf(lead.card);

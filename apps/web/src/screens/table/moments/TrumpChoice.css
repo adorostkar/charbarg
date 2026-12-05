@@ -1,0 +1,87 @@
+/* The Hakem chooses the trump: four suit stars, then one button. */
+.trump-pick {
+  width: calc(var(--cw) * 3.3);
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  text-align: center;
+}
+.trump-pick .label {
+  color: var(--gach);
+}
+.trump-pick__suits {
+  display: grid;
+  grid-template-columns: repeat(2, auto);
+  gap: 6px;
+  direction: ltr;
+}
+.trump-pick__suit {
+  width: calc(var(--cw) * 1.32);
+  height: calc(var(--cw) * 1.32);
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: var(--gach);
+  color: var(--lajvard);
+  clip-path: var(--star);
+}
+.trump-pick__suit--red {
+  color: var(--lak);
+}
+.trump-pick__suit svg {
+  width: 44%;
+  height: 44%;
+}
+.trump-pick__suit[aria-pressed="true"] {
+  background: var(--zaferan);
+}
+/* The star is cut out, so an outline would not show. The face says
+   where the focus is. */
+.trump-pick__suit:focus-visible {
+  background: #fff;
+}
+.trump-pick__suit[aria-pressed="true"]:focus-visible {
+  background: #eeb53a;
+}
+.trump-pick .btn {
+  min-width: 100%;
+  padding-inline: 8px;
+}
+.trump-pick small {
+  font-size: 12px;
+  line-height: 1.45;
+  opacity: 0.9;
+}
+/* The others wait: a dashed star with a question mark. */
+.trump-pick__unknown {
+  position: relative;
+  width: calc(var(--cw) * 1.7);
+  height: calc(var(--cw) * 1.7);
+  display: grid;
+  place-items: center;
+  font-size: 26px;
+  font-weight: 800;
+}
+.trump-pick__unknown svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: rgba(246, 239, 223, 0.07);
+  stroke: var(--gach);
+  stroke-width: 1.4;
+  stroke-dasharray: 4 3;
+}
+.trump-pick > b {
+  font-size: 15.5px;
+  font-weight: 800;
+  line-height: 1.35;
+}
+:where(.is-desktop) .trump-pick > b {
+  font-size: 17px;
+}
+:where(.is-desktop) .trump-pick small {
+  font-size: 13px;
+}

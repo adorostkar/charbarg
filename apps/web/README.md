@@ -99,6 +99,8 @@ are for review and for the comparison with the mockup. Their names:
 - `wait`: before the game, two seats are empty.
 - `wait-bots`: before the game, bots took the empty seats.
 - `deal`: the first Hakem is found.
+- `trump`: I am the Hakem and choose the trump.
+- `trump-wait`: another player is the Hakem and chooses.
 
 In the code, `src/screens/table/` has the table. `TableCloth.tsx` says
 where things lie on the cloth. Each moment has its parts and its look in

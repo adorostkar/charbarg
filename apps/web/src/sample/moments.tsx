@@ -57,6 +57,16 @@ const MOMENTS: Record<string, (lang: Lang) => Moment> = {
       { type: "hakemChosen", hakem: 1, draws: FIRST_DRAWS },
     ])[FIRST_DRAWS.length]!,
   }),
+  /** I am the Hakem and choose the trump from my first five cards. */
+  trump: (lang) => ({
+    table: sampleTableInPlay(lang),
+    frame: framesOf(sampleFirstHand(0, ["AS", "KS", "9S", "QH", "7D"]))[0]!,
+  }),
+  /** Babak is the Hakem. I wait with my first five cards. */
+  "trump-wait": (lang) => ({
+    table: sampleTableInPlay(lang),
+    frame: framesOf(sampleFirstHand(1, ["KS", "9S", "QH", "5H", "AC"]))[0]!,
+  }),
 };
 
 export const SAMPLE_MOMENTS = Object.keys(MOMENTS);

@@ -2,7 +2,11 @@ import { hokm, hokmBot, createRng, type HokmState } from "@charbarg/engine";
 import type { TableInfo } from "@charbarg/protocol";
 import { useMemo } from "react";
 import { useI18n } from "../i18n/I18n.tsx";
-import { sampleHokmState, sampleMessage } from "../sample/hokm.ts";
+import {
+  sampleFirstHand,
+  sampleHokmState,
+  sampleMessage,
+} from "../sample/hokm.ts";
 import { sampleTableWaiting, withBots } from "../sample/table.tsx";
 import { HokmCloth } from "../screens/table/HokmCloth.tsx";
 import {
@@ -62,7 +66,19 @@ function useFrames(): Record<string, TableFrame> {
         score: [5, 5],
       },
     };
-    return { now, held: held!, newHand, result };
+    // The first hand: I choose the trump, or I wait for the Hakem.
+    const five = ["AS", "KS", "9S", "QH", "7D"] as const;
+    const iChoose = framesFor(null, messageOf(sampleFirstHand(0, five)))[0]!;
+    const iWait = framesFor(null, messageOf(sampleFirstHand(1, five)))[0]!;
+    // The search for the first Hakem, at the ace.
+    const draws = (["9D", "4C", "KS", "7H", "AS"] as const).map(
+      (card, index) => ({ seat: index % 4, card }),
+    );
+    const found = framesFor(null, {
+      ...messageOf(sampleFirstHand(0, five)),
+      events: [{ type: "hakemChosen", hakem: 0, draws }],
+    })[draws.length]!;
+    return { now, held: held!, newHand, result, iChoose, iWait, found };
   }, []);
 }
 
@@ -118,6 +134,7 @@ export function TableStates(props: { names: SampleNames }) {
         faceOf={faceOf}
         secondsLeft={secondsLeft}
         onPlay={() => {}}
+        onChooseTrump={() => {}}
       />
     </div>
   );
@@ -145,6 +162,15 @@ export function TableStates(props: { names: SampleNames }) {
         </Specimen>
         <Specimen name="Before the game: bots took the seats, the game can start">
           {before(withBots(waiting))}
+        </Specimen>
+        <Specimen name="Finding the first Hakem: the ace has a saffron outline">
+          {cloth(frames.found!, null)}
+        </Specimen>
+        <Specimen name="The trump choice: I am the Hakem (tap a star, then the button)">
+          {cloth(frames.iChoose!, null)}
+        </Specimen>
+        <Specimen name="The trump choice: another player is the Hakem">
+          {cloth(frames.iWait!, null)}
         </Specimen>
         <Specimen name="My turn, with the countdown of the last 8 seconds (here 6)">
           {cloth(frames.now!, 6)}

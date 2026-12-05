@@ -264,15 +264,8 @@ export function useSampleHokm(
       const timer = setTimeout(() => play(seat, byBot), BOT_MS);
       return () => clearTimeout(timer);
     }
-    // Choosing trump is not designed yet, so the rules choose for me.
-    const wait =
-      game.state.phase === "chooseTrump"
-        ? BOT_MS
-        : turnSeconds === null
-          ? null
-          : turnSeconds * 1000;
-    if (wait === null) return;
-    const timer = setTimeout(() => play(seat, byRules), wait);
+    if (turnSeconds === null) return;
+    const timer = setTimeout(() => play(seat, byRules), turnSeconds * 1000);
     return () => clearTimeout(timer);
   }, [game, turnSeconds, play]);
 
