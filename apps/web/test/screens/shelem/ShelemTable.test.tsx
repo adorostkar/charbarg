@@ -78,6 +78,7 @@ function table(
     table: sampleShelemTable(lang),
     game: message(sampleShelemPlay()),
     connected: true,
+    keptUntil: null,
     chat: sampleShelemChat(lang),
     reaction: null,
     voice: null,

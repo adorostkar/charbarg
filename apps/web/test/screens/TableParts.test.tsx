@@ -28,6 +28,7 @@ const person = (name: string): SeatInfo => ({
   user: { id: name, name },
   guest: false,
   connected: true,
+  keptUntil: null,
   chips: null,
 });
 

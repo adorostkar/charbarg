@@ -132,6 +132,76 @@ describe("a player who is not there", () => {
       expect(Date.now() - closedAt).toBeGreaterThanOrEqual(GRACE_MS);
     });
 
+    it("tells when the seat of a person who is away is given up", async () => {
+      const tableId = await open(ali);
+      await sara.ok(API.sitDown, {}, { tableId });
+      const [aliSocket, saraSocket] = [ali, sara].map((who) =>
+        atTable(tableId, who),
+      );
+      await aliSocket!.waitFor((m) => m.type === "table");
+      await saraSocket!.waitFor((m) => m.type === "table");
+      const seat = async (index: number) => {
+        const { table } = await ali.ok(API.getTable, undefined, { tableId });
+        return table.seats[index] as {
+          connected: boolean;
+          keptUntil: number | null;
+        };
+      };
+      // Both are here: no seat is about to be given up.
+      expect(await seat(0)).toMatchObject({ connected: true, keptUntil: null });
+      expect(await seat(1)).toMatchObject({ connected: true, keptUntil: null });
+
+      // Sara's page closes. Everyone is told until when her seat is kept:
+      // a time on the clock of the server, not a number of seconds.
+      const closedAt = Date.now();
+      await saraSocket!.close();
+      const told = await aliSocket!.waitForNew(
+        (m) =>
+          m.type === "table" &&
+          m.table.seats[1]?.kind === "person" &&
+          m.table.seats[1].keptUntil !== null,
+      );
+      const hers = (told as { table: { seats: unknown[] } }).table.seats[1] as {
+        connected: boolean;
+        keptUntil: number;
+      };
+      expect(hers.connected).toBe(false);
+      expect(hers.keptUntil).toBeGreaterThanOrEqual(closedAt + GRACE_MS - 5);
+      expect(hers.keptUntil).toBeLessThan(Date.now() + GRACE_MS + 5);
+      // Sara reads the same on her own page, for example in the lobby.
+      expect((await sara.ok(API.listTables)).tables[0]!.seats[1]).toEqual(hers);
+
+      // She comes back: the time is taken away again, for everyone.
+      const back = atTable(tableId, sara);
+      await back.waitFor((m) => m.type === "table");
+      await aliSocket!.waitForNew(
+        (m) =>
+          m.type === "table" &&
+          m.table.seats[1]?.kind === "person" &&
+          m.table.seats[1].connected &&
+          m.table.seats[1].keptUntil === null,
+      );
+      // She goes again and stays away: the seat is free at that time, not
+      // before.
+      await back.close();
+      const again = await aliSocket!.waitForNew(
+        (m) =>
+          m.type === "table" &&
+          m.table.seats[1]?.kind === "person" &&
+          m.table.seats[1].keptUntil !== null,
+      );
+      const until = (
+        (again as { table: { seats: unknown[] } }).table.seats[1] as {
+          keptUntil: number;
+        }
+      ).keptUntil;
+      expect(until).toBeGreaterThan(hers.keptUntil);
+      await aliSocket!.waitForNew(
+        (m) => m.type === "table" && m.table.seats[1]?.kind === "empty",
+      );
+      expect(Date.now()).toBeGreaterThanOrEqual(until - 20);
+    });
+
     it("stops the clock when the person comes back in time", async () => {
       const tableId = await open(ali);
       const first = atTable(tableId, ali);

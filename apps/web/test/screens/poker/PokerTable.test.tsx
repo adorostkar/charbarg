@@ -439,6 +439,7 @@ describe("watching and sitting down", () => {
               user: sampleMe("en"),
               guest: false,
               connected: true,
+              keptUntil: null,
               chips: 100,
             }
           : seat,

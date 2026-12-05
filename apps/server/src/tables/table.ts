@@ -163,7 +163,7 @@ export class Table {
    * The clock of each seated person who is not here. When it runs out,
    * the person has left for good.
    */
-  readonly #grace = new Map<string, NodeJS.Timeout>();
+  readonly #grace = new Map<string, { timer: NodeJS.Timeout; until: number }>();
   /** The server is stopping: start no clock any more. */
   #shutDown = false;
   /** At a table of hands: the clock that starts the next hand. */
@@ -287,7 +287,7 @@ export class Table {
   #checkPresence(): void {
     if (this.status === "closed") this.#stopNextHand();
     if (this.status === "closed" || this.#shutDown) {
-      for (const timer of this.#grace.values()) clearTimeout(timer);
+      for (const { timer } of this.#grace.values()) clearTimeout(timer);
       this.#grace.clear();
       return;
     }
@@ -297,15 +297,16 @@ export class Table {
       const userId = seat.user.id;
       seated.add(userId);
       const here = this.#isHere(userId);
-      const timer = this.#grace.get(userId);
-      if (here && timer) {
-        clearTimeout(timer);
+      const running = this.#grace.get(userId);
+      if (here && running) {
+        clearTimeout(running.timer);
         this.#grace.delete(userId);
-      } else if (!here && !timer) {
+      } else if (!here && !running) {
+        const wait = this.#ctx.config.seatGraceSeconds * 1000;
         const clock = setTimeout(() => {
           void this.#run(async () => {
             // The person may have come back, or left, in the meantime.
-            if (this.#grace.get(userId) !== clock) return;
+            if (this.#grace.get(userId)?.timer !== clock) return;
             this.#grace.delete(userId);
             if (this.seatOf(userId) < 0 || this.#isHere(userId)) return;
             await this.#leaveNow(userId);
@@ -314,14 +315,17 @@ export class Table {
               `Could not free the seat of a player who is gone: ${String(error)}`,
             );
           });
-        }, this.#ctx.config.seatGraceSeconds * 1000);
+        }, wait);
         // A clock must not keep the server from stopping.
         clock.unref();
-        this.#grace.set(userId, clock);
+        this.#grace.set(userId, {
+          timer: clock,
+          until: this.#ctx.now() + wait,
+        });
       }
     }
     // A person who has no seat any more needs no clock.
-    for (const [userId, timer] of this.#grace) {
+    for (const [userId, { timer }] of this.#grace) {
       if (seated.has(userId)) continue;
       clearTimeout(timer);
       this.#grace.delete(userId);
@@ -338,7 +342,7 @@ export class Table {
     // clock of anyone: the server is going away, not the players.
     this.#shutDown = true;
     this.game?.stop();
-    for (const timer of this.#grace.values()) clearTimeout(timer);
+    for (const { timer } of this.#grace.values()) clearTimeout(timer);
     this.#grace.clear();
     this.#stopNextHand();
   }
@@ -426,7 +430,12 @@ export class Table {
 
   /** The lobby sockets of a person at this table changed. */
   presenceChanged(): Promise<void> {
-    return this.#run(async () => this.#checkPresence());
+    return this.#run(async () => {
+      const before = [...this.#grace.keys()].join();
+      this.#checkPresence();
+      // A clock started or stopped: the table shows it at the seat.
+      if ([...this.#grace.keys()].join() !== before) this.#changed();
+    });
   }
 
   /** Run one piece of work after all earlier work of this table. */
@@ -688,6 +697,7 @@ export class Table {
             user: seat.user,
             guest: seat.guest,
             connected: this.#isConnected(seat.user.id),
+            keptUntil: this.#grace.get(seat.user.id)?.until ?? null,
             chips: seat.chips,
           }
         : seat,

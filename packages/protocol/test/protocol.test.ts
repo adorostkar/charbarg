@@ -192,6 +192,7 @@ describe("table socket", () => {
           user: { id: "u1", name: "Ali" },
           guest: false,
           connected: true,
+          keptUntil: null,
           chips: null,
         },
         { kind: "bot", standsInFor: null, chips: null },

@@ -128,6 +128,7 @@ function firstTable(lang: Lang): SampleTable {
       user: people[id],
       guest: false,
       connected: true,
+      keptUntil: null,
       chips: BUY_IN,
     };
   });

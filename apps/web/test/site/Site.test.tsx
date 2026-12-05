@@ -477,6 +477,7 @@ describe("a game at the table", () => {
       user: { id: `u-${name}`, name },
       guest: false,
       connected: true,
+      keptUntil: null,
       chips: null,
     }) as const;
   const full = table({

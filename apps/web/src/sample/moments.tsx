@@ -280,6 +280,7 @@ const MOMENTS: Record<string, (lang: Lang) => Moment> = {
         user: p.mina,
         guest: false,
         connected: false,
+        keptUntil: null,
         chips: null,
       }),
       frame: framesOf(sampleHokmState())[0]!,

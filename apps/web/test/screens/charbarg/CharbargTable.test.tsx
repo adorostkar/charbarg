@@ -56,6 +56,7 @@ function table(
     table: sampleFourTable(lang),
     game: messageOf(sampleFourState()),
     connected: true,
+    keptUntil: null,
     chat: [],
     reaction: null,
     voice: { micOn: true, talking: [2], muted: [] },

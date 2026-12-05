@@ -58,6 +58,7 @@ function table(
     onPlayAgain: () => {},
     onSeeAccounts: () => {},
     connected: true,
+    keptUntil: null,
     onLeave: () => {},
     ...over,
   };

@@ -109,6 +109,13 @@ export const SeatInfo = z.discriminatedUnion("kind", [
     /** `false` while the person has no open connection to the table. */
     connected: z.boolean(),
     /**
+     * For a person who is not there: when the seat is given up, on the
+     * clock of the server. Until then the seat is kept for them. `null`
+     * for a person who is there. It is set when the last connection of
+     * the person closes, and taken back when they return.
+     */
+    keptUntil: Timestamp.nullable(),
+    /**
      * The chips of the person at a table of hands (21, poker), as they
      * were after the last hand. During a hand, the view of the game has
      * the chips of the moment. `null` at a table of a game with no chips.

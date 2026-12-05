@@ -42,6 +42,7 @@ export function sampleTableWaiting(lang: Lang): TableInfo {
     user,
     guest: false,
     connected: true,
+    keptUntil: null,
     chips: null,
   });
   return {

@@ -181,7 +181,14 @@ function sheetPlayers(
 }
 
 function person(user: PublicUser, chips: number): SeatInfo {
-  return { kind: "person", user, guest: false, connected: true, chips };
+  return {
+    kind: "person",
+    user,
+    guest: false,
+    connected: true,
+    keptUntil: null,
+    chips,
+  };
 }
 
 /** The table of the design, with these seats and this sheet. */
