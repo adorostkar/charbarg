@@ -1,0 +1,81 @@
+import { API } from "@charbarg/protocol";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { ADMIN, startTestServer } from "./helpers/server.ts";
+
+type TestServer = Awaited<ReturnType<typeof startTestServer>>;
+
+describe("site settings", () => {
+  let server: TestServer;
+  beforeEach(async () => {
+    server = await startTestServer();
+    await server.makeAdmin();
+  });
+  afterEach(() => server.close());
+
+  const admin = async () => {
+    const browser = server.client();
+    await browser.ok(API.login, {
+      email: ADMIN.email,
+      password: ADMIN.password,
+    });
+    return browser;
+  };
+
+  it("starts with the euro and 5 invites per member", async () => {
+    const browser = await admin();
+    expect(await browser.ok(API.getAdminSettings)).toEqual({
+      currency: "EUR",
+      inviteLimit: 5,
+    });
+    expect((await browser.ok(API.getSite)).currency).toEqual({
+      code: "EUR",
+      decimals: 2,
+    });
+  });
+
+  it("lets the admin set the one currency and the invite limit", async () => {
+    const browser = await admin();
+    expect(
+      await browser.ok(API.updateAdminSettings, { currency: "JPY" }),
+    ).toEqual({ currency: "JPY", inviteLimit: 5 });
+    expect(
+      await browser.ok(API.updateAdminSettings, { inviteLimit: 0 }),
+    ).toEqual({ currency: "JPY", inviteLimit: 0 });
+    // The yen has no cents.
+    expect((await browser.ok(API.getSite)).currency).toEqual({
+      code: "JPY",
+      decimals: 0,
+    });
+  });
+
+  it("refuses a currency that is not a code, and a negative limit", async () => {
+    const browser = await admin();
+    for (const change of [
+      { currency: "euro" },
+      { currency: "eur" },
+      { inviteLimit: -1 },
+      { inviteLimit: 1.5 },
+    ]) {
+      expect((await browser.fail(API.updateAdminSettings, change)).code).toBe(
+        "bad_request",
+      );
+    }
+    expect(await browser.ok(API.getAdminSettings)).toEqual({
+      currency: "EUR",
+      inviteLimit: 5,
+    });
+  });
+
+  it("shows nothing to a person who is not logged in", async () => {
+    const stranger = server.client();
+    for (const endpoint of [API.getSite, API.getAdminSettings]) {
+      expect(await stranger.fail(endpoint)).toEqual({
+        status: 401,
+        code: "unauthorized",
+      });
+    }
+    expect(
+      await stranger.fail(API.updateAdminSettings, { currency: "USD" }),
+    ).toEqual({ status: 401, code: "unauthorized" });
+  });
+});

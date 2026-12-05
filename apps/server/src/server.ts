@@ -10,6 +10,7 @@ import {
   clearSessionCookie,
   setSessionCookie,
 } from "./http/auth-routes.ts";
+import { siteRoutes } from "./http/site-routes.ts";
 import { createMailer, type Mailer } from "./mail/mailer.ts";
 import { createLimits } from "./util/rate-limit.ts";
 
@@ -111,6 +112,7 @@ export async function createServer(options: ServerOptions): Promise<Server> {
   );
 
   authRoutes(app, ctx);
+  siteRoutes(app, ctx);
 
   return { app, ctx };
 }
