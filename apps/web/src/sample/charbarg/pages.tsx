@@ -25,6 +25,7 @@ import {
   COUNT_MS,
   framesFor,
   type TableFrame,
+  type TimedOutPlay,
 } from "../../screens/table/charbarg/charbargTable.ts";
 import type { ChatLine } from "../../screens/table/Chat.tsx";
 import type { GameEnd } from "../../screens/table/tableScreen.ts";
@@ -200,6 +201,8 @@ interface Moment {
   /** Seconds left of my turn, as the countdown shows them. */
   secondsLeft?: number;
   end?: GameEnd;
+  /** The time of a player ran out: the game played a card for them. */
+  timedOut?: TimedOutPlay;
 }
 
 /** The pictures of a sample game at its newest step. */
@@ -239,6 +242,29 @@ function playedOut(
       },
     ],
     legalActions: [],
+  };
+}
+
+/**
+ * The time of some players ran out, one after the other from me: the
+ * game played a card for each. The picture is the table after the last
+ * of them.
+ */
+function timedOutMoment(lang: Lang, players: number): Moment {
+  let game = sampleGame(sampleFourState());
+  let before = game;
+  let timedOut: TimedOutPlay | undefined;
+  for (let count = 0; count < players; count++) {
+    const seat = game.state.turn!;
+    const action = charbarg.defaultAction(game.state, seat);
+    before = game;
+    game = sampleStep(game, seat, action);
+    timedOut = { seat, card: action.card };
+  }
+  return {
+    table: sampleFourTable(lang),
+    frame: framesOf(game, before).at(-1)!,
+    timedOut,
   };
 }
 
@@ -362,6 +388,10 @@ const MOMENTS: Record<string, (lang: Lang) => Moment> = {
       },
     };
   },
+  /** My time ran out: the game played a card for me. */
+  "timeout-you": (lang) => timedOutMoment(lang, 1),
+  /** The time of the next player ran out too. */
+  "timeout-other": (lang) => timedOutMoment(lang, 2),
   /** Before the match: only I am here, three seats are empty. */
   wait: (lang) => ({ table: sampleWaitingTable(lang, 4), frame: null }),
   /** Before a match for two: a bot took the other seat, I can start. */
@@ -375,7 +405,7 @@ export const SAMPLE_CHARBARG_MOMENTS = Object.keys(MOMENTS);
 
 function MomentView(props: { moment: Moment }) {
   const { lang } = useI18n();
-  const { table, frame, end } = props.moment;
+  const { table, frame, end, timedOut } = props.moment;
   const talk = useSampleTalk(
     lang,
     table,
@@ -388,6 +418,7 @@ function MomentView(props: { moment: Moment }) {
       table={table}
       frame={frame}
       seatMap={null}
+      timedOut={timedOut}
       secondsLeft={props.moment.secondsLeft ?? null}
       notice={null}
       pick={props.moment.pick}

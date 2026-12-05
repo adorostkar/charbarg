@@ -2,9 +2,11 @@ import { twentyOne, type TwentyOneState } from "@charbarg/engine";
 import type { TableInfo } from "@charbarg/protocol";
 import { describe, expect, test } from "vitest";
 import {
+  ME,
   sampleBetState,
   sampleEndState,
   sampleInsuranceState,
+  sampleMessage,
   samplePlayState,
   sampleRefillState,
   sampleRound,
@@ -22,6 +24,7 @@ import {
   otherSeats,
   seatState,
   shownTotal,
+  timedOutMove,
 } from "../../../src/screens/table/twenty-one/twentyOneTable.ts";
 
 const viewOf = (state: TwentyOneState, viewer: number | "spectator" = 4) =>
@@ -262,5 +265,41 @@ describe("the row of the other seats", () => {
 
   test("a person who watches sees all five", () => {
     expect(otherSeats(table(null))).toEqual([0, 1, 2, 3, 4]);
+  });
+});
+
+describe("a turn that ran out", () => {
+  /** The step in which the game acts for a seat whose time ran out. */
+  const lateStep = (state: TwentyOneState, seat: number) =>
+    sampleMessage(
+      sampleStep(
+        sampleRound(state, 9),
+        seat,
+        twentyOne.defaultAction(state, seat),
+        true,
+      ),
+      null,
+    );
+
+  test("the game places no bet, takes no insurance, and stands", () => {
+    expect(timedOutMove(lateStep(sampleBetState(), ME))).toEqual({
+      seat: ME,
+      did: "satOut",
+    });
+    expect(timedOutMove(lateStep(sampleInsuranceState(), ME))).toEqual({
+      seat: ME,
+      did: "noInsurance",
+    });
+    expect(timedOutMove(lateStep(samplePlayState(), ME))).toEqual({
+      seat: ME,
+      did: "stood",
+    });
+  });
+
+  test("what a player did in time is not such a step", () => {
+    const stood = sampleStep(sampleRound(samplePlayState(), 14), ME, {
+      type: "stand",
+    });
+    expect(timedOutMove(sampleMessage(stood, null))).toBeNull();
   });
 });

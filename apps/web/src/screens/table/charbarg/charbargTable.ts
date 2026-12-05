@@ -155,6 +155,29 @@ function withCardLaid(before: CharbargView, play: Play): CharbargView {
   });
 }
 
+/** A turn that ran out: the game seat, and the card the game played. */
+export interface TimedOutPlay {
+  seat: Seat;
+  card: Card;
+}
+
+/**
+ * The card the game played for a player whose time ran out in this
+ * step. `null` when the step is not of that kind.
+ */
+export function timedOutPlay(
+  step: Pick<CharbargGameMessage, "timedOut" | "events">,
+): TimedOutPlay | null {
+  const seat = step.timedOut[0];
+  if (seat === undefined) return null;
+  for (const event of step.events) {
+    if (event.type === "cardPlayed" && event.seat === seat) {
+      return { seat, card: event.card };
+    }
+  }
+  return null;
+}
+
 /**
  * The pictures to show for a new message, in order. `before` is the view
  * of the message before it, or `null` for the first message.

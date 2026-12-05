@@ -1,4 +1,9 @@
-import type { TwentyOneState, Viewer } from "@charbarg/engine";
+import {
+  twentyOne,
+  type Seat,
+  type TwentyOneState,
+  type Viewer,
+} from "@charbarg/engine";
 import type { TableInfo } from "@charbarg/protocol";
 import { useMemo } from "react";
 import {
@@ -15,6 +20,7 @@ import {
   TwentyOneTableScreen,
   TwentyOneTableView,
 } from "../../screens/table/twenty-one/TwentyOneTableScreen.tsx";
+import { timedOutMove } from "../../screens/table/twenty-one/twentyOneTable.ts";
 import { useToast } from "../../ui/Toast.tsx";
 import { useSampleTalk } from "../charbarg/tables.ts";
 import { sampleMe, samplePeople } from "../people.ts";
@@ -30,6 +36,7 @@ import {
   sampleRound,
   sampleSeatUsers,
   sampleSplitState,
+  sampleStep,
   useSampleTwentyOne,
   type SampleRound,
 } from "./game.ts";
@@ -199,6 +206,29 @@ function at(
   };
 }
 
+/**
+ * Round 14 a moment after the time of a player ran out: the game stood
+ * for them.
+ */
+function stoodFor(lang: Lang, seat: Seat): Moment {
+  const state = samplePlayState();
+  if (seat !== ME) {
+    state.seats[seat]!.hands[0]!.done = false;
+    state.turn = { seat, hand: 0 };
+  }
+  const round = sampleStep(
+    sampleRound(state, 14),
+    seat,
+    twentyOne.defaultAction(state, seat),
+    true,
+  );
+  return {
+    table: sampleTwentyOneTable(lang, 14, round.state),
+    round,
+    secondsLeft: seat === ME ? undefined : 6,
+  };
+}
+
 /** Every moment by name. The name is the last part of the address. */
 const MOMENTS: Record<string, (lang: Lang) => Moment> = {
   /** Round 8: everyone bets at the same time. */
@@ -258,6 +288,10 @@ const MOMENTS: Record<string, (lang: Lang) => Moment> = {
       freed: true,
     };
   },
+  /** My time ran out in round 14: the game stood for me. */
+  "timeout-you": (lang) => stoodFor(lang, ME),
+  /** Kian's time ran out: the game stood for him, and it is my turn. */
+  "timeout-other": (lang) => stoodFor(lang, 1),
   /** My own table before the first round. */
   wait: (lang) => ({ table: sampleNewTwentyOneTable(lang), round: null }),
 };
@@ -273,20 +307,21 @@ function MomentView(props: { moment: Moment }) {
     round ? sampleTwentyOneChat(lang) : [],
     0,
   );
+  const message =
+    round &&
+    sampleMessage(
+      round,
+      null,
+      props.moment.viewer ?? ME,
+      sampleSeatUsers(lang),
+    );
   return (
     <TwentyOneTableView
       me={sampleMe(lang)}
       table={table}
-      message={
-        round &&
-        sampleMessage(
-          round,
-          null,
-          props.moment.viewer ?? ME,
-          sampleSeatUsers(lang),
-        )
-      }
+      message={message}
       fresh={null}
+      timedOut={message && timedOutMove(message)}
       secondsLeft={props.moment.secondsLeft ?? null}
       nextIn={props.moment.nextIn ?? null}
       notice={null}

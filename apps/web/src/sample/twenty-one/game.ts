@@ -227,6 +227,8 @@ export interface SampleRound {
   state: TwentyOneState;
   seq: number;
   events: TwentyOneEvent[];
+  /** The seats the game acted for in this step: their time ran out. */
+  timedOut?: number[];
   /** When this step happened, by the clock of the "server". */
   now: number;
 }
@@ -240,14 +242,24 @@ export function sampleRound(
   return { id, number, state, seq: 0, events: [], now: Date.now() };
 }
 
-/** The round one step later: `seat` did `action`. */
+/**
+ * The round one step later: `seat` did `action`. `late`: the game did
+ * it for the seat, because its time ran out.
+ */
 export function sampleStep(
   game: SampleRound,
   seat: Seat,
   action: TwentyOneAction,
+  late = false,
 ): SampleRound {
   const step = twentyOne.apply(game.state, seat, action);
-  return { ...game, ...step, seq: game.seq + 1, now: Date.now() };
+  return {
+    ...game,
+    ...step,
+    seq: game.seq + 1,
+    timedOut: late ? [seat] : [],
+    now: Date.now(),
+  };
 }
 
 /** The round after this one, with the chips and the shoe carried over. */
@@ -305,7 +317,7 @@ export function sampleMessage(
     ),
     view: twentyOne.view(game.state, viewer),
     events: game.events,
-    timedOut: [],
+    timedOut: game.timedOut ?? [],
     turn: twentyOne.seatsToAct(game.state).map((seat) => ({
       seat,
       deadline: seconds === null ? null : game.now + seconds * 1000,
@@ -368,12 +380,16 @@ export function useSampleTwentyOne(
   const [played, setPlayed] = useState<readonly SampleRound[]>([]);
 
   const play = useCallback(
-    (seat: Seat, pick: (state: TwentyOneState) => TwentyOneAction) => {
+    (
+      seat: Seat,
+      pick: (state: TwentyOneState) => TwentyOneAction,
+      late = false,
+    ) => {
       setGame((old) => {
         // A late timer may find that the round has moved on. Then do nothing.
         if (!old || !twentyOne.seatsToAct(old.state).includes(seat)) return old;
         try {
-          return sampleStep(old, seat, pick(old.state));
+          return sampleStep(old, seat, pick(old.state), late);
         } catch {
           return old;
         }
@@ -408,7 +424,7 @@ export function useSampleTwentyOne(
     if (mine && mine.deadline !== null) {
       timers.push(
         setTimeout(
-          () => play(me, (state) => twentyOne.defaultAction(state, me)),
+          () => play(me, (state) => twentyOne.defaultAction(state, me), true),
           mine.deadline - game.now,
         ),
       );

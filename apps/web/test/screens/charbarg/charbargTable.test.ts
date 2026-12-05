@@ -22,6 +22,7 @@ import {
   sheetRows,
   sidesOf,
   surOf,
+  timedOutPlay,
   type CharbargGameMessage,
   type TableFrame,
 } from "../../../src/screens/table/charbarg/charbargTable.ts";
@@ -325,5 +326,19 @@ describe("the score sheet", () => {
       surs: [0, 1],
       score: [22, 23],
     });
+  });
+});
+
+describe("a turn that ran out", () => {
+  test("the card the game played for the seat, or nothing in a step a player did", () => {
+    const game = sampleGame(sampleFourState());
+    const late = sampleStep(game, 0, play("QD"), true);
+    expect(timedOutPlay(sampleMessage(late, null))).toEqual({
+      seat: 0,
+      card: "QD",
+    });
+    expect(
+      timedOutPlay(sampleMessage(sampleStep(game, 0, play("QD")), null)),
+    ).toBeNull();
   });
 });

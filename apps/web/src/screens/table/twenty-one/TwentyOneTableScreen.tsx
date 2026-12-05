@@ -7,6 +7,7 @@ import { useSecondsLeft, useTableFrame } from "../FramePlayer.ts";
 import { useTableNotice, type TableNotice } from "../moments/Notice.tsx";
 import { ResultLayer } from "../moments/Result.tsx";
 import { Slip } from "../moments/Slip.tsx";
+import { TimeoutSlip, useTimedOutStep } from "../moments/Timeout.tsx";
 import type { TableScreenProps } from "../tableScreen.ts";
 import { TableShell } from "../TableShell.tsx";
 import { TwentyOneCloth } from "./TwentyOneCloth.tsx";
@@ -17,8 +18,10 @@ import {
   ownRow,
   roundNumber,
   sheetLines,
+  timedOutMove,
   type NewCards,
   type RoundStep,
+  type TimedOutMove,
   type TwentyOneGameMessage,
 } from "./twentyOneTable.ts";
 
@@ -75,11 +78,21 @@ export function TwentyOneTableScreen(
     round?.turn.find((turn) => turn.seat === mine)?.deadline ?? null;
   const secondsLeft = useSecondsLeft(myDeadline, clockOffset);
   const nextIn = useSecondsLeft(rest.table.nextHandAt, clockOffset);
+  // Several players may run out of time at the same moment, one step
+  // each. My own step is the one I read.
+  const lateAny = useTimedOutStep(round);
+  const lateMine = useTimedOutStep(
+    round && !round.timedOut.includes(mine)
+      ? { ...round, timedOut: [] }
+      : round,
+  );
+  const late = lateMine ?? lateAny;
   return (
     <TwentyOneTableView
       {...rest}
       message={frame?.message ?? null}
       fresh={frame?.fresh ?? null}
+      timedOut={late && timedOutMove(late)}
       secondsLeft={secondsLeft}
       nextIn={nextIn}
       notice={notice}
@@ -100,6 +113,8 @@ export function TwentyOneTableView(
     message: (RoundStep & { gameId: string }) | null;
     /** The cards that came with this step. */
     fresh: NewCards | null;
+    /** The time of a player ran out a moment ago: who, and what was done. */
+    timedOut?: TimedOutMove | null;
     secondsLeft: number | null;
     nextIn: number | null;
     notice: TableNotice | null;
@@ -138,6 +153,23 @@ export function TwentyOneTableView(
     });
   }
   const freed = seat.freed && mySeat === null;
+
+  // The time of a player ran out: who, and what the game did for them.
+  const late = (message && props.timedOut) ?? null;
+  const lateMine = late !== null && view?.viewer === late.seat;
+  const lateName = late ? (message?.players[late.seat]?.user?.name ?? "") : "";
+  const lateText = {
+    satOut: "Out",
+    noInsurance: "Ins",
+    stood: "Stand",
+  } as const;
+  const lateSlip = late && (
+    <TimeoutSlip name={lateMine ? null : lateName}>
+      {lateMine
+        ? t(`t21_to${lateText[late.did]}You`)
+        : t(`t21_to${lateText[late.did]}`, lateName)}
+    </TimeoutSlip>
+  );
 
   const lines = sheetLines(table, message, me.id);
   const myLine = lines.find((line) => line.me) ?? null;
@@ -188,7 +220,7 @@ export function TwentyOneTableView(
           live={notice?.kind !== "offline"}
           faceOf={parts.faceOf}
           voiceOf={parts.voiceOf}
-          slip={parts.slip}
+          slip={lateSlip || parts.slip}
           watchBrief={parts.watchBrief}
           secondsLeft={props.secondsLeft}
           nextIn={props.nextIn}

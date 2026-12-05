@@ -236,6 +236,33 @@ export function newCards(events: readonly TwentyOneEvent[]): NewCards {
   return fresh;
 }
 
+/**
+ * What the game did for a player whose time ran out: it placed no bet
+ * (the player sits out the round), took no insurance, or stood.
+ */
+export interface TimedOutMove {
+  seat: Seat;
+  did: "satOut" | "noInsurance" | "stood";
+}
+
+/**
+ * What the game did in this step for a player whose time ran out.
+ * `null` when the step is not of that kind.
+ */
+export function timedOutMove(
+  step: Pick<TwentyOneGameMessage, "timedOut" | "events">,
+): TimedOutMove | null {
+  const seat = step.timedOut[0];
+  if (seat === undefined) return null;
+  for (const event of step.events) {
+    if (!("seat" in event) || event.seat !== seat) continue;
+    if (event.type === "satOut") return { seat, did: "satOut" };
+    if (event.type === "insuranceChosen") return { seat, did: "noInsurance" };
+    if (event.type === "stood") return { seat, did: "stood" };
+  }
+  return null;
+}
+
 /** What the page needs of a `game` message to draw the seats. */
 export type RoundStep = Pick<
   TwentyOneGameMessage,

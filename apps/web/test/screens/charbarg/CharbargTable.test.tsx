@@ -1,4 +1,9 @@
-import type { Card, CharbargAction, CharbargState } from "@charbarg/engine";
+import {
+  charbarg,
+  type Card,
+  type CharbargAction,
+  type CharbargState,
+} from "@charbarg/engine";
 import type { TableInfo } from "@charbarg/protocol";
 import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -625,6 +630,48 @@ describe("the end of the match", () => {
     expect(
       scoreLine().getByRole("img", { name: "Points: You 12, Golnar 8" }),
     ).toBeTruthy();
+  });
+});
+
+describe("a turn that ran out", () => {
+  const slip = () => document.querySelector(".cloth .slip")?.textContent;
+  const name = () =>
+    document
+      .querySelector(".cloth .slip .card-name")
+      ?.getAttribute("aria-label");
+
+  test("my time: the slip names the card the game played for me, and goes away", () => {
+    vi.useFakeTimers();
+    const late = sampleStep(sampleGame(sampleFourState()), 0, play("QD"), true);
+    render(table({ game: sampleMessage(late, 20) }));
+    expect(slip()).toBe("You ran out of timeThe game played Q for you.");
+    expect(name()).toBe("Q Diamonds");
+    act(() => vi.advanceTimersByTime(6000));
+    expect(slip()).toBeUndefined();
+  });
+
+  test("the time of another player: the slip names them, also for a person who watches", () => {
+    const state = sampleFourState();
+    state.turn = 1;
+    const action = charbarg.defaultAction(state, 1);
+    const { card } = action;
+    const late = sampleStep(sampleGame(state), 1, action, true);
+    const { rerender } = render(table({ game: sampleMessage(late, 20) }));
+    const words = `Kaveh ran out of timeThe game played ${card.startsWith("T") ? "10" : card[0]} for Kaveh.`;
+    expect(slip()).toBe(words);
+    rerender(
+      table({
+        table: watched(sampleFourTable("en")),
+        game: sampleMessage(late, 20, "spectator"),
+      }),
+    );
+    expect(slip()).toBe(words);
+  });
+
+  test("in Persian the card keeps its Latin rank", () => {
+    const late = sampleStep(sampleGame(sampleFourState()), 0, play("QD"), true);
+    render(table({ game: sampleMessage(late, 20) }, "phone", "fa"));
+    expect(slip()).toBe("وقت شما تمام شدبازی به جای شما Q را بازی کرد.");
   });
 });
 

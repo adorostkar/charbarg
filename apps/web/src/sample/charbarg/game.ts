@@ -200,6 +200,8 @@ export interface SampleGame {
   state: CharbargState;
   seq: number;
   events: CharbargEvent[];
+  /** The seats the game played for in this step: their time ran out. */
+  timedOut?: number[];
   /** When this step happened, by the clock of the "server". */
   now: number;
 }
@@ -222,14 +224,24 @@ export function sampleNewGame(
   return { id, ...step, seq: 0, now: Date.now() };
 }
 
-/** The game one step later: `seat` played `action`. */
+/**
+ * The game one step later: `seat` played `action`. `late`: the game
+ * played it for the seat, because its time ran out.
+ */
 export function sampleStep(
   game: SampleGame,
   seat: Seat,
   action: CharbargAction,
+  late = false,
 ): SampleGame {
   const step = charbarg.apply(game.state, seat, action);
-  return { ...game, ...step, seq: game.seq + 1, now: Date.now() };
+  return {
+    ...game,
+    ...step,
+    seq: game.seq + 1,
+    timedOut: late ? [seat] : [],
+    now: Date.now(),
+  };
 }
 
 /** The message the server would send to a viewer for this step. */
@@ -245,7 +257,7 @@ export function sampleMessage(
     // The game seats are the table seats, in the same order.
     seatMap: game.state.hands.map((_, seat) => seat),
     players: [],
-    timedOut: [],
+    timedOut: game.timedOut ?? [],
     view: charbarg.view(game.state, viewer),
     events: game.events,
     turn: charbarg.seatsToAct(game.state).map((seat) => ({
@@ -294,12 +306,16 @@ export function useSampleCharbarg(
   const [started, setStarted] = useState(0);
 
   const play = useCallback(
-    (seat: Seat, pick: (state: CharbargState) => CharbargAction) => {
+    (
+      seat: Seat,
+      pick: (state: CharbargState) => CharbargAction,
+      late = false,
+    ) => {
       setGame((old) => {
         // A late timer may find that the game has moved on. Then do nothing.
         if (!old || !charbarg.seatsToAct(old.state).includes(seat)) return old;
         try {
-          return sampleStep(old, seat, pick(old.state));
+          return sampleStep(old, seat, pick(old.state), late);
         } catch {
           return old;
         }
@@ -323,7 +339,7 @@ export function useSampleCharbarg(
     const byRules = (state: CharbargState) =>
       charbarg.defaultAction(state, seat);
     const timer = setTimeout(
-      () => play(seat, byRules),
+      () => play(seat, byRules, true),
       pause + turnSeconds * 1000,
     );
     return () => clearTimeout(timer);

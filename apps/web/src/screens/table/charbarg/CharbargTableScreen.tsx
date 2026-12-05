@@ -7,12 +7,15 @@ import {
   type Seat as GameSeat,
 } from "@charbarg/engine";
 import type { TableInfo } from "@charbarg/protocol";
+import { Filled } from "../../../i18n/Filled.tsx";
 import { useI18n } from "../../../i18n/I18n.tsx";
+import { CardName } from "../../../ui/PlayingCard.tsx";
 import { seatAt, type Side } from "../common.ts";
 import { useSecondsLeft, useTableFrame } from "../FramePlayer.ts";
 import { LeftEnd } from "../moments/LeftEnd.tsx";
 import { MatchEnd } from "../moments/MatchEnd.tsx";
 import { useTableNotice, type TableNotice } from "../moments/Notice.tsx";
+import { TimeoutSlip, useTimedOutStep } from "../moments/Timeout.tsx";
 import { tableSeatAt, useGameFaces, useSeatFaces } from "../seats.ts";
 import type { TableScreenProps } from "../tableScreen.ts";
 import { TableShell } from "../TableShell.tsx";
@@ -26,9 +29,11 @@ import {
   bySide,
   framesFor,
   sidesOf,
+  timedOutPlay,
   viewerSeat,
   type CharbargGameMessage,
   type TableFrame,
+  type TimedOutPlay,
 } from "./charbargTable.ts";
 
 /** The pictures of a step of a Charbarg match, from the step before it. */
@@ -106,12 +111,14 @@ export function CharbargTableScreen(
   const myDeadline =
     game?.turn.find((turn) => turn.seat === me)?.deadline ?? null;
   const secondsLeft = useSecondsLeft(watching ? null : myDeadline, clockOffset);
+  const late = useTimedOutStep(game);
   return (
     <CharbargTableView
       {...rest}
       frame={frame}
       seatMap={game?.seatMap ?? null}
       players={game?.players}
+      timedOut={late && timedOutPlay(late)}
       secondsLeft={secondsLeft}
       notice={notice}
     />
@@ -134,6 +141,8 @@ export function CharbargTableView(
     seatMap: readonly number[] | null;
     /** Who started the game in each game seat. */
     players?: CharbargGameMessage["players"];
+    /** The time of a player ran out a moment ago: who, and the card. */
+    timedOut?: TimedOutPlay | null;
     /** Seconds left of my turn, or `null` when the table has no timer. */
     secondsLeft: number | null;
     /** News about the people at the table, shown as a slip on the cloth. */
@@ -187,6 +196,19 @@ export function CharbargTableView(
   const play = (action: CharbargAction) => {
     if (frame?.live) props.onAction(action);
   };
+
+  // The time of a player ran out: who, and what the game played for them.
+  const late = (view && props.timedOut) ?? null;
+  const lateMine = late !== null && view?.viewer === late.seat;
+  const lateName = late && !lateMine ? nameOf(late.seat) : "";
+  const lateSlip = late && (
+    <TimeoutSlip name={lateMine ? null : lateName}>
+      <Filled
+        text={lateMine ? "tu_playedYou" : "tu_played"}
+        parts={[<CardName card={late.card} colour />, lateName]}
+      />
+    </TimeoutSlip>
+  );
 
   const shown = view ?? emptyView(table);
   const sides = sidesOf(shown);
@@ -263,7 +285,7 @@ export function CharbargTableView(
               return tableSeat === null ? null : parts.voiceOf(tableSeat);
             }}
             onPlay={(card, capture) => play({ type: "play", card, capture })}
-            slip={parts.slip}
+            slip={lateSlip || parts.slip}
             watchBrief={parts.watchBrief}
             pick={props.pick}
             layer={

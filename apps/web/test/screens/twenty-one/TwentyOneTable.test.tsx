@@ -1,4 +1,4 @@
-import type { TwentyOneState } from "@charbarg/engine";
+import { twentyOne, type TwentyOneState } from "@charbarg/engine";
 import type { TableInfo } from "@charbarg/protocol";
 import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -644,6 +644,100 @@ describe("people who come and go", () => {
       layer.getByRole("button", { name: "Sit down again" }),
     );
     expect(onSit).toHaveBeenCalledOnce();
+  });
+});
+
+describe("a turn that ran out", () => {
+  const slip = () => document.querySelector(".cloth .slip")?.textContent;
+  /** Round 14 a moment after the game stood for a seat. */
+  function stoodFor(seat: number, lang: Lang = "en") {
+    const state = samplePlayState();
+    if (seat !== ME) {
+      state.seats[seat]!.hands[0]!.done = false;
+      state.turn = { seat, hand: 0 };
+    }
+    const round = sampleStep(
+      sampleRound(state, 14),
+      seat,
+      { type: "stand" },
+      true,
+    );
+    return {
+      table: sampleTwentyOneTable(lang, 14, round.state),
+      game: sampleMessage(round, null, ME, sampleSeatUsers(lang)),
+    };
+  }
+
+  test("my time: the slip says what the game did for me, and goes away", () => {
+    vi.useFakeTimers();
+    render(page(stoodFor(ME)));
+    expect(slip()).toBe("You ran out of timeThe game stood for you.");
+    act(() => vi.advanceTimersByTime(6000));
+    expect(slip()).toBeUndefined();
+  });
+
+  test("the time of another player: the slip names them", () => {
+    render(page(stoodFor(1)));
+    expect(slip()).toBe("Kian ran out of timeThe game stood for Kian.");
+    // It is my turn now, and my buttons are there.
+    expect(button("Stand")).toBeTruthy();
+  });
+
+  test("no bet in time: the player sits out, and I read my own slip when others ran out too", () => {
+    const state = sampleBetState();
+    const late = twentyOne.seatsToAct(state);
+    expect(late).toContain(ME);
+    const other = late.find((seat) => seat !== ME)!;
+    const table = sampleTwentyOneTable("en", 8, state);
+    const users = sampleSeatUsers("en");
+    const mine = sampleStep(
+      sampleRound(state, 8),
+      ME,
+      { type: "sitOut" },
+      true,
+    );
+    const theirs = sampleStep(mine, other, { type: "sitOut" }, true);
+    const { rerender, unmount } = render(
+      page({ table, game: sampleMessage(mine, null, ME, users) }),
+    );
+    expect(slip()).toBe("You ran out of timeYou sit out this round.");
+    rerender(page({ table, game: sampleMessage(theirs, null, ME, users) }));
+    expect(slip()).toBe("You ran out of timeYou sit out this round.");
+    // A person who watches reads the newest one, by name.
+    const name = users[other]!.name;
+    const watched = asWatcher(table, samplePeople("en").ali);
+    unmount();
+    render(
+      page({
+        table: watched,
+        game: sampleMessage(theirs, null, "spectator", users),
+      }),
+    );
+    expect(slip()).toBe(`${name} ran out of time${name} sits out this round.`);
+  });
+
+  test("no answer about insurance in time", () => {
+    const state = sampleInsuranceState();
+    const round = sampleStep(
+      sampleRound(state, 9),
+      ME,
+      { type: "insurance", take: false },
+      true,
+    );
+    render(
+      page({
+        table: sampleTwentyOneTable("en", 9, round.state),
+        game: sampleMessage(round, null, ME, sampleSeatUsers("en")),
+      }),
+    );
+    expect(slip()).toBe(
+      "You ran out of timeThe game took no insurance for you.",
+    );
+  });
+
+  test("in Persian", () => {
+    render(page(stoodFor(1, "fa"), "phone", "fa"));
+    expect(slip()).toBe("وقت کیان تمام شدبازی به جای کیان ایستاد.");
   });
 });
 
