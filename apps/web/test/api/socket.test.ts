@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import {
+  FIRST_WORD_LIMIT_MS,
   LiveSocket,
   RATE_LIMIT_WAIT_MS,
   type EndReason,
@@ -10,6 +11,9 @@ import { FakeSocket } from "../support/fakeSocket.ts";
 interface Hello {
   hello: string;
 }
+
+/** Every live socket of a test. They are closed after it. */
+const made: { close: () => void }[] = [];
 
 /** A live socket whose messages must look like `{ hello: "..." }`. */
 function connect() {
@@ -24,6 +28,7 @@ function connect() {
     onMessage: (message) => messages.push(message),
     onStatus: (status, reason) => statuses.push([status, reason]),
   });
+  made.push(live);
   // The first connection is made a moment after `new`.
   vi.advanceTimersByTime(0);
   return { live, messages, statuses };
@@ -36,6 +41,8 @@ beforeEach(() => {
   vi.stubGlobal("WebSocket", FakeSocket);
 });
 afterEach(() => {
+  // A socket that is left behind would answer the events of a later test.
+  made.splice(0).forEach((live) => live.close());
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
@@ -121,6 +128,66 @@ describe("a connection that breaks", () => {
     expect(FakeSocket.all).toHaveLength(1);
     vi.advanceTimersByTime(1);
     expect(FakeSocket.all).toHaveLength(2);
+  });
+});
+
+describe("a new connection that hangs", () => {
+  test("is given up after ten seconds, the page hears that it is lost, and the next try follows", () => {
+    const { statuses } = connect();
+    const first = newest();
+    // The browser waits for the server, and tells the page nothing.
+    vi.advanceTimersByTime(FIRST_WORD_LIMIT_MS - 1);
+    expect(statuses).toEqual([]);
+    expect(FakeSocket.all).toHaveLength(1);
+
+    vi.advanceTimersByTime(1);
+    expect(statuses).toEqual([["lost", null]]);
+    expect(first.readyState).toBe(FakeSocket.CLOSED);
+    // The next try comes after the first of the growing waits.
+    vi.advanceTimersByTime(499);
+    expect(FakeSocket.all).toHaveLength(1);
+    vi.advanceTimersByTime(1);
+    expect(FakeSocket.all).toHaveLength(2);
+
+    // That one hangs too: the wait after it is longer. Then one works.
+    vi.advanceTimersByTime(FIRST_WORD_LIMIT_MS + 999);
+    expect(FakeSocket.all).toHaveLength(2);
+    vi.advanceTimersByTime(1);
+    expect(FakeSocket.all).toHaveLength(3);
+    newest().open();
+    newest().message({ hello: "you" });
+    expect(statuses.at(-1)).toEqual(["open", null]);
+    // It stays: a connection that talked is not given up.
+    vi.advanceTimersByTime(10 * FIRST_WORD_LIMIT_MS);
+    expect(FakeSocket.all).toHaveLength(3);
+    expect(newest().readyState).toBe(FakeSocket.OPEN);
+  });
+
+  test("a socket that opens and stays silent counts as hanging too", () => {
+    const { statuses } = connect();
+    newest().open();
+    vi.advanceTimersByTime(FIRST_WORD_LIMIT_MS);
+    expect(statuses).toEqual([
+      ["open", null],
+      ["lost", null],
+    ]);
+    expect(FakeSocket.all[0]!.readyState).toBe(FakeSocket.CLOSED);
+  });
+
+  test("the person does not wait for the next try: it is made at once", () => {
+    const { live } = connect();
+    vi.advanceTimersByTime(FIRST_WORD_LIMIT_MS);
+    expect(FakeSocket.all).toHaveLength(1);
+    live.retryNow();
+    expect(FakeSocket.all).toHaveLength(2);
+  });
+
+  test("a page that goes away takes its limit with it", () => {
+    const { live, statuses } = connect();
+    live.close();
+    vi.advanceTimersByTime(10 * FIRST_WORD_LIMIT_MS);
+    expect(statuses).toEqual([]);
+    expect(FakeSocket.all).toHaveLength(1);
   });
 });
 

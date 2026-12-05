@@ -37,6 +37,16 @@ export const RETRY_WAITS_MS = [500, 1000, 2000, 4000, 8000];
  */
 export const RATE_LIMIT_WAIT_MS = 10_000;
 
+/**
+ * How long a new connection may take until the server says its first
+ * word. The server talks as soon as a socket is open: the lobby sends
+ * the tables, a table sends itself. A browser can wait for a connection
+ * that hangs on the way for more than a minute, with no word to the
+ * page. So a connection that is silent for this long is given up and
+ * made again, and the page hears "lost" and can say so.
+ */
+export const FIRST_WORD_LIMIT_MS = 10_000;
+
 /** The address of a socket of this site, from its path. */
 export function socketUrl(path: string): string {
   const url = new URL(path, window.location.href);
@@ -52,6 +62,8 @@ export function socketUrl(path: string): string {
  * at once ("try again later"), so an open socket alone does not count.
  * It tries at once when the browser is online again or the person comes
  * back to the page.
+ * A new connection that hangs is given up after `FIRST_WORD_LIMIT_MS`
+ * and counts as broken: the page is told, and the next try follows.
  * When the server ends the connection for good (not signed in, no such
  * table, the table closed, open in too many other tabs), it stops and
  * says why.
@@ -64,6 +76,8 @@ export function socketUrl(path: string): string {
 export class LiveSocket<In, Out = never> {
   private socket: WebSocket | null = null;
   private timer: ReturnType<typeof setTimeout> | undefined;
+  /** Runs out when a new connection stays silent for too long. */
+  private limit: ReturnType<typeof setTimeout> | undefined;
   private tries = 0;
   private status: SocketStatus = "connecting";
   private readonly options: {
@@ -95,6 +109,14 @@ export class LiveSocket<In, Out = never> {
   private connect(): void {
     const socket = new WebSocket(socketUrl(this.options.path));
     this.socket = socket;
+    clearTimeout(this.limit);
+    this.limit = setTimeout(() => {
+      if (this.socket !== socket) return;
+      // It hangs: let go of it, and go on as after a break.
+      this.socket = null;
+      socket.close();
+      this.tryAgainLater();
+    }, FIRST_WORD_LIMIT_MS);
     socket.onopen = () => {
       if (this.socket !== socket) return;
       this.setStatus("open");
@@ -103,6 +125,7 @@ export class LiveSocket<In, Out = never> {
       if (this.socket !== socket) return;
       // The server talks: the next break starts with the short wait.
       this.tries = 0;
+      clearTimeout(this.limit);
       let json: unknown;
       try {
         json = JSON.parse(String(event.data));
@@ -115,23 +138,32 @@ export class LiveSocket<In, Out = never> {
     socket.onclose = (event) => {
       if (this.socket !== socket) return;
       this.socket = null;
+      clearTimeout(this.limit);
       const reason = END_REASONS[event.code];
       if (reason) {
         this.stopListening();
         this.setStatus("closed", reason);
         return;
       }
-      const wait =
-        event.code === CLOSE_CODES.rateLimited
-          ? RATE_LIMIT_WAIT_MS
-          : RETRY_WAITS_MS[Math.min(this.tries, RETRY_WAITS_MS.length - 1)]!;
-      this.tries += 1;
-      this.timer = setTimeout(() => {
-        this.timer = undefined;
-        this.connect();
-      }, wait);
-      this.setStatus("lost");
+      this.tryAgainLater(
+        event.code === CLOSE_CODES.rateLimited ? RATE_LIMIT_WAIT_MS : undefined,
+      );
     };
+  }
+
+  /**
+   * The connection broke or never came: say "lost", and connect again
+   * after a wait. Without `wait` it is the next of the growing waits.
+   */
+  private tryAgainLater(wait?: number): void {
+    const next =
+      wait ?? RETRY_WAITS_MS[Math.min(this.tries, RETRY_WAITS_MS.length - 1)]!;
+    this.tries += 1;
+    this.timer = setTimeout(() => {
+      this.timer = undefined;
+      this.connect();
+    }, next);
+    this.setStatus("lost");
   }
 
   /** Do not wait for the next try: make the connection again now. */
@@ -177,6 +209,7 @@ export class LiveSocket<In, Out = never> {
   close(): void {
     this.stopListening();
     clearTimeout(this.timer);
+    clearTimeout(this.limit);
     this.timer = undefined;
     const socket = this.socket;
     this.socket = null;
