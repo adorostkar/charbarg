@@ -7,6 +7,7 @@ import type { HokmGameMessage } from "../screens/table/hokmTable.ts";
 import type { ShelemGameMessage } from "../screens/table/shelem/shelemTable.ts";
 import { ShelemTableScreen } from "../screens/table/shelem/ShelemTableScreen.tsx";
 import type { TableScreenProps } from "../screens/table/tableScreen.ts";
+import { PokerTable } from "./pokerTable.tsx";
 
 /*
  * The table screen of each game. The page of a table picks its screen
@@ -50,4 +51,5 @@ export const TABLE_SCREENS: Partial<
   hokm: HokmTable,
   charbarg: CharbargTable,
   shelem: ShelemTable,
+  poker: PokerTable,
 };
