@@ -5,8 +5,14 @@ import type { MessageKey } from "../../../i18n/messages.ts";
 import { Button } from "../../../ui/Button.tsx";
 import { cx } from "../../../ui/cx.ts";
 import { isRedSuit, SuitIcon } from "../../../ui/Icon.tsx";
-import { PlayingCard, rankText, suitOf } from "../../../ui/PlayingCard.tsx";
-import type { Play, Side } from "./charbargTable.ts";
+import {
+  CardBack,
+  PlayingCard,
+  rankText,
+  suitOf,
+} from "../../../ui/PlayingCard.tsx";
+import type { Side } from "../common.ts";
+import type { Play } from "./charbargTable.ts";
 
 /** What a screen reader says for a card: "K Clubs". */
 function useCardLabel(): (card: Card) => string {
@@ -74,9 +80,9 @@ export function DeckMark(props: { left: number }) {
       aria-label={left > 0 ? t("cb_deckA", left) : t("cb_lastA")}
     >
       {left > 0 ? (
-        <span className="playing-card cb-deck__back">
+        <CardBack>
           <b>{num(left)}</b>
-        </span>
+        </CardBack>
       ) : (
         <span className="playing-card cb-deck__none" />
       )}

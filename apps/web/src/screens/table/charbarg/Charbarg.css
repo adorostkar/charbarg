@@ -69,11 +69,7 @@
   display: grid;
   place-items: center;
 }
-.cb-deck__back {
-  border: 1.5px solid var(--gach);
-  background: var(--lajvard) var(--stars) center / 16px 16px;
-}
-.cb-deck__back b {
+.cb-deck .playing-card b {
   padding: 0 4px;
   background: var(--gach);
   color: var(--lajvard-d);
@@ -95,14 +91,14 @@
 
 /* A hand has four cards at most, so the card backs of the other seats
    stand apart and can be counted. */
-.cb-cloth .card-backs {
+.table-cloth:has(> .cb-deck) .card-backs {
   padding-left: 2px;
 }
-.cb-cloth .card-backs i {
+.table-cloth:has(> .cb-deck) .card-backs i {
   margin-left: -2px;
 }
 /* On the phone the deck takes the room beside the top seat. */
-.cb-cloth .seat--n .card-backs {
+.table-cloth:has(> .cb-deck) .seat--n .card-backs {
   display: none;
 }
 
@@ -189,19 +185,16 @@ html[lang="fa"] .cb-sur b {
   --fg: var(--gach);
 }
 
-/* The card of my hand that I chose: lifted, with a saffron outline. */
-.cb-hand .playing-card {
-  cursor: pointer;
+/* The controls and my hand share the place under my row. */
+.cb-bottom {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
 }
-.cb-hand .playing-card[aria-pressed="true"] {
-  transform: translateY(-10px);
-  outline: 2px solid var(--zaferan);
-  outline-offset: 1px;
-}
-/* Four cards never overlap, also on the phone. */
-.cb-hand .hand__slot,
-.cb-hand .hand__slot:last-child {
-  flex: 0 0 calc(var(--hw) + 6px);
+/* My cards are not lifted on my turn: I choose one first, and only the
+   chosen card is lifted. */
+.cb-bottom .hand .playing-card.is-ok:not(.is-picked) {
+  transform: none;
 }
 
 /* The score line: the surs of a side in this hand are saffron diamonds
@@ -293,6 +286,9 @@ html[lang="fa"] .cb-sur b {
   padding: 5px 12px;
   border-bottom: 1px solid rgba(246, 239, 223, 0.2);
 }
+.cb-count thead td {
+  border-bottom-color: rgba(246, 239, 223, 0.5);
+}
 .cb-count thead th {
   border-bottom-color: rgba(246, 239, 223, 0.5);
   font-size: 12.5px;
@@ -335,14 +331,36 @@ html[lang="fa"] .cb-sur b {
   font-size: 23px;
 }
 
-:where(.is-desktop) .cb-cloth .card-backs {
+:where(.is-desktop) .table-cloth:has(> .cb-deck) .card-backs {
   padding-left: 3px;
 }
-:where(.is-desktop) .cb-cloth .card-backs i {
+:where(.is-desktop) .table-cloth:has(> .cb-deck) .card-backs i {
   margin-left: -3px;
 }
-:where(.is-desktop) .cb-cloth .seat--n .card-backs {
+:where(.is-desktop) .table-cloth:has(> .cb-deck) .seat--n .card-backs {
   display: flex;
+}
+/* On desktop six cards lie in a row, seven with no side seats. */
+:where(.is-desktop) .cb-table {
+  width: calc(var(--cw) * 6 + 20px);
+}
+:where(.is-desktop) .cb-table--wide {
+  width: calc(var(--cw) * 7 + 24px);
+}
+:where(.is-desktop) .cb-deck .playing-card {
+  --w: 42px;
+}
+:where(.is-desktop) .cb-deck .playing-card b {
+  font-size: 14px;
+}
+:where(.is-desktop) .cb-sur b {
+  font-size: 48px;
+}
+:where(.is-desktop) .cb-sur--off b {
+  font-size: 32px;
+}
+:where(.is-desktop) .cb-sur span {
+  font-size: 14px;
 }
 :where(.is-desktop) .cb-deck .label {
   max-width: none;

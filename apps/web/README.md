@@ -82,8 +82,8 @@ Not wired yet:
   Their shapes are in `src/screens/lobby/lobby.ts` and
   `src/screens/stats/stats.ts`.
 - Voice at the table.
-- The tables of the games other than Hokm. Such a table shows a plain
-  page with its people and its terms.
+- The tables of the games other than Hokm and Charbarg. Such a table
+  shows a plain page with its people and its terms.
 
 Live play: `src/site/tableSocket.ts` keeps what the socket of a table
 sends (the table, the newest step of the game, its end, the chat, the
@@ -139,6 +139,28 @@ folder under `src/screens/table/`:
   `moments/Slip.tsx` (a result layer and a slip on the cloth).
 - `src/site/tableScreens.tsx`: one line for each game that has a table
   screen. A game with no line shows the plain page of the table.
+
+### The Charbarg table
+
+`src/screens/table/charbarg/` has the table of Charbarg, for two, three
+or four players. `charbargTable.ts` makes the pictures of a match from
+the messages of the server. The text of the game is in `messages.ts`
+there, and `src/i18n/messages.ts` takes it in.
+
+| Address                           | What it shows                               |
+| --------------------------------- | ------------------------------------------- |
+| `/sample/charbarg/two`            | Two players, in the middle of a hand.       |
+| `/sample/charbarg/four`           | Two teams, in the middle of a hand.         |
+| `/sample/charbarg/three`          | Three players, each alone.                  |
+| `/sample/charbarg/new`            | My own table before the match, with bots.   |
+| `/sample/charbarg/moments/<name>` | One moment of the table as a fixed picture. |
+
+The real rules run in the browser and bots play the other seats.
+`/sample/charbarg/new?seats=2` (or `3`, `4`) sets the number of seats,
+and `?seed=abc` deals the same cards each time. The moments: `two`,
+`four`, `three`, `choose` (a card that captures in two ways), `stay` (a
+card that captures nothing), `capture`, `sur`, `count` (the end of a
+hand), `match-end`, `wait`, `wait-two`.
 
 ## Check it
 

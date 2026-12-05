@@ -19,9 +19,7 @@ import {
   framesFor,
   LAST_CARD_HOLD_MS,
   nowLine,
-  seatAt,
   sheetRows,
-  sideOf,
   sidesOf,
   surOf,
   type CharbargGameMessage,
@@ -49,37 +47,6 @@ function step(
 }
 const live = (message: CharbargGameMessage): TableFrame =>
   framesFor(null, message).at(-1)!;
-
-describe("where the seats are drawn", () => {
-  test("with 4 seats the next seat is on my right and my partner is across", () => {
-    expect([0, 1, 2, 3].map((seat) => sideOf(seat, 0, 4))).toEqual([
-      "s",
-      "e",
-      "n",
-      "w",
-    ]);
-    expect(sideOf(3, 2, 4)).toBe("e");
-    expect(seatAt("n", 1, 4)).toBe(3);
-  });
-
-  test("with 2 seats the other player is across, and the sides stay empty", () => {
-    expect([0, 1].map((seat) => sideOf(seat, 1, 2))).toEqual(["n", "s"]);
-    expect(seatAt("n", 0, 2)).toBe(1);
-    expect(seatAt("e", 0, 2)).toBeNull();
-    expect(seatAt("w", 0, 2)).toBeNull();
-  });
-
-  test("with 3 seats the others are right and left, and the top stays empty", () => {
-    expect([0, 1, 2].map((seat) => sideOf(seat, 0, 3))).toEqual([
-      "s",
-      "e",
-      "w",
-    ]);
-    expect(seatAt("e", 2, 3)).toBe(0);
-    expect(seatAt("w", 2, 3)).toBe(1);
-    expect(seatAt("n", 2, 3)).toBeNull();
-  });
-});
 
 describe("the sides of a match", () => {
   test("two teams: mine first, with my seat before my partner", () => {

@@ -1,5 +1,7 @@
 import type { GameId } from "@charbarg/protocol";
 import type { ComponentType } from "react";
+import { CharbargTableScreen } from "../screens/table/charbarg/CharbargTableScreen.tsx";
+import type { CharbargGameMessage } from "../screens/table/charbarg/charbargTable.ts";
 import { HokmTableScreen } from "../screens/table/HokmTableScreen.tsx";
 import type { HokmGameMessage } from "../screens/table/hokmTable.ts";
 import type { TableScreenProps } from "../screens/table/tableScreen.ts";
@@ -20,8 +22,19 @@ function HokmTable(props: TableScreenProps) {
   );
 }
 
+/** The view of a Charbarg table is the Charbarg view of the engine. */
+function CharbargTable(props: TableScreenProps) {
+  return (
+    <CharbargTableScreen
+      {...props}
+      game={props.game as CharbargGameMessage | null}
+    />
+  );
+}
+
 export const TABLE_SCREENS: Partial<
   Record<GameId, ComponentType<TableScreenProps>>
 > = {
   hokm: HokmTable,
+  charbarg: CharbargTable,
 };

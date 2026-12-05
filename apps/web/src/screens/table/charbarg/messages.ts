@@ -69,6 +69,10 @@ export const charbargEn = {
   // Not in the design: the end of a match with no teams.
   cb_wonYou: "You won the match",
   cb_wonBy: "{0} won the match",
+  // Not in the design: leaving a match where everyone plays alone.
+  cb_lvStake:
+    "The result still counts for you. The stake is {0} a player: if you win, each other player owes you {0}. If you lose, you owe {0} to the winner.",
+  cb_leftRule: "A player who leaves owes the stake to each other player.",
 };
 
 export const charbargFa: Record<keyof typeof charbargEn, string> = {
@@ -126,4 +130,8 @@ export const charbargFa: Record<keyof typeof charbargEn, string> = {
   cb_cMatch: "جمع",
   cb_wonYou: "شما بازی را بردید",
   cb_wonBy: "{0} بازی را برد",
+  cb_lvStake:
+    "نتیجهٔ بازی همچنان به حساب شماست. شرط نفری {0} است: اگر ببرید، هر بازیکن دیگر {0} به شما بدهکار می‌شود. اگر ببازید، {0} به برنده بدهکار می‌شوید.",
+  cb_leftRule:
+    "کسی که وسط بازی می‌رود، به هر بازیکن دیگر یک شرط بدهکار می‌شود.",
 };

@@ -42,6 +42,7 @@ import {
   sampleNewTable,
   sampleTables,
 } from "./lobby.ts";
+import { SampleCharbargRoutes } from "./charbarg/pages.tsx";
 import { SampleMomentPage } from "./moments.tsx";
 import { sampleMe, samplePeople } from "./people.ts";
 import { sampleStats } from "./stats.ts";
@@ -269,6 +270,7 @@ export function SampleRoutes() {
         {/* The key gives each table its own game. */}
         <Route path="/tables/:tableId" element={<KeyedTablePage />} />
         <Route path="/moments/:moment" element={<SampleMomentPage />} />
+        <Route path="/charbarg/*" element={<SampleCharbargRoutes />} />
         <Route path={ADMIN_PATH} element={<SampleAdminPage />} />
         {SampleAuthRoutes()}
         <Route path="*" element={<Navigate to="/" replace />} />

@@ -1,0 +1,232 @@
+import type { Card, Seat as GameSeat } from "@charbarg/engine";
+import { useState, type ReactNode } from "react";
+import { useI18n } from "../../../i18n/I18n.tsx";
+import { Hand } from "../../../ui/PlayingCard.tsx";
+import { COUNTDOWN_SECONDS, seatAt, sideOf } from "../common.ts";
+import { MySeat, Seat } from "../Seat.tsx";
+import type { SeatFace } from "../seats.ts";
+import { TableCloth } from "../TableCloth.tsx";
+import { CharbargCount } from "./CharbargCount.tsx";
+import {
+  CardName,
+  DeckMark,
+  Filled,
+  PlayControls,
+  SurStamp,
+  TableCards,
+} from "./CharbargParts.tsx";
+import { useSideLabel } from "./CharbargScore.tsx";
+import {
+  bySide,
+  capturesOf,
+  nowLine,
+  sidesOf,
+  surOf,
+  viewerSeat,
+  type Play,
+  type TableFrame,
+} from "./charbargTable.ts";
+
+/**
+ * The cloth of the Charbarg table while a match is in play: the deck in
+ * the corner, the other seats, the cards on the table, my own row with
+ * the turn line, the controls for the card I chose, and my hand.
+ *
+ * It draws one picture (`frame`). It knows nothing about the server.
+ */
+export function CharbargCloth(props: {
+  frame: TableFrame;
+  /** Who sits at a game seat. */
+  faceOf: (seat: GameSeat) => SeatFace;
+  /** Seconds left of my turn, or `null` when the table has no timer. */
+  secondsLeft: number | null;
+  /** The speaker mark of the player at a game seat, if the table has voice. */
+  voiceOf?: (seat: GameSeat) => ReactNode;
+  /** Play a card. `capture` is empty when the card stays on the table. */
+  onPlay: (card: Card, capture: Card[]) => void;
+  /** News about the people at the table: a slip on the cloth. */
+  slip?: ReactNode;
+  /** A layer over the cloth, such as the end of the match. */
+  layer?: ReactNode;
+  /** A card that is chosen from the start, for the picture of a moment. */
+  pick?: Card;
+}) {
+  const { t, num } = useI18n();
+  const sideLabel = useSideLabel();
+  const { frame, faceOf } = props;
+  const { view, count } = frame;
+  const seats = view.sides.length;
+  const me = viewerSeat(view);
+  const watching = view.viewer === "spectator";
+  const myTurn = frame.live && !watching && view.turn === me;
+  const nameOf = (seat: GameSeat) => faceOf(seat).name;
+
+  // The card I chose and the way it captures. Both are forgotten when
+  // the card is gone or the turn is over.
+  const [choice, setChoice] = useState<{ card: Card; way: number } | null>(
+    props.pick ? { card: props.pick, way: 0 } : null,
+  );
+  const ways = myTurn && choice !== null ? capturesOf(view, choice.card) : null;
+  const picked = ways !== null && choice !== null ? choice.card : null;
+  const way = Math.min(choice?.way ?? 0, Math.max(0, (ways?.length ?? 1) - 1));
+
+  const counting =
+    myTurn &&
+    props.secondsLeft !== null &&
+    props.secondsLeft <= COUNTDOWN_SECONDS;
+
+  const seat = (side: "n" | "e" | "w") => {
+    const gameSeat = seatAt(side, me, seats);
+    // A table with two or three seats has no seat at some sides.
+    if (gameSeat === null) return null;
+    return (
+      <Seat
+        side={side}
+        face={faceOf(gameSeat)}
+        cards={view.cardCounts[gameSeat] ?? 0}
+        turn={view.turn === gameSeat}
+        hakem={false}
+        note={view.dealer === gameSeat ? t("cb_dealer") : undefined}
+        // Only at a table of four the player across is my partner.
+        partner={!watching && seats === 4 && side === "n"}
+        voice={props.voiceOf?.(gameSeat)}
+      />
+    );
+  };
+
+  /** What a play did, in a few words. A sur is named once it shows. */
+  const said = (play: Play): string => {
+    const mine = !watching && play.seat === me;
+    const taken = play.captured.length;
+    if (frame.live && play.sur === "scored") {
+      return mine ? t("cb_surNow") : t("cb_surBy", nameOf(play.seat));
+    }
+    if (frame.live && play.sur === "cancelled") return t("cb_surOff");
+    if (taken === 0) {
+      return mine ? t("cb_youPut") : t("cb_putBy", nameOf(play.seat));
+    }
+    if (mine) return taken === 1 ? t("cb_youTook1") : t("cb_youTook", taken);
+    return taken === 1
+      ? t("cb_took1", nameOf(play.seat))
+      : t("cb_took", nameOf(play.seat), taken);
+  };
+  const line = nowLine(frame, picked);
+  let now: ReactNode = "";
+  let hint: ReactNode = "";
+  if (line.kind === "mine") {
+    now = t("yourTurn");
+    const name = line.picked && <CardName card={line.picked.card} />;
+    hint = !line.picked ? (
+      t("cb_tap")
+    ) : line.picked.ways === 0 ? (
+      <Filled text="cb_none" parts={[name]} />
+    ) : line.picked.ways === 1 ? (
+      <Filled text="cb_way1" parts={[name]} />
+    ) : (
+      <Filled text="cb_ways" parts={[name, num(line.picked.ways)]} />
+    );
+  } else if (line.kind === "other") {
+    const turn = t("turnOf", nameOf(line.seat));
+    now = line.last ? said(line.last) : turn;
+    hint = line.last ? turn : "";
+  } else if (line.last) {
+    now = said(line.last);
+  }
+
+  const sur = surOf(frame);
+  const { taking, last } = frame;
+  const from = last && frame.fresh ? sideOf(last.seat, me, seats) : null;
+  const sides = sidesOf(view);
+
+  return (
+    <TableCloth
+      game="charbarg"
+      corner={<DeckMark left={view.stockCount} />}
+      top={seat("n")}
+      west={seat("w")}
+      east={seat("e")}
+      middle={
+        sur ? (
+          <SurStamp
+            play={sur}
+            by={!watching && sur.seat === me ? null : nameOf(sur.seat)}
+          />
+        ) : (
+          <TableCards
+            cards={view.table}
+            take={
+              taking
+                ? [...taking.captured, taking.card]
+                : picked !== null
+                  ? (ways?.[way] ?? [])
+                  : []
+            }
+            played={frame.fresh && from ? { card: frame.fresh, from } : null}
+            wide={seats === 2}
+          />
+        )
+      }
+      slip={props.slip}
+      mine={
+        <MySeat
+          face={faceOf(me)}
+          tags={[
+            !watching && t("you"),
+            view.dealer === me && t("cb_dealer"),
+          ].filter((tag) => tag !== false)}
+          hakem={false}
+          turn={frame.live && view.turn === me}
+          countdown={counting ? props.secondsLeft : null}
+          now={now}
+          hint={hint}
+        />
+      }
+      bottom={
+        <div className="cb-bottom">
+          {picked !== null && ways !== null && (
+            <PlayControls
+              ways={ways}
+              chosen={way}
+              onChoose={(index) => setChoice({ card: picked, way: index })}
+              onPlay={() => {
+                props.onPlay(picked, ways[way] ?? []);
+                setChoice(null);
+              }}
+            />
+          )}
+          {/* A card is not played with one tap. I choose it first, and
+              a tap on the chosen card puts it back. */}
+          <Hand
+            cards={view.hand}
+            playable={myTurn ? view.hand : null}
+            picked={myTurn ? picked : undefined}
+            apart
+            onPlay={(card) =>
+              setChoice(card === picked ? null : { card, way: 0 })
+            }
+          />
+        </div>
+      }
+      layer={
+        count ? (
+          <CharbargCount
+            // A new hand gets a new countdown.
+            key={count.hand.handNumber}
+            count={count}
+            labels={sides.map((side) => sideLabel(side, view, nameOf))}
+            points={bySide(view, count.hand.points)}
+            score={bySide(view, count.hand.score)}
+            takenBy={
+              count.taken && !(count.taken.seat === me && !watching)
+                ? nameOf(count.taken.seat)
+                : null
+            }
+            seconds={Math.ceil(frame.holdMs / 1000)}
+          />
+        ) : (
+          props.layer
+        )
+      }
+    />
+  );
+}

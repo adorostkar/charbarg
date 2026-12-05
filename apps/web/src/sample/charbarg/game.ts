@@ -174,7 +174,7 @@ export function sampleSurState(): CharbargState {
     dealer: 3,
     mine: ["AC", "QD", "9S"],
     table: ["6D", "4S"],
-    won: [11, 8],
+    won: [11, 11],
     held: 3,
     past: FOUR_PAST,
   });
@@ -187,7 +187,7 @@ export function sampleThreeState(): CharbargState {
     dealer: 2,
     mine: ["7C", "3D", "KS", "JD"],
     table: ["4D", "8H", "QC", "AS"],
-    won: [3, 4, 2],
+    won: [4, 5, 3],
     held: 4,
     past: [],
   });

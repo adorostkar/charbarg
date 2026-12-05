@@ -17,43 +17,6 @@ export type CharbargGameMessage = Omit<GameMessage, "view" | "events"> & {
   events: CharbargEvent[];
 };
 
-/** Where a seat is drawn on the cloth: south is the bottom, the viewer. */
-export type Side = "s" | "e" | "n" | "w";
-
-/**
- * The sides of the cloth that have a seat, in play order from the viewer.
- * Play goes counter-clockwise: the next seat is on the right.
- * - 2 seats: the other player sits across.
- * - 3 seats: the two others sit right and left. The top stays empty.
- * - 4 seats: right, across (my partner), left.
- */
-const LAYOUTS: Record<number, readonly Side[]> = {
-  2: ["s", "n"],
-  3: ["s", "e", "w"],
-  4: ["s", "e", "n", "w"],
-};
-
-function layout(seatCount: number): readonly Side[] {
-  const sides = LAYOUTS[seatCount];
-  if (!sides) throw new Error(`Charbarg has no table of ${seatCount} seats`);
-  return sides;
-}
-
-/** The side of a game seat, seen from `viewer`. */
-export function sideOf(seat: Seat, viewer: Seat, seatCount: number): Side {
-  return layout(seatCount)[(seat - viewer + seatCount) % seatCount]!;
-}
-
-/** The game seat drawn at a side, seen from `viewer`. `null`: no seat there. */
-export function seatAt(
-  side: Side,
-  viewer: Seat,
-  seatCount: number,
-): Seat | null {
-  const index = layout(seatCount).indexOf(side);
-  return index === -1 ? null : (viewer + index) % seatCount;
-}
-
 /** The seat the cloth is drawn from. A person who watches sees it from seat 0. */
 export function viewerSeat(view: CharbargView): Seat {
   return view.viewer === "spectator" ? 0 : view.viewer;
