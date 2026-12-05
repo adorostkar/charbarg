@@ -200,6 +200,15 @@ const cases: Case[] = [
     outcomes: {},
   },
   {
+    // The table host also marks the last person who leaves a table.
+    name: "the table closed when the last person left: still for nobody",
+    game: ended("hokm", ["Ali+bot", "bot", "Shirin+left", "bot"], none, {
+      reason: "table_closed",
+    }),
+    lines: [],
+    outcomes: {},
+  },
+  {
     name: "a round of 21: for fun, and a round with nothing won is not played",
     game: ended(
       "twenty-one",
