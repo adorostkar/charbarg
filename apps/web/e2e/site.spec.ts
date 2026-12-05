@@ -298,6 +298,15 @@ test("only the admin reaches the admin settings, and can change them", async ({
   await expect(
     admin.locator("article", { hasText: "Sara’s Hokm" }).getByText("Stake $10"),
   ).toBeVisible();
+
+  // The site goes back to euros, as the stories after this one found it.
+  await admin
+    .getByRole("button", { name: `Your account: ${ADMIN.name}` })
+    .click();
+  await admin.getByRole("link", { name: "Admin settings" }).click();
+  await admin.getByRole("button", { name: "Euro" }).click();
+  await admin.getByRole("button", { name: "Save" }).click();
+  await expect(admin.getByText("Saved.", { exact: true })).toBeVisible();
 });
 
 test("the language of the account follows the person to another browser", async ({

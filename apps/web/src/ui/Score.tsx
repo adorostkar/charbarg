@@ -6,6 +6,8 @@ import { Num } from "./Num.tsx";
 
 /** A pair of numbers: first "We", then "They". */
 export type Pair = readonly [we: number, they: number];
+/** The names of the two sides, in the same order. */
+export type Labels = readonly [string, string];
 
 /**
  * The strokes of a tally for `count` tricks: four upright marks, and the
@@ -57,10 +59,15 @@ function useTricksLabel(): (team: string, tricks: number) => string {
  * below zero is red, but not on the layer with a result.
  * The word "Points" is not shown. Screen readers get it from the label.
  */
-export function MatchPoints(props: { points: Pair }) {
+export function MatchPoints(props: {
+  points: Pair;
+  /** The names of the two sides. Without them: "We" and "They". */
+  labels?: Labels;
+}) {
   const { t, num } = useI18n();
   const [we, they] = props.points;
-  const label = `${t("points")}: ${t("we")} ${num(we)}${t("sep")}${t("they")} ${num(they)}`;
+  const [first, second] = props.labels ?? [t("we"), t("they")];
+  const label = `${t("points")}: ${first} ${num(we)}${t("sep")}${second} ${num(they)}`;
   return (
     <span className="match-points" role="img" aria-label={label}>
       <b className={we < 0 ? "is-neg" : undefined}>
@@ -79,26 +86,37 @@ export function MatchPoints(props: { points: Pair }) {
  * points, the tricks of "They" with "They".
  * In Persian "We" is on the right, and the tally marks mirror with it.
  */
-export function ScoreLine(props: { tricks: Pair; points: Pair }) {
+export function ScoreLine(props: {
+  tricks: Pair;
+  points: Pair;
+  /**
+   * The names of the two sides. Without them: "We" and "They". A person
+   * who watches reads the names of the players.
+   */
+  names?: Labels;
+  /** The short names, for screen readers. Without them: `names`. */
+  labels?: Labels;
+}) {
   const { t } = useI18n();
   const tricksLabel = useTricksLabel();
-  const side = (kind: "we" | "they", tricks: number) => (
+  const names = props.names ?? [t("we"), t("they")];
+  const side = (kind: "we" | "they", name: string, tricks: number) => (
     <div
       className={`score-line__team score-line__team--${kind}`}
       role="img"
-      aria-label={tricksLabel(t(kind), tricks)}
+      aria-label={tricksLabel(name, tricks)}
     >
-      <b className="score-line__name">{t(kind)}</b>
+      <b className="score-line__name">{name}</b>
       <Tally count={tricks} />
     </div>
   );
   return (
     <div className="panel score-line">
-      {side("we", props.tricks[0])}
+      {side("we", names[0], props.tricks[0])}
       <div className="score-line__points">
-        <MatchPoints points={props.points} />
+        <MatchPoints points={props.points} labels={props.labels ?? names} />
       </div>
-      {side("they", props.tricks[1])}
+      {side("they", names[1], props.tricks[1])}
     </div>
   );
 }
@@ -136,10 +154,16 @@ export function ScoreSheet(props: {
     tricks: Pair;
     points: Pair;
   };
+  /**
+   * The short names of the two sides. Without them: "We" and "They".
+   * A person who watches reads "Team 1" and "Team 2".
+   */
+  labels?: Labels;
 }) {
   const { t, num, money } = useI18n();
   const tricksLabel = useTricksLabel();
   const { teams } = props;
+  const labels = props.labels ?? [t("we"), t("they")];
 
   const team = (
     kind: "we" | "they",
@@ -147,13 +171,14 @@ export function ScoreSheet(props: {
     tricks: number,
   ) => {
     const pair = t("and", names[0], names[1]);
+    const label = labels[kind === "we" ? 0 : 1];
     return (
       <div
         className={`score-sheet__team score-sheet__team--${kind === "we" ? "start" : "end"}`}
         role="img"
-        aria-label={`${pair}${t("sep")}${tricksLabel(t(kind), tricks)}`}
+        aria-label={`${pair}${t("sep")}${tricksLabel(label, tricks)}`}
       >
-        <span className="label">{t(kind)}</span>
+        <span className="label">{label}</span>
         <b>{pair}</b>
         <span className="score-sheet__tally">
           <Tally count={tricks} />
@@ -174,7 +199,7 @@ export function ScoreSheet(props: {
       {props.hands.length > 0 && teams && (
         <div className="score-sheet__teams">
           {team("we", teams.we, teams.tricks[0])}
-          <MatchPoints points={teams.points} />
+          <MatchPoints points={teams.points} labels={labels} />
           {team("they", teams.they, teams.tricks[1])}
         </div>
       )}
@@ -192,10 +217,10 @@ export function ScoreSheet(props: {
                 {t("trump")}
               </th>
               <th className="label is-num" scope="col">
-                {t("we")}
+                {labels[0]}
               </th>
               <th className="label is-num" scope="col">
-                {t("they")}
+                {labels[1]}
               </th>
             </tr>
           </thead>

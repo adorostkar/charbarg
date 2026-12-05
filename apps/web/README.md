@@ -137,6 +137,9 @@ folder under `src/screens/table/`:
 - `Seat.tsx`: a seat at a side, and my own row at the bottom.
 - `common.ts`: the sides for 2, 3 or 4 seats, the order of a hand, the
   countdown.
+- `teams.ts`: `useTeamWords`, how the two teams are named on this page:
+  "We" and "They" for a player, "Team 1" and "Team 2" or the names of
+  the players for a person who watches, and who won in words.
 - `FramePlayer.ts`: shows the pictures of a game one after the other.
   Each game gives the function that makes its pictures.
 - `moments/BeforeGame.tsx` (the table before a game), `moments/Watch.tsx`

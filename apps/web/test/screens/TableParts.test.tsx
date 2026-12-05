@@ -10,6 +10,7 @@ import { MatchEnd } from "../../src/screens/table/moments/MatchEnd.tsx";
 import { ResultNumbers } from "../../src/screens/table/moments/Result.tsx";
 import { MySeat, Seat } from "../../src/screens/table/Seat.tsx";
 import { personFace, seatFace } from "../../src/screens/table/seats.ts";
+import { useTeamWords } from "../../src/screens/table/teams.ts";
 import { MatchPoints } from "../../src/ui/Score.tsx";
 
 /*
@@ -240,5 +241,68 @@ describe("a result, for a game with players who play alone", () => {
     expect(
       screen.getByRole("img", { name: "You 41, Mina 64, Babak 37" }),
     ).toBeTruthy();
+  });
+});
+
+describe("the words for the two teams", () => {
+  function Words(props: {
+    watching: boolean;
+    players: Parameters<typeof useTeamWords>[1];
+  }) {
+    const words = useTeamWords(props.watching, props.players);
+    return (
+      <ul>
+        <li>{words.short.join(" / ")}</li>
+        <li>{words.long.join(" / ")}</li>
+        <li>{words.won("hand", true)}</li>
+        <li>{words.won("match", false)}</li>
+      </ul>
+    );
+  }
+  const lines = () =>
+    [...document.querySelectorAll("li")].map((line) => line.textContent);
+  const four = [
+    ["Kaveh", "Omid"],
+    ["Leila", "Nasrin"],
+  ] as const;
+
+  test("a player reads We and They, and who won as their own team", () => {
+    render(within(<Words watching={false} players={four} />));
+    expect(lines()).toEqual([
+      "We / They",
+      "We / They",
+      "Your team wins the hand",
+      "They won the match",
+    ]);
+  });
+
+  test("a person who watches reads the names of the players", () => {
+    render(within(<Words watching players={four} />));
+    expect(lines()).toEqual([
+      "Team 1 / Team 2",
+      "Kaveh & Omid / Leila & Nasrin",
+      "Kaveh & Omid won the hand",
+      "Leila & Nasrin won the match",
+    ]);
+  });
+
+  test("with a seat that is empty, a person who watches reads Team 1 and Team 2", () => {
+    render(
+      within(
+        <Words
+          watching
+          players={[
+            ["Kaveh", null],
+            ["Leila", "Nasrin"],
+          ]}
+        />,
+      ),
+    );
+    expect(lines()).toEqual([
+      "Team 1 / Team 2",
+      "Team 1 / Team 2",
+      "Team 1 won the hand",
+      "Team 2 won the match",
+    ]);
   });
 });

@@ -17,6 +17,7 @@ import {
 import { BeforeGameCloth } from "../screens/table/moments/BeforeGame.tsx";
 import { Seat } from "../screens/table/Seat.tsx";
 import { personFace, seatFace, type SeatFace } from "../screens/table/seats.ts";
+import { useTeamWords } from "../screens/table/teams.ts";
 import { Section, Specimen, Specimens, type SampleNames } from "./parts.tsx";
 
 /** The message my seat gets for a state of the game. */
@@ -127,6 +128,7 @@ export function TableStates(props: { names: SampleNames }) {
   const { names } = props;
   const { t, lang } = useI18n();
   const frames = useFrames();
+  const words = useTeamWords(false, [[], []]);
   const faceOf = (seat: number) =>
     personFace([names.ali, names.babak, names.shirin, names.mina][seat] ?? "");
   const cloth = (frame: TableFrame, secondsLeft: number | null) => (
@@ -135,6 +137,7 @@ export function TableStates(props: { names: SampleNames }) {
         frame={frame}
         faceOf={faceOf}
         secondsLeft={secondsLeft}
+        words={words}
         onPlay={() => {}}
         onChooseTrump={() => {}}
       />

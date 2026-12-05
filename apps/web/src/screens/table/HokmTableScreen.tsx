@@ -3,7 +3,6 @@ import {
   type HokmAction,
   type Seat as GameSeat,
 } from "@charbarg/engine";
-import { useI18n } from "../../i18n/I18n.tsx";
 import { ScoreLine, ScoreSheet } from "../../ui/Score.tsx";
 import { weFirst, type Side } from "./common.ts";
 import { useSecondsLeft, useTableFrame } from "./FramePlayer.ts";
@@ -23,6 +22,7 @@ import { useTableNotice, type TableNotice } from "./moments/Notice.tsx";
 import { tableSeatAt, useSeatFaces } from "./seats.ts";
 import type { TableScreenProps } from "./tableScreen.ts";
 import { TableShell } from "./TableShell.tsx";
+import { useTeamWords } from "./teams.ts";
 
 /** The pictures of a step of a Hokm game, from the step before it. */
 const hokmFrames = (before: HokmGameMessage | null, message: HokmGameMessage) =>
@@ -98,7 +98,6 @@ export function HokmTableView(
     notice: TableNotice | null;
   },
 ) {
-  const { t } = useI18n();
   const { table, notice, end } = props;
   const faceAt = useSeatFaces(table);
   // The match ended early because a player left: its last picture stays
@@ -146,6 +145,19 @@ export function HokmTableView(
     if (frame?.live) props.onAction(action);
   };
 
+  // A person with no seat in the game is on no team.
+  const watching = view ? view.viewer === "spectator" : table.you.seat === null;
+  const playerAt = (side: Side) => {
+    const seat = seatAtSide(side);
+    return seat === null || faceAt(seat).kind === "empty"
+      ? null
+      : sheetName(seat);
+  };
+  const words = useTeamWords(watching, [
+    [playerAt("s"), playerAt("n")],
+    [playerAt("e"), playerAt("w")],
+  ]);
+
   const we = view ? ourTeam(view) : 0;
   const tricks = weFirst(view?.tricksWon ?? [0, 0], we);
   const points = weFirst(view?.score ?? [0, 0], we);
@@ -160,14 +172,23 @@ export function HokmTableView(
       seatAt={seatAtSide}
       playing={playing}
       partner={seatAtSide("n")}
-      scoreLine={<ScoreLine tricks={tricks} points={points} />}
+      scoreLine={
+        <ScoreLine
+          tricks={tricks}
+          points={points}
+          names={words.long}
+          labels={words.short}
+        />
+      }
       scoreSheet={(withTeams) => (
         <ScoreSheet
           target={HOKM_POINTS_TO_WIN}
           stake={table.stake}
           hands={hands}
+          labels={words.short}
           teams={
-            withTeams
+            // A person who watches reads who is in each team here too.
+            withTeams || watching
               ? {
                   we: [nameAt("s"), nameAt("n")],
                   they: [nameAt("e"), nameAt("w")],
@@ -190,6 +211,7 @@ export function HokmTableView(
             onChooseTrump={(suit) => play({ type: "chooseTrump", suit })}
             slip={parts.slip}
             watchBrief={parts.watchBrief}
+            words={words}
             layer={
               leftEnd ? (
                 <LeftEnd
@@ -208,11 +230,11 @@ export function HokmTableView(
                 view?.result &&
                 frame.live && (
                   <MatchEnd
-                    title={t(view.result.winner === we ? "e_won" : "e_lost")}
+                    title={words.won("match", view.result.winner === we)}
                     hands={view.history.length}
                     sides={weFirst(view.result.score, we).map(
                       (score, side) => ({
-                        label: t(side === 0 ? "we" : "they"),
+                        label: words.short[side]!,
                         points: score,
                       }),
                     )}

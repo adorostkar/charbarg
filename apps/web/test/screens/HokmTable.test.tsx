@@ -126,8 +126,15 @@ describe("my hand follows the legal actions", () => {
       ),
     ).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Sit down" })).toBeNull();
-    // Nobody is their partner.
+    // Nobody is their partner, and no team is theirs: the score line
+    // names the players, and the sheet says "Team 1" and "Team 2".
     expect(cloth().queryByText("Partner")).toBeNull();
+    expect(screen.queryByText("We")).toBeNull();
+    expect(
+      screen.getByRole("img", { name: "Ali & Shirin: 3 tricks" }),
+    ).toBeTruthy();
+    expect(screen.getAllByText("Babak & Mina").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Team 2").length).toBeGreaterThan(0);
     expect(
       screen.queryByRole("button", { name: "Leave the table" }),
     ).toBeNull();

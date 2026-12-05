@@ -21,6 +21,7 @@ import { TrumpPicker, TrumpWait } from "./moments/TrumpChoice.tsx";
 import { MySeat, Seat } from "./Seat.tsx";
 import type { SeatFace } from "./seats.ts";
 import { TableCloth } from "./TableCloth.tsx";
+import type { TeamWords } from "./teams.ts";
 
 /**
  * The cloth of the Hokm table while a game is in play: the trump mark,
@@ -43,6 +44,8 @@ export function HokmCloth(props: {
   slip?: ReactNode;
   /** What a person who watches gets in the place of a hand. */
   watchBrief?: ReactNode;
+  /** How the two teams are named on this page. */
+  words: TeamWords;
   /** A layer over the cloth, such as the end of the match. */
   layer?: ReactNode;
 }) {
@@ -161,6 +164,7 @@ export function HokmCloth(props: {
           <HandEnd
             hand={ended}
             we={we}
+            words={props.words}
             tricks={weFirst(ended.tricksWon, we)}
             points={weFirst(ended.score, we)}
             nextHakem={{

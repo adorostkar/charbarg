@@ -2,6 +2,7 @@ import type { HokmHandSummary } from "@charbarg/engine";
 import { useEffect, useState } from "react";
 import { useI18n } from "../../../i18n/I18n.tsx";
 import { MatchPoints, type Pair } from "../../../ui/Score.tsx";
+import type { TeamWords } from "../teams.ts";
 import { ResultLayer, ResultNumbers } from "./Result.tsx";
 
 /** Whole seconds from `seconds` down to 1, one step each second. */
@@ -27,30 +28,36 @@ export function HandEnd(props: {
   /** Tricks and match points, "We" first. */
   tricks: Pair;
   points: Pair;
+  /** How the two teams are named on this page. */
+  words: TeamWords;
   /** The Hakem of the next hand: the name, and whether it is me. */
   nextHakem: { name: string; mine: boolean };
   /** How long the layer stays, in seconds. */
   seconds: number;
 }) {
   const { t } = useI18n();
-  const { hand, nextHakem } = props;
+  const { hand, nextHakem, words } = props;
   const left = useCountdown(props.seconds);
   const weWon = hand.winner === props.we;
   // The Hakem stays when the team of the Hakem won the hand.
   const stays = hand.winner === hand.hakem % 2;
-  const worth =
-    hand.points === 1
+  const winner = words.long[weWon ? 0 : 1];
+  const worth = words.watching
+    ? hand.points === 1
+      ? t("wt_pts1", winner)
+      : t("wt_pts", hand.points, winner)
+    : hand.points === 1
       ? t(weWon ? "h_pts1We" : "h_pts1They")
       : t(weWon ? "h_ptsWe" : "h_ptsThey", hand.points);
   return (
     <ResultLayer
       label={t("h_lbl", hand.handNumber)}
-      title={t(weWon ? "weWin" : "theyWin")}
+      title={words.won("hand", weWon)}
     >
       <ResultNumbers
         sides={[
-          { label: t("we"), points: props.tricks[0] },
-          { label: t("they"), points: props.tricks[1] },
+          { label: words.short[0], points: props.tricks[0] },
+          { label: words.short[1], points: props.tricks[1] },
         ]}
       />
       {hand.kot !== "none" && (
@@ -68,7 +75,7 @@ export function HandEnd(props: {
       </p>
       <p className="result__match">
         <span>{t("h_match")}</span>
-        <MatchPoints points={props.points} />
+        <MatchPoints points={props.points} labels={words.short} />
       </p>
       <p className="result__small">
         {nextHakem.mine
