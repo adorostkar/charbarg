@@ -81,7 +81,6 @@ Not wired yet:
   people and money show only under `/sample`.
   Their shapes are in `src/screens/lobby/lobby.ts` and
   `src/screens/stats/stats.ts`.
-- Voice at the table.
 
 Live play: `src/site/tableSocket.ts` keeps what the socket of a table
 sends (the table, the newest step of the game, its end, the chat, the

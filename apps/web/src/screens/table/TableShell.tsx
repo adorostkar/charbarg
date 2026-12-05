@@ -229,11 +229,16 @@ export function TableShell(
   const mic =
     voice &&
     (!watching ? (
-      <MicButton on={voice.micOn} onToggle={props.onToggleMic} />
+      <MicButton
+        on={voice.micOn}
+        dim={voice.usable === false}
+        onToggle={props.onToggleMic}
+      />
     ) : (
       props.onToggleSound && (
         <SoundButton
           on={voice.soundOn !== false}
+          dim={voice.usable === false}
           onToggle={props.onToggleSound}
         />
       )
@@ -259,6 +264,8 @@ export function TableShell(
       lines={props.chat}
       meId={props.me.id}
       watchers={watchers}
+      // The phone has no voice box: the line about voice is here.
+      voiceNote={inSheet ? voice?.note : undefined}
       inSheet={inSheet}
       onSend={watching ? undefined : props.onSendChat}
     />
@@ -271,7 +278,8 @@ export function TableShell(
     watchBrief: watching ? (
       <WatchBrief
         free={freeSeats(table)}
-        voice={voice !== null}
+        // Only where voice works the watcher hears the table.
+        voice={voice !== null && voice.usable !== false}
         onSit={props.onSit}
       />
     ) : null,
@@ -393,6 +401,11 @@ export function TableShell(
                 <p className="voice-box__note">
                   <Icon name="eye" />
                   <span>{t("listenOnly", watchers.join(t("sep")))}</span>
+                </p>
+              )}
+              {voice.note && (
+                <p className="voice-box__note" role="status">
+                  {voice.note}
                 </p>
               )}
             </section>

@@ -30,6 +30,18 @@ export interface TableVoice {
    * sound off. Left out means on.
    */
   soundOn?: boolean;
+  /**
+   * A short line about voice, in the language of the person: voice is
+   * not there, it connects, the microphone did not open. Left out when
+   * all is well.
+   */
+  note?: string;
+  /**
+   * `false` while voice cannot be used. The Mic and Sound buttons look
+   * dimmed then. A tap on them still works: it tells the person why.
+   * Left out means that voice can be used.
+   */
+  usable?: boolean;
 }
 
 /** How a game ended: the `gameOver` message, with what the server says about it. */

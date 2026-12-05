@@ -1012,6 +1012,28 @@ describe("voice, reactions and chat", () => {
     expect(screen.queryByRole("heading", { name: "Voice" })).toBeNull();
   });
 
+  test("while voice cannot be used, a line says why and the mic is dimmed but still works", async () => {
+    const onToggleMic = vi.fn();
+    render(
+      table({
+        voice: {
+          micOn: false,
+          talking: [],
+          muted: [],
+          usable: false,
+          note: "Voice is connecting.",
+        },
+        onToggleMic,
+      }),
+    );
+    expect(screen.getByText("Voice is connecting.")).toBeTruthy();
+    // The mic of the voice box, and the one of the bottom row of the phone.
+    const mics = screen.getAllByRole("button", { name: /Microphone/ });
+    for (const mic of mics) expect(mic.classList.contains("is-dim")).toBe(true);
+    await userEvent.click(mics[0]!);
+    expect(onToggleMic).toHaveBeenCalledTimes(1);
+  });
+
   test("a reaction goes out, and a sent one lands as a stamp for 2 seconds", async () => {
     const onReact = vi.fn();
     const { rerender } = render(table({ onReact }));

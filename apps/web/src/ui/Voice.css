@@ -94,3 +94,7 @@
     --fill: #11797b;
   }
 }
+/* Voice cannot be used now. The button still takes a tap. */
+.btn--mic.is-dim {
+  opacity: 0.5;
+}

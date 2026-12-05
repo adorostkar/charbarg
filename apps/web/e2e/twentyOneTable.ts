@@ -48,7 +48,9 @@ export async function myChips(page: Page): Promise<number> {
 export async function chipsOf(page: Page, name: string): Promise<number> {
   const text = await otherSeats(page)
     .filter({ hasText: name })
-    .locator(".t21-name span")
+    // The chips are the span right under the name: the speaker mark of
+    // a table with voice has spans of its own.
+    .locator(".t21-name > span")
     .innerText();
   return Number(text);
 }

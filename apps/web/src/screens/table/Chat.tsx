@@ -28,6 +28,8 @@ export function Chat(props: {
   /** The names of the people who watch. */
   watchers: readonly string[];
   inSheet?: boolean;
+  /** A line about voice, for the chat of the phone. */
+  voiceNote?: string;
   onSend?: (text: string) => void;
 }) {
   const { t } = useI18n();
@@ -53,12 +55,15 @@ export function Chat(props: {
     <>
       <div className="chat__head">
         {props.inSheet ? (
-          props.watchers.length > 0 && (
-            <p>
-              <Icon name="eye" />
-              <span>{t("watchers", props.watchers.join(t("sep")))}</span>
-            </p>
-          )
+          <>
+            {props.watchers.length > 0 && (
+              <p>
+                <Icon name="eye" />
+                <span>{t("watchers", props.watchers.join(t("sep")))}</span>
+              </p>
+            )}
+            {props.voiceNote && <p role="status">{props.voiceNote}</p>}
+          </>
         ) : (
           <span className="label">{t("chat")}</span>
         )}

@@ -46,14 +46,26 @@ export function VoiceButton(props: {
   );
 }
 
-/** My own microphone: "Mic on" (turquoise) or "Mic off" (light). */
-export function MicButton(props: { on: boolean; onToggle: () => void }) {
+/**
+ * My own microphone: "Mic on" (turquoise) or "Mic off" (light).
+ * `dim` is the look while voice cannot be used. The button still takes
+ * a tap, so that the page can say why.
+ */
+export function MicButton(props: {
+  on: boolean;
+  dim?: boolean;
+  onToggle: () => void;
+}) {
   const { t } = useI18n();
   const text = t(props.on ? "micOn" : "micOff");
   return (
     <button
       type="button"
-      className={cx("cut btn btn--mic", props.on && "is-on")}
+      className={cx(
+        "cut btn btn--mic",
+        props.on && "is-on",
+        props.dim && "is-dim",
+      )}
       aria-pressed={props.on}
       aria-label={`${t("micLabel")}: ${text}`}
       onClick={props.onToggle}
@@ -66,15 +78,23 @@ export function MicButton(props: { on: boolean; onToggle: () => void }) {
 
 /**
  * A person who watches hears the table: one switch for its sound,
- * "Sound on" (turquoise) or "Sound off" (light).
+ * "Sound on" (turquoise) or "Sound off" (light). `dim` as for the mic.
  */
-export function SoundButton(props: { on: boolean; onToggle: () => void }) {
+export function SoundButton(props: {
+  on: boolean;
+  dim?: boolean;
+  onToggle: () => void;
+}) {
   const { t } = useI18n();
   const text = t(props.on ? "wt_sndOn" : "wt_sndOff");
   return (
     <button
       type="button"
-      className={cx("cut btn btn--mic", props.on && "is-on")}
+      className={cx(
+        "cut btn btn--mic",
+        props.on && "is-on",
+        props.dim && "is-dim",
+      )}
       aria-pressed={props.on}
       aria-label={`${t("wt_snd")}: ${text}`}
       onClick={props.onToggle}

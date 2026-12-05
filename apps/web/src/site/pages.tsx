@@ -19,6 +19,7 @@ import { TableRoomScreen } from "../screens/table/TableRoomScreen.tsx";
 import { useMe, useSession } from "../session/Session.tsx";
 import { useToast } from "../ui/Toast.tsx";
 import { TABLE_SCREENS } from "./tableScreens.tsx";
+import { useTableVoice } from "../voice/useTableVoice.ts";
 import { useTableSocket } from "./tableSocket.ts";
 
 /*
@@ -137,6 +138,7 @@ export function TablePage() {
   const sendInvite = useSendInvite();
   const { live, act, sendChat, react, forgetGame, retry } =
     useTableSocket(tableId);
+  const voice = useTableVoice(me, live.table);
   const guest = me.role === "guest";
 
   // When a match is over, the server says what it added to who owes
@@ -230,10 +232,10 @@ export function TablePage() {
       }
       chat={live.chat.map((message) => ({ kind: "message", message }))}
       reaction={live.reaction}
-      // Voice is not built yet.
-      voice={null}
-      onToggleMic={() => {}}
-      onToggleMute={() => {}}
+      voice={voice.voice}
+      onToggleMic={voice.onToggleMic}
+      onToggleSound={voice.onToggleSound}
+      onToggleMute={voice.onToggleMute}
       onAction={(action) => sent(act(action))}
       onSendChat={(text) => sent(sendChat(text))}
       onReact={(reaction) => sent(react(reaction))}
