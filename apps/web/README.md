@@ -279,7 +279,11 @@ table at that moment of the round.
 `src/screens/table/shelem/` has the table of Shelem. `shelemTable.ts`
 makes the pictures of a match from the messages of the server: a
 finished trick stays on the table for a moment, and so does the result
-of a hand. What a person may call, put down or play comes from the
+of a hand. When the three players before the dealer all pass, the cards
+are dealt again and the dealer is not asked: the pad shows the three
+passes for 1 second, then the cloth says "All three passed" for 2.5
+seconds (`ALL_PASSED_CALLS_MS`, `ALL_PASSED_NOTE_MS`), then the bidding
+starts anew. What a person may call, put down or play comes from the
 legal actions of the view. The rules and the scores are the server's.
 The text of the game is in `messages.ts` there. A person whose seat a
 bot holds sees the cloth from that seat (`standInGameSeat`): the bot at
@@ -303,7 +307,9 @@ the events of that step (`lateAction` in `shelemTable.ts` and
 The real rules run in the browser and bots play the other seats.
 `/sample/shelem/new?seed=abc` deals the same cards each time. The
 moments: `wait`, `bid` (my call), `bid-wait` (another player calls),
-`widow` (I put 4 cards down), `widow-wait`, `lead` (my first card makes
+`last-call` (nobody has bid, and the player before the dealer calls),
+`all-passed` and `all-passed-note` (all three passed: the passes on the
+pad, then the words on the cloth), `widow` (I put 4 cards down), `widow-wait`, `lead` (my first card makes
 the trump), `play`, `watch` (a person who watches), `made` and `fail`
 (the end of a hand), `match-end`, `match-end-lost`, `timed-out` and
 `timed-out-other` (the time of a player ran out, and the slip says what

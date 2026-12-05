@@ -39,6 +39,7 @@ import {
   sampleShelemBidding,
   sampleShelemChat,
   sampleShelemHistory,
+  sampleShelemLastCall,
   sampleShelemLead,
   sampleShelemPlay,
   sampleShelemStep,
@@ -222,9 +223,28 @@ function liveFrame(view: ShelemView): ShelemFrame {
     wonBy: null,
     fresh: false,
     handEnded: null,
+    allPassed: null,
     holdMs: 0,
     live: true,
   };
+}
+
+/**
+ * The pictures of the moment when Farhad passes as the third of three,
+ * as I see it: the pad with the three passes and nothing for me, the
+ * dealer, then the words on the cloth, and the new deal.
+ */
+function allPassedFrames(): ShelemFrame[] {
+  const last = sampleShelemLastCall();
+  const step = shelem.apply(last, 3, { type: "pass" });
+  return framesFor(
+    sampleMessageOf(shelem, sampleShelemStep(last), null),
+    sampleMessageOf(
+      shelem,
+      { ...sampleShelemStep(step.state), seq: 1, events: step.events },
+      null,
+    ),
+  );
 }
 
 /** A view of the sample hand with no cards left and nothing to do. */
@@ -297,6 +317,21 @@ const MOMENTS: Record<string, (lang: Lang) => Moment> = {
   "bid-wait": (lang) => ({
     table: sampleShelemTable(lang),
     frame: liveFrame(viewOf(sampleShelemBidding(), 2)),
+  }),
+  /** Nobody has bid. Farhad calls before the dealer, as he sees it. */
+  "last-call": (lang) => ({
+    table: sampleShelemTable(lang),
+    frame: liveFrame(viewOf(sampleShelemLastCall(), 3)),
+  }),
+  /** All three passed: the pad shows the three passes for a moment. */
+  "all-passed": (lang) => ({
+    table: sampleShelemTable(lang),
+    frame: allPassedFrames()[0]!,
+  }),
+  /** Then the cloth says that the same dealer deals again. */
+  "all-passed-note": (lang) => ({
+    table: sampleShelemTable(lang),
+    frame: allPassedFrames()[1]!,
   }),
   /** I won the bidding with 120 and must put 4 of my 16 cards down. */
   widow: (lang) => ({

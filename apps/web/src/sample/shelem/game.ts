@@ -141,6 +141,15 @@ export function sampleShelemBidding(): ShelemState {
   ]);
 }
 
+/**
+ * The sixth hand, with no bid yet: Roya and Kaveh passed, and Farhad
+ * calls. I am the dealer and would call last. If Farhad passes too, the
+ * cards are dealt again, and I am not asked.
+ */
+export function sampleShelemLastCall(): ShelemState {
+  return after(sampleShelemDeal(), [pass(1), pass(2)]);
+}
+
 /** I won the bidding with `points` and hold 16 cards. I must put 4 down. */
 export function sampleShelemWidow(points: ShelemBid = 120): ShelemState {
   return after(sampleShelemBidding(), [bid(0, points), pass(1)]);

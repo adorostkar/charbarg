@@ -14,6 +14,15 @@ export const shelemEn = {
   sh_high: "Highest: {0}, by {1}",
   sh_highYou: "Highest: {0}, by you",
   sh_callOf: "{0} is calling",
+  /**
+   * The three players before the dealer passed. The dealer is not asked:
+   * the same dealer deals the same hand again.
+   */
+  sh_allT: "All three passed",
+  sh_allText: "The same dealer deals the cards again.",
+  sh_allHint: "The cards are dealt again",
+  /** I call last and nobody has bid. */
+  sh_lastCall: "If you pass too, the cards are dealt again",
   sh_bid: "Bid {0}",
   sh_shelem: "Shelem",
   sh_blind: "Blind Shelem",
@@ -73,6 +82,10 @@ export const shelemFa: Record<keyof typeof shelemEn, string> = {
   sh_highYou: "بالاترین: {0}، شما",
   sh_callOf: "نوبت خواندن {0} است",
   sh_bid: "{0} می‌خوانم",
+  sh_allT: "هر سه نفر پاس دادند",
+  sh_allText: "همان پخش‌کننده دوباره برگ‌ها را پخش می‌کند.",
+  sh_allHint: "برگ‌ها دوباره پخش می‌شوند",
+  sh_lastCall: "با پاس شما برگ‌ها دوباره پخش می‌شوند",
   sh_shelem: "شلم",
   sh_blind: "شلم کور",
   sh_less: "کمتر",

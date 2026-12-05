@@ -159,10 +159,20 @@ export function penaltyTimes(hand: ShelemHandSummary): 1 | 2 | 3 {
 }
 
 /**
+ * Nobody bid, and the cards are dealt again: how long the passes stay on
+ * the pad, in milliseconds.
+ */
+export const ALL_PASSED_CALLS_MS = 1000;
+/** How long the words that say so stay after that, in milliseconds. */
+export const ALL_PASSED_NOTE_MS = 2500;
+
+/**
  * One picture of the table. Most of the time it is the view of the last
- * message. Two moments get pictures of their own, held for a while:
+ * message. Three moments get pictures of their own, held for a while:
  * - When a trick ends, the full trick, with the winning card marked.
  * - When a hand ends, the result of the hand, before the next hand.
+ * - When nobody bids, the passes, and then the words that say the cards
+ *   are dealt again.
  */
 export interface ShelemFrame {
   view: ShelemView;
@@ -172,6 +182,12 @@ export interface ShelemFrame {
   fresh: boolean;
   /** The hand that just ended. The result layer shows it. */
   handEnded: ShelemHandSummary | null;
+  /**
+   * Nobody bid, and the cards are dealt again. First the pad shows the
+   * passes (`calls`), then the cloth says what happens (`note`), with
+   * the new cards already in the hand. `null` at any other time.
+   */
+  allPassed: "calls" | "note" | null;
   /**
    * How long this picture stays before the next one may show, in
    * milliseconds. 0 for the picture of the game as it is now.
@@ -227,7 +243,11 @@ export function framesFor(
   let won: Extract<ShelemEvent, { type: "trickWon" }> | null = null;
   let handEnded: ShelemHandSummary | null = null;
   let trump = before?.trump ?? null;
+  let lastPass: Seat | null = null;
+  let allPassed = false;
   for (const event of message.events) {
+    if (event.type === "passed") lastPass = event.seat;
+    if (event.type === "allPassed") allPassed = true;
     if (event.type === "cardPlayed") {
       played.push({ seat: event.seat, card: event.card });
     } else if (event.type === "trumpChosen") {
@@ -248,6 +268,7 @@ export function framesFor(
       wonBy: won.seat,
       fresh: true,
       handEnded: null,
+      allPassed: null,
       holdMs: TRICK_HOLD_MS,
       live: false,
     });
@@ -275,8 +296,31 @@ export function framesFor(
       wonBy: null,
       fresh: false,
       handEnded,
+      allPassed: null,
       holdMs: HAND_RESULT_MS,
       live: false,
+    });
+  }
+  if (allPassed) {
+    const held = { wonBy: null, fresh: false, handEnded: null, live: false };
+    // The bidding that ended with the last pass, on the old cards.
+    if (before && lastPass !== null) {
+      frames.push({
+        ...held,
+        view: still({
+          ...before,
+          bidding: [...before.bidding, { seat: lastPass, bid: "pass" }],
+        }),
+        allPassed: "calls",
+        holdMs: ALL_PASSED_CALLS_MS,
+      });
+    }
+    // The new cards are dealt. Nobody calls until the words were read.
+    frames.push({
+      ...held,
+      view: still(view),
+      allPassed: "note",
+      holdMs: ALL_PASSED_NOTE_MS,
     });
   }
   frames.push({
@@ -284,6 +328,7 @@ export function framesFor(
     wonBy: null,
     fresh: played.length > 0 && !won,
     handEnded: null,
+    allPassed: null,
     holdMs: 0,
     live: true,
   });

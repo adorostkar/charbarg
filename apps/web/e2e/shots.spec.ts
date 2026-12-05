@@ -43,6 +43,12 @@ const PAGES = [
   { name: "charbarg-wait-two", path: "/sample/charbarg/moments/wait-two" },
   { name: "shelem-bid", path: "/sample/shelem/moments/bid" },
   { name: "shelem-bid-wait", path: "/sample/shelem/moments/bid-wait" },
+  { name: "shelem-last-call", path: "/sample/shelem/moments/last-call" },
+  { name: "shelem-all-passed", path: "/sample/shelem/moments/all-passed" },
+  {
+    name: "shelem-all-passed-note",
+    path: "/sample/shelem/moments/all-passed-note",
+  },
   { name: "shelem-widow", path: "/sample/shelem/moments/widow" },
   { name: "shelem-widow-wait", path: "/sample/shelem/moments/widow-wait" },
   { name: "shelem-lead", path: "/sample/shelem/moments/lead" },

@@ -1,4 +1,5 @@
 import {
+  isShelemLastCall,
   SHELEM_SEATS,
   suitOf,
   type Card,
@@ -144,6 +145,8 @@ export function ShelemCloth(props: {
         hint: "",
       };
     }
+    // Nobody bid: nobody calls while the page says so.
+    if (frame.allPassed) return { now: t("sh_allT"), hint: t("sh_allHint") };
     const { turn } = view;
     if (turn === null) return { now: "", hint: "" };
     if (bidding) {
@@ -151,7 +154,10 @@ export function ShelemCloth(props: {
       return {
         now: myTurn ? t("sh_yourCall") : t("sh_callOf", nameOf(turn)),
         hint: !high
-          ? ""
+          ? // Nobody has bid, and I call last: what my own pass would do.
+            myTurn && isShelemLastCall(view.bidding)
+            ? t("sh_lastCall")
+            : ""
           : mine(high.seat)
             ? t("sh_highYou", bidText(high.bid))
             : t("sh_high", bidText(high.bid), nameOf(high.seat)),
@@ -184,6 +190,10 @@ export function ShelemCloth(props: {
     </div>
   );
   const middle = () => {
+    // Nobody bid. The pad showed the passes: now the words.
+    if (frame.allPassed === "note") {
+      return stage(t("sh_allT"), t("sh_allText"));
+    }
     if (bidding) return <BiddingPad view={view} nameOf={whoOf} />;
     if (view.phase === "discard" && declarer !== null && bid !== null) {
       return mine(declarer)

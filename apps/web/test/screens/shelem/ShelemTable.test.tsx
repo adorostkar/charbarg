@@ -20,6 +20,7 @@ import { sampleMessageOf } from "../../../src/sample/sampleGame.ts";
 import {
   sampleShelemBidding,
   sampleShelemChat,
+  sampleShelemLastCall,
   sampleShelemPlay,
   sampleShelemTable,
 } from "../../../src/sample/shelem/game.ts";
@@ -29,7 +30,11 @@ import {
   TRICK_HOLD_MS,
 } from "../../../src/screens/table/hokmTable.ts";
 import { TIMEOUT_SLIP_MS } from "../../../src/screens/table/moments/Timeout.tsx";
-import type { ShelemGameMessage } from "../../../src/screens/table/shelem/shelemTable.ts";
+import {
+  ALL_PASSED_CALLS_MS,
+  ALL_PASSED_NOTE_MS,
+  type ShelemGameMessage,
+} from "../../../src/screens/table/shelem/shelemTable.ts";
 import { ShelemTableScreen } from "../../../src/screens/table/shelem/ShelemTableScreen.tsx";
 import { ToastProvider } from "../../../src/ui/Toast.tsx";
 
@@ -243,6 +248,139 @@ describe("the Shelem table in a hand", () => {
     expect(document.querySelector(".hand .is-ok")).toBeNull();
     await userEvent.click(card("K Clubs"));
     expect(onAction).not.toHaveBeenCalled();
+  });
+});
+
+describe("all three before the dealer pass", () => {
+  // Roya and Kaveh passed, Farhad calls, and I am the dealer.
+  const last = sampleShelemLastCall();
+  const step = shelem.apply(last, 3, { type: "pass" });
+  const rows = () =>
+    cloth()
+      .getAllByRole("row")
+      .map((row) => row.textContent);
+  const myCards = () =>
+    [...document.querySelectorAll(".hand .playing-card")].map((one) =>
+      one.getAttribute("aria-label"),
+    );
+  const stage = () => document.querySelector(".table-stage");
+  const pass = () => screen.queryByRole("button", { name: "Pass" });
+  const mine = () => document.querySelector(".my-seat")!.textContent;
+
+  test("the person who calls before the dealer may pass too: the page says what that pass does", () => {
+    // The table as Farhad sees it.
+    const game = sampleMessageOf(
+      shelem,
+      { id: "g", state: last, seq: 0, events: [], now: 0 },
+      null,
+      3,
+    );
+    render(table({ game }));
+    expect(rows()).toEqual(["RoyaPass", "KavehPass", "You", "Ali"]);
+    expect(pass()!.getAttribute("aria-disabled")).toBeNull();
+    expect(mine()).toContain(
+      "Your callIf you pass too, the cards are dealt again",
+    );
+  });
+
+  test("the dealer waits, and reads no hint about a pass", () => {
+    render(table({ game: message(last) }));
+    expect(rows()).toEqual(["RoyaPass", "KavehPass", "Farhad", "You"]);
+    expect(pass()).toBeNull();
+    expect(mine()).toContain("Farhad is calling");
+    expect(mine()).not.toContain("dealt again");
+  });
+
+  test("the pad shows the three passes and nothing for the dealer, the cloth says the cards are dealt again, and the bidding starts anew", () => {
+    vi.useFakeTimers();
+    const { rerender } = render(table({ game: message(last) }));
+    const dealt = myCards();
+    expect(dealt).toHaveLength(12);
+
+    // Farhad passes as the third of three. The pad shows the three
+    // passes, on the cards of this deal. My row, the dealer's, has no
+    // call: I was not asked. Nobody can call.
+    rerender(table({ game: message(step.state, step.events, 1) }));
+    expect(rows()).toEqual(["RoyaPass", "KavehPass", "FarhadPass", "You"]);
+    expect(myCards()).toEqual(dealt);
+    expect(pass()).toBeNull();
+    expect(stage()).toBeNull();
+    expect(mine()).toContain("All three passedThe cards are dealt again");
+
+    // Then the cloth says what happens, in the place of the pad. The new
+    // cards are in my hand already, and I am still the dealer.
+    act(() => vi.advanceTimersByTime(ALL_PASSED_CALLS_MS));
+    expect(stage()!.textContent).toBe(
+      "All three passedThe same dealer deals the cards again.",
+    );
+    expect(document.querySelector(".calls")).toBeNull();
+    expect(myCards()).toHaveLength(12);
+    expect(myCards()).not.toEqual(dealt);
+    expect(mine()).toContain("You · Dealer");
+    expect(pass()).toBeNull();
+
+    // Then the bidding of the same hand starts anew: an empty pad, and
+    // the seat after the dealer calls first.
+    act(() => vi.advanceTimersByTime(ALL_PASSED_NOTE_MS));
+    expect(stage()).toBeNull();
+    expect(rows()).toEqual(["Roya", "Kaveh", "Farhad", "You"]);
+    expect(mine()).toContain("Roya is calling");
+    expect(mine()).toContain("You · Dealer");
+    // No hand was played: the score sheet has no new row.
+    expect(document.querySelectorAll(".score-box tbody tr")).toHaveLength(5);
+  });
+
+  test("in Persian", () => {
+    vi.useFakeTimers();
+    const { rerender } = render(table({ game: message(last) }, "phone", "fa"));
+    rerender(
+      table({ game: message(step.state, step.events, 1) }, "phone", "fa"),
+    );
+    expect(mine()).toContain("هر سه نفر پاس دادندبرگ‌ها دوباره پخش می‌شوند");
+    act(() => vi.advanceTimersByTime(ALL_PASSED_CALLS_MS));
+    expect(stage()!.textContent).toBe(
+      "هر سه نفر پاس دادندهمان پخش‌کننده دوباره برگ‌ها را پخش می‌کند.",
+    );
+  });
+
+  test("in Persian, the hint for the person who calls before the dealer", () => {
+    const game = sampleMessageOf(
+      shelem,
+      { id: "g", state: last, seq: 0, events: [], now: 0 },
+      null,
+      3,
+    );
+    render(table({ game }, "phone", "fa"));
+    expect(mine()).toContain("با پاس شما برگ‌ها دوباره پخش می‌شوند");
+  });
+
+  test("the time of the person before the dealer ran out: the slip says the game passed for them", () => {
+    const game = {
+      ...message(step.state, step.events, 1),
+      timedOut: [3],
+    };
+    render(table({ game }));
+    expect(document.querySelector(".slip")!.textContent).toBe(
+      "Farhad ran out of timeThe game passed for Farhad.",
+    );
+  });
+
+  test("after three redeals the game bids 90 for them, and the dealer is asked", () => {
+    // The hand was dealt again three times, and two have passed.
+    const stuck = { ...last, redeals: 3 };
+    const action = shelem.defaultAction(stuck, 3);
+    expect(action).toEqual({ type: "bid", bid: 90 });
+    const bid = shelem.apply(stuck, 3, action);
+    const game = { ...message(bid.state, bid.events, 1), timedOut: [3] };
+    render(table({ game }));
+    expect(document.querySelector(".slip")!.textContent).toBe(
+      "Farhad ran out of timeThe game bid 90 for Farhad.",
+    );
+    // Now I am asked, as after any bid: I may pass or bid higher.
+    expect(rows()).toEqual(["RoyaPass", "KavehPass", "Farhad90", "You"]);
+    expect(pass()!.getAttribute("aria-disabled")).toBeNull();
+    expect(screen.getByRole("button", { name: "Bid 95" })).toBeTruthy();
+    expect(stage()).toBeNull();
   });
 });
 
@@ -462,7 +600,8 @@ describe("a player whose time ran out", () => {
     expect(slip()!.textContent).toBe(
       "You ran out of timeThe game passed for you.",
     );
-    // The first seat may not pass: the game makes the lowest bid.
+    // A hand that was dealt again three times: the game does not pass
+    // for the seat before the dealer once more, it makes the lowest bid.
     rerender(table({ game: lateStep(0, [{ type: "bid", seat: 0, bid: 90 }]) }));
     expect(slip()!.textContent).toBe(
       "You ran out of timeThe game bid 90 for you.",
