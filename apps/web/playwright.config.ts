@@ -24,7 +24,8 @@ export default defineConfig({
     { name: "shots", testMatch: "shots.spec.ts" },
   ],
   webServer: {
-    command: `npm run dev -- --port ${port} --strictPort`,
+    // A developer may have the dev server open. This one runs beside it.
+    command: `npm run dev -- --port ${port} --strictPort --bypass-lock`,
     url: baseURL,
     reuseExistingServer: true,
   },

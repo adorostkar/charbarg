@@ -10,10 +10,32 @@ Run these in the repo root.
 
 ```sh
 npm install
-npm run dev -w @charbarg/web
+npm run cli -w @charbarg/server -- create-admin --email you@example.com --name "Your name"
+npm run dev
 ```
 
-Then open the address that Vite prints.
+- `create-admin` is needed once. It makes the first account, the admin.
+  Everyone else joins by invite.
+- `npm run dev` starts the server and the web app together. Open
+  `http://localhost:5173` and sign in.
+- The pages come from Vite. Vite passes everything under `/api` on to the
+  server, so the browser sees one site, as it will behind nginx.
+- Set `PORT` (server, 3000) or `WEB_PORT` (pages, 5173) for other ports.
+
+To run only the web app, with no server: `npm run dev -w @charbarg/web`.
+The gallery and the sample pages work that way.
+
+### Mail in development
+
+With no mailer set, the server sends no mail. It writes each mail to a
+file in `apps/server/data/mail/`. To follow an invite or to set a new
+password, open the newest file there and open the link in it:
+
+```sh
+ls -t apps/server/data/mail | head -1
+```
+
+The link starts with the address of the pages (`http://localhost:5173`).
 
 ## The pages
 
