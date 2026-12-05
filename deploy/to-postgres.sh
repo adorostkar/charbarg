@@ -13,7 +13,7 @@
 #
 # The site is away while the data is copied. The SQLite file is not
 # changed and stays on its volume. To go back, turn the two lines off
-# again and run: docker compose up -d
+# again and run: docker compose up -d --remove-orphans
 
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
@@ -29,7 +29,7 @@ docker compose up -d --wait postgres
 echo "Copying the data..."
 # The address of PostgreSQL is known inside the container.
 in_app sh -c "node src/cli.ts copy-db --from sqlite:$SQLITE_FILE --to \"\$DATABASE_URL\"" ||
-  die "Nothing was moved. The site is stopped. Fix the problem and run this again, or go back to SQLite: turn the two lines off in .env and run: docker compose up -d"
+  die "Nothing was moved. The site is stopped. Fix the problem and run this again, or go back to SQLite: turn the two lines off in .env and run: docker compose up -d --remove-orphans"
 
 echo "Starting the site on PostgreSQL..."
 docker compose up -d --wait

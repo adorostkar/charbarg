@@ -1,8 +1,8 @@
 # Put Charbarg on your server
 
 This guide takes you from an empty Ubuntu machine to the first sign-in.
-After that it shows how to update, back up, move to PostgreSQL, and
-what to check when something is wrong.
+After that it shows how to turn on voice, update, back up, move to
+PostgreSQL, and what to check when something is wrong.
 
 Run every command on the server, in the folder of the repo, unless the
 guide says something else.
@@ -27,6 +27,13 @@ browser ──https──> nginx (yours) ──http──> Charbarg (one Docker 
   later.
 - All settings are in one file, `.env`. Nothing secret is in the image
   or in git.
+- **Voice** at the tables is off at first. When you turn it on, a
+  second container runs beside the site. See "Voice at the tables".
+- The containers get as little as they can. The site and the voice
+  service do not run as root and have no special rights. The files of
+  the site container cannot be changed, and it can take 1 GB of memory
+  at most. The database and the voice service are on networks of their
+  own: the voice service cannot reach the database.
 
 ## What you need first
 
@@ -48,6 +55,12 @@ browser ──https──> nginx (yours) ──http──> Charbarg (one Docker 
    `.env.example`.
 
 4. **Docker**, with Docker Compose. Step 1 below installs it.
+
+Only if you want voice at the tables:
+
+5. **Two more open ports**, 7881 (TCP) and 7882 (UDP), and an address
+   of the machine on the internet that does not change (IPv4). Voice
+   needs no account and no other service.
 
 ## From an empty machine to the first sign-in
 
@@ -154,6 +167,25 @@ sudo systemctl reload nginx
 `nginx -t` checks the file. Reload only if it says that the test is
 successful.
 
+The file has a block for voice (`location /rtc`). Leave it in, also on
+a site without voice: nothing asks for that address then.
+
+The file does two more things for safety.
+
+It keeps secrets out of the log of nginx. The links in mails (sign up,
+a new password, a guest at a table) and the voice connection have a
+secret in their address. These addresses are not written to the log.
+
+It gives the browser a few rules, as headers:
+
+| Header                      | What it is for                                                                                                                                         |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `Strict-Transport-Security` | The browser uses `https` for this name for one year, also when a person types `http`.                                                                  |
+| `X-Content-Type-Options`    | The browser takes each file as the kind that the site says it is. It does not guess.                                                                   |
+| `X-Frame-Options`           | No other site can show the pages of Charbarg inside a page of its own.                                                                                 |
+| `Referrer-Policy`           | The browser tells no other site which page a person came from. On the pages that open from a link in a mail it tells nobody, also not Charbarg itself. |
+| `Content-Security-Policy`   | The pages run only the scripts of Charbarg and talk only to Charbarg. A script that someone slips into a page does not run.                            |
+
 ### 8. Sign in
 
 Open `https://cards.example.com` in a browser. Sign in with the email
@@ -163,155 +195,10 @@ Then check the mail: from the lobby, invite another address of your
 own. The mail must arrive. If it does not, see "When something is
 wrong".
 
-## Day to day
+The site is ready now. Two things are good to do next:
 
-| What                             | Command                              |
-| -------------------------------- | ------------------------------------ |
-| Start                            | `docker compose up -d`               |
-| Stop. The data stays.            | `docker compose down`                |
-| Is it running?                   | `docker compose ps`                  |
-| See the log, and follow it       | `docker compose logs -f app`         |
-| See the last 100 lines           | `docker compose logs --tail 100 app` |
-| Start again after `.env` changed | `docker compose up -d`               |
-| Update to the newest version     | `deploy/update.sh`                   |
-| Back up                          | `deploy/backup.sh`                   |
-| Bring a backup back              | `deploy/restore.sh backups/<file>`   |
-
-The site starts by itself after a reboot of the machine, and after a
-crash.
-
-Never run `docker compose down -v`. The `-v` removes the volumes, and
-the data with them.
-
-## Update
-
-```sh
-deploy/update.sh
-```
-
-It does four things:
-
-1. It saves a backup in `backups/`.
-2. It gets the newest code (`git pull`).
-3. It builds the new image.
-4. It starts the new version. The site is away for a few seconds.
-
-The new version brings the database up to date when it starts. If the
-new version does not start, the script says so. Then look at the log.
-
-## Backups
-
-```sh
-deploy/backup.sh
-```
-
-This saves the whole database as one file in the folder `backups/`.
-You can run it while people play. The backup is the database as it was
-at one moment.
-
-- With SQLite the file ends in `.db.gz`.
-- With PostgreSQL the file ends in `.sql.gz`.
-
-A backup on the same machine does not help when the disk breaks. Copy
-the files to another place now and then, for example to your own
-computer. Run this on your computer:
-
-```sh
-scp 'you@cards.example.com:charbarg/backups/*' ~/charbarg-backups/
-```
-
-To make a backup every night at four, run `crontab -e` on the server
-and add this line. Put the real path of the folder in it:
-
-```text
-0 4 * * * cd /home/you/charbarg && deploy/backup.sh >/dev/null
-```
-
-Old backups are not removed. Delete those you do not need.
-
-### Bring a backup back
-
-```sh
-deploy/restore.sh backups/charbarg-20260101-040000.db.gz
-```
-
-- Everything that is newer than the backup is lost.
-- The script checks the file first. A broken file changes nothing.
-- It saves what is in the database now as a new backup, so you can go
-  back.
-- The site stops for a moment and starts again.
-
-### Move to a new machine
-
-1. On the old machine: `deploy/backup.sh`. Copy the new file and `.env`
-   to your computer.
-2. On the new machine: do steps 1 and 2 of this guide. Put `.env` in
-   the folder of the repo, and the backup in `backups/`.
-3. Run `deploy/restore.sh backups/<file>`. It builds the image, puts
-   the data in a new volume and starts the site.
-4. Do steps 6 and 7 (certificate and nginx), and point the DNS record
-   to the new machine.
-
-## Move to PostgreSQL
-
-SQLite is enough for a group of friends. You can move to PostgreSQL
-when you want to. Charbarg brings its own PostgreSQL, as a second
-container. Only the site can reach it.
-
-1. Make a backup: `deploy/backup.sh`.
-2. Open `.env` and turn on these two lines (take the `#` away). Make a
-   password of letters and digits only, for example with
-   `openssl rand -hex 24`:
-
-   ```sh
-   COMPOSE_FILE=docker-compose.yml:docker-compose.postgres.yml
-   POSTGRES_PASSWORD=the-password-you-made
-   ```
-
-3. Move the data:
-
-   ```sh
-   deploy/to-postgres.sh
-   ```
-
-   It stops the site, starts PostgreSQL, copies everything and starts
-   the site again. It prints how many rows it copied.
-
-4. Sign in and look around.
-
-Good to know:
-
-- From now on `deploy/backup.sh` and `deploy/restore.sh` work with
-  PostgreSQL. The other commands stay the same.
-- The SQLite file is not changed. It stays on its volume. **To go
-  back**, turn the two lines off again and run `docker compose up -d`.
-  The site then has the data from the moment of the move.
-- The password is used once, when the database is first made. If you
-  change it in `.env` later, the database does not follow.
-- For a new site that starts on PostgreSQL, do only step 2, before you
-  start the site the first time.
-
-### A PostgreSQL of your own
-
-To use a PostgreSQL server that you run yourself, leave `COMPOSE_FILE`
-off and set `DATABASE_URL` in `.env`:
-
-```sh
-DATABASE_URL=postgres://user:password@host:5432/charbarg
-```
-
-The address must work from inside the container. `localhost` there is
-the container, not the machine. To move the data, stop the site and
-use the copy command of the server. The new database must be empty:
-
-```sh
-docker compose stop app
-docker compose run --rm app node src/cli.ts copy-db --from sqlite:/data/charbarg.db --to postgres://user:password@host:5432/charbarg
-docker compose up -d
-```
-
-The backup scripts do not work with a PostgreSQL of your own. Back it
-up with `pg_dump`.
+- Make a backup every night. See "Backups".
+- Turn on voice, if you want it. See "Voice at the tables".
 
 ## Voice at the tables
 
@@ -320,7 +207,7 @@ only listen. Voice is off until you turn it on here. Without it the
 site works as before, and a table with voice says that voice is not
 available.
 
-### How it is put together
+### How voice is put together
 
 Voice is one more container beside the site: the voice service. It is
 [LiveKit](https://livekit.io), an open media server. Nothing leaves
@@ -361,6 +248,10 @@ few MB more for each table that talks.
    VOICE_PUBLIC_IP=203.0.113.7
    ```
 
+   - `.env` may have only one `COMPOSE_FILE` line that is on. If the
+     site uses PostgreSQL, turn on the line "With PostgreSQL and
+     voice" in place of the one above, and turn the line "With
+     PostgreSQL" off.
    - Make the secret with `openssl rand -hex 32`. The site and the
      voice service share it. Nobody else needs it.
    - `VOICE_PUBLIC_IP` is the address of the machine on the internet,
@@ -370,9 +261,6 @@ few MB more for each table that talks.
      ```sh
      getent ahostsv4 cards.example.com | head -1
      ```
-
-   - With PostgreSQL too, name all three files:
-     `COMPOSE_FILE=docker-compose.yml:docker-compose.postgres.yml:docker-compose.voice.yml`
 
 2. Open the two ports. If the firewall `ufw` is on:
 
@@ -388,17 +276,18 @@ few MB more for each table that talks.
    group), open the two ports there too. If the machine is at home
    behind a router, pass the two ports on to the machine in the router.
 
-3. Check the nginx file of the site. It must have the block
-   `location /rtc`, as in `deploy/nginx/cards.example.com.conf`. If
-   your file is older, copy that block into it, above `location /`.
-   Then:
+3. The nginx file of step 7 has what voice needs already: the block
+   `location /rtc`, and `upstream charbarg_voice` at the top. If you
+   took them out, put them back from
+   `deploy/nginx/cards.example.com.conf`, and then:
 
    ```sh
    sudo nginx -t
    sudo systemctl reload nginx
    ```
 
-4. Start it:
+4. Start it. The first time, Docker gets the voice service from the
+   internet:
 
    ```sh
    docker compose up -d
@@ -448,35 +337,208 @@ few MB more for each table that talks.
 
 ### Good to know
 
-- To turn voice off again, take `docker-compose.voice.yml` out of
-  `COMPOSE_FILE` and run `docker compose up -d --remove-orphans`.
+- To turn voice off again, turn the `COMPOSE_FILE` line off (or go
+  back to the line "With PostgreSQL"), and run
+  `docker compose up -d --remove-orphans`.
 - If the address of the machine changes, change `VOICE_PUBLIC_IP` and
   run `docker compose up -d`.
 - The version of the voice service is fixed in
   `docker-compose.voice.yml`. `deploy/update.sh` does not change it.
+- The voice service is the one container that the world reaches
+  directly. It runs as a user with no rights, and its network has the
+  site on it and nothing else.
 - A browser asks before it opens the microphone, and it does so only
   on an `https` site.
 - A few networks, such as some offices, let nothing through but the
   web (port 443). People there see the table and cannot use voice.
 - Voice works over IPv4.
 
-### Why LiveKit
+## Day to day
 
-- Browsers can also talk to each other directly, with no media server.
-  Then every person sends their sound to every other person. That is
-  heavy on a phone at a table of nine. And no server is in the middle
-  that can stop a person who watches from sending. It still needs a
-  relay server of its own for people behind strict routers, with many
-  open UDP ports.
-- With a media server, every person sends once, and the server in the
-  middle decides who may send.
-- Among the open media servers, LiveKit is the smallest to run: one
-  container, no database, one UDP port and one TCP port. It has rights
-  per person that the site can change at any moment, and a library for
-  the browser. Its licence is Apache 2.0. Janus is harder to set up
-  and has a stricter licence (GPL 3). mediasoup is a library: we would
-  have to write and run our own media service around it. Jitsi is
-  several containers and needs much more memory.
+| What                             | Command                              |
+| -------------------------------- | ------------------------------------ |
+| Start                            | `docker compose up -d`               |
+| Stop. The data stays.            | `docker compose down`                |
+| Is it running?                   | `docker compose ps`                  |
+| See the log, and follow it       | `docker compose logs -f app`         |
+| See the last 100 lines           | `docker compose logs --tail 100 app` |
+| See the log of the voice service | `docker compose logs -f voice`       |
+| Start again after `.env` changed | `docker compose up -d`               |
+| Update to the newest version     | `deploy/update.sh`                   |
+| Back up                          | `deploy/backup.sh`                   |
+| Bring a backup back              | `deploy/restore.sh backups/<file>`   |
+
+The site starts by itself after a reboot of the machine, and after a
+crash.
+
+Never run `docker compose down -v`. The `-v` removes the volumes, and
+the data with them.
+
+## Update
+
+```sh
+deploy/update.sh
+```
+
+It does four things:
+
+1. It saves a backup in `backups/`.
+2. It gets the newest code (`git pull`).
+3. It builds the new image.
+4. It starts the new version. The site is away for a few seconds.
+
+The new version brings the database up to date when it starts. If the
+new version does not start, the script says so. Then look at the log.
+
+The script does not touch the nginx file in `/etc/nginx`. If an update
+changed `deploy/nginx/cards.example.com.conf`, copy it again as in
+step 7.
+
+The script updates the site only. PostgreSQL and the voice service stay
+as they are. To get the small fixes of PostgreSQL, run this now and
+then:
+
+```sh
+docker compose pull postgres
+docker compose up -d
+```
+
+The version of the voice service changes only when
+`docker-compose.voice.yml` names a new one.
+
+## Backups
+
+```sh
+deploy/backup.sh
+```
+
+This saves the whole database as one file in the folder `backups/`.
+You can run it while people play. The backup is the database as it was
+at one moment.
+
+- With SQLite the file ends in `.db.gz`.
+- With PostgreSQL the file ends in `.sql.gz`.
+
+A backup has everything the site keeps: the accounts, the tables, the
+games, the stats, and who owes whom. It does not have `.env`. Keep a
+copy of `.env` in a safe place too: it has your keys and passwords.
+
+A backup on the same machine does not help when the disk breaks. Copy
+the files to another place now and then, for example to your own
+computer. Run this on your computer:
+
+```sh
+scp 'you@cards.example.com:charbarg/backups/*' ~/charbarg-backups/
+```
+
+To make a backup every night at four, run `crontab -e` on the server
+and add this line. Put the real path of the folder in it:
+
+```text
+0 4 * * * cd /home/you/charbarg && deploy/backup.sh >/dev/null
+```
+
+Old backups are not removed. Delete those you do not need.
+
+### Bring a backup back
+
+```sh
+deploy/restore.sh backups/charbarg-20260101-040000.db.gz
+```
+
+- Everything that is newer than the backup is lost.
+- The script checks the file first. A broken file changes nothing.
+- It saves what is in the database now as a new backup, so you can go
+  back.
+- The site stops for a moment and starts again.
+
+### Move to a new machine
+
+1. On the old machine: `deploy/backup.sh`. Copy the new file and `.env`
+   to your computer.
+2. On the new machine: do steps 1 and 2 of this guide. Put `.env` in
+   the folder of the repo, and the backup in `backups/`.
+3. Run `deploy/restore.sh backups/<file>`. It builds the image, puts
+   the data in a new volume and starts the site.
+4. Do steps 6 and 7 (certificate and nginx), and point the DNS record
+   to the new machine.
+5. With voice: set `VOICE_PUBLIC_IP` in `.env` to the address of the
+   new machine, open the two ports there, and run
+   `docker compose up -d`.
+
+## Move to PostgreSQL
+
+SQLite is enough for a group of friends. You can move to PostgreSQL
+when you want to. Charbarg brings its own PostgreSQL, as a second
+container. Only the site can reach it.
+
+1. Make a backup: `deploy/backup.sh`.
+2. Open `.env` and turn on these two lines (take the `#` away). Make a
+   password of letters and digits only, for example with
+   `openssl rand -hex 24`:
+
+   ```sh
+   COMPOSE_FILE=docker-compose.yml:docker-compose.postgres.yml
+   POSTGRES_PASSWORD=the-password-you-made
+   ```
+
+   `.env` may have only one `COMPOSE_FILE` line that is on. If voice
+   is on, turn on the line "With PostgreSQL and voice" in place of the
+   one above, and turn the line "With voice" off.
+
+3. Move the data:
+
+   ```sh
+   deploy/to-postgres.sh
+   ```
+
+   It stops the site, starts PostgreSQL, copies everything and starts
+   the site again. It prints how many rows it copied.
+
+4. Sign in and look around.
+
+Good to know:
+
+- From now on `deploy/backup.sh` and `deploy/restore.sh` work with
+  PostgreSQL. The other commands stay the same.
+- The SQLite file is not changed. It stays on its volume. **To go
+  back**, turn the two lines off again (with voice: go back to the
+  line "With voice") and run `docker compose up -d --remove-orphans`.
+  The site then has the data from the moment of the move.
+- The password is used once, when the database is first made. If you
+  change it in `.env` later, the database does not follow.
+- The site logs in to PostgreSQL as the user `charbarg`. This is a
+  normal user that owns only the database of the site. The superuser
+  `postgres` has no password, so it works only from inside the
+  container: `docker compose exec postgres psql -U postgres`.
+- A site that ran on PostgreSQL before this was so (before December 2026) still logs in as a superuser. To change that: run
+  `deploy/backup.sh`, then `docker compose down`, then
+  `docker volume rm charbarg_pgdata`, then `docker compose up -d`, then
+  `deploy/restore.sh backups/<the new file>`.
+- For a new site that starts on PostgreSQL, do only step 2, before you
+  start the site the first time.
+
+### A PostgreSQL of your own
+
+To use a PostgreSQL server that you run yourself, leave `COMPOSE_FILE`
+off and set `DATABASE_URL` in `.env`:
+
+```sh
+DATABASE_URL=postgres://user:password@host:5432/charbarg
+```
+
+The address must work from inside the container. `localhost` there is
+the container, not the machine. To move the data, stop the site and
+use the copy command of the server. The new database must be empty:
+
+```sh
+docker compose stop app
+docker compose run --rm app node src/cli.ts copy-db --from sqlite:/data/charbarg.db --to postgres://user:password@host:5432/charbarg
+docker compose up -d
+```
+
+The backup scripts do not work with a PostgreSQL of your own. Back it
+up with `pg_dump`.
 
 ## When something is wrong
 
@@ -498,9 +560,9 @@ does not start without a way to send mail.
 
 **The browser says `502 Bad Gateway`.**
 nginx cannot reach the container. Is it running (`docker compose ps`)?
-Is the port in the nginx file the same as `APP_PORT` in `.env`? It is
-3000 if you did not set it. Try `curl -I http://127.0.0.1:3000/` on the
-server.
+Is the port at the top of the nginx file (`upstream charbarg_site`) the
+same as `APP_PORT` in `.env`? It is 3000 if you did not set it. Try
+`curl -I http://127.0.0.1:3000/` on the server.
 
 **The page loads, but sign-in says "You are not allowed to do this."**
 `PUBLIC_URL` is not the address in the browser. It must be exact:
@@ -508,9 +570,12 @@ server.
 `docker compose up -d`.
 
 **The lobby or a table does not change by itself.**
-The WebSocket does not get through. The nginx file needs the two lines
-`proxy_set_header Upgrade` and `proxy_set_header Connection`, as in
-the example.
+The WebSocket does not get through. Two things in the nginx file can
+stop it. The file needs the two lines `proxy_set_header Upgrade` and
+`proxy_set_header Connection`, as in the example. And the line
+`Content-Security-Policy` must have your own name in it:
+`wss://cards.example.com` is the example. The browser console
+(F12) says so if this is the cause.
 
 **A table with voice says that voice is not available.**
 Voice is off, or the voice service does not answer. Go through "Check
@@ -548,6 +613,12 @@ Use "Forgot your password?" on the sign-in page. It sends you a mail.
 `docker system df` shows what Docker uses. `docker builder prune` frees
 the space of old builds. Delete old files in `backups/`.
 
+**You turned on PostgreSQL or voice, and it is not there.**
+`docker compose ps` shows which containers run. If `postgres` or
+`voice` is missing, look at `.env`: only one `COMPOSE_FILE` line may be
+on. With two, only the last one counts. Use the line that names all
+the files you want, then run `docker compose up -d`.
+
 **A changed setting does nothing.**
 The container reads `.env` when it is made. Run `docker compose up -d`
 after every change.
@@ -559,3 +630,24 @@ docker compose exec app sh
 ```
 
 The database file is `/data/charbarg.db` there.
+
+## Why the voice service is LiveKit
+
+This part is not needed to run the site. It says why this voice
+service was chosen.
+
+- Browsers can also talk to each other directly, with no media server.
+  Then every person sends their sound to every other person. That is
+  heavy on a phone at a table of nine. And no server is in the middle
+  that can stop a person who watches from sending. It still needs a
+  relay server of its own for people behind strict routers, with many
+  open UDP ports.
+- With a media server, every person sends once, and the server in the
+  middle decides who may send.
+- Among the open media servers, LiveKit is the smallest to run: one
+  container, no database, one UDP port and one TCP port. It has rights
+  per person that the site can change at any moment, and a library for
+  the browser. Its licence is Apache 2.0. Janus is harder to set up
+  and has a stricter licence (GPL 3). mediasoup is a library: we would
+  have to write and run our own media service around it. Jitsi is
+  several containers and needs much more memory.
