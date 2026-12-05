@@ -81,7 +81,16 @@ export function TwentyOneScoreSheet(props: {
               >
                 <td>
                   {line.name}
-                  {line.left && ` · ${t("t21_left")}`}
+                  {line.left && (
+                    <>
+                      {/* Read out between the name and the mark, not shown:
+                          the mark stands on a line of its own. */}
+                      <span className="sr-only"> · </span>
+                      <small className="score-sheet__left">
+                        {t("t21_left")}
+                      </small>
+                    </>
+                  )}
                 </td>
                 <td className="is-num">{num(line.chips)}</td>
                 <td className="is-num">

@@ -105,7 +105,9 @@ export function PokerScoreSheet(props: {
                 <tr key={row.key} className={cx(row.mine && "is-current")}>
                   <td>
                     {row.name ?? t("pk_bots")}
-                    {row.left && <small>{` (${t("pk_leftTag")})`}</small>}
+                    {row.left && (
+                      <small className="score-sheet__left">{` (${t("pk_leftTag")})`}</small>
+                    )}
                   </td>
                   <td className="is-num">
                     {perChip === null

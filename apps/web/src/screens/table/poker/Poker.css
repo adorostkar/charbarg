@@ -469,10 +469,6 @@ button.pk-seat--empty::after {
 .pk-line .score-line__name {
   white-space: nowrap;
 }
-.pk-sheet td small {
-  color: var(--ink-2);
-  font-size: 12px;
-}
 .pk-sheet .pk-sheet__note {
   margin: 6px 0 0;
 }

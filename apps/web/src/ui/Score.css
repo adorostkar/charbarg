@@ -141,6 +141,14 @@ html[dir="rtl"] .score-sheet__team--end .tally {
 .score-sheet__hands td:first-child {
   color: var(--ink-2);
 }
+/* The mark of a person who left the table stands under the name. Beside
+   it, a long name and the mark would push the sheet out of its box. */
+.score-sheet__hands .score-sheet__left {
+  display: block;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--ink-2);
+}
 .score-sheet__hands .is-num {
   text-align: center;
   width: 3.2em;
