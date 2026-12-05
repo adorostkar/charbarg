@@ -3,8 +3,13 @@ import { cx } from "../ui/cx.ts";
 
 /** One part of the gallery, with a heading. */
 export function Section(props: { title: string; children: ReactNode }) {
+  // The id lets an address point at one part: /gallery#buttons
+  const id = props.title
+    .toLowerCase()
+    .replace(/[^a-z]+/g, "-")
+    .replace(/^-|-$/g, "");
   return (
-    <section className="gallery__section">
+    <section className="gallery__section" id={id}>
       <h2 className="heading">{props.title}</h2>
       {props.children}
     </section>

@@ -80,6 +80,10 @@
   text-align: center;
   text-decoration: none;
 }
+/* The bar is at the edge of the screen, so the focus mark goes inside. */
+.tabbar > :focus-visible {
+  outline-offset: -4px;
+}
 .tabbar [aria-current="page"] {
   color: var(--zaferan);
 }

@@ -7,11 +7,14 @@
   --fg: var(--gach);
 }
 
+/* The row scrolls sideways, so it cuts off what sticks out of it. The 4 px
+   of padding, taken back by the margin, leave room for the focus mark. */
 .chips {
   display: flex;
   gap: 7px;
   overflow-x: auto;
-  padding: 0 0 14px;
+  margin: -4px -4px 0;
+  padding: 4px 4px 14px;
   scrollbar-width: none;
 }
 .chips::-webkit-scrollbar {

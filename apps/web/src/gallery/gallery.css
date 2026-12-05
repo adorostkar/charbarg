@@ -16,6 +16,7 @@
 }
 .gallery__section {
   margin-top: 40px;
+  scroll-margin-top: 12px;
 }
 .gallery__section > h2 {
   margin-bottom: 16px;

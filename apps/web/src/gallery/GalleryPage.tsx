@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { useI18n } from "../i18n/I18n.tsx";
 import {
   isPhonePreview,
@@ -28,6 +29,13 @@ import { Reactions } from "./Shouts.tsx";
 export function GalleryPage() {
   const { lang } = useI18n();
   const names = SAMPLE_NAMES[lang];
+
+  // An address such as /gallery#buttons opens the page at that part.
+  useEffect(() => {
+    const id = window.location.hash.slice(1);
+    if (id) document.getElementById(id)?.scrollIntoView();
+  }, []);
+
   return (
     <main className="gallery">
       <div className="specimen__box specimen__box--bar">
