@@ -1,5 +1,8 @@
 import type {
   Db,
+  GameRow,
+  GameSeatRow,
+  SeatControl,
   TableInviteRow,
   TableRow,
   TableSeatRow,
@@ -86,6 +89,8 @@ export interface StoredTable {
   })[];
   /** The emails that were invited to this table. */
   invitedEmails: string[];
+  /** The game that was in play when the tables were saved, if any. */
+  game: { row: GameRow; seats: GameSeatRow[] } | null;
 }
 
 /** Every table that is not closed, with its seats. Used at start. */
@@ -115,9 +120,28 @@ export async function loadOpenTables(db: Db): Promise<StoredTable[]> {
     .selectFrom("table_invites")
     .select(["table_id", "email"])
     .execute();
+  const games = await db
+    .selectFrom("games")
+    .selectAll()
+    .where("status", "=", "active")
+    .execute();
+  const gameSeats = await db
+    .selectFrom("game_seats")
+    .innerJoin("games", "games.id", "game_seats.game_id")
+    .selectAll("game_seats")
+    .where("games.status", "=", "active")
+    .orderBy("game_seats.seat")
+    .execute();
+  const gameOf = (tableId: string) => {
+    const row = games.find((game) => game.table_id === tableId);
+    return row
+      ? { row, seats: gameSeats.filter((seat) => seat.game_id === row.id) }
+      : null;
+  };
   return tables.map(({ host_name: hostName, ...table }) => ({
     table,
     hostName,
+    game: gameOf(table.id),
     seats: seats
       .filter((seat) => seat.table_id === table.id)
       .map(({ user_role: role, ...seat }) => ({
@@ -128,4 +152,113 @@ export async function loadOpenTables(db: Db): Promise<StoredTable[]> {
       .filter((invite) => invite.table_id === table.id)
       .map((invite) => invite.email),
   }));
+}
+
+/**
+ * Save the start of a game: the game, who sits where in it, the bots that
+ * filled empty seats, and the table going into play. All together.
+ */
+export async function insertGame(
+  db: Db,
+  game: GameRow,
+  gameSeats: GameSeatRow[],
+  botSeats: TableSeatRow[],
+): Promise<void> {
+  await db.transaction().execute(async (trx) => {
+    if (botSeats.length > 0) {
+      await trx.insertInto("table_seats").values(botSeats).execute();
+    }
+    await trx.insertInto("games").values(game).execute();
+    await trx.insertInto("game_seats").values(gameSeats).execute();
+    await trx
+      .updateTable("tables")
+      .set({ status: "playing" })
+      .where("id", "=", game.table_id)
+      .execute();
+  });
+}
+
+/** Save the game after one step. */
+export async function saveGameStep(
+  db: Db,
+  gameId: string,
+  state: unknown,
+  seq: number,
+): Promise<void> {
+  await db
+    .updateTable("games")
+    .set({ state: JSON.stringify(state), seq })
+    .where("id", "=", gameId)
+    .execute();
+}
+
+export async function setGameSeatControl(
+  db: Db,
+  gameId: string,
+  seat: number,
+  control: SeatControl,
+  leftAt: number | null,
+): Promise<void> {
+  await db
+    .updateTable("game_seats")
+    .set({ control, left_at: leftAt })
+    .where("game_id", "=", gameId)
+    .where("seat", "=", seat)
+    .execute();
+}
+
+/**
+ * Save the end of a game. The row stays as the record. The hidden state
+ * is dropped. The table gets what the game left for the next one, and
+ * its new status. Bots leave their seats.
+ */
+export async function endGame(
+  db: Db,
+  end: {
+    gameId: string;
+    tableId: string;
+    status: "finished" | "abandoned";
+    reason: "finished" | "player_left" | "table_closed";
+    result: unknown;
+    now: number;
+    /** What the next game at this table must know. JSON, or `null`. */
+    carry: string | null;
+    tableStatus: "waiting" | "playing";
+    removeBots: boolean;
+  },
+): Promise<void> {
+  await db.transaction().execute(async (trx) => {
+    await trx
+      .updateTable("games")
+      .set({
+        status: end.status,
+        end_reason: end.reason,
+        result: end.result === null ? null : JSON.stringify(end.result),
+        state: null,
+        ended_at: end.now,
+      })
+      .where("id", "=", end.gameId)
+      .execute();
+    await trx
+      .updateTable("tables")
+      .set({ status: end.tableStatus, carry: end.carry })
+      .where("id", "=", end.tableId)
+      .execute();
+    if (end.removeBots) {
+      await trx
+        .deleteFrom("table_seats")
+        .where("table_id", "=", end.tableId)
+        .where("kind", "=", "bot")
+        .execute();
+    }
+  });
+}
+
+/** Put a table back to waiting. Used for a table with no game to go on with. */
+export async function setTableWaiting(db: Db, tableId: string): Promise<void> {
+  await db
+    .updateTable("tables")
+    .set({ status: "waiting" })
+    .where("id", "=", tableId)
+    .execute();
 }

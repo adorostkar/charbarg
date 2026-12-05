@@ -196,6 +196,64 @@ const migrations: Record<string, Migration> = {
       `.execute(db);
     },
   },
+
+  "006_games": {
+    async up(db: Kysely<unknown>) {
+      await db.schema
+        .createTable("games")
+        .addColumn("id", "text", (c) => c.primaryKey())
+        .addColumn("table_id", "text", (c) =>
+          c.notNull().references("tables.id"),
+        )
+        .addColumn("game", "text", (c) => c.notNull())
+        .addColumn("variant", "text")
+        .addColumn("options", "text", (c) => c.notNull())
+        .addColumn("seed", "text", (c) => c.notNull())
+        .addColumn("stake", "bigint", (c) => c.notNull())
+        .addColumn("seat_map", "text", (c) => c.notNull())
+        .addColumn("seats", "text", (c) => c.notNull())
+        .addColumn("status", "text", (c) => c.notNull())
+        .addColumn("end_reason", "text")
+        .addColumn("state", "text")
+        .addColumn("seq", "integer", (c) => c.notNull())
+        .addColumn("result", "text")
+        .addColumn("started_at", "bigint", (c) => c.notNull())
+        .addColumn("ended_at", "bigint")
+        .execute();
+      await db.schema
+        .createIndex("games_table_id")
+        .on("games")
+        .column("table_id")
+        .execute();
+      // A table has one game in play at a time.
+      await db.schema
+        .createIndex("games_one_active")
+        .unique()
+        .on("games")
+        .column("table_id")
+        .where(sql.ref("status"), "=", "active")
+        .execute();
+
+      await db.schema
+        .createTable("game_seats")
+        .addColumn("game_id", "text", (c) =>
+          c.notNull().references("games.id").onDelete("cascade"),
+        )
+        .addColumn("seat", "integer", (c) => c.notNull())
+        .addColumn("table_seat", "integer", (c) => c.notNull())
+        .addColumn("user_id", "text", (c) => c.references("users.id"))
+        .addColumn("name", "text", (c) => c.notNull())
+        .addColumn("control", "text", (c) => c.notNull())
+        .addColumn("left_at", "bigint")
+        .addPrimaryKeyConstraint("game_seats_pk", ["game_id", "seat"])
+        .execute();
+      await db.schema
+        .createIndex("game_seats_user_id")
+        .on("game_seats")
+        .column("user_id")
+        .execute();
+    },
+  },
 };
 
 /**

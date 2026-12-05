@@ -138,6 +138,68 @@ export interface TableInviteRow {
   guest_user_id: string | null;
 }
 
+/** Who plays a seat of a game right now. */
+export type SeatControl =
+  /** The person who sits there. */
+  | "person"
+  /** A bot: from the start, or for a person who left. */
+  | "bot"
+  /** Nobody: the person left and bots are not allowed. The server plays
+   * the default action, so the others can finish the hand. */
+  | "auto";
+
+/**
+ * One game at a table: a match of Hokm, or one hand of 21 or poker. The
+ * row stays when the game is over, as the record of who played and how
+ * it ended.
+ */
+export interface GameRow {
+  id: string;
+  table_id: string;
+  game: GameId;
+  variant: string | null;
+  /** The settings of the game. JSON. */
+  options: string;
+  /** The secret seed. It must never be sent to a browser. */
+  seed: string;
+  /** The stake of the table when the game started. */
+  stake: number;
+  /** `seat_map[gameSeat]` is the table seat. JSON. */
+  seat_map: string;
+  /** Who held each table seat at the start. JSON. See `SeatedPlayer`. */
+  seats: string;
+  status: "active" | "finished" | "abandoned";
+  /** Why it is over: `finished`, `player_left` or `table_closed`. */
+  end_reason: string | null;
+  /**
+   * The full state of the engine, with all hidden cards. JSON. It is
+   * saved after every action, so a game goes on after a restart. `null`
+   * once the game is over.
+   */
+  state: string | null;
+  /** How many steps were played. */
+  seq: number;
+  /** The result of the engine. JSON. `null` if the game was not finished. */
+  result: string | null;
+  started_at: number;
+  ended_at: number | null;
+}
+
+/** One seat of a game: who sat where. */
+export interface GameSeatRow {
+  game_id: string;
+  /** The seat number in the game. */
+  seat: number;
+  table_seat: number;
+  /** The person who started in this seat. `null` for a bot. */
+  user_id: string | null;
+  /** The name at the start, kept for the record. */
+  name: string;
+  control: SeatControl;
+  /** When the person left the game for good. */
+  left_at: number | null;
+}
+
 export interface Schema {
   users: UserRow;
   sessions: SessionRow;
@@ -147,6 +209,8 @@ export interface Schema {
   tables: TableRow;
   table_seats: TableSeatRow;
   table_invites: TableInviteRow;
+  games: GameRow;
+  game_seats: GameSeatRow;
 }
 
 /**
@@ -162,6 +226,8 @@ export const TABLES_IN_COPY_ORDER = [
   "tables",
   "table_seats",
   "table_invites",
+  "games",
+  "game_seats",
 ] as const satisfies readonly (keyof Schema)[];
 
 export type Db = Kysely<Schema>;

@@ -40,6 +40,11 @@ export function tableRoutes(
     return {};
   });
 
+  route(app, API.startGame, "user", async ({ user, params }) => {
+    await lobby.find(user, params.tableId!).start(user);
+    return {};
+  });
+
   route(app, API.inviteToTable, "member", async ({ body, user, params }) => {
     const table = lobby.find(user, params.tableId!);
     limit(ctx.limits.inviteUser, user.id);

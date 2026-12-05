@@ -38,6 +38,7 @@ export class Lobby implements TableListener {
       for (const seat of table.seats) {
         if (seat.kind === "person") this.#seatedAt.set(seat.user.id, table.id);
       }
+      await table.resume();
     }
   }
 
@@ -157,6 +158,7 @@ export class Lobby implements TableListener {
       hostName: user.name,
       invitedEmails: [],
       seats: [{ ...hostSeat, user_name: user.name, user_is_guest: false }],
+      game: null,
     });
     this.#tables.set(table.id, table);
     return table;
