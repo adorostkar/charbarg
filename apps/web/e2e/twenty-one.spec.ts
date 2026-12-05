@@ -303,6 +303,11 @@ test("the table in Persian, and leaving with the chips", async () => {
   ).toBeVisible();
   await question.getByRole("button", { name: "Leave the table" }).click();
   await expect(lobby(kian)).toBeVisible();
+  // He looks at the table again. He left by his own choice: the page
+  // does not say that he was away too long.
+  await kian.goto(yasaman.url());
+  await expect(cloth(kian).getByText("You are watching")).toBeVisible();
+  await expect(kian.getByText("You were away too long")).toHaveCount(0);
 
   // The round began with him, so his place in it stays to its end: the
   // game sits out for him. The seat of the table is free at once.

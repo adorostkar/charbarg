@@ -613,21 +613,21 @@ describe("people who come and go", () => {
     expect(onSit).toHaveBeenCalledTimes(2);
   });
 
-  test("my seat was taken from me while I was away: the layer says so, with my chips", async () => {
-    const onSit = vi.fn();
-    const first = roundOf(sampleBetState(), 8);
-    const { rerender } = render(page(first));
-    // The table comes again without me: I did not ask to leave.
+  /** Round 9 goes on without me: my seat is free. */
+  function without(why: "away" | "left", gameId: string | null = "round-8") {
     const state = sampleBetState();
     state.seats[ME] = null;
     const next = roundOf(state, 9, "spectator");
-    rerender(
-      page({
-        table: asGone(next.table, samplePeople("en").ali, 940),
-        game: next.game,
-        onSit,
-      }),
-    );
+    return {
+      table: asGone(next.table, samplePeople("en").ali, 940, why, gameId),
+      game: next.game,
+    };
+  }
+
+  test("my seat was given up while I was away: the layer says so, with my chips, also on a page that comes back", async () => {
+    const onSit = vi.fn();
+    // The server says why the seat is free: the page does not guess.
+    render(page({ ...without("away"), onSit }));
     const layer = within(document.querySelector<HTMLElement>(".result")!);
     expect(
       layer.getByRole("heading", { name: "You were away too long" }),
@@ -647,6 +647,39 @@ describe("people who come and go", () => {
       layer.getByRole("button", { name: "Sit down again" }),
     );
     expect(onSit).toHaveBeenCalledOnce();
+  });
+
+  test("away between two rounds: the layer does not speak of a round that was finished for me", () => {
+    render(page(without("away", null)));
+    const layer = within(document.querySelector<HTMLElement>(".result")!);
+    expect(
+      layer.getByRole("heading", { name: "You were away too long" }),
+    ).toBeTruthy();
+    expect(layer.queryByText(/^The round in play was finished/)).toBeNull();
+  });
+
+  test("a person who left the table by hand and looks at it again reads nothing about being away", () => {
+    render(page(without("left")));
+    expect(document.querySelector(".result")).toBeNull();
+    expect(screen.queryByText("You were away too long")).toBeNull();
+    expect(cloth().getByText("You are watching")).toBeTruthy();
+  });
+
+  test("when I sit at the table, an old leaving shows no layer", () => {
+    const seated = roundOf(sampleBetState(), 8);
+    render(
+      page({
+        ...seated,
+        table: {
+          ...seated.table,
+          you: {
+            ...seated.table.you,
+            left: { at: 0, why: "away", gameId: null },
+          },
+        },
+      }),
+    );
+    expect(document.querySelector(".result")).toBeNull();
   });
 });
 

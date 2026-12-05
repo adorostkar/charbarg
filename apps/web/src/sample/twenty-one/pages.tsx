@@ -182,8 +182,6 @@ interface Moment {
   secondsLeft?: number;
   /** Seconds to the next round. */
   nextIn?: number;
-  /** The layer "You were away too long" shows. */
-  freed?: boolean;
   /** The people who began the round, by seat. Without it: the design's. */
   users?: (PublicUser | null)[];
 }
@@ -317,7 +315,6 @@ const MOMENTS: Record<string, (lang: Lang) => Moment> = {
       ),
       round: sampleRound(state, 9),
       viewer: "spectator",
-      freed: true,
     };
   },
   /** My time ran out in round 14: the game stood for me. */
@@ -363,7 +360,6 @@ function MomentView(props: { moment: Moment }) {
       secondsLeft={props.moment.secondsLeft ?? null}
       nextIn={props.moment.nextIn ?? null}
       notice={null}
-      freed={props.moment.freed}
       {...talk}
       onAction={() => {}}
       onSendInvite={() => {}}

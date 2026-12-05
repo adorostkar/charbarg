@@ -1,5 +1,4 @@
 import type { TwentyOneAction } from "@charbarg/engine";
-import { useState } from "react";
 import { Link } from "react-router";
 import { useI18n } from "../../../i18n/I18n.tsx";
 import { Button, buttonClass } from "../../../ui/Button.tsx";
@@ -118,11 +117,6 @@ export function TwentyOneTableView(
     secondsLeft: number | null;
     nextIn: number | null;
     notice: TableNotice | null;
-    /**
-     * Start with the layer "You were away too long", for a fixed picture.
-     * On the real page the screen finds it out itself.
-     */
-    freed?: boolean;
   },
 ) {
   const { t } = useI18n();
@@ -137,22 +131,11 @@ export function TwentyOneTableView(
   // My chips are on the table in a round that is not over.
   const atStake = inPlay && myRound !== null && (myRound.bet ?? 0) > 0;
 
-  // My seat was taken from me while the page was open: I was away too
-  // long. Leaving by my own choice is not that.
-  const [asked, setAsked] = useState(false);
-  const [seat, setSeat] = useState({
-    seated: mySeat !== null,
-    freed: props.freed ?? false,
-    inPlay: props.freed ?? false,
-  });
-  if (seat.seated !== (mySeat !== null)) {
-    setSeat({
-      seated: mySeat !== null,
-      freed: mySeat === null && !asked,
-      inPlay,
-    });
-  }
-  const freed = seat.freed && mySeat === null;
+  // My seat was given up for me: I was away too long. The server says
+  // so, also to a page that comes back later. Leaving by my own choice
+  // is not that.
+  const gone = mySeat === null ? table.you.left : null;
+  const freed = gone?.why === "away";
 
   // The time of a player ran out: who, and what the game did for them.
   const late = (message && props.timedOut) ?? null;
@@ -179,10 +162,6 @@ export function TwentyOneTableView(
     <TableShell
       {...props}
       onFillBots={null}
-      onLeave={() => {
-        setAsked(true);
-        props.onLeave();
-      }}
       playing={atStake}
       partner={null}
       notice={notice}
@@ -233,7 +212,8 @@ export function TwentyOneTableView(
             freed && (
               <ResultLayer label={t("t21_awLabel")} title={t("t21_awT")}>
                 <p>{t("t21_awFree")}</p>
-                {seat.inPlay && (
+                {/* A round of mine was in play then. */}
+                {gone?.gameId != null && (
                   <p className="result__small">{t("t21_awRound")}</p>
                 )}
                 {/* The chips come when the round I left is over. */}

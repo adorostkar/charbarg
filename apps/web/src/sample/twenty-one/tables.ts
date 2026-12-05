@@ -240,17 +240,24 @@ export function asWatcher(table: TableInfo, me: PublicUser): TableInfo {
 }
 
 /**
- * The same table after I was away too long: my seat is free, and the
- * sheet keeps what I left with.
+ * The same table after I gave up my seat: it is free, and the sheet
+ * keeps what I left with. `why`: I was away too long, or I left myself.
+ * `gameId` is the round of mine that was in play then, if there was one.
  */
 export function asGone(
   table: TableInfo,
   me: PublicUser,
   leftWith: number,
+  why: "away" | "left" = "away",
+  gameId: string | null = "sample-round-before",
 ): TableInfo {
   const watched = asWatcher(table, me);
   return {
     ...watched,
+    you: {
+      ...watched.you,
+      left: { at: table.createdAt + 60_000, why, gameId },
+    },
     sheet: table.sheet && {
       ...table.sheet,
       players: [
