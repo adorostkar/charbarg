@@ -174,7 +174,9 @@ The file does two more things for safety.
 
 It keeps secrets out of the log of nginx. The links in mails (sign up,
 a new password, a guest at a table) and the voice connection have a
-secret in their address. These addresses are not written to the log.
+secret in their address. The link in the mail about a guest who asks
+for an invite has the email address of that guest. These addresses are
+not written to the log.
 
 It gives the browser a few rules, as headers:
 
