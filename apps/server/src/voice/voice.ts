@@ -47,6 +47,9 @@ const RETRY_MS = [1000, 3000, 10_000, 30_000];
  */
 const START_RETRY_MS = [1000, 5000, 15_000];
 
+/** While the voice service is down: how often the log says so. */
+const DOWN_LOG_MS = 60_000;
+
 /** What the server remembers about the voice room of one table. */
 interface Room {
   /** The work on this room, one piece after the other. */
@@ -76,6 +79,8 @@ export class Voice {
   /** The wait for the next look at a voice service that is not up yet. */
   #starting: NodeJS.Timeout | null = null;
   #startTries = 0;
+  /** When the log last said that the voice service is down. */
+  #saidDown = -Infinity;
 
   constructor(ctx: Context, lobby: Lobby) {
     this.#ctx = ctx;
@@ -104,7 +109,13 @@ export class Voice {
     try {
       await this.#api.createRoom(table.id);
     } catch (error) {
-      this.#ctx.log.warn(`Voice: ${(error as Error).message}`);
+      // Every open page of a table with voice asks again and again
+      // while the voice service is down. One line a minute is enough.
+      const now = this.#ctx.now();
+      if (now - this.#saidDown >= DOWN_LOG_MS) {
+        this.#saidDown = now;
+        this.#ctx.log.warn(`Voice: ${(error as Error).message}`);
+      }
       return { status: "unavailable", reason: "down" };
     }
     return {
@@ -211,8 +222,12 @@ export class Voice {
       this.#ctx.log.error(
         `Voice: the room of table ${tableId} could not be set right. ${error.message}`,
       );
-      // Start anew with the next change of the table.
-      this.#rooms.delete(tableId);
+      // Start anew with the next change of the table. Work that waits
+      // already keeps its place in the line.
+      room.failures = 0;
+      if (this.#rooms.get(tableId) === room && !room.waiting) {
+        this.#rooms.delete(tableId);
+      }
       return;
     }
     if (room.failures === 1) {
