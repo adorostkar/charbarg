@@ -227,3 +227,78 @@ game goes on from hand to hand.
 - A browser can vanish without closing its socket. The server asks every
   socket every `HEARTBEAT_SECONDS` if the other end is there, and closes
   one that has not answered by the next time.
+
+## Who owes whom, history and stats
+
+No real money moves on the site. It only keeps records. All amounts are
+in the one currency of the site. If the admin changes the currency, old
+amounts stay as they are.
+
+**How a game gets into the records**
+
+- When a game is over, the table host writes its end to `games` and
+  `game_seats`. That is the truth about the game.
+- Before anything is read from the records, the server counts every
+  ended game that it has not counted yet. So a game is not lost if the
+  server stops right after it ends.
+- A game is counted once. Its row in `game_records` is the mark, and
+  the check for it and the writes are one check-then-write step.
+- A game whose rows make no sense is skipped and named in the log. It
+  is tried again after the next start.
+
+**The rules for money.** They are in `src/records/rules.ts`, one
+function per rule.
+
+- Hokm, Shelem, Spades and Charbarg have a stake: one amount per player
+  per match. Each loser owes it to one winner.
+- Two teams of two settle in fixed pairs: seats 0 and 1, and seats 2
+  and 3. With one winner (two players, or three players each alone),
+  every loser owes the winner.
+- When a bot took over for a person who left, the result still counts
+  for that person. A bot that held a seat from the start owes nothing
+  and is owed nothing.
+- A player who leaves a match at a table with no bots ends the match.
+  They owe the stake to each player of the other side. Their partner
+  owes nothing.
+- A match that ends because the table closed adds nothing.
+- 21 is for fun. It never adds anything.
+- Poker has no rule yet. The table host writes one row to
+  `poker_visits` for each stay of a person at a poker table. The stats
+  and the history read it. `pokerLines` is the empty place for the rule
+  that turns it into who owes whom.
+
+**Accounts**
+
+- What one person owes another is the sum of the lines between them in
+  `account_lines`: a line per game, and a line per payment. A line is
+  never changed and never removed.
+- Only the person who is owed can mark a debt as paid. A part is fine,
+  and the rest stays open. More than is owed is refused
+  (`more_than_owed`). Marking as paid only adds a line.
+- A person sees their own accounts. A member also sees who owes whom
+  among the others. A guest sees only their own accounts, and the slip
+  of a game only if they played in it.
+- A guest is shown by name, with a mark that they are a guest. The
+  email address is not sent.
+
+**History, stats and the leaderboard**
+
+- What counts as one played game:
+  - A match that was played to its end.
+  - A match that a player left: the one who left lost, the other side
+    won, the partner neither won nor lost.
+  - One stay at a poker table. It is won if the person left with more
+    than they bought in for. One hand of poker is not counted.
+  - A round of 21 in which chips were won or lost. A round with nothing
+    won or lost is not counted: the result cannot tell a push from a
+    round that the person sat out.
+  - Not counted: a match that ended because the table closed.
+- The history lists matches and poker stays, newest first, 20 at a
+  time. Rounds of 21 are in the stats only.
+- The leaderboard is for members. Guests are not on it. It has all
+  games with a stake, so not 21. It is sorted by wins, then by the share
+  of wins, then by money. It gives the first ten and the row of the
+  person who asks.
+- A guest who signs up later with the address of the guest invite keeps
+  the same id. So their accounts, history and stats stay theirs, and
+  they are on the leaderboard from then on.
