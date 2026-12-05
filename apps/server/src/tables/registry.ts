@@ -124,8 +124,13 @@ export class GameRegistry {
   }
 }
 
-/** The games this server hosts. */
-export function defaultGames(): GameRegistry {
+/**
+ * The games this server hosts. The waits for people come from `TIMING`.
+ * A test can give shorter ones, to play a whole match in a moment.
+ */
+export function defaultGames(
+  timing: { afterTrickMs: number; afterHandMs: number } = TIMING,
+): GameRegistry {
   return new GameRegistry().register({
     id: "hokm",
     game: hokm,
@@ -134,9 +139,9 @@ export function defaultGames(): GameRegistry {
     start: plainStart(hokm),
     pauseAfter: (events) =>
       events.some((event) => event.type === "handEnded")
-        ? TIMING.afterHandMs
+        ? timing.afterHandMs
         : events.some((event) => event.type === "trickWon")
-          ? TIMING.afterTrickMs
+          ? timing.afterTrickMs
           : 0,
   });
 }

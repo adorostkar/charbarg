@@ -157,6 +157,10 @@ TEST_DATABASE_URL=postgres://user@localhost:5432/postgres npm test -w @charbarg/
 - A socket may send 40 messages in ten seconds, a person 8 chat lines or
   reactions in ten seconds. The chat lives in memory: the last 50 lines,
   until the server stops.
+- After a trick and after a hand of Hokm, the server waits a moment
+  before the next turn counts, so people can see what happened. With a
+  turn timer, the message of each step says when the time of the seat
+  that must act is up.
 - A finished game stays in the database as the record: who sat where,
   the stake and the result.
 
