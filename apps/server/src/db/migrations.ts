@@ -1,0 +1,94 @@
+import type { Kysely } from "kysely";
+import { type Migration, Migrator } from "kysely/migration";
+import type { Db } from "./schema.ts";
+
+/**
+ * The steps that build the database, oldest first. Never change a step
+ * that was released. Add a new one. Each step must work in SQLite and in
+ * PostgreSQL, so it uses only `text`, `integer` and `bigint`.
+ */
+const migrations: Record<string, Migration> = {
+  "001_accounts": {
+    async up(db: Kysely<unknown>) {
+      await db.schema
+        .createTable("users")
+        .addColumn("id", "text", (c) => c.primaryKey())
+        .addColumn("email", "text", (c) => c.unique())
+        .addColumn("name", "text", (c) => c.notNull())
+        .addColumn("password_hash", "text")
+        .addColumn("role", "text", (c) => c.notNull())
+        .addColumn("locale", "text", (c) => c.notNull())
+        .addColumn("guest_table_id", "text")
+        .addColumn("invited_by", "text")
+        .addColumn("created_at", "bigint", (c) => c.notNull())
+        .execute();
+
+      await db.schema
+        .createTable("sessions")
+        .addColumn("token_hash", "text", (c) => c.primaryKey())
+        .addColumn("user_id", "text", (c) =>
+          c.notNull().references("users.id").onDelete("cascade"),
+        )
+        .addColumn("created_at", "bigint", (c) => c.notNull())
+        .addColumn("expires_at", "bigint", (c) => c.notNull())
+        .execute();
+      await db.schema
+        .createIndex("sessions_user_id")
+        .on("sessions")
+        .column("user_id")
+        .execute();
+
+      await db.schema
+        .createTable("invites")
+        .addColumn("id", "text", (c) => c.primaryKey())
+        .addColumn("token_hash", "text", (c) => c.notNull().unique())
+        .addColumn("email", "text", (c) => c.notNull())
+        .addColumn("invited_by", "text", (c) =>
+          c.notNull().references("users.id").onDelete("cascade"),
+        )
+        .addColumn("created_at", "bigint", (c) => c.notNull())
+        .addColumn("expires_at", "bigint", (c) => c.notNull())
+        .addColumn("accepted_at", "bigint")
+        .addColumn("accepted_by", "text")
+        .addColumn("revoked_at", "bigint")
+        .execute();
+      await db.schema
+        .createIndex("invites_invited_by")
+        .on("invites")
+        .column("invited_by")
+        .execute();
+      await db.schema
+        .createIndex("invites_email")
+        .on("invites")
+        .column("email")
+        .execute();
+
+      await db.schema
+        .createTable("password_resets")
+        .addColumn("token_hash", "text", (c) => c.primaryKey())
+        .addColumn("user_id", "text", (c) =>
+          c.notNull().references("users.id").onDelete("cascade"),
+        )
+        .addColumn("created_at", "bigint", (c) => c.notNull())
+        .addColumn("expires_at", "bigint", (c) => c.notNull())
+        .addColumn("used_at", "bigint")
+        .execute();
+
+      await db.schema
+        .createTable("settings")
+        .addColumn("key", "text", (c) => c.primaryKey())
+        .addColumn("value", "text", (c) => c.notNull())
+        .execute();
+    },
+  },
+};
+
+/** Bring the database up to date. Safe to run at every start. */
+export async function migrate(db: Db): Promise<void> {
+  const migrator = new Migrator({
+    db,
+    provider: { getMigrations: async () => migrations },
+  });
+  const { error } = await migrator.migrateToLatest();
+  if (error) throw error;
+}

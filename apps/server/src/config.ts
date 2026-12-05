@@ -1,0 +1,110 @@
+import { z } from "zod";
+
+/** All settings of the server. They come from the environment. */
+export interface Config {
+  host: string;
+  port: number;
+  /**
+   * The address people type in the browser, such as
+   * https://cards.example.com. Links in emails start with it, and a
+   * browser request from any other origin is refused.
+   */
+  publicUrl: string;
+  /**
+   * Whose `X-Forwarded-*` headers to believe. `false` for none, `true` for
+   * all, a number for that many proxies in front, or a list of addresses.
+   * Behind nginx on the same machine, use `1`.
+   */
+  trustProxy: boolean | number | string;
+  /** `sqlite:<file>` or `postgres://user:password@host:port/database`. */
+  databaseUrl: string;
+  logLevel: string;
+  mail: {
+    /** The sender, such as `Charbarg <cards@example.com>`. */
+    from: string;
+    resendApiKey: string | null;
+    /** `smtp://user:password@host:587` or `smtps://...`. */
+    smtpUrl: string | null;
+    /**
+     * With no Resend key and no SMTP address, no mail is sent. Each mail is
+     * kept in memory and, if this is set, written to this folder.
+     */
+    devDir: string | null;
+  };
+  /** How long a login lasts. */
+  sessionDays: number;
+  /** How long a sign-up link works. */
+  inviteDays: number;
+  /** How long a password reset link works. */
+  resetMinutes: number;
+  /** How long a guest link to a table works. */
+  tableInviteHours: number;
+  /** How long a seat waits for a player who lost the connection. */
+  seatGraceSeconds: number;
+  /** How long a bot waits before it plays. */
+  botDelayMs: number;
+}
+
+const number = (fallback: number, min: number) =>
+  z.coerce.number().int().min(min).default(fallback);
+
+const Env = z.object({
+  HOST: z.string().default("127.0.0.1"),
+  PORT: number(3000, 0),
+  PUBLIC_URL: z.url().default("http://localhost:3000"),
+  TRUST_PROXY: z.string().default("false"),
+  DATABASE_URL: z.string().default("sqlite:data/charbarg.db"),
+  LOG_LEVEL: z.string().default("info"),
+  MAIL_FROM: z.string().default("Charbarg <charbarg@localhost>"),
+  RESEND_API_KEY: z.string().optional(),
+  SMTP_URL: z.string().optional(),
+  MAIL_DEV_DIR: z.string().optional(),
+  SESSION_DAYS: number(30, 1),
+  INVITE_DAYS: number(7, 1),
+  RESET_MINUTES: number(60, 1),
+  TABLE_INVITE_HOURS: number(24, 1),
+  SEAT_GRACE_SECONDS: number(120, 0),
+  BOT_DELAY_MS: number(900, 0),
+});
+
+function parseTrustProxy(value: string): boolean | number | string {
+  if (value === "true") return true;
+  if (value === "false" || value === "") return false;
+  if (/^\d+$/.test(value)) return Number(value);
+  return value;
+}
+
+/** Read the settings. Throws with a clear message if one is wrong. */
+export function loadConfig(
+  env: Record<string, string | undefined> = process.env,
+): Config {
+  // An empty value means "not set".
+  const set = Object.fromEntries(
+    Object.entries(env).filter(([, value]) => value !== ""),
+  );
+  const parsed = Env.safeParse(set);
+  if (!parsed.success) {
+    throw new Error(`Bad settings:\n${z.prettifyError(parsed.error)}`);
+  }
+  const e = parsed.data;
+  return {
+    host: e.HOST,
+    port: e.PORT,
+    publicUrl: e.PUBLIC_URL.replace(/\/+$/, ""),
+    trustProxy: parseTrustProxy(e.TRUST_PROXY),
+    databaseUrl: e.DATABASE_URL,
+    logLevel: e.LOG_LEVEL,
+    mail: {
+      from: e.MAIL_FROM,
+      resendApiKey: e.RESEND_API_KEY ?? null,
+      smtpUrl: e.SMTP_URL ?? null,
+      devDir: e.MAIL_DEV_DIR ?? null,
+    },
+    sessionDays: e.SESSION_DAYS,
+    inviteDays: e.INVITE_DAYS,
+    resetMinutes: e.RESET_MINUTES,
+    tableInviteHours: e.TABLE_INVITE_HOURS,
+    seatGraceSeconds: e.SEAT_GRACE_SECONDS,
+    botDelayMs: e.BOT_DELAY_MS,
+  };
+}
