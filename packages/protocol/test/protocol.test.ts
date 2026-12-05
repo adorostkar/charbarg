@@ -199,6 +199,7 @@ describe("table socket", () => {
         { kind: "bot", standsInFor: { id: "u2", name: "Sara" }, chips: null },
       ],
       sheet: null,
+      chipValue: null,
       watchers: [],
       createdAt: 1,
       you: {

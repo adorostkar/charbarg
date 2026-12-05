@@ -55,6 +55,7 @@ export function sampleTables(lang: Lang): TableInfo[] {
     options: {},
     createdAt: 1_796_000_000_000,
     sheet: null,
+    chipValue: null,
   };
   return [
     {
@@ -205,6 +206,7 @@ export function sampleNewTable(
     status: "waiting",
     seats: free(request.seats ?? SEATS[request.game]),
     sheet: null,
+    chipValue: null,
     watchers: [],
     createdAt: Date.now(),
     you: {

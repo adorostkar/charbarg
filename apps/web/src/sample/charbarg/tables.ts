@@ -50,6 +50,7 @@ function tableOf(
     status: "playing",
     seats,
     sheet: null,
+    chipValue: null,
     watchers,
     createdAt: 1_796_000_000_000,
     you: {

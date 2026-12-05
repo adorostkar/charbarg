@@ -249,6 +249,8 @@ the table).
   left. The buy-in must be a whole number of chips and at least the big
   blind. With a buy-in of 0 the table plays for nothing: everyone gets
   100 big blinds of play chips, worth 0.
+- The table tells what a chip is worth (`chipValue`), so a page can show
+  the chips of the sheet as money.
 - Money stays in the smallest unit everywhere: the stake of the table,
   and `bought_in` and `left_with` in `poker_visits`. The chips of the
   seats and of the sheet are chips.

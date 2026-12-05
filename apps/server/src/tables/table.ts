@@ -706,6 +706,7 @@ export class Table {
       status: this.status,
       seats,
       sheet: this.#sheet ? sheetFor(this.#sheet, this.seats) : null,
+      chipValue: this.row.chip_value,
       watchers: [...watchers.values()],
       createdAt: this.row.created_at,
     };

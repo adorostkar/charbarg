@@ -210,6 +210,15 @@ export const TableInfo = z.object({
   seats: z.array(SeatInfo),
   /** The score sheet. `null` at a table of a game with no chips. */
   sheet: TableSheet.nullable(),
+  /**
+   * What one chip is worth at this table, in the smallest unit of the
+   * site currency: 100 where one chip is one euro. It turns the chips of
+   * the sheet into money. 0 where the chips are play chips, at a poker
+   * table with no buy-in. `null` at a table where chips are not money:
+   * 21, and every game with no chips. It never changes while the table
+   * is open.
+   */
+  chipValue: Amount.nullable(),
   /** People with an open connection to the table who are not seated. */
   watchers: z.array(PublicUser),
   createdAt: Timestamp,

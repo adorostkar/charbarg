@@ -732,6 +732,10 @@ describe("poker at a table", () => {
           .where("id", "=", table.id)
           .executeTakeFirstOrThrow();
       expect(await rowOf(euros)).toEqual({ stake: 5000, chip_value: 100 });
+      // The table tells what a chip is worth, so the sheet can show money.
+      const told = async (table: Table) =>
+        (await ali.ok(API.getTable, undefined, at(table))).table.chipValue;
+      expect(await told(euros)).toBe(100);
 
       // The admin changes the currency to one with no decimals. The open
       // table goes on as it was: Sara gets 50 chips for the same money.
@@ -751,6 +755,7 @@ describe("poker at a table", () => {
       });
       expect(await chipsOf(yen)).toEqual([5000, ...Array(5).fill(null)]);
       expect(await rowOf(yen)).toEqual({ stake: 5000, chip_value: 1 });
+      expect(await told(yen)).toBe(1);
       await omid.ok(API.sitDown, {}, at(yen));
       await omid.ok(API.leaveTable, undefined, at(yen));
       expect((await visits()).at(-1)).toMatchObject({
@@ -773,14 +778,17 @@ describe("poker at a table", () => {
         stake: 0,
         chip_value: null,
       });
+      expect(table.chipValue).toBeNull();
     });
 
     it("plays for nothing at a table with no buy-in", async () => {
       // One hand only: the next one must not start while the test looks.
       await start({ NEXT_HAND_SECONDS: "600" });
       const table = await open({ stake: 0 });
-      // Play chips: 100 big blinds.
-      await sara.ok(API.sitDown, {}, at(table));
+      // Play chips: 100 big blinds, worth nothing.
+      expect((await sara.ok(API.sitDown, {}, at(table))).table.chipValue).toBe(
+        0,
+      );
       expect(await chipsOf(table)).toEqual([
         2000,
         2000,
