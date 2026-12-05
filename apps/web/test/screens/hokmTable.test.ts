@@ -232,14 +232,14 @@ describe("the end of a hand, from the real rules", () => {
     }
   }
 
-  test("a person who connects between two hands sees the result of the last hand", () => {
+  test("a person who connects between two hands starts at the new hand", () => {
     const messages = playUntil((state) => state.history.length === 1);
     const between = { ...messages.at(-1)!, events: [] };
-    const [result, live] = framesFor(null, between);
-    expect(result!.handEnded).toEqual(between.view.history[0]);
-    expect(result).toMatchObject({ holdMs: HAND_RESULT_MS, live: false });
-    expect(result!.nextHakem).toBe(between.view.hakem);
-    expect(live).toMatchObject({ live: true, handEnded: null });
+    // The result of the hand before is not shown again.
+    const frames = framesFor(null, between);
+    expect(frames).toHaveLength(1);
+    expect(frames[0]).toMatchObject({ live: true, handEnded: null });
+    expect(frames[0]!.view).toBe(between.view);
   });
 
   test("the last hand of the match has no layer of its own", () => {
