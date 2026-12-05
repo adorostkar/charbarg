@@ -377,6 +377,79 @@ describe("the player of pictures", () => {
   });
 });
 
+describe("the same step of a game, sent again with another picture", () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  /** The same step as seen by a person who watches. */
+  const watched = (message: HokmGameMessage, state: HokmState) => ({
+    ...message,
+    view: hokm.view(state, "spectator"),
+  });
+
+  test("a seat that is taken back shows the hand at once", () => {
+    const state = sampleHokmState();
+    const mine = sampleMessage(
+      { id: "g", state, seq: 5, events: [], now: 0 },
+      null,
+    );
+    // I watch: a bot plays in my seat.
+    const player = new FramePlayer(hokmFrames, watched(mine, state));
+    expect(player.current()!.view.hand).toEqual([]);
+    const seen = vi.fn();
+    player.subscribe(seen);
+
+    // I take the seat back. The server sends the step again, for my seat.
+    player.push(mine);
+    expect(player.current()!.view).toBe(mine.view);
+    expect(player.current()!.view.hand.length).toBeGreaterThan(0);
+    expect(player.current()!.live).toBe(true);
+    expect(seen).toHaveBeenCalledTimes(1);
+  });
+
+  test("a player who left shows at once, also to a page that never moved", () => {
+    const [start] = messagesAfter();
+    const player = new FramePlayer(hokmFrames, start!);
+    const seen = vi.fn();
+    player.subscribe(seen);
+    const left = {
+      ...start!,
+      players: [0, 1, 2, 3].map((seat) => ({
+        user: { id: `u${seat}`, name: `P${seat}` },
+        left: seat === 3,
+      })),
+    };
+    player.push(left);
+    expect(seen).toHaveBeenCalledTimes(1);
+    // The same content as a new object changes nothing.
+    player.push({ ...left });
+    expect(seen).toHaveBeenCalledTimes(1);
+  });
+
+  test("a picture that is held stays, and nothing is played again", () => {
+    const [start, won] = messagesAfter([0, "AC"]);
+    const player = new FramePlayer(hokmFrames, start!);
+    player.push(won!);
+    expect(player.current()!.wonBy).toBe(0);
+    const seen = vi.fn();
+    player.subscribe(seen);
+
+    // The step comes again while the trick is still on the table.
+    const again = watched(won!, sampleHokmState());
+    player.push({ ...again, events: [] });
+    expect(player.current()!.wonBy).toBe(0);
+    expect(seen).not.toHaveBeenCalled();
+
+    // After the trick, the new picture shows, with no trick held twice.
+    vi.advanceTimersByTime(TRICK_HOLD_MS);
+    expect(player.current()!.view).toBe(again.view);
+    expect(player.current()!.wonBy).toBeNull();
+    vi.advanceTimersByTime(TRICK_HOLD_MS * 3);
+    expect(player.current()!.view).toBe(again.view);
+    expect(seen).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("the sides of a table, for any number of seats", () => {
   test("two seats sit across, three leave the top empty, four go around", () => {
     expect(sidesFor(2)).toEqual(["s", "n"]);

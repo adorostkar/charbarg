@@ -21,9 +21,14 @@
 .score-line__team--they {
   flex-direction: row-reverse;
 }
+/* The line stays one line high: a long name is cut short with dots. */
 .score-line__name {
+  min-width: 0;
+  overflow: hidden;
   font-size: 14.5px;
   font-weight: 700;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 .tally {
   flex: none;

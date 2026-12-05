@@ -60,8 +60,10 @@ export class FramePlayer<M extends GameStep, F extends HeldFrame> {
   }
 
   /**
-   * Take in the next message. The same message twice counts once.
-   * `null` means there is no game any more: the table is cleared.
+   * Take in the next message. The same message twice counts once. The
+   * same step with another picture replaces the picture of the game as
+   * it is now. `null` means there is no game any more: the table is
+   * cleared.
    */
   push(message: M | null): void {
     const last = this.lastMessage;
@@ -75,6 +77,7 @@ export class FramePlayer<M extends GameStep, F extends HeldFrame> {
       return;
     }
     if (last && message.gameId === last.gameId && message.seq === last.seq) {
+      if (message !== last) this.renew(last, message);
       this.run();
       return;
     }
@@ -89,6 +92,30 @@ export class FramePlayer<M extends GameStep, F extends HeldFrame> {
     this.take(sameGame ? last : null, message);
     if (!hadFrame) this.tell();
     this.run();
+  }
+
+  /**
+   * The server sent the same step again with another picture: a seat
+   * was taken back, or a player left. The picture of the game as it is
+   * now is replaced. Nothing is played again, and a picture that is
+   * held stays for its time.
+   */
+  private renew(last: M, message: M): void {
+    this.lastMessage = message;
+    this.clockOffset = message.now - Date.now();
+    // A page may pass the same message as a new object on every render.
+    if (JSON.stringify(message) === JSON.stringify(last)) return;
+    const live = this.framesFor(null, message).at(-1);
+    if (!live) return;
+    if (this.waiting.length > 0) {
+      // The last picture that waits is the game as it is now.
+      this.waiting[this.waiting.length - 1] = live;
+    } else if (this.frame === null || this.frame.holdMs === 0) {
+      this.frame = live;
+      this.tell();
+    } else {
+      this.waiting.push(live);
+    }
   }
 
   /** Show the pictures that wait, up to and with the next held one. */

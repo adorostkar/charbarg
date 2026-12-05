@@ -145,6 +145,31 @@ describe("my hand follows the legal actions", () => {
   });
 });
 
+describe("a seat that is taken back in a game", () => {
+  test("the cards show at once, before the game moves a step", () => {
+    const state = sampleHokmState();
+    const mine = startMessage();
+    const base = sampleTables("en")[0]!;
+    // I watch: I left before, and I am back at the address of the table.
+    const watched = { ...base, you: { ...base.you, seat: null } };
+    const { rerender } = render(
+      table({
+        table: watched,
+        game: { ...mine, view: hokm.view(state, "spectator") },
+      }),
+    );
+    expect(cloth().getByText("You are watching")).toBeTruthy();
+    expect(document.querySelector(".hand")).toBeNull();
+
+    // I sit down again. The server sends the same step for my seat.
+    rerender(table({ table: base, game: { ...mine } }));
+    expect(cloth().queryByText("You are watching")).toBeNull();
+    expect(document.querySelectorAll(".hand button").length).toBeGreaterThan(0);
+    expect(cloth().getByText("You")).toBeTruthy();
+    expect(screen.getAllByText("We").length).toBeGreaterThan(0);
+  });
+});
+
 describe("before the game", () => {
   const waiting = sampleTableWaiting("en");
   const button = (name: string) => screen.getByRole("button", { name });
