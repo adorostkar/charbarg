@@ -19,7 +19,12 @@ import {
 import { LeftEnd } from "./moments/LeftEnd.tsx";
 import { MatchEnd } from "./moments/MatchEnd.tsx";
 import { useTableNotice, type TableNotice } from "./moments/Notice.tsx";
-import { tableSeatAt, useSeatFaces } from "./seats.ts";
+import {
+  tableSeatAt,
+  useGameFaces,
+  useSeatFaces,
+  type SeatFace,
+} from "./seats.ts";
 import type { TableScreenProps } from "./tableScreen.ts";
 import { TableShell } from "./TableShell.tsx";
 import { useTeamWords } from "./teams.ts";
@@ -72,6 +77,7 @@ export function HokmTableScreen(
       {...rest}
       frame={frame}
       seatMap={game?.seatMap ?? null}
+      players={game?.players}
       secondsLeft={secondsLeft}
       notice={notice}
     />
@@ -92,6 +98,8 @@ export function HokmTableView(
     frame: TableFrame | null;
     /** `seatMap[gameSeat]` is the table seat. `null`: they are the same. */
     seatMap: readonly number[] | null;
+    /** Who started the game in each game seat, and who left since. */
+    players?: HokmGameMessage["players"];
     /** Seconds left of my turn, or `null` when the table has no timer. */
     secondsLeft: number | null;
     /** News about the people at the table, shown as a slip on the cloth. */
@@ -120,14 +128,21 @@ export function HokmTableView(
     view
       ? tableSeatOf(hokmSeat(side, viewerSeat(view)))
       : tableSeatAt(table, side);
-  const nameAt = (side: Side) => {
-    const seat = seatAtSide(side);
-    return seat === null ? "" : faceAt(seat).name;
+  // Who plays a game seat: the player the cards belong to, whoever sits
+  // in that seat of the table now.
+  const playerOf = useGameFaces(
+    table,
+    props.seatMap && { seatMap: props.seatMap, players: props.players },
+  );
+  const faceAtSide = (side: Side) => {
+    if (view) return playerOf(hokmSeat(side, viewerSeat(view)));
+    const seat = tableSeatAt(table, side);
+    return seat === null ? null : faceAt(seat);
   };
+  const nameAt = (side: Side) => faceAtSide(side)?.name ?? "";
   // The score sheet names the player of a seat, also after they left: a
   // bot plays for them, or the seat is empty because they left.
-  const sheetName = (tableSeat: number) => {
-    const face = faceAt(tableSeat);
+  const sheetName = (face: SeatFace) => {
     if (face.kind === "bot") return face.standsInFor ?? face.name;
     return face.kind === "empty" ? (end?.leftBy ?? face.name) : face.name;
   };
@@ -148,10 +163,8 @@ export function HokmTableView(
   // A person with no seat in the game is on no team.
   const watching = view ? view.viewer === "spectator" : table.you.seat === null;
   const playerAt = (side: Side) => {
-    const seat = seatAtSide(side);
-    return seat === null || faceAt(seat).kind === "empty"
-      ? null
-      : sheetName(seat);
+    const face = faceAtSide(side);
+    return !face || face.kind === "empty" ? null : sheetName(face);
   };
   const words = useTeamWords(watching, [
     [playerAt("s"), playerAt("n")],
@@ -162,7 +175,7 @@ export function HokmTableView(
   const tricks = weFirst(view?.tricksWon ?? [0, 0], we);
   const points = weFirst(view?.score ?? [0, 0], we);
   const hands = view
-    ? sheetHands(view, (seat) => sheetName(tableSeatOf(seat)), frame?.handEnded)
+    ? sheetHands(view, (seat) => sheetName(playerOf(seat)), frame?.handEnded)
     : [];
 
   return (
@@ -204,9 +217,13 @@ export function HokmTableView(
         ((parts) => (
           <HokmCloth
             frame={frame}
-            faceOf={(seat) => parts.faceOf(tableSeatOf(seat))}
+            faceOf={playerOf}
             secondsLeft={props.secondsLeft}
-            voiceOf={(seat) => parts.voiceOf(tableSeatOf(seat))}
+            voiceOf={(seat) => {
+              // A player who left the seat has no speaker mark there.
+              const { tableSeat } = playerOf(seat);
+              return tableSeat === null ? null : parts.voiceOf(tableSeat);
+            }}
             onPlay={(card) => play({ type: "playCard", card })}
             onChooseTrump={(suit) => play({ type: "chooseTrump", suit })}
             slip={parts.slip}

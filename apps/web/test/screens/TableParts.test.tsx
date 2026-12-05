@@ -9,7 +9,11 @@ import { LeftEnd } from "../../src/screens/table/moments/LeftEnd.tsx";
 import { MatchEnd } from "../../src/screens/table/moments/MatchEnd.tsx";
 import { ResultNumbers } from "../../src/screens/table/moments/Result.tsx";
 import { MySeat, Seat } from "../../src/screens/table/Seat.tsx";
-import { personFace, seatFace } from "../../src/screens/table/seats.ts";
+import {
+  gameFace,
+  personFace,
+  seatFace,
+} from "../../src/screens/table/seats.ts";
 import { useTeamWords } from "../../src/screens/table/teams.ts";
 import { MatchPoints } from "../../src/ui/Score.tsx";
 
@@ -304,5 +308,106 @@ describe("the words for the two teams", () => {
       "Team 1 won the hand",
       "Team 2 won the match",
     ]);
+  });
+});
+
+describe("who plays a game seat", () => {
+  const words = {
+    bot: "Bot",
+    empty: "Empty",
+    botN: (number: number) => `Bot ${number}`,
+  };
+  const user = (name: string) => ({ id: name, name });
+  const base = sampleTableWaiting("en");
+  const table = (seats: SeatInfo[]): TableInfo => ({ ...base, seats });
+  const bot = (forName?: string): SeatInfo => ({
+    kind: "bot",
+    standsInFor: forName ? user(forName) : null,
+    chips: null,
+  });
+  const started = (...names: (string | null)[]) => ({
+    seatMap: names.map((_, seat) => seat),
+    players: names.map((name) => ({
+      user: name === null ? null : user(name),
+      left: false,
+    })),
+  });
+
+  test("a player who is there has the face of the seat at the table", () => {
+    const at = table([person("Ali"), person("Mina")]);
+    expect(gameFace(at, started("Ali", "Mina"), 1, words)).toMatchObject({
+      kind: "person",
+      name: "Mina",
+      tableSeat: 1,
+    });
+  });
+
+  test("a person who sat down in the hand is not on the cards of the player who left", () => {
+    // Mina left in the hand. Omid took her seat and waits for the next hand.
+    const at = table([person("Ali"), person("Omid")]);
+    const game = started("Ali", "Mina");
+    game.players[1]!.left = true;
+    expect(gameFace(at, game, 1, words)).toEqual({
+      kind: "person",
+      name: "Mina",
+      standsInFor: null,
+      away: false,
+      left: true,
+      tableSeat: null,
+    });
+    // The seat of the table itself shows Omid.
+    expect(seatFace(at, 1, words).name).toBe("Omid");
+  });
+
+  test("a bot that took the seat of a player who left plays for that player", () => {
+    const at = table([person("Ali"), bot("Mina")]);
+    const game = started("Ali", "Mina");
+    game.players[1]!.left = true;
+    expect(gameFace(at, game, 1, words)).toMatchObject({
+      kind: "bot",
+      name: "Bot",
+      standsInFor: "Mina",
+      tableSeat: 1,
+    });
+  });
+
+  test("a message that does not name the players gives the seats of the table", () => {
+    const at = table([person("Ali"), person("Mina")]);
+    expect(
+      gameFace(at, { seatMap: [1, 0], players: [] }, 0, words),
+    ).toMatchObject({ name: "Mina", tableSeat: 1 });
+    expect(gameFace(at, null, 0, words)).toMatchObject({ name: "Ali" });
+  });
+
+  test("several bots at a table are numbered in the order of their seats", () => {
+    const at = table([person("Ali"), bot(), person("Mina"), bot()]);
+    expect(seatFace(at, 1, words).name).toBe("Bot 1");
+    expect(seatFace(at, 3, words).name).toBe("Bot 2");
+    // One bot alone has no number.
+    const one = table([person("Ali"), bot()]);
+    expect(seatFace(one, 1, words).name).toBe("Bot");
+  });
+
+  test("a player who left with no bot in the seat is marked under the name", () => {
+    render(
+      within(
+        <Seat
+          side="n"
+          face={{
+            kind: "person",
+            name: "Mina",
+            standsInFor: null,
+            away: false,
+            left: true,
+          }}
+          cards={5}
+          turn={false}
+          hakem={false}
+          partner
+        />,
+      ),
+    );
+    expect(screen.getByText("Left the table")).toBeTruthy();
+    expect(screen.queryByText("Partner")).toBeNull();
   });
 });

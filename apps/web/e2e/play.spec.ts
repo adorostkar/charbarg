@@ -120,7 +120,8 @@ test("two people sit at a table, bots take the other seats, and the game starts"
   // Omid starts. Bots take the two empty seats, and the first Hakem is found.
   await omid.getByRole("button", { name: "Start the game" }).click();
   for (const page of [omid, leila, admin]) {
-    await expect(cloth(page).getByText("Bot")).toHaveCount(2);
+    await expect(cloth(page).getByText("Bot 1", { exact: true })).toBeVisible();
+    await expect(cloth(page).getByText("Bot 2", { exact: true })).toBeVisible();
   }
   await expect(cloth(leila).getByText("Finding the first Hakem")).toBeVisible();
   // The search ends with the Hakem named, on every page. It turns up to

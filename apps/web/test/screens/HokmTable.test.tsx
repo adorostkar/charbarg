@@ -201,7 +201,9 @@ describe("before the game", () => {
     rerender(table({ table: withBots(waiting), game: null, onStart }));
     expect(cloth().getByText("Everyone is here")).toBeTruthy();
     expect(cloth().getByText("You can start")).toBeTruthy();
-    expect(cloth().getAllByText("Bot")).toHaveLength(2);
+    // Two bots at one table are told apart by a number.
+    expect(cloth().getByText("Bot 1")).toBeTruthy();
+    expect(cloth().getByText("Bot 2")).toBeTruthy();
     expect(document.querySelectorAll(".monogram--bot")).toHaveLength(2);
     expect(screen.queryByRole("button", { name: "Invite someone" })).toBeNull();
     // A bot has no voice.

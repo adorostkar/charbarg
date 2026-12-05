@@ -103,7 +103,8 @@ test.describe("No-Limit Hold'em", () => {
     // Only the host seats bots: two, one by one, and takes one off again.
     await expect(button(arash, "Seat a bot here")).toHaveCount(0);
     await expect(button(pari, "Seat a bot here")).toHaveCount(2);
-    const bots = (page: Page) => cloth(page).getByText("Bot", { exact: true });
+    // Two bots at a table are named "Bot 1" and "Bot 2".
+    const bots = (page: Page) => cloth(page).getByText(/^Bot( \d)?$/);
     await button(pari, "Seat a bot here").first().click();
     await expect(bots(arash)).toHaveCount(1);
     await button(pari, "Seat a bot here").first().click();

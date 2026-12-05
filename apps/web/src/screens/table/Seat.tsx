@@ -54,12 +54,18 @@ export function Seat(props: {
   const sub =
     face.kind === "bot" && face.standsInFor !== null
       ? t("botFor", face.standsInFor)
-      : face.away
-        ? t("r_tag")
-        : props.partner && t("partner");
+      : face.left
+        ? t("leftTag")
+        : face.away
+          ? t("r_tag")
+          : props.partner && t("partner");
   return (
     <div
-      className={cx("seat", `seat--${props.side}`, face.away && "is-away")}
+      className={cx(
+        "seat",
+        `seat--${props.side}`,
+        (face.away || face.left) && "is-away",
+      )}
       dir={dir}
     >
       <SeatMark
