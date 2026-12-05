@@ -2,7 +2,7 @@ import { API } from "@charbarg/protocol";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createInvite } from "../src/accounts/invites.ts";
 import { databaseKind } from "../src/db/database.ts";
-import { holdReadsTogether } from "./helpers/gate.ts";
+import { holdNthReadTogether, holdReadsTogether } from "./helpers/gate.ts";
 import { type Client, linkToken, startTestServer } from "./helpers/server.ts";
 
 type TestServer = Awaited<ReturnType<typeof startTestServer>>;
@@ -207,19 +207,58 @@ describe("invites and sign-up", () => {
 
   it("holds the limit when many invites are sent at the same moment", async () => {
     await admin.ok(API.updateAdminSettings, { inviteLimit: 2 });
-    const { browser: sara } = await server.member("Sara");
-    const replies = await Promise.all(
-      [1, 2, 3, 4, 5, 6].map((n) =>
-        sara.raw(API.createInvite, { email: `friend${n}@example.com` }),
+    const { user } = await server.member("Sara");
+    const sara = await server.db
+      .selectFrom("users")
+      .selectAll()
+      .where("id", "=", user.id)
+      .executeTakeFirstOrThrow();
+    const emails = [1, 2, 3, 4, 5, 6].map((n) => `friend${n}@example.com`);
+
+    // On PostgreSQL, make the six calls overlap for sure. A member's call
+    // reads the invites twice before it writes: is there an open invite
+    // for this email, and how many invites did I use. Each call is held
+    // after its count until all six have counted. So all six have seen
+    // "0 used" before any of them writes. Without the rule in createInvite
+    // all six then go through. SQLite runs one transaction at a time: the
+    // calls cannot overlap there, so on SQLite this test cannot fail and
+    // only shows the result.
+    const gated =
+      databaseKind(server.database.url) === "postgres"
+        ? holdNthReadTogether("invites", 2, emails.length)
+        : null;
+    const outcomes = await Promise.allSettled(
+      emails.map((email) =>
+        createInvite(
+          {
+            ...server.ctx,
+            db: gated ? server.db.withPlugin(gated()) : server.db,
+          },
+          sara,
+          email,
+          "en",
+        ),
       ),
     );
-    const codes = replies.map((r) => r.json().error?.code ?? "ok").sort();
+    const codes = outcomes
+      .map((o) =>
+        o.status === "fulfilled" ? "ok" : (o.reason as { code?: string }).code,
+      )
+      .sort();
     expect(codes).toEqual([
       ...Array(4).fill("invite_limit_reached"),
       "ok",
       "ok",
     ]);
-    expect(await sara.ok(API.listInvites)).toMatchObject({ limit: 2, used: 2 });
+    const saraBrowser = server.client();
+    await saraBrowser.ok(API.login, {
+      email: "sara@example.com",
+      password: "Sara password",
+    });
+    expect(await saraBrowser.ok(API.listInvites)).toMatchObject({
+      limit: 2,
+      used: 2,
+    });
   });
 
   it("makes one open invite when several people invite one email at the same moment", async () => {
