@@ -23,16 +23,18 @@ import {
   type Seat,
   type Viewer,
 } from "../../../src/index.ts";
-import { compareValues, slowBest, slowOmaha } from "./slow.ts";
+import { compareValues, slowBest, slowFive, slowOmaha } from "./slow.ts";
 import { allCards, allChips } from "./support.ts";
 
 // Each table plays this many hands in a row. The stacks go from one hand
 // to the next. Players leave, sit down and buy in again between hands.
 const HANDS_PER_TABLE = 120;
-// Tables where the bot plays every seat, and tables where every seat
-// picks any legal action at random.
+// Tables where the bot plays every seat, tables where every seat picks
+// any legal action at random, and one full table where every seat stays
+// in every hand to the end.
 const BOT_TABLES = 8;
 const RANDOM_TABLES = 4;
+const STAY_TABLES = 1;
 // In the first hands of each table, many actions that are not legal are
 // tried on every step, to see that they are refused.
 const PROBED_HANDS = 10;
@@ -45,6 +47,8 @@ interface VariantSetup {
   seatCounts: number[];
   /** True if a bet or a raise can be no more than the pot. */
   potLimit: boolean;
+  /** True for a game with a draw and no board. */
+  draw: boolean;
   /** The value of the best hand of a seat, by the slow evaluator. */
   slowHand: (hole: Card[], board: Card[]) => number[];
 }
@@ -54,13 +58,22 @@ const VARIANTS: VariantSetup[] = [
     variant: "holdem",
     seatCounts: [9, 6, 2, 3],
     potLimit: false,
+    draw: false,
     slowHand: (hole, board) => slowBest([...hole, ...board]),
   },
   {
     variant: "omaha",
     seatCounts: [9, 6, 2, 4],
     potLimit: true,
+    draw: false,
     slowHand: slowOmaha,
+  },
+  {
+    variant: "five-card-draw",
+    seatCounts: [6, 4, 2, 5],
+    potLimit: false,
+    draw: true,
+    slowHand: (hole) => slowFive(hole),
   },
 ];
 
@@ -77,6 +90,11 @@ type Player = (view: PokerView, rng: Rng) => PokerAction;
 /** Picks any legal action. It folds less often than it does other things. */
 const randomPlayer: Player = (view, rng) => {
   const legal = view.legalActions;
+  if (legal.some((action) => action.type === "draw")) {
+    // Any number of cards, and more often all five, so the deck runs out.
+    const count = rng.int(3) === 0 ? 5 : rng.int(6);
+    return { type: "draw", discard: shuffle(view.cards, rng).slice(0, count) };
+  }
   const range = legal.find(
     (action) => action.type === "bet" || action.type === "raise",
   );
@@ -94,6 +112,16 @@ const randomPlayer: Player = (view, rng) => {
   const canCheck = legal.some((action) => action.type === "check");
   if (roll === 19 || (!canCheck && roll >= 16)) return { type: "fold" };
   return { type: canCheck ? "check" : "call" };
+};
+
+/**
+ * Never folds and never raises, so many seats reach the showdown. In the
+ * draw it changes all its cards, so the deck runs out at a full table.
+ */
+const stayPlayer: Player = (view) => {
+  const types = view.legalActions.map((action) => action.type);
+  if (types.includes("draw")) return { type: "draw", discard: view.cards };
+  return { type: types.includes("check") ? "check" : "call" };
 };
 
 function check(condition: boolean, message: string): asserts condition {
@@ -231,10 +259,26 @@ function checkEvents(events: PokerEvent[], after: PokerState) {
   }
 }
 
-/** True if the list of legal actions allows the action. */
-function allows(legal: PokerLegal[], action: PokerAction): boolean {
+/**
+ * True if the list of legal actions allows the action. `cards` are the
+ * hole cards of the seat.
+ */
+function allows(
+  legal: PokerLegal[],
+  action: PokerAction,
+  cards: readonly Card[],
+): boolean {
   return legal.some((item) => {
     if (item.type !== action.type) return false;
+    if (item.type === "draw") {
+      const discard: unknown = (action as { discard: unknown }).discard;
+      return (
+        Array.isArray(discard) &&
+        discard.length <= item.max &&
+        new Set(discard).size === discard.length &&
+        discard.every((card) => cards.includes(card))
+      );
+    }
     if (item.type !== "bet" && item.type !== "raise") return true;
     const amount = (action as { amount: number }).amount;
     return Number.isInteger(amount) && amount >= item.min && amount <= item.max;
@@ -250,6 +294,29 @@ function isAccepted(state: PokerState, seat: Seat, action: PokerAction) {
     check(error instanceof IllegalActionError, `wrong error: ${error}`);
     return false;
   }
+}
+
+/** Draws to try for a seat: good ones and bad ones. */
+function drawsToTry(state: PokerState, seat: Seat): PokerAction[] {
+  const own = state.seats[seat]?.cards ?? [];
+  const other = allCards(state).filter((card) => !own.includes(card));
+  const discards: unknown[] = [
+    [],
+    own.slice(0, 1),
+    own.slice(1, 4),
+    own,
+    // Not allowed: a card twice, a card of another seat, too many cards,
+    // and things that are no list of cards.
+    [own[0], own[0]],
+    [other[0]],
+    [...own.slice(0, 2), state.deck[0] ?? other[0]],
+    [...own, other[0]],
+    ["XX"],
+    [null],
+    "AS",
+    null,
+  ];
+  return discards.map((discard) => ({ type: "draw", discard }) as PokerAction);
 }
 
 /** Actions to try: all kinds, with amounts at and around every limit. */
@@ -287,16 +354,24 @@ function checkTurn(
   check(toAct.length === 1, `${toAct.length} seats to act`);
   const turn = toAct[0]!;
   const entry = state.seats[turn];
-  check(!!entry && !entry.folded && entry.stack > 0, "a wrong seat is in turn");
+  check(!!entry && !entry.folded, "a wrong seat is in turn");
+  const inDraw = state.phase === "draw";
+  check(inDraw ? entry.drew === null : entry.stack > 0, "a wrong seat acts");
+  check(!inDraw || setup.draw, "a draw in a game with no draw");
 
   const legal = poker.legalActions(state, turn);
   const types = legal.map((action) => action.type);
   check(new Set(types).size === types.length, "a legal action is there twice");
-  check(types.includes("fold"), "the seat in turn cannot fold");
-  check(
-    types.includes("check") !== types.includes("call"),
-    "the seat in turn needs one of check and call",
-  );
+  if (inDraw) {
+    // In the draw a seat can only change cards. All-in seats draw too.
+    check(same(legal, [{ type: "draw", max: 5 }]), "wrong actions in the draw");
+  } else {
+    check(types.includes("fold"), "the seat in turn cannot fold");
+    check(
+      types.includes("check") !== types.includes("call"),
+      "the seat in turn needs one of check and call",
+    );
+  }
   for (const action of legal) {
     if (action.type === "call") {
       check(
@@ -329,12 +404,15 @@ function checkTurn(
   }
   const fallback = poker.defaultAction(state, turn);
   check(
-    allows(legal, fallback),
+    allows(legal, fallback, entry.cards),
     `default action ${JSON.stringify(fallback)} is not legal`,
   );
+  const expected: PokerAction = inDraw
+    ? { type: "draw", discard: [] }
+    : { type: types.includes("check") ? "check" : "fold" };
   check(
-    fallback.type === (types.includes("check") ? "check" : "fold"),
-    `default action is ${fallback.type}`,
+    same(fallback, expected),
+    `default action is ${JSON.stringify(fallback)}`,
   );
 
   state.seats.forEach((_, seat) => {
@@ -346,9 +424,10 @@ function checkTurn(
   });
   if (probe) {
     const tries = actionsToTry(state, legal);
-    state.seats.forEach((_, seat) => {
-      for (const action of tries) {
-        const isLegal = seat === turn && allows(legal, action);
+    state.seats.forEach((other, seat) => {
+      for (const action of [...tries, ...drawsToTry(state, seat)]) {
+        const isLegal =
+          seat === turn && allows(legal, action, other?.cards ?? []);
         check(
           isAccepted(state, seat, action) === isLegal,
           `seat ${seat}: ${JSON.stringify(action)} should have legal=${isLegal}`,
@@ -519,6 +598,22 @@ function checkEnd(setup: VariantSetup, hand: HandRecord, ledger: Ledger) {
     check(publicCards(state).length === state.board.length, "a hand was shown");
     return;
   }
+  if (setup.draw) {
+    // Every seat that is still in changed cards once, and nobody else.
+    state.seats.forEach((entry, seat) => {
+      if (!entry) return;
+      const draws = events.filter((e) => e.type === "drew" && e.seat === seat);
+      check(
+        draws.length <= 1 && (entry.drew === null) === (draws.length === 0),
+        `seat ${seat} has wrong draws`,
+      );
+      check(
+        !inHand.includes(seat) || entry.drew !== null,
+        `seat ${seat} is at the showdown and did not draw`,
+      );
+    });
+    check(state.board.length === 0, "a draw game has a board");
+  }
   // A seat must show its cards to win, and a shown hand has a name.
   for (const seat of inHand) {
     const entry = state.seats[seat]!;
@@ -582,7 +677,7 @@ function playChecked(
       const view = deepFreeze(poker.view(before, seat));
       const action = player(view, rng);
       check(
-        allows(view.legalActions, action),
+        allows(view.legalActions, action, view.cards),
         `player chose ${JSON.stringify(action)}, which is not legal`,
       );
 
@@ -726,13 +821,18 @@ describe.each(VARIANTS)("Poker simulation: $variant", (setup) => {
         playTable(setup, `${setup.variant}-${kind}-${i}`, i, player),
       );
     const botTables = play("bots", BOT_TABLES, pokerBot);
-    tables = [...botTables, ...play("random", RANDOM_TABLES, randomPlayer)];
+    tables = [
+      ...botTables,
+      ...play("random", RANDOM_TABLES, randomPlayer),
+      ...play("stay", STAY_TABLES, stayPlayer),
+    ];
     botHands = botTables.flatMap((table) => table.hands);
     hands = tables.flatMap((table) => table.hands);
   }, 120_000);
 
   it("plays every hand to a valid end, with all checks on every step", () => {
-    expect(hands).toHaveLength((BOT_TABLES + RANDOM_TABLES) * HANDS_PER_TABLE);
+    const tableCount = BOT_TABLES + RANDOM_TABLES + STAY_TABLES;
+    expect(hands).toHaveLength(tableCount * HANDS_PER_TABLE);
     for (const { state } of hands) expect(state.phase).toBe("finished");
   });
 
@@ -758,6 +858,8 @@ describe.each(VARIANTS)("Poker simulation: $variant", (setup) => {
     const has = (hand: HandRecord, type: PokerEvent["type"]) =>
       hand.events.some((event) => event.type === type);
     const pots = (hand: HandRecord) => hand.result.pots;
+    const split = (hand: HandRecord) =>
+      pots(hand).filter((pot) => pot.winners.length > 1);
 
     // Hands that end with a fold, and hands that go to a showdown.
     expect(seen((hand) => !has(hand, "showed"))).toBeGreaterThan(20);
@@ -766,24 +868,41 @@ describe.each(VARIANTS)("Poker simulation: $variant", (setup) => {
     expect(seen((hand) => has(hand, "uncalledBetReturned"))).toBeGreaterThan(
       20,
     );
-    // All-in before the last card: the hands are turned face up early.
-    expect(
-      seen((hand) =>
-        hand.events.some((e) => e.type === "showed" && e.hand === null),
-      ),
-    ).toBeGreaterThan(20);
+    if (setup.draw) {
+      // The draw, also when the deck runs out, and also with all chips in.
+      expect(seen((hand) => has(hand, "drew"))).toBeGreaterThan(20);
+      expect(seen((hand) => has(hand, "deckReshuffled"))).toBeGreaterThan(0);
+      // All chips in before the draw: the showdown comes right after it.
+      expect(
+        seen((hand) => hand.actions.at(-1)?.action.type === "draw"),
+      ).toBeGreaterThan(5);
+      for (const hand of hands) {
+        expect(has(hand, "boardDealt")).toBe(false);
+        // No hand is turned face up before the showdown.
+        expect(
+          hand.events.some((e) => e.type === "showed" && e.hand === null),
+        ).toBe(false);
+      }
+    } else {
+      // All-in before the last card: the hands are turned face up early.
+      expect(
+        seen((hand) =>
+          hand.events.some((e) => e.type === "showed" && e.hand === null),
+        ),
+      ).toBeGreaterThan(20);
+      for (const hand of hands) expect(has(hand, "drew")).toBe(false);
+      // Split pots, also with an odd chip. With a board they are common.
+      // With five cards of their own, two seats almost never tie.
+      expect(seen((hand) => split(hand).length > 0)).toBeGreaterThan(10);
+      expect(
+        seen((hand) =>
+          split(hand).some((pot) => pot.amount % pot.winners.length !== 0),
+        ),
+      ).toBeGreaterThan(0);
+    }
     // One side pot, and more than one.
     expect(seen((hand) => pots(hand).length === 2)).toBeGreaterThan(20);
     expect(seen((hand) => pots(hand).length > 2)).toBeGreaterThan(5);
-    // Split pots, also with an odd chip.
-    const split = (hand: HandRecord) =>
-      pots(hand).filter((pot) => pot.winners.length > 1);
-    expect(seen((hand) => split(hand).length > 0)).toBeGreaterThan(10);
-    expect(
-      seen((hand) =>
-        split(hand).some((pot) => pot.amount % pot.winners.length !== 0),
-      ),
-    ).toBeGreaterThan(0);
     // Players who just sat down, players who bought in again, and hands
     // with only two players.
     expect(

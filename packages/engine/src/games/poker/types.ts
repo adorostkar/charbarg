@@ -1,5 +1,6 @@
 import type { Card } from "../../core/cards.ts";
 import type { BaseView, GameTypes, Seat } from "../../core/game.ts";
+import type { RngState } from "../../core/rng.ts";
 import type { PokerHand } from "./hand.ts";
 import type { PokerPot, PokerPotResult, PotShare } from "./pots.ts";
 
@@ -9,8 +10,11 @@ import type { PokerPot, PokerPotResult, PotShare } from "./pots.ts";
  * - `omaha`: Pot-Limit Omaha. Four hole cards. A hand is exactly two hole
  *   cards and three cards of the board. A bet or a raise can be no more
  *   than the pot.
+ * - `five-card-draw`: No-Limit Five-Card Draw. Five hole cards and no
+ *   board. There is one betting round, then each seat may change cards,
+ *   then a second betting round.
  */
-export const POKER_VARIANTS = ["holdem", "omaha"] as const;
+export const POKER_VARIANTS = ["holdem", "omaha", "five-card-draw"] as const;
 export type PokerVariant = (typeof POKER_VARIANTS)[number];
 
 export const POKER_MIN_SEATS = 2;
@@ -18,7 +22,10 @@ export const POKER_MIN_SEATS = 2;
 export const POKER_MAX_SEATS: Record<PokerVariant, number> = {
   holdem: 9,
   omaha: 9,
+  "five-card-draw": 6,
 };
+/** The most cards a seat may change in the draw of Five-Card Draw. */
+export const POKER_DRAW_MAX = 5;
 /** The most chips one seat can bring to a hand. */
 export const POKER_MAX_STACK = 1_000_000_000_000;
 
@@ -60,11 +67,23 @@ export interface PokerOptions extends PokerTableOptions {
 }
 
 /**
- * The betting rounds of a hand, and `finished` when the hand is over.
- * The board has 0 cards in `preflop`, 3 in `flop`, 4 in `turn` and 5 in
- * `river`.
+ * The steps of a hand, and `finished` when the hand is over.
+ *
+ * Hold'em and Omaha have four betting rounds. The board has 0 cards in
+ * `preflop`, 3 in `flop`, 4 in `turn` and 5 in `river`.
+ *
+ * Five-Card Draw has the betting round `beforeDraw`, then `draw`, where
+ * each seat in turn changes cards, then the betting round `afterDraw`.
  */
-export type PokerPhase = "preflop" | "flop" | "turn" | "river" | "finished";
+export type PokerPhase =
+  | "preflop"
+  | "flop"
+  | "turn"
+  | "river"
+  | "beforeDraw"
+  | "draw"
+  | "afterDraw"
+  | "finished";
 
 /** A seat in a hand. */
 export interface PokerSeatState {
@@ -89,10 +108,17 @@ export interface PokerSeatState {
   cards: Card[];
   /** True once the hole cards are face up for everyone. */
   shown: boolean;
+  /**
+   * How many cards the seat changed in the draw. `null` before its draw,
+   * and always in a game with no draw.
+   */
+  drew: number | null;
 }
 
 /** The full truth of a hand. */
 export interface PokerState {
+  /** For the shuffle of the discards, if the deck runs out in the draw. */
+  rng: RngState;
   variant: PokerVariant;
   smallBlind: number;
   bigBlind: number;
@@ -108,7 +134,7 @@ export interface PokerState {
   board: Card[];
   /** The cards not dealt yet. The next card to deal is the first. */
   deck: Card[];
-  /** The cards of the seats that folded, face down. */
+  /** The cards that seats folded or threw away in the draw, face down. */
   muck: Card[];
   /** The highest bet of this round. Every seat must match it to stay in. */
   currentBet: number;
@@ -123,13 +149,17 @@ export interface PokerState {
  * One decision. The `amount` of a bet or a raise is the whole bet of the
  * seat for this round after the action ("raise to"), not the chips added.
  * To go all-in, bet or raise the highest amount allowed, or call.
+ *
+ * In the draw, `discard` holds the cards the seat throws away. The seat
+ * gets as many new cards. An empty list keeps the hand as it is.
  */
 export type PokerAction =
   | { type: "fold" }
   | { type: "check" }
   | { type: "call" }
   | { type: "bet"; amount: number }
-  | { type: "raise"; amount: number };
+  | { type: "raise"; amount: number }
+  | { type: "draw"; discard: Card[] };
 
 /** One thing a seat may do now. A bet or a raise is given as a range. */
 export type PokerLegal =
@@ -139,7 +169,9 @@ export type PokerLegal =
   | { type: "call"; amount: number }
   /** `min` and `max` are limits for the `amount` of the action. */
   | { type: "bet"; min: number; max: number }
-  | { type: "raise"; min: number; max: number };
+  | { type: "raise"; min: number; max: number }
+  /** The seat may throw away from 0 to `max` of its own cards. */
+  | { type: "draw"; max: number };
 
 /**
  * - `small` and `big`: the two blinds.
@@ -171,7 +203,7 @@ export type PokerEvent =
   | {
       type: "acted";
       seat: Seat;
-      action: PokerAction["type"];
+      action: "fold" | "check" | "call" | "bet" | "raise";
       /** The chips the action added. */
       added: number;
       /** The whole bet of the seat in this round after the action. */
@@ -183,6 +215,13 @@ export type PokerEvent =
   /** A betting round ended. The bets went into the pots. */
   | { type: "betsCollected"; pots: PokerPot[] }
   | { type: "boardDealt"; street: PokerStreet; cards: Card[] }
+  /** A seat changed `count` cards in the draw. The cards stay hidden. */
+  | { type: "drew"; seat: Seat; count: number }
+  /**
+   * The deck ran out in the draw. The `count` cards that were folded or
+   * thrown away before were shuffled and are the new deck.
+   */
+  | { type: "deckReshuffled"; count: number }
   /**
    * A seat turned its cards face up. `hand` is `null` if the board is not
    * complete yet. This happens when all bets are in before the river.
@@ -208,6 +247,8 @@ export interface PokerSeatView {
   cards: Card[] | null;
   /** The hand that face-up cards make. `null` while it has under 5 cards. */
   hand: PokerHand | null;
+  /** How many cards the seat changed in the draw. `null` before its draw. */
+  drew: number | null;
 }
 
 export interface PokerView extends BaseView<PokerLegal> {

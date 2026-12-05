@@ -1,4 +1,4 @@
-import { standardDeck } from "../../core/cards.ts";
+import { isCard, standardDeck, type Card } from "../../core/cards.ts";
 import { cloneData } from "../../core/clone.ts";
 import {
   IllegalActionError,
@@ -8,7 +8,12 @@ import {
 } from "../../core/game.ts";
 import { createRng, seedRng } from "../../core/rng.ts";
 import { shuffle } from "../../core/shuffle.ts";
-import { bestHand, bestOmahaHand, type PokerHand } from "./hand.ts";
+import {
+  bestHand,
+  bestOmahaHand,
+  evaluateFive,
+  type PokerHand,
+} from "./hand.ts";
 import {
   awardPots,
   buildPots,
@@ -18,6 +23,7 @@ import {
 } from "./pots.ts";
 import { checkPokerOptions } from "./setup.ts";
 import {
+  POKER_DRAW_MAX,
   POKER_MAX_SEATS,
   POKER_MIN_SEATS,
   type PokerAction,
@@ -36,11 +42,14 @@ interface VariantRules {
   holeCards: number;
   /** With a pot limit, a bet or a raise can be no more than the pot. */
   potLimit: boolean;
+  /** True for a game with a draw and no board. */
+  draw: boolean;
 }
 
 const VARIANTS: Record<PokerVariant, VariantRules> = {
-  holdem: { holeCards: 2, potLimit: false },
-  omaha: { holeCards: 4, potLimit: true },
+  holdem: { holeCards: 2, potLimit: false, draw: false },
+  omaha: { holeCards: 4, potLimit: true, draw: false },
+  "five-card-draw": { holeCards: 5, potLimit: false, draw: true },
 };
 
 /** The cards that come on the board when each street starts. */
@@ -141,6 +150,7 @@ function raiseRange(
 
 function legalActions(state: PokerState, seat: Seat): PokerLegal[] {
   if (state.turn === null || seat !== state.turn) return [];
+  if (state.phase === "draw") return [{ type: "draw", max: POKER_DRAW_MAX }];
   const legal: PokerLegal[] = [{ type: "fold" }];
   const call = toCall(state, seat);
   if (call === 0) {
@@ -158,16 +168,27 @@ function legalActions(state: PokerState, seat: Seat): PokerLegal[] {
 
 /**
  * The legal action that `given` means, or `null`. `given` may be any data
- * from a browser.
+ * from a browser. `cards` are the hole cards of the seat.
  */
 function chosenAction(
   legal: readonly PokerLegal[],
   given: unknown,
+  cards: readonly Card[],
 ): PokerAction | null {
   if (typeof given !== "object" || given === null) return null;
   const action = given as Record<string, unknown>;
   const match = legal.find((item) => item.type === action.type);
   if (!match) return null;
+  if (match.type === "draw") {
+    // The cards to throw away: each one once, and all from the own hand.
+    const { discard } = action;
+    if (!Array.isArray(discard) || discard.length > match.max) return null;
+    if (new Set(discard).size !== discard.length) return null;
+    if (!discard.every((card) => isCard(card) && cards.includes(card))) {
+      return null;
+    }
+    return { type: "draw", discard: [...discard] };
+  }
   if (match.type !== "bet" && match.type !== "raise") {
     return { type: match.type };
   }
@@ -216,9 +237,10 @@ function postBlind(
   });
 }
 
-/** The best hand of a seat, with the board. */
+/** The best hand of a seat, with the board if the game has one. */
 function handOf(state: PokerState, seat: Seat): PokerHand {
   const { cards } = seatAt(state, seat);
+  if (state.variant === "five-card-draw") return evaluateFive(cards);
   return state.variant === "omaha"
     ? bestOmahaHand(cards, state.board)
     : bestHand([...cards, ...state.board]);
@@ -310,17 +332,85 @@ function showdown(state: PokerState, events: PokerEvent[]): void {
 }
 
 /**
+ * Start a betting round after the first one. The first seat after the
+ * button that can bet acts first. Returns false, and starts nothing, if
+ * no bets can be made because all seats but one are all-in.
+ */
+function startRound(state: PokerState): boolean {
+  const bettors = seatsInHand(state).filter((seat) => canBet(state, seat));
+  state.lastAggressor = null;
+  if (bettors.length < 2) return false;
+  state.turn = bettors[0]!;
+  return true;
+}
+
+/** The next seat that must still change cards, or the second round. */
+function nextToDraw(state: PokerState, events: PokerEvent[]): void {
+  const next = seatsInHand(state).find(
+    (seat) => seatAt(state, seat).drew === null,
+  );
+  if (next !== undefined) {
+    state.phase = "draw";
+    state.turn = next;
+    return;
+  }
+  state.phase = "afterDraw";
+  if (!startRound(state)) showdown(state, events);
+}
+
+/**
+ * A seat throws cards away and gets as many new ones. If the deck runs
+ * out, the cards that were folded or thrown away before are shuffled and
+ * are the new deck. The cards this seat throws away now are not among
+ * them, so a seat never gets its own cards back.
+ */
+function drawCards(
+  state: PokerState,
+  seat: Seat,
+  discard: readonly Card[],
+  events: PokerEvent[],
+): void {
+  const entry = seatAt(state, seat);
+  entry.cards = entry.cards.filter((card) => !discard.includes(card));
+  for (let i = 0; i < discard.length; i++) {
+    if (state.deck.length === 0) {
+      const rng = createRng(state.rng);
+      state.deck = shuffle(state.muck, rng);
+      state.muck = [];
+      state.rng = rng.state();
+      events.push({ type: "deckReshuffled", count: state.deck.length });
+    }
+    const [card] = state.deck.splice(0, 1);
+    if (!card) throw new Error("no cards left for the draw");
+    entry.cards.push(card);
+  }
+  state.muck.push(...discard);
+  entry.drew = discard.length;
+  events.push({ type: "drew", seat, count: discard.length });
+  nextToDraw(state, events);
+}
+
+/**
  * Go on after a betting round. Deal the next street, or go to the
  * showdown after the last one. When no more bets can be made, because all
  * seats but one are all-in, the hands are turned face up and the rest of
  * the board is dealt at once.
+ *
+ * In a game with a draw, the draw comes after the first round and the
+ * showdown after the second. Hands stay face down until the showdown.
  */
 function endRound(state: PokerState, events: PokerEvent[]): void {
   collectBets(state, events);
+  if (VARIANTS[state.variant].draw) {
+    if (state.phase === "beforeDraw") nextToDraw(state, events);
+    else showdown(state, events);
+    return;
+  }
   const done = STREETS.findIndex((street) => street.phase === state.phase);
   for (const street of STREETS.slice(done + 1)) {
-    const bettors = seatsInHand(state).filter((seat) => canBet(state, seat));
-    if (bettors.length < 2) {
+    const canBetOn =
+      seatsInHand(state).filter((seat) => canBet(state, seat)).length >= 2;
+    if (!canBetOn) {
       for (const seat of seatsInHand(state)) {
         const entry = seatAt(state, seat);
         if (entry.shown) continue;
@@ -336,13 +426,8 @@ function endRound(state: PokerState, events: PokerEvent[]): void {
     const cards = state.deck.splice(0, street.cards);
     state.board.push(...cards);
     state.phase = street.phase;
-    state.lastAggressor = null;
     events.push({ type: "boardDealt", street: street.phase, cards });
-    if (bettors.length >= 2) {
-      // The first seat after the button that can bet starts the round.
-      state.turn = bettors[0]!;
-      return;
-    }
+    if (startRound(state)) return;
   }
   showdown(state, events);
 }
@@ -376,6 +461,10 @@ function act(
   action: PokerAction,
   events: PokerEvent[],
 ): void {
+  if (action.type === "draw") {
+    drawCards(state, seat, action.discard, events);
+    return;
+  }
   const entry = seatAt(state, seat);
   const before = entry.bet;
   if (action.type === "fold") {
@@ -421,14 +510,17 @@ export const poker: Game<PokerTypes> = {
   create({ seatCount, options, seed }) {
     const setup = checkPokerOptions(seatCount, options);
     const rng = createRng(seedRng(seed));
+    const deck = shuffle(standardDeck(), rng);
+    const rules = VARIANTS[setup.variant];
     const state: PokerState = {
+      rng: rng.state(),
       variant: setup.variant,
       smallBlind: setup.smallBlind,
       bigBlind: setup.bigBlind,
       button: setup.button,
       smallBlindSeat: setup.button,
       bigBlindSeat: setup.button,
-      phase: "preflop",
+      phase: rules.draw ? "beforeDraw" : "preflop",
       turn: null,
       seats: setup.seats.map(
         (seat) =>
@@ -441,10 +533,11 @@ export const poker: Game<PokerTypes> = {
             actedAt: null,
             cards: [],
             shown: false,
+            drew: null,
           },
       ),
       board: [],
-      deck: shuffle(standardDeck(), rng),
+      deck,
       muck: [],
       currentBet: setup.bigBlind,
       minRaise: setup.bigBlind,
@@ -478,7 +571,7 @@ export const poker: Game<PokerTypes> = {
       }
     }
 
-    const count = VARIANTS[state.variant].holeCards;
+    const count = rules.holeCards;
     for (let i = 0; i < count; i++) {
       for (const seat of order) {
         seatAt(state, seat).cards.push(...state.deck.splice(0, 1));
@@ -502,7 +595,11 @@ export const poker: Game<PokerTypes> = {
     if (seat !== state.turn) {
       throw new IllegalActionError(`it is not the turn of seat ${seat}`);
     }
-    const chosen = chosenAction(legalActions(state, seat), action);
+    const chosen = chosenAction(
+      legalActions(state, seat),
+      action,
+      seatAt(state, seat).cards,
+    );
     if (!chosen) {
       throw new IllegalActionError("this action is not allowed now");
     }
@@ -518,6 +615,8 @@ export const poker: Game<PokerTypes> = {
       throw new IllegalActionError(`seat ${seat} has nothing to do`);
     }
     // A seat that ran out of time checks if it can. If not, it folds.
+    // In the draw it keeps its cards.
+    if (state.phase === "draw") return { type: "draw", discard: [] };
     const canCheck = legal.some((action) => action.type === "check");
     return { type: canCheck ? "check" : "fold" };
   },
@@ -554,9 +653,10 @@ export const poker: Game<PokerTypes> = {
             cardCount: entry.cards.length,
             cards: entry.shown ? entry.cards : null,
             hand:
-              entry.shown && state.board.length >= 3
+              entry.shown && entry.cards.length + state.board.length >= 5
                 ? handOf(state, seat)
                 : null,
+            drew: entry.drew,
           },
       ),
       pots: isOver ? [] : buildPots(collected),

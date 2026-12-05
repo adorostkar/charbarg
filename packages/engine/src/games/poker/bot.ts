@@ -1,7 +1,12 @@
-import { standardDeck, type Card } from "../../core/cards.ts";
+import {
+  aceHighValue,
+  standardDeck,
+  suitOf,
+  type Card,
+} from "../../core/cards.ts";
 import type { Bot } from "../../core/game.ts";
 import type { Rng } from "../../core/rng.ts";
-import { bestOmahaScore, bestScore } from "./hand.ts";
+import { bestOmahaScore, bestScore, evaluateFive } from "./hand.ts";
 import type { PokerTypes, PokerView } from "./types.ts";
 
 /** How many random deals the bot tries to judge its hand. */
@@ -11,12 +16,14 @@ const SAMPLES = 60;
  * The chance that the cards of the viewer beat one other hand at the
  * showdown. The bot does not know the other cards, so it deals them at
  * random many times, with the rest of the board, and counts how often it
- * wins. A tie counts as half a win.
+ * wins. A tie counts as half a win. In Five-Card Draw it compares the
+ * hand as it is now with five random cards.
  */
 export function pokerWinChance(view: PokerView, rng: Rng): number {
   const known = new Set<Card>([...view.cards, ...view.board]);
   const unseen = standardDeck().filter((card) => !known.has(card));
-  const boardCards = 5 - view.board.length;
+  const hasBoard = view.variant !== "five-card-draw";
+  const boardCards = hasBoard ? 5 - view.board.length : 0;
   const needed = boardCards + view.cards.length;
   const score = (hole: Card[], board: Card[]) =>
     view.variant === "omaha"
@@ -40,6 +47,42 @@ export function pokerWinChance(view: PokerView, rng: Rng): number {
 }
 
 /**
+ * The cards to throw away in the draw. The bot keeps a hand that is a
+ * straight or better. It keeps the cards of a pair, of two pairs and of
+ * three of a kind, and changes the rest. With four cards to a flush or to
+ * a straight it changes the fifth. With nothing, it keeps its two highest
+ * cards if they are a jack or higher, or else only its highest card.
+ */
+export function pokerDrawDiscards(cards: readonly Card[]): Card[] {
+  const hand = evaluateFive(cards);
+  switch (hand.category) {
+    case "pair":
+      return hand.cards.slice(2);
+    case "two-pair":
+      return hand.cards.slice(4);
+    case "three-of-a-kind":
+      return hand.cards.slice(3);
+    case "high-card":
+      break;
+    default:
+      return [];
+  }
+  // Four cards of one suit: change the other card.
+  const offSuit = cards.filter(
+    (card) => cards.filter((o) => suitOf(o) === suitOf(card)).length === 1,
+  );
+  if (offSuit.length === 1) return offSuit;
+  // Four cards in a row: change the card that does not fit.
+  for (const odd of cards) {
+    const values = cards.filter((c) => c !== odd).map(aceHighValue);
+    if (Math.max(...values) - Math.min(...values) === 3) return [odd];
+  }
+  // The cards of a high-card hand are in order from high to low.
+  const keep = hand.cards.filter((card) => aceHighValue(card) >= 11).length;
+  return hand.cards.slice(Math.max(1, Math.min(2, keep)));
+}
+
+/**
  * A simple poker bot. It judges its hand by how often it beats a random
  * hand. It folds when the price of a call is too high for that chance,
  * and it never folds when it can check. It bets and raises with a strong
@@ -51,6 +94,9 @@ export const pokerBot: Bot<PokerTypes> = (view, rng) => {
   const own = view.seats[view.viewer];
   if (!own || view.legalActions.length === 0) {
     throw new Error(`seat ${view.viewer} has nothing to do`);
+  }
+  if (view.legalActions.some((action) => action.type === "draw")) {
+    return { type: "draw", discard: pokerDrawDiscards(view.cards) };
   }
   const call = view.legalActions.find((action) => action.type === "call");
   const raise = view.legalActions.find(

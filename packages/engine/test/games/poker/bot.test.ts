@@ -3,13 +3,14 @@ import {
   createRng,
   poker,
   pokerBot,
+  pokerDrawDiscards,
   pokerWinChance,
   seedRng,
   type PokerAction,
   type PokerState,
   type PokerView,
 } from "../../../src/index.ts";
-import { newHand, play, withCards } from "./support.ts";
+import { cards, newHand, play, withCards } from "./support.ts";
 
 // The bot uses random numbers. Each test asks it many times, each time
 // with other random numbers, and looks at all its answers.
@@ -222,5 +223,87 @@ describe("Poker bot: Omaha", () => {
     );
     expect(view.cards).toHaveLength(4);
     expect(count(answers(view), "fold")).toBe(0);
+  });
+});
+
+describe("Poker bot: Five-Card Draw", () => {
+  const cases: [string, string, string][] = [
+    // what the bot does, its hand, the cards it throws away
+    ["keeps a straight", "9S 8D 7C 6H 5D", ""],
+    ["keeps a flush", "KH JH 9H 5H 2H", ""],
+    ["keeps a full house", "3C KD 3D KH 3S", ""],
+    ["keeps four of a kind", "9C KD 9D 9H 9S", ""],
+    ["keeps three of a kind and changes two", "7D AC 7H 2S 7S", "AC 2S"],
+    ["keeps two pairs and changes one", "4C JD 4H JS AC", "AC"],
+    ["keeps a pair and changes three", "8C 2D 8H KS 5C", "KS 5C 2D"],
+    ["changes one card with four to a flush", "KH JH 9S 5H 2H", "9S"],
+    ["changes one card with four in a row", "9S 8D 7C 6H KD", "KD"],
+    ["keeps two high cards with nothing", "AS QD 9C 6H 3D", "9C 6H 3D"],
+    ["keeps one high card with nothing", "KS 9D 7C 4H 2D", "9D 7C 4H 2D"],
+    [
+      "keeps its best card with only low cards",
+      "TS 8D 6C 4H 2D",
+      "8D 6C 4H 2D",
+    ],
+  ];
+
+  it.each(cases)("%s", (_, hand, thrown) => {
+    expect([...pokerDrawDiscards(cards(hand))].sort()).toEqual(
+      cards(thrown).sort(),
+    );
+  });
+
+  /** Two seats in Five-Card Draw. Seat 0 has the button and acts first. */
+  function drawGame(hole0: string, hole1: string) {
+    const { state } = newHand({
+      variant: "five-card-draw",
+      stacks: [10000, 10000],
+    });
+    return withCards(state, { 0: hole0, 1: hole1 });
+  }
+  const pair = "8C 2D 8H KS 5C";
+  const nothing = "9S 7D 5C 4H 2D";
+  const royal = "AS KS QS JS TS";
+
+  it("changes cards in the draw", () => {
+    const state = play(drawGame(pair, nothing), "call", "check").state;
+    expect(state.phase).toBe("draw");
+    // Seat 1 is first to draw. It has nothing and keeps only its nine.
+    expect(answers(viewInTurn(state))[0]).toEqual({
+      type: "draw",
+      discard: cards("7D 5C 4H 2D"),
+    });
+    const next = play(state, "draw").state;
+    expect(answers(viewInTurn(next))[0]).toEqual({
+      type: "draw",
+      discard: cards("KS 5C 2D"),
+    });
+  });
+
+  it("never folds the best hand, before and after the draw", () => {
+    const before = play(drawGame(nothing, royal), "raise 10000").state;
+    expect(count(answers(viewInTurn(before)), "call")).toBe(TRIES);
+    const after = play(
+      drawGame(nothing, royal),
+      "call",
+      "check",
+      "draw",
+      "draw",
+      "check",
+      "bet 9900",
+    ).state;
+    expect(after.turn).toBe(1);
+    expect(count(answers(viewInTurn(after)), "call")).toBe(TRIES);
+  });
+
+  it("folds nothing to a big bet, and checks it when it can", () => {
+    const start = play(drawGame(nothing, royal), "call", "check").state;
+    const afterDraw = play(start, "draw", "draw", "bet 200").state;
+    expect(afterDraw.turn).toBe(0);
+    expect(count(answers(viewInTurn(afterDraw)), "fold")).toBe(TRIES);
+    const first = play(drawGame(royal, nothing), "call", "check").state;
+    const toAct = play(first, "draw", "draw").state;
+    expect(toAct.turn).toBe(1);
+    expect(count(answers(viewInTurn(toAct)), "fold")).toBe(0);
   });
 });

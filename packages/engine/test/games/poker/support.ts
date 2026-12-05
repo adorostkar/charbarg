@@ -50,9 +50,15 @@ export function newHand(setup: HandSetup) {
   });
 }
 
-/** "fold", "check", "call", "bet 300" or "raise 300". */
+/**
+ * "fold", "check", "call", "bet 300" or "raise 300". For the draw: "draw"
+ * to keep all cards, or "draw AS KD" to throw those cards away.
+ */
 export function action(text: string): PokerAction {
   const [type, amount] = text.split(" ");
+  if (type === "draw") {
+    return { type, discard: cards(text.slice("draw ".length)) };
+  }
   if (type === "bet" || type === "raise") {
     return { type, amount: Number(amount) };
   }
