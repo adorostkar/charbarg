@@ -131,52 +131,161 @@ test("a turn timer runs out: the game passes, puts 4 cards down and leads for th
   await leaveAll([neda, bahram]);
 });
 
-test("a turn timer runs out for the last person to call: the game passes, and the cards are dealt again", async () => {
-  test.setTimeout(2 * 60_000);
-  const table = { game: "Shelem", name: "Shelem, all three pass" } as const;
-  // Four people and no bots. They call in the order of their seats. The
-  // person in the fourth seat is the dealer, and calls last.
+/** The Pass button of my call. */
+const pass = (page: Page) =>
+  page.getByRole("button", { name: "Pass", exact: true });
+/** The words in the middle of the cloth, in the place of the pad. */
+const stage = (page: Page) => cloth(page).locator(".table-stage");
+/** The rows of the pad with the calls, as text: "NedaPass", "You". */
+const padRows = (page: Page) =>
+  cloth(page)
+    .locator(".calls tr")
+    .evaluateAll((rows) => rows.map((row) => row.textContent));
+/**
+ * Four people and no bots at a table with a timer. They call in the
+ * order of their seats: Bahram, Neda, Hamid. The admin sits in the
+ * fourth seat, is the dealer, and would call last.
+ */
+async function fourPeopleStart(name: string): Promise<void> {
+  const table = { game: "Shelem", name } as const;
   await openTable(bahram, table, { bots: false, timer: true });
   for (const page of [neda, hamid, admin]) await sitDown(page, table.name);
   await expect(cloth(bahram).getByText("Everyone is here")).toBeVisible();
   await start(bahram);
-  const pass = (page: Page) =>
-    page.getByRole("button", { name: "Pass", exact: true });
+  await expect(admin.locator(".my-seat")).toContainText("You · Dealer");
+}
+/** These people pass, each when the call is theirs. */
+async function passInTurn(pages: readonly Page[]): Promise<void> {
+  for (const page of pages) {
+    await expect(pass(page)).toBeVisible({ timeout: 10_000 });
+    expect(await callIfAsked(page, "pass")).toBe(true);
+  }
+}
+
+test("all three before the dealer pass, the last by the timer: the dealer is not asked, and the cards are dealt again", async () => {
+  test.setTimeout(2 * 60_000);
+  await fourPeopleStart("Shelem, all three pass");
   const cards = await handCards(bahram).evaluateAll((all) =>
     all.map((card) => card.getAttribute("aria-label")),
   );
 
-  // Two pass, each when the call is theirs.
-  for (const page of [bahram, neda]) {
-    await expect(pass(page)).toBeVisible();
-    expect(await callIfAsked(page, "pass")).toBe(true);
-  }
-  // The third person may pass too: the Pass button is not dimmed.
+  // Two pass. The third person may pass too: the Pass button is not
+  // dimmed, and the page says what that pass does.
+  await passInTurn([bahram, neda]);
   await expect(pass(hamid)).toBeVisible();
   await expect(pass(hamid)).not.toHaveAttribute("aria-disabled", "true");
-  // He does nothing. When his time runs out, the game passes for him,
-  // and a slip says so on every page.
+  await expect(hamid.locator(".my-seat")).toContainText(
+    "If you pass too, the cards are dealt again",
+  );
+  // The dealer waits, with no controls.
+  await expect(pass(admin)).toHaveCount(0);
+  expect(await padRows(admin)).toEqual([
+    `${BAHRAM.name}Pass`,
+    `${NEDA.name}Pass`,
+    HAMID.name,
+    "You",
+  ]);
+
+  // Hamid does nothing. When his time runs out, the game passes for him.
+  // For a moment the pad shows the three passes, and nothing for the
+  // dealer. The story watches the page of the dealer for it.
+  await admin.waitForFunction(
+    (rows) =>
+      [...document.querySelectorAll(".cloth .calls tr")]
+        .map((row) => row.textContent)
+        .join() === rows.join(),
+    [`${BAHRAM.name}Pass`, `${NEDA.name}Pass`, `${HAMID.name}Pass`, "You"],
+    { timeout: 30_000 },
+  );
+  // The line beside the name of the dealer says so too.
+  await expect(turnLine(admin)).toHaveText(
+    "All three passedThe cards are dealt again",
+  );
+  // Then the cloth says what happens, on every page.
+  for (const page of [admin, bahram, neda, hamid]) {
+    await expect(stage(page)).toHaveText(
+      "All three passedThe same dealer deals the cards again.",
+    );
+  }
+  // A slip says what the game did for Hamid, on every page.
   await expect(lateSlip(hamid)).toHaveText(
     "You ran out of timeThe game passed for you.",
-    { timeout: 30_000 },
   );
   for (const page of [bahram, neda, admin]) {
     await expect(lateSlip(page)).toHaveText(
       `${HAMID.name} ran out of timeThe game passed for ${HAMID.name}.`,
     );
   }
-  // All three before the dealer passed, so the cards are dealt again.
-  // The dealer was not asked. Nobody is the declarer, the first person
-  // calls again, and holds 12 other cards.
+
+  // Then the bidding of the same hand starts anew: the pad is empty,
+  // the first person calls again and holds 12 other cards. The dealer is
+  // the same, and was never asked.
+  await expect(pass(bahram)).toBeVisible({ timeout: 10_000 });
+  await expect(stage(bahram)).toHaveCount(0);
+  expect(await padRows(admin)).toEqual([
+    BAHRAM.name,
+    NEDA.name,
+    HAMID.name,
+    "You",
+  ]);
   await expect(tag(bahram)).toHaveCount(0);
-  await expect(pass(bahram)).toBeVisible();
   await expect(pass(admin)).toHaveCount(0);
+  await expect(admin.locator(".my-seat")).toContainText("You · Dealer");
   await expect(handCards(bahram)).toHaveCount(12);
   expect(
     await handCards(bahram).evaluateAll((all) =>
       all.map((card) => card.getAttribute("aria-label")),
     ),
   ).not.toEqual(cards);
+  await leaveAll([hamid, neda, admin, bahram]);
+});
+
+test("after three redeals of one hand the game bids 90 for the person before the dealer, and the dealer is asked", async () => {
+  test.setTimeout(3 * 60_000);
+  await fourPeopleStart("Shelem, dealt again three times");
+
+  // The three before the dealer pass, three times over. Each time the
+  // cloth says so, and the same dealer deals again.
+  for (let redeal = 1; redeal <= 3; redeal++) {
+    await passInTurn([bahram, neda, hamid]);
+    await expect(stage(admin)).toHaveText(
+      "All three passedThe same dealer deals the cards again.",
+    );
+    await expect(pass(admin)).toHaveCount(0);
+  }
+  // The fourth time two pass, and Hamid does nothing. He may still pass
+  // by hand. But when his time runs out, the game does not pass for him
+  // once more: it makes the lowest bid.
+  await passInTurn([bahram, neda]);
+  await expect(pass(hamid)).toBeVisible();
+  await expect(pass(hamid)).not.toHaveAttribute("aria-disabled", "true");
+  await expect(lateSlip(hamid)).toHaveText(
+    "You ran out of timeThe game bid 90 for you.",
+    { timeout: 30_000 },
+  );
+  for (const page of [bahram, neda, admin]) {
+    await expect(lateSlip(page)).toHaveText(
+      `${HAMID.name} ran out of timeThe game bid 90 for ${HAMID.name}.`,
+    );
+  }
+  // Now the dealer is asked, as after any bid: a pass, or a higher bid.
+  await expect(stage(admin)).toHaveCount(0);
+  await expect(pass(admin)).toBeVisible();
+  await expect(pass(admin)).not.toHaveAttribute("aria-disabled", "true");
+  await expect(admin.getByRole("button", { name: "Bid 95" })).toBeVisible();
+  expect(await padRows(admin)).toEqual([
+    `${BAHRAM.name}Pass`,
+    `${NEDA.name}Pass`,
+    `${HAMID.name}90`,
+    "You",
+  ]);
+  // The dealer passes. Hamid is the declarer and holds 16 cards.
+  expect(await callIfAsked(admin, "pass")).toBe(true);
+  await expect(hamid.locator(".my-seat .hakem-tag")).toHaveText("Bid 90");
+  for (const page of [bahram, neda, admin]) {
+    await expect(tag(page)).toHaveText("Bid 90");
+  }
+  await expect(pickCards(hamid)).toHaveCount(16);
   await leaveAll([hamid, neda, admin, bahram]);
 });
 

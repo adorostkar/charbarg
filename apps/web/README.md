@@ -460,13 +460,16 @@ npm run shots -w @charbarg/web
     back while the 4 cards are chosen and again in the middle of the
     hand, the end of the hand, and a watcher who never sees a card that
     is not on the table.
-    Five short stories at tables of their own. They count on the cards
+    Six short stories at tables of their own. They count on the cards
     of the first game of a table, which are the same in every run.
     A turn timer runs out and the game passes, puts 4 cards down and
     leads for the person, with a slip on both pages that says so each
     time. Four people play with no bots, two pass, and the game passes
-    for the third: the dealer is not asked, and the cards are dealt
-    again. A player leaves a
+    for the third: the pad shows the three passes, the cloth says "All
+    three passed", the dealer is not asked, and the cards are dealt
+    again. At another table the three pass three times over; the fourth
+    time the game bids 90 for the third person, whose time ran out, and
+    the dealer is asked. A player leaves a
     match with bots and takes the seat back. A player leaves a match
     with no bots and it ends for everyone. A person bids Shelem, then
     Blind Shelem twice, loses all three, and the match ends by the gap
