@@ -1,0 +1,158 @@
+import { expect, test, type Page } from "@playwright/test";
+import {
+  adminPage,
+  claimName,
+  lobby,
+  newMember,
+  newPerson,
+  signIn,
+  type Person,
+} from "./people.ts";
+import { cloth } from "./table.ts";
+
+/*
+ * "My account" on the real server: a person changes their name, and it
+ * shows at once at an open table and in the lobby. Then they change
+ * their password: the old one fails, the new one works, and a second
+ * browser of theirs is signed out. Last, "Sign out everywhere else".
+ *
+ * Zari has two browsers: one at her table, one on the account page.
+ */
+const ZARI: Person = {
+  email: "account-zari@e2e.test",
+  name: "Zari",
+  password: "zari-password-1",
+};
+const NEW_NAME = "Zarin";
+const NEW_PASSWORD = "zari-password-2";
+const KIMIA: Person = {
+  email: "account-kimia@e2e.test",
+  name: "Kimia",
+  password: "kimia-password-1",
+};
+const TABLE = "A table for a new name";
+
+/** Open "My account" from the account sheet of the top bar. */
+async function openAccount(page: Page, name: string): Promise<void> {
+  await page.getByRole("button", { name: `Your account: ${name}` }).click();
+  await page
+    .getByRole("dialog", { name: "Your account" })
+    .getByRole("link", { name: "My account" })
+    .click();
+  await expect(page.getByRole("heading", { name: "My account" })).toBeVisible();
+}
+
+test("a person changes their name and their password, and signs out their other devices", async ({
+  browser,
+}) => {
+  test.setTimeout(2 * 60_000);
+  const admin = await adminPage(browser);
+  const atTable = await newMember(browser, admin, ZARI);
+  const kimia = await newMember(browser, admin, KIMIA);
+
+  // Zari opens a table. Kimia sees it in the lobby.
+  await atTable.getByRole("button", { name: "New table" }).click();
+  const form = atTable.getByRole("dialog", { name: "New table" });
+  await form.getByLabel("Table name").fill(TABLE);
+  await form.getByRole("button", { name: "Open the table" }).click();
+  await expect(atTable.getByRole("heading", { name: TABLE })).toBeVisible();
+  const row = (page: Page) => page.locator("article", { hasText: TABLE });
+  await expect(row(kimia).getByText(`Host: ${ZARI.name}`)).toBeVisible();
+
+  // Kimia's second browser watches the table, to see the name there.
+  const watching = await newPerson(browser);
+  await signIn(watching, KIMIA.email, KIMIA.password);
+  await expect(lobby(watching)).toBeVisible();
+  await watching.goto(atTable.url());
+  await expect(
+    cloth(watching).getByText(ZARI.name, { exact: true }),
+  ).toBeVisible();
+
+  // Zari's second browser: the account page.
+  const onAccount = await newPerson(browser);
+  await signIn(onAccount, ZARI.email, ZARI.password);
+  await expect(lobby(onAccount)).toBeVisible();
+  await openAccount(onAccount, ZARI.name);
+  await expect(onAccount.getByText(ZARI.email)).toBeVisible();
+  await expect(
+    onAccount.getByText("You are signed in on 1 other device."),
+  ).toBeVisible();
+
+  // ---- The name. A name another person has is refused at the box.
+  const name = onAccount.getByLabel("Your name");
+  await name.fill(KIMIA.name.toUpperCase());
+  await onAccount.getByRole("button", { name: "Change name" }).click();
+  await expect(onAccount.getByRole("alert")).toHaveText("This name is taken.");
+  await name.fill(claimName("Zarin"));
+  await onAccount.getByRole("button", { name: "Change name" }).click();
+  await expect(onAccount.getByText("Your name is changed.")).toBeVisible();
+  await expect(
+    onAccount.getByRole("button", { name: `Your account: ${NEW_NAME}` }),
+  ).toBeVisible();
+
+  // The new name shows at once at the open table, for a person who
+  // watches it, and in the lobby. Nobody loaded a page again.
+  await expect(
+    cloth(watching).getByText(NEW_NAME, { exact: true }),
+  ).toBeVisible();
+  await expect(
+    cloth(watching).getByText(ZARI.name, { exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    row(kimia).getByText(`Host: ${NEW_NAME}`, { exact: true }),
+  ).toBeVisible();
+  await expect(
+    row(kimia).getByText(`Host: ${ZARI.name}`, { exact: true }),
+  ).toHaveCount(0);
+
+  // ---- The password. A wrong current password is refused at its box,
+  // and Zari stays signed in.
+  await onAccount.getByLabel("Current password").fill("not the password");
+  await onAccount.getByLabel("New password").fill(NEW_PASSWORD);
+  await onAccount.getByRole("button", { name: "Change password" }).click();
+  await expect(onAccount.getByRole("alert")).toHaveText(
+    "The current password is not right.",
+  );
+  await onAccount.getByLabel("Current password").fill(ZARI.password);
+  await onAccount.getByRole("button", { name: "Change password" }).click();
+  await expect(
+    onAccount.getByText(
+      "Your password is changed. Your other devices are signed out.",
+    ),
+  ).toBeVisible();
+  await expect(
+    onAccount.getByText("You are signed in only here."),
+  ).toBeVisible();
+
+  // Her other browser, at the table, is signed out by it. The old
+  // password fails there, and the new one works.
+  await signIn(atTable, ZARI.email, ZARI.password);
+  await expect(
+    atTable.getByText("The email or the password is not right."),
+  ).toBeVisible();
+  await atTable.getByLabel("Password").fill(NEW_PASSWORD);
+  await atTable.getByRole("button", { name: "Sign in" }).click();
+  // She is back at the table she was at.
+  await expect(atTable.getByRole("heading", { name: TABLE })).toBeVisible();
+
+  // ---- Sign out everywhere else: the browser at the table again.
+  await onAccount.reload();
+  await expect(
+    onAccount.getByText("You are signed in on 1 other device."),
+  ).toBeVisible();
+  await onAccount
+    .getByRole("button", { name: "Sign out everywhere else" })
+    .click();
+  await expect(
+    onAccount.getByText("Your other devices are signed out."),
+  ).toBeVisible();
+  await expect(atTable.getByRole("heading", { name: "Sign in" })).toBeVisible();
+  // This browser stays signed in.
+  await onAccount.reload();
+  await expect(
+    onAccount.getByRole("heading", { name: "My account" }),
+  ).toBeVisible();
+  await expect(
+    onAccount.getByText("You are signed in only here."),
+  ).toBeVisible();
+});

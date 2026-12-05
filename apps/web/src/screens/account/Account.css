@@ -1,0 +1,73 @@
+/* My account: one column on the phone. */
+.account-page {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 22px 16px 96px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
+}
+.account-page .page-hello {
+  margin-bottom: -4px;
+}
+.account-page__main,
+.account-page__side {
+  display: grid;
+  gap: 24px;
+  align-content: start;
+}
+.account-page .panel--pad + .panel--pad {
+  margin-top: 0;
+}
+/* The last text box of a small form sits close to its button. */
+.account-page form .field:last-of-type {
+  margin-bottom: 16px;
+}
+.account-page .context-box {
+  margin-bottom: 0;
+}
+.account-page .context-box + .note {
+  margin: 8px 0 0;
+}
+/* A text box is as wide as on the sign-in page, not as the panel. */
+.account-page form .field {
+  max-width: 440px;
+}
+/* The label of the language picker is only for screen readers. */
+.account-page .field > .label:has(.sr-only) {
+  margin: 0;
+}
+.account-page .panel .field:last-child {
+  margin-bottom: 0;
+}
+.account-page .panel > .form-result {
+  min-height: 0;
+  margin: 10px 0 0;
+}
+.account-page .panel__text + form {
+  margin-top: 12px;
+}
+/* The button of a small form, and under it what became of the change. */
+.account-page__save {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+}
+.account-page__save .form-result {
+  min-height: 0;
+  margin: 0;
+}
+.account-page__out {
+  display: flex;
+}
+
+/* On desktop: the forms in the wide column, the rest in a side column
+   of 370 px, as on the stats page. */
+:where(.is-desktop) .account-page {
+  grid-template-columns: minmax(0, 1fr) 370px;
+  gap: 24px 56px;
+  padding: 34px 28px 60px;
+}
+:where(.is-desktop) .account-page .page-hello {
+  grid-column: 1 / -1;
+}

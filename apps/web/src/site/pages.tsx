@@ -22,6 +22,7 @@ import {
 } from "../screens/auth/GoodbyeScreen.tsx";
 import { ElsewhereScreen } from "../screens/auth/ElsewhereScreen.tsx";
 import { ServerDownScreen } from "../screens/auth/ServerDownScreen.tsx";
+import { AccountScreen } from "../screens/account/AccountScreen.tsx";
 import { DEBTS_PATH, DebtsScreen } from "../screens/debts/DebtsScreen.tsx";
 import type { InviteDraft } from "../screens/lobby/InviteForm.tsx";
 import { LobbyScreen, tablePath } from "../screens/lobby/LobbyScreen.tsx";
@@ -172,6 +173,42 @@ export function LobbyPage() {
           onSendInvite={shell.onSendInvite}
         />
       )}
+    </SiteShell>
+  );
+}
+
+/**
+ * My account: my name, my password, my language, and where else I am
+ * signed in. A guest has no such page: the guard sends a guest to their
+ * table.
+ */
+export function AccountPage() {
+  const { me } = useMe();
+  const { enter } = useSession();
+  const tables = useLobbyTables();
+  const shell = useShell(tables.state.status === "ok" ? tables.state.data : []);
+  const logins = useLoad(() => call(API.getOtherLogins, null), "logins");
+  const { reload } = logins;
+  return (
+    <SiteShell {...shell}>
+      <AccountScreen
+        me={me}
+        onRename={async (name) => {
+          const { user } = await call(API.updateMe, { name });
+          await enter(user);
+        }}
+        onChangePassword={async (currentPassword, newPassword) => {
+          await call(API.changePassword, { currentPassword, newPassword });
+          // A new password ends every other login of the account.
+          await reload();
+        }}
+        others={logins.state.status === "ok" ? logins.state.data.others : null}
+        onEndOthers={async () => {
+          await call(API.endOtherLogins, null);
+          await reload();
+        }}
+        onSignOut={shell.onSignOut}
+      />
     </SiteShell>
   );
 }

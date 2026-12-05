@@ -37,6 +37,8 @@ export default defineConfig({
       use: { ...devices["Desktop Firefox"], baseURL: WEB_URL },
       dependencies: ["site"],
     },
+    // My account: a new name, a new password, the other devices.
+    { name: "account", testMatch: "account.spec.ts", dependencies: ["site"] },
     // Live play. It runs after `site`: both use the one server of the run.
     {
       name: "play",

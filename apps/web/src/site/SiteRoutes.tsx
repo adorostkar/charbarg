@@ -5,6 +5,7 @@ import {
   FORGOT_PASSWORD_PATH,
   SIGN_IN_PATH,
 } from "../screens/auth/AuthLayout.tsx";
+import { ACCOUNT_PATH } from "../screens/account/AccountScreen.tsx";
 import { DEBTS_PATH } from "../screens/debts/DebtsScreen.tsx";
 import { ADMIN_PATH } from "../screens/shell/SiteShell.tsx";
 import { SessionProvider } from "../session/Session.tsx";
@@ -17,6 +18,7 @@ import {
 } from "./gettingIn.tsx";
 import { AdminOnly, SignedIn, SignedOut } from "./guards.tsx";
 import {
+  AccountPage,
   AdminPage,
   DebtsPage,
   LobbyPage,
@@ -60,6 +62,7 @@ function ServerRoutes() {
           <Route path="/" element={<LobbyPage />} />
           <Route path="/stats" element={<StatsPage />} />
           <Route path={DEBTS_PATH} element={<DebtsPage />} />
+          <Route path={ACCOUNT_PATH} element={<AccountPage />} />
           <Route path={WEB_PATHS.table} element={<TablePage />} />
           <Route
             path={ADMIN_PATH}

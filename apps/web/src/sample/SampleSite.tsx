@@ -14,11 +14,16 @@ import {
   useParams,
   useSearchParams,
 } from "react-router";
+import { ApiRefusal } from "../api/client.ts";
 import { useI18n } from "../i18n/I18n.tsx";
 import {
   FORGOT_PASSWORD_PATH,
   SIGN_IN_PATH,
 } from "../screens/auth/AuthLayout.tsx";
+import {
+  ACCOUNT_PATH,
+  AccountScreen,
+} from "../screens/account/AccountScreen.tsx";
 import { BadLinkScreen } from "../screens/auth/BadLinkScreen.tsx";
 import {
   ForgotPasswordScreen,
@@ -218,6 +223,40 @@ export function SampleDebtsPage(props: { empty?: boolean }) {
   );
 }
 
+/**
+ * The sample page of my account. It has no server, so it plays one:
+ * the name of another sample person is taken, the current password is
+ * "charbarg", and two other devices are signed in.
+ */
+export function SampleAccountPage() {
+  const { lang } = useI18n();
+  const shell = useSampleShell();
+  const [name, setName] = useState<string | null>(null);
+  const [others, setOthers] = useState(2);
+  const me = { ...shell.me, name: name ?? shell.me.name };
+  const taken = Object.values(samplePeople(lang)).map((one) => one.name);
+  return (
+    <SiteShell {...shell} me={me}>
+      <AccountScreen
+        me={me}
+        onRename={async (next) => {
+          if (next !== shell.me.name && taken.includes(next)) {
+            throw new ApiRefusal("name_taken");
+          }
+          setName(next);
+        }}
+        onChangePassword={async (current) => {
+          if (current !== "charbarg") throw new ApiRefusal("wrong_password");
+          setOthers(0);
+        }}
+        others={others}
+        onEndOthers={async () => setOthers(0)}
+        onSignOut={() => {}}
+      />
+    </SiteShell>
+  );
+}
+
 export function SampleStatsPage(props: { kind?: SampleStatsKind }) {
   const { lang } = useI18n();
   const shell = useSampleShell();
@@ -412,6 +451,7 @@ export function SampleRoutes() {
         <Route path="/poker/*" element={<SamplePokerRoutes />} />
         <Route path="/spades/*" element={<SampleSpadesRoutes />} />
         <Route path={ADMIN_PATH} element={<SampleAdminPage />} />
+        <Route path={ACCOUNT_PATH} element={<SampleAccountPage />} />
         {SampleAuthRoutes()}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

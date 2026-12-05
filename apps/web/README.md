@@ -51,6 +51,7 @@ The link starts with the address of the pages (`http://localhost:5173`).
 | `/tables/:id`            | A table.                                              |
 | `/stats`                 | The stats and leaderboard page.                       |
 | `/debts`                 | Who owes whom: my accounts, and mark as paid.         |
+| `/account`               | My account: name, password, language, other devices.  |
 | `/admin`                 | The admin settings. Only for the admin.               |
 | `/gallery`               | Every component in every state. It needs no server.   |
 | `/sample/...`            | The pages with sample data. They need no server.      |
@@ -65,6 +66,27 @@ what became of it (waiting, joined, played, expired, taken back). The
 list shows only after a tap. The frame of the main pages asks for the
 invites when a page opens and again after an invite was sent
 (`useShell` in `src/site/pages.tsx`, `screens/lobby/Invites.tsx`).
+
+My account (`/account`, `screens/account/AccountScreen.tsx`) is reached
+from the account sheet, the star with my name in the top bar. Each
+thing has its own box and its own button, so one change does not wait
+for another:
+
+- The name (`updateMe`). A name another person has is said at the name
+  box. The new name shows at once in the bar, at open tables and in the
+  lobby.
+- The password (`changePassword`), with the current one. A current
+  password that is not right is said at its box. After a change the
+  other devices are signed out.
+- The language. It is the same choice as the button in the bar, and it
+  goes to the account.
+- The other devices (`getOtherLogins`, `endOtherLogins`): how many, and
+  "Sign out everywhere else".
+- The email address is shown and cannot be changed there.
+
+`/sample/account` is the page with no server: there the names of the
+other sample people are taken, and the current password is "charbarg".
+The story `e2e/account.spec.ts` does all of it on the real server.
 
 A guest who left their table reads the goodbye page. There they can
 ask the host for an invite to the site (`askHostForInvite`): one
@@ -482,6 +504,10 @@ npm run shots -w @charbarg/web
     (`script-src 'self'`): the app must run with no `eval` and no
     `new Function`. `src/zodConfig.ts` is why it does: it tells zod not
     to make its parsers with `new Function`.
+  - `account` is "My account" on the real server: a new name, which
+    shows at once at an open table and in the lobby, a new password (the
+    old one fails, the new one works, a second browser is signed out),
+    and "Sign out everywhere else".
   - `waiting` is a page whose live connection hangs: the sockets of the
     site stay in "connecting" for ever. The lobby shows its tables from
     the plain call. With the plain call held too, it says that it

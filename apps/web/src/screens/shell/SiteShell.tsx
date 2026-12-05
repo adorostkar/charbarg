@@ -14,6 +14,7 @@ import { Monogram } from "../../ui/Monogram.tsx";
 import { Sheet } from "../../ui/Sheet.tsx";
 import { TabBar, TopBar } from "../../ui/TopBar.tsx";
 import { DEBTS_PATH } from "../debts/DebtsScreen.tsx";
+import { ACCOUNT_PATH } from "../account/AccountScreen.tsx";
 import { InviteForm, type InviteDraft } from "../lobby/InviteForm.tsx";
 import { InvitesList, type MyInvites } from "../lobby/Invites.tsx";
 
@@ -149,6 +150,11 @@ export function SiteShell(props: SiteShellData & { children: ReactNode }) {
           </span>
         </ContextBox>
         <div className="sheet-actions">
+          {props.me.role !== "guest" && (
+            <Link className={buttonClass()} to={ACCOUNT_PATH} onClick={close}>
+              {t("acc_my")}
+            </Link>
+          )}
           {props.me.role === "admin" && (
             <Link className={buttonClass()} to={ADMIN_PATH} onClick={close}>
               {t("acc_admin")}

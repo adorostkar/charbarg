@@ -562,6 +562,100 @@ describe("a live connection that does not come", () => {
   });
 });
 
+describe("my account", () => {
+  test("the account sheet leads to the page, a new name goes to the account and shows in the bar", async () => {
+    const me = person();
+    const server = fakeServer({
+      ...signedIn(me, []),
+      "GET /api/me/logins": { others: 2 },
+      "PATCH /api/me": (body: unknown) => ({
+        user: { ...me, ...(body as { name: string }) },
+      }),
+    });
+    open("/");
+    await heading("Tables");
+    await userEvent.click(screen.getByRole("button", { name: /Sara/ }));
+    const sheet = within(
+      await screen.findByRole("dialog", { name: "Your account" }),
+    );
+    await userEvent.click(sheet.getByRole("link", { name: "My account" }));
+    await heading("My account");
+    expect(path()).toBe("/account");
+
+    const name = screen.getByLabelText("Your name");
+    await userEvent.clear(name);
+    await userEvent.type(name, "Sarah");
+    await press("Change name");
+    expect(await screen.findByText("Your name is changed.")).toBeTruthy();
+    expect(server.sent("PATCH /api/me")).toEqual([{ name: "Sarah" }]);
+    // The bar has the new name: the session took it.
+    expect(screen.getByRole("button", { name: /Sarah/ })).toBeTruthy();
+  });
+
+  test("a new password is sent with the current one, and the other devices are gone after it", async () => {
+    let others = 2;
+    const server = fakeServer({
+      ...signedIn(person(), []),
+      "GET /api/me/logins": () => ({ others }),
+      "POST /api/me/password": () => {
+        others = 0;
+        return {};
+      },
+    });
+    open("/account");
+    await heading("My account");
+    expect(
+      await screen.findByText("You are signed in on 2 other devices."),
+    ).toBeTruthy();
+    await type("Current password", "old password");
+    await type("New password", "new password");
+    await press("Change password");
+    expect(
+      await screen.findByText(
+        "Your password is changed. Your other devices are signed out.",
+      ),
+    ).toBeTruthy();
+    expect(server.sent("POST /api/me/password")).toEqual([
+      { currentPassword: "old password", newPassword: "new password" },
+    ]);
+    expect(
+      await screen.findByText("You are signed in only here."),
+    ).toBeTruthy();
+  });
+
+  test("sign out everywhere else ends the other logins, and a wrong current password keeps me signed in", async () => {
+    let others = 3;
+    const server = fakeServer({
+      ...signedIn(person(), []),
+      "GET /api/me/logins": () => ({ others }),
+      "POST /api/me/logins/end-others": () => {
+        others = 0;
+        return { others };
+      },
+      "POST /api/me/password": { refuse: "wrong_password", status: 403 },
+    });
+    open("/account");
+    await heading("My account");
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Sign out everywhere else" }),
+    );
+    expect(
+      await screen.findByText("Your other devices are signed out."),
+    ).toBeTruthy();
+    expect(server.sent("POST /api/me/logins/end-others")).toHaveLength(1);
+    expect(screen.getByText("You are signed in only here.")).toBeTruthy();
+
+    await type("Current password", "not it");
+    await type("New password", "new password");
+    await press("Change password");
+    expect(
+      await screen.findByText("The current password is not right."),
+    ).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "My account" })).toBeTruthy();
+    expect(path()).toBe("/account");
+  });
+});
+
 describe("the invites I sent", () => {
   const day = 24 * 60 * 60 * 1000;
   const invite = (

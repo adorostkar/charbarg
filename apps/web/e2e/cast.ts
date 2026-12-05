@@ -26,6 +26,10 @@ export const CAST = {
   Sina: "site.spec.ts",
   // A live connection that hangs.
   Jaleh: "waiting.spec.ts",
+  // My account. Zari changes her name to Zarin.
+  Zari: "account.spec.ts",
+  Zarin: "account.spec.ts",
+  Kimia: "account.spec.ts",
   // Hokm.
   Omid: "play.spec.ts",
   Leila: "play.spec.ts",
