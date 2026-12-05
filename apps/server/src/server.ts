@@ -1,0 +1,116 @@
+import cookie from "@fastify/cookie";
+import Fastify, { type FastifyInstance } from "fastify";
+import { findSession, SESSION_COOKIE } from "./accounts/sessions.ts";
+import type { Config } from "./config.ts";
+import type { Context } from "./context.ts";
+import type { Db } from "./db/schema.ts";
+import { ApiFailure } from "./errors.ts";
+import {
+  authRoutes,
+  clearSessionCookie,
+  setSessionCookie,
+} from "./http/auth-routes.ts";
+import { createMailer, type Mailer } from "./mail/mailer.ts";
+import { createLimits } from "./util/rate-limit.ts";
+
+export interface ServerOptions {
+  config: Config;
+  /** An open database that is up to date. */
+  db: Db;
+  /** The default is the mailer the settings ask for. */
+  mailer?: Mailer;
+  /** The default is the real clock. */
+  now?: () => number;
+}
+
+export interface Server {
+  app: FastifyInstance;
+  ctx: Context;
+}
+
+/** Build the server. It does not listen yet: call `app.listen`. */
+export async function createServer(options: ServerOptions): Promise<Server> {
+  const { config, db } = options;
+  const now = options.now ?? Date.now;
+  const app = Fastify({
+    logger: config.logLevel === "silent" ? false : { level: config.logLevel },
+    trustProxy:
+      typeof config.trustProxy === "number"
+        ? // Believe this many proxies, counted from the server outwards.
+          (_address: string, hop: number) => hop < (config.trustProxy as number)
+        : config.trustProxy,
+    bodyLimit: 64 * 1024,
+  });
+  const log = {
+    info: (message: string) => app.log.info(message),
+    warn: (message: string) => app.log.warn(message),
+    error: (message: string) => app.log.error(message),
+  };
+  const ctx: Context = {
+    config,
+    db,
+    mailer: options.mailer ?? createMailer(config.mail, log),
+    now,
+    log,
+    limits: createLimits(now),
+  };
+
+  await app.register(cookie);
+  app.decorateRequest("user", null);
+  app.decorateRequest("sessionToken", null);
+
+  const publicOrigin = new URL(config.publicUrl).origin;
+  app.addHook("onRequest", async (request, reply) => {
+    // A browser names the page a request comes from. Pages of other sites
+    // get nothing, so they cannot act for a logged-in person. This also
+    // covers WebSockets.
+    const origin = request.headers.origin;
+    if (origin !== undefined && origin !== publicOrigin) {
+      throw new ApiFailure("forbidden", "This request comes from another site");
+    }
+    // A browser may say "JSON" for a request with no body. Take it as none.
+    if (request.headers["content-length"] === "0") {
+      delete request.headers["content-type"];
+    }
+    reply.header("cache-control", "no-store");
+
+    const token = request.cookies[SESSION_COOKIE];
+    if (!token) return;
+    const session = await findSession(ctx, token);
+    if (!session) {
+      clearSessionCookie(reply);
+      return;
+    }
+    request.user = session.user;
+    request.sessionToken = token;
+    if (session.renewed) setSessionCookie(ctx, reply, token);
+  });
+
+  app.setErrorHandler((error, request, reply) => {
+    if (error instanceof ApiFailure) {
+      return reply
+        .status(error.status)
+        .send({ error: { code: error.code, message: error.message } });
+    }
+    const status = (error as { statusCode?: number }).statusCode;
+    if (status !== undefined && status >= 400 && status < 500) {
+      // The request itself is broken: not JSON, too large and so on.
+      return reply.status(status).send({
+        error: { code: "bad_request", message: (error as Error).message },
+      });
+    }
+    request.log.error(error);
+    return reply.status(500).send({
+      error: { code: "internal", message: "Something broke on the server" },
+    });
+  });
+  app.setNotFoundHandler((_request, reply) =>
+    reply
+      .status(404)
+      .send({ error: { code: "not_found", message: "No such address" } }),
+  );
+
+  authRoutes(app, ctx);
+
+  return { app, ctx };
+}

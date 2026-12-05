@@ -1,0 +1,101 @@
+import type { Locale, Me } from "@charbarg/protocol";
+import type { Context } from "../context.ts";
+import type { Db, UserRow } from "../db/schema.ts";
+import { ApiFailure } from "../errors.ts";
+import { newId } from "../util/secrets.ts";
+import { hashPassword, verifyDecoy, verifyPassword } from "./passwords.ts";
+
+/** A user as they see themselves. It holds no password. */
+export function toMe(user: UserRow): Me {
+  return {
+    id: user.id,
+    name: user.name,
+    email: user.email,
+    role: user.role,
+    locale: user.locale,
+    guestTableId: user.guest_table_id,
+  };
+}
+
+export function findUserByEmail(
+  db: Db,
+  email: string,
+): Promise<UserRow | undefined> {
+  return db
+    .selectFrom("users")
+    .selectAll()
+    .where("email", "=", email)
+    .executeTakeFirst();
+}
+
+/** The user with this email and password. Throws if there is none. */
+export async function checkLogin(
+  ctx: Context,
+  email: string,
+  password: string,
+): Promise<UserRow> {
+  const user = await findUserByEmail(ctx.db, email);
+  if (!user?.password_hash) {
+    await verifyDecoy(password);
+    throw new ApiFailure("invalid_credentials");
+  }
+  if (!(await verifyPassword(user.password_hash, password))) {
+    throw new ApiFailure("invalid_credentials");
+  }
+  return user;
+}
+
+/**
+ * Make the admin account. The site has one admin: the first account.
+ * Throws a plain `Error` with a clear text, for the command line.
+ */
+export async function createAdmin(
+  ctx: Context,
+  input: { email: string; name: string; password: string; locale: Locale },
+): Promise<UserRow> {
+  const passwordHash = await hashPassword(input.password);
+  return ctx.db.transaction().execute(async (trx) => {
+    const admin = await trx
+      .selectFrom("users")
+      .select("email")
+      .where("role", "=", "admin")
+      .executeTakeFirst();
+    if (admin) {
+      throw new Error(`There is already an admin account: ${admin.email}`);
+    }
+    if (await findUserByEmail(trx, input.email)) {
+      throw new Error(`There is already an account with ${input.email}`);
+    }
+    const user: UserRow = {
+      id: newId(),
+      email: input.email,
+      name: input.name,
+      password_hash: passwordHash,
+      role: "admin",
+      locale: input.locale,
+      guest_table_id: null,
+      invited_by: null,
+      created_at: ctx.now(),
+    };
+    await trx.insertInto("users").values(user).execute();
+    return user;
+  });
+}
+
+export async function updateUser(
+  db: Db,
+  user: UserRow,
+  changes: { name?: string | undefined; locale?: Locale | undefined },
+): Promise<UserRow> {
+  const next: UserRow = {
+    ...user,
+    name: changes.name ?? user.name,
+    locale: changes.locale ?? user.locale,
+  };
+  await db
+    .updateTable("users")
+    .set({ name: next.name, locale: next.locale })
+    .where("id", "=", user.id)
+    .execute();
+  return next;
+}
