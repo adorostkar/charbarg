@@ -501,6 +501,19 @@ npm run shots -w @charbarg/web
   and start another. The cards are the same in every run, so the story
   knows the winner and the points after each hand. It takes about four
   minutes.
+- The groups of `e2e` do not depend on whether the site has voice. They
+  start the server without it. To run them on a site with voice, start
+  the voice service of `e2e:voice` (see below) and give the server its
+  settings, with the secret of `e2e/voice/service.ts`:
+
+  ```sh
+  VOICE_API_URL=http://127.0.0.1:7880 VOICE_URL=ws://127.0.0.1:7880 \
+    VOICE_KEY=charbarg VOICE_SECRET=... npm run e2e -w @charbarg/web
+  ```
+
+- Every group signs in as the one admin of the run. The server keeps
+  five lobby sockets of one person, so the admin page of a group waits
+  on a page with no socket (`adminPage` in `e2e/people.ts`).
 - `e2e:match` lets two people play a whole match of Hokm against each
   other, to the end, and start another. It takes about five minutes: a
   trick stays on the table for a moment, as it does for people.
