@@ -41,7 +41,9 @@ test("two people play a whole match against each other, and can start another", 
     .locator("article", { hasText: "Whole match" })
     .getByRole("button", { name: "Sit down" })
     .click();
-  await expect(cloth(babak).getByText(MINA.name)).toBeVisible();
+  await expect(
+    cloth(babak).getByText(MINA.name, { exact: true }),
+  ).toBeVisible();
   await babak.getByRole("button", { name: "Start the game" }).click();
 
   // They play hand after hand until the end of the match shows.
@@ -85,6 +87,8 @@ test("two people play a whole match against each other, and can start another", 
   // Another match: back to the table before a game. The bots are gone.
   await babak.getByRole("button", { name: "Play another match" }).click();
   await expect(cloth(babak).getByText("Before the game")).toBeVisible();
-  await expect(cloth(babak).getByText(MINA.name)).toBeVisible();
+  await expect(
+    cloth(babak).getByText(MINA.name, { exact: true }),
+  ).toBeVisible();
   await expect(cloth(babak).getByText("2 seats are free")).toBeVisible();
 });

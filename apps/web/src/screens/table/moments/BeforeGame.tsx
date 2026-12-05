@@ -25,6 +25,8 @@ export function BeforeGameCloth(props: {
   voiceOf?: (tableSeat: number) => ReactNode;
   /** News about the people at the table: a slip on the cloth. */
   slip?: ReactNode;
+  /** What a person who watches gets in the place of the buttons. */
+  watchBrief?: ReactNode;
   onInvite: () => void;
   /** Put bots in the empty seats. `null`: this cannot be done here. */
   onFillBots: (() => void) | null;
@@ -46,6 +48,10 @@ export function BeforeGameCloth(props: {
     const tableSeat = seatAt(side, viewer, seats);
     // A table with two or three seats has no seat at some sides.
     if (tableSeat === null) return null;
+    // Only at a table of four the player across is my partner.
+    const partner = seated && seats === 4 && side === "n";
+    const info = table.seats[tableSeat];
+    const hosts = info?.kind === "person" && info.user.id === table.host.id;
     return (
       <Seat
         side={side}
@@ -53,10 +59,11 @@ export function BeforeGameCloth(props: {
         cards={0}
         turn={false}
         hakem={false}
-        // Only at a table of four the player across is my partner.
-        partner={seated && seats === 4 && side === "n"}
+        partner={partner}
+        note={hosts ? `${partner ? "· " : ""}${t("hostTag")}` : undefined}
         voice={props.voiceOf?.(tableSeat)}
         onInvite={you.canInvite ? props.onInvite : undefined}
+        onSit={props.onSit ?? undefined}
       />
     );
   };
@@ -74,14 +81,34 @@ export function BeforeGameCloth(props: {
     table.turnSeconds === null
       ? t("nt_timerOff")
       : t("nt_timerOn", table.turnSeconds);
-  const hint =
-    free === 1
+  const hint = !seated
+    ? ""
+    : free === 1
       ? t("w_free1")
       : free > 1
         ? t("w_free", free)
         : you.canStart
           ? t("w_ready")
-          : t("w_waitHost");
+          : t("w_waitHostN", table.host.name);
+
+  const need = t("w_need", t(`g_${table.game}`), seats);
+  const buttons = [
+    props.onSit && (
+      <Button key="sit" kind="main" onClick={props.onSit}>
+        {t("sit")}
+      </Button>
+    ),
+    free > 0 && you.canInvite && (
+      <Button key="invite" onClick={props.onInvite}>
+        {t("w_invite")}
+      </Button>
+    ),
+    free > 0 && table.botsAllowed && starts && props.onFillBots && (
+      <Button key="bots" onClick={props.onFillBots}>
+        {t("w_bots")}
+      </Button>
+    ),
+  ].filter(Boolean);
 
   return (
     <TableCloth
@@ -108,30 +135,41 @@ export function BeforeGameCloth(props: {
           countdown={null}
           now={t("w_now")}
           hint={hint}
+          onSit={props.onSit ?? undefined}
         />
       }
       bottom={
-        <div className="table-brief" dir={dir}>
-          <div className="table-brief__acts">
-            {props.onSit && (
-              <Button kind="main" onClick={props.onSit}>
-                {t("sit")}
-              </Button>
+        !seated && props.watchBrief ? (
+          props.watchBrief
+        ) : (
+          <div className="table-brief" dir={dir}>
+            {(buttons.length > 0 || starts) && (
+              <div className="table-brief__acts">
+                {buttons}
+                {starts && (
+                  <Button
+                    kind="main"
+                    busy={!you.canStart}
+                    onClick={props.onStart}
+                  >
+                    {t("w_start")}
+                  </Button>
+                )}
+              </div>
             )}
-            {free > 0 && you.canInvite && (
-              <Button onClick={props.onInvite}>{t("w_invite")}</Button>
-            )}
-            {free > 0 && table.botsAllowed && starts && props.onFillBots && (
-              <Button onClick={props.onFillBots}>{t("w_bots")}</Button>
-            )}
-            {starts && (
-              <Button kind="main" busy={!you.canStart} onClick={props.onStart}>
-                {t("w_start")}
-              </Button>
-            )}
+            {starts
+              ? free > 0 && <p>{need}</p>
+              : seated && (
+                  // The host starts the game, not me.
+                  <p>
+                    {t("w_hostStarts", table.host.name) +
+                      (free > 0
+                        ? ` ${table.botsAllowed ? t("w_botsFill") : need}`
+                        : "")}
+                  </p>
+                )}
           </div>
-          {free > 0 && <p>{t("w_need", t(`g_${table.game}`), seats)}</p>}
-        </div>
+        )
       }
     />
   );

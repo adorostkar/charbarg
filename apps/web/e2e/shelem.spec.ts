@@ -66,10 +66,14 @@ test("two people sit at a Shelem table, bots take the other seats, and the biddi
     .locator("article", { hasText: TABLE })
     .getByRole("button", { name: "Sit down" })
     .click();
-  await expect(cloth(roya).getByText(FARHAD.name)).toBeVisible();
+  await expect(
+    cloth(roya).getByText(FARHAD.name, { exact: true }),
+  ).toBeVisible();
   // The admin comes to watch, by the address of the table.
   await admin.goto(roya.url());
-  await expect(cloth(admin).getByText(ROYA.name)).toBeVisible();
+  await expect(
+    cloth(admin).getByText(ROYA.name, { exact: true }),
+  ).toBeVisible();
 
   await roya.getByRole("button", { name: "Start the game" }).click();
   for (const page of [roya, farhad, admin]) {

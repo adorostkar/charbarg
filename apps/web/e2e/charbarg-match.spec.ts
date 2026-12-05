@@ -42,7 +42,9 @@ test("two people play a whole match of Charbarg against each other, and can star
   // the two are on different teams.
   await openCharbargTable(nasrin, TABLE, 4, true);
   await sitDownAt(saman, TABLE);
-  await expect(cloth(nasrin).getByText(SAMAN.name)).toBeVisible();
+  await expect(
+    cloth(nasrin).getByText(SAMAN.name, { exact: true }),
+  ).toBeVisible();
   await nasrin.getByRole("button", { name: "Start the game" }).click();
   for (const page of [nasrin, saman]) {
     await expect(
@@ -130,6 +132,8 @@ test("two people play a whole match of Charbarg against each other, and can star
   // Another match: back to the table before a game. The bots are gone.
   await nasrin.getByRole("button", { name: "Play another match" }).click();
   await expect(cloth(nasrin).getByText("Before the game")).toBeVisible();
-  await expect(cloth(nasrin).getByText(SAMAN.name)).toBeVisible();
+  await expect(
+    cloth(nasrin).getByText(SAMAN.name, { exact: true }),
+  ).toBeVisible();
   await expect(cloth(nasrin).getByText("2 seats are free")).toBeVisible();
 });

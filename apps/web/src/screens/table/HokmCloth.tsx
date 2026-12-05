@@ -41,6 +41,8 @@ export function HokmCloth(props: {
   onChooseTrump: (suit: Suit) => void;
   /** News about the people at the table: a slip on the cloth. */
   slip?: ReactNode;
+  /** What a person who watches gets in the place of a hand. */
+  watchBrief?: ReactNode;
   /** A layer over the cloth, such as the end of the match. */
   layer?: ReactNode;
 }) {
@@ -122,7 +124,8 @@ export function HokmCloth(props: {
           face={faceOf(me)}
           tags={watching ? [] : [t("you")]}
           hakem={hakem === me}
-          turn={myTurn}
+          // For a person who watches, this is the seat of another player.
+          turn={watching ? frame.live && view.turn === me : myTurn}
           countdown={counting ? props.secondsLeft : null}
           now={line.main ? t(...line.main) : ""}
           hint={
@@ -141,6 +144,8 @@ export function HokmCloth(props: {
             hakem={faceOf(view.hakem).name}
             mine={!watching && view.hakem === me}
           />
+        ) : watching && props.watchBrief ? (
+          props.watchBrief
         ) : (
           <Hand
             cards={sortHand(view.hand)}

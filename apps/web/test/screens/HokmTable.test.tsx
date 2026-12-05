@@ -117,11 +117,22 @@ describe("my hand follows the legal actions", () => {
     const base = sampleTables("en")[0]!;
     const watched = { ...base, you: { ...base.you, seat: null } };
     render(table({ game, table: watched }));
-    expect(document.querySelectorAll(".hand button")).toHaveLength(0);
+    expect(document.querySelector(".hand")).toBeNull();
+    // In the place of the hand: that they watch, and what players can do.
+    expect(cloth().getByText("You are watching")).toBeTruthy();
+    expect(
+      cloth().getByText(
+        "All seats are taken. You hear the table. Only players can talk, react and write.",
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Sit down" })).toBeNull();
+    // Nobody is their partner.
+    expect(cloth().queryByText("Partner")).toBeNull();
     expect(
       screen.queryByRole("button", { name: "Leave the table" }),
     ).toBeNull();
     expect(screen.queryByPlaceholderText("Write a message")).toBeNull();
+    expect(screen.getByText("Only players can write here.")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Nice one" })).toBeNull();
     expect(screen.queryByRole("button", { name: /Microphone/ })).toBeNull();
   });
@@ -192,22 +203,62 @@ describe("before the game", () => {
     expect(onStart).toHaveBeenCalledTimes(1);
   });
 
-  test("a player who is not the host waits for the host", () => {
-    const full = withBots(waiting);
-    const guest = {
-      ...full,
-      you: { ...full.you, isHost: false, canStart: false, canInvite: false },
+  test("a player who is not the host waits for the host, who is named", () => {
+    // Shirin, across from me, is the host.
+    const hosted = {
+      ...waiting,
+      host: samplePeople("en").shirin,
+      you: { ...waiting.you, isHost: false },
     };
-    render(table({ table: guest, game: null }));
+    const { rerender } = render(table({ table: hosted, game: null }));
     expect(screen.queryByRole("button", { name: "Start the game" })).toBeNull();
-    expect(cloth().getByText("Waiting for the host")).toBeTruthy();
+    expect(
+      screen.queryByRole("button", { name: "Fill the seats with bots" }),
+    ).toBeNull();
+    expect(button("Invite someone")).toBeTruthy();
     expect(cloth().getByText("You")).toBeTruthy();
+    expect(cloth().getByText("Partner")).toBeTruthy();
+    expect(cloth().getByText("· Host")).toBeTruthy();
+    expect(cloth().getByText("2 seats are free")).toBeTruthy();
+    expect(
+      cloth().getByText(
+        "Shirin is the host and starts the game. Bots can take the empty seats.",
+      ),
+    ).toBeTruthy();
+
+    // All seats are taken: the line says whom the table waits for.
+    const full = withBots(hosted);
+    rerender(table({ table: full, game: null }));
+    expect(cloth().getByText("Waiting for Shirin to start")).toBeTruthy();
+    expect(
+      cloth().getByText("Shirin is the host and starts the game."),
+    ).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Invite someone" })).toBeNull();
+  });
+
+  test("a bot across from me is my partner", () => {
+    const withBotPartner = {
+      ...waiting,
+      seats: waiting.seats.map((seat, at) =>
+        at === 2
+          ? ({ kind: "bot", standsInFor: null, chips: null } as const)
+          : seat,
+      ),
+    };
+    render(table({ table: withBotPartner, game: null }));
+    expect(cloth().getByText("Bot")).toBeTruthy();
+    expect(cloth().getByText("Partner")).toBeTruthy();
   });
 
   test("a person who watches can take a free seat", async () => {
     const onSit = vi.fn();
+    // Only Shirin sits at the table. She is the host.
     const watched = {
       ...waiting,
+      host: samplePeople("en").shirin,
+      seats: waiting.seats.map((seat, at) =>
+        at === 0 ? ({ kind: "empty" } as const) : seat,
+      ),
       you: {
         seat: null,
         isHost: false,
@@ -217,9 +268,25 @@ describe("before the game", () => {
       },
     };
     render(table({ table: watched, game: null, onSit }));
+    expect(cloth().getByText("You are watching")).toBeTruthy();
+    expect(
+      cloth().getByText(
+        "3 seats are free. You hear the table. Only players can talk, react and write.",
+      ),
+    ).toBeTruthy();
+    // The host is named. Nobody is my partner, and no line is about me.
+    expect(cloth().getByText("Host")).toBeTruthy();
+    expect(cloth().queryByText("Partner")).toBeNull();
+    expect(cloth().queryByText("3 seats are free")).toBeNull();
     await userEvent.click(button("Sit down"));
     expect(onSit).toHaveBeenCalledTimes(1);
-    // Nobody can invite: an empty seat is only a mark.
+    // Each empty seat is a way to sit down, not to invite.
+    const seats = screen.getAllByRole("button", {
+      name: "Empty seat. Sit here",
+    });
+    expect(seats).toHaveLength(3);
+    await userEvent.click(seats[0]!);
+    expect(onSit).toHaveBeenCalledTimes(2);
     expect(
       screen.queryByRole("button", { name: "Empty seat. Invite someone" }),
     ).toBeNull();

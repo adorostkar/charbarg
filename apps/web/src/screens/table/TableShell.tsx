@@ -14,14 +14,16 @@ import {
 } from "../../ui/Reactions.tsx";
 import { Sheet } from "../../ui/Sheet.tsx";
 import { useToast } from "../../ui/Toast.tsx";
-import { MicButton, VoiceButton } from "../../ui/Voice.tsx";
+import { MicButton, SoundButton, VoiceButton } from "../../ui/Voice.tsx";
 import { InviteForm } from "../lobby/InviteForm.tsx";
+import { freeSeats } from "../lobby/lobby.ts";
 import { useGameName } from "../lobby/TableRow.tsx";
 import { Chat } from "./Chat.tsx";
 import type { Side } from "./common.ts";
 import { BeforeGameCloth } from "./moments/BeforeGame.tsx";
 import { leaveKind, LeaveQuestion } from "./moments/Leave.tsx";
 import { NoticeSlip, type TableNotice } from "./moments/Notice.tsx";
+import { WatchBrief } from "./moments/Watch.tsx";
 import { tableSeatAt, useSeatFaces, type SeatFace } from "./seats.ts";
 import type { TableShellProps } from "./tableScreen.ts";
 
@@ -36,6 +38,11 @@ export interface ClothParts {
   voiceOf: (tableSeat: number) => ReactNode;
   /** News about the people at the table, as a slip to lay on the cloth. */
   slip: ReactNode;
+  /**
+   * What a person who watches gets in the place of a hand. `null` for a
+   * person with a seat at the table.
+   */
+  watchBrief: ReactNode;
   /** Open the sheet that invites someone to the table. */
   openInvite: () => void;
   /** Open the question "Leave the table?". */
@@ -190,7 +197,15 @@ export function TableShell(
       : table.seats
           .map((_, seat) => seat)
           .filter((seat) => seat !== table.you.seat);
-  const watchers = table.watchers.map((person) => person.name);
+  // I come first among the people who watch, as "You".
+  const watchers = [
+    ...table.watchers
+      .filter((person) => person.id === props.me.id)
+      .map(() => t("you")),
+    ...table.watchers
+      .filter((person) => person.id !== props.me.id)
+      .map((person) => person.name),
+  ];
 
   const voiceButton = (tableSeat: number, onPage: boolean) => {
     const face = faceOf(tableSeat);
@@ -209,9 +224,20 @@ export function TableShell(
       />
     );
   };
-  const mic = voice && !watching && (
-    <MicButton on={voice.micOn} onToggle={props.onToggleMic} />
-  );
+  // My microphone. A person who watches only listens, and has a switch
+  // for the sound in its place.
+  const mic =
+    voice &&
+    (!watching ? (
+      <MicButton on={voice.micOn} onToggle={props.onToggleMic} />
+    ) : (
+      props.onToggleSound && (
+        <SoundButton
+          on={voice.soundOn !== false}
+          onToggle={props.onToggleSound}
+        />
+      )
+    ));
 
   const react = (reaction: Reaction) => {
     setTrayOpen(false);
@@ -242,6 +268,13 @@ export function TableShell(
     faceOf,
     voiceOf: (tableSeat) => voiceButton(tableSeat, false),
     slip: notice && <NoticeSlip notice={notice} bots={table.botsAllowed} />,
+    watchBrief: watching ? (
+      <WatchBrief
+        free={freeSeats(table)}
+        voice={voice !== null}
+        onSit={props.onSit}
+      />
+    ) : null,
     openInvite: () => setInviteOpen(true),
     openLeave: () => setLeaveOpen(true),
   };
@@ -315,6 +348,7 @@ export function TableShell(
                 faceOf={faceOf}
                 voiceOf={parts.voiceOf}
                 slip={parts.slip}
+                watchBrief={parts.watchBrief}
                 onInvite={parts.openInvite}
                 onFillBots={props.onFillBots}
                 onStart={props.onStart}
@@ -331,7 +365,13 @@ export function TableShell(
           )}
         </div>
 
-        <aside className={cx("table-side", !voice && "table-side--no-voice")}>
+        <aside
+          className={cx(
+            "table-side",
+            !voice && "table-side--no-voice",
+            watching && "table-side--watching",
+          )}
+        >
           {voice && (
             <section className="panel voice-box">
               <div className="voice-box__head">
@@ -369,7 +409,11 @@ export function TableShell(
         </aside>
 
         <div
-          className={cx("table-foot", !mic && "table-foot--no-mic")}
+          className={cx(
+            "table-foot",
+            !mic && "table-foot--no-mic",
+            watching && (mic ? "table-foot--two" : "table-foot--one"),
+          )}
           ref={foot}
         >
           {trayOpen && <ReactionTray onSend={react} />}

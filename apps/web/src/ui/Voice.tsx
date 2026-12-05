@@ -63,3 +63,24 @@ export function MicButton(props: { on: boolean; onToggle: () => void }) {
     </button>
   );
 }
+
+/**
+ * A person who watches hears the table: one switch for its sound,
+ * "Sound on" (turquoise) or "Sound off" (light).
+ */
+export function SoundButton(props: { on: boolean; onToggle: () => void }) {
+  const { t } = useI18n();
+  const text = t(props.on ? "wt_sndOn" : "wt_sndOff");
+  return (
+    <button
+      type="button"
+      className={cx("cut btn btn--mic", props.on && "is-on")}
+      aria-pressed={props.on}
+      aria-label={`${t("wt_snd")}: ${text}`}
+      onClick={props.onToggle}
+    >
+      <Icon name={props.on ? "speaker" : "speakerOff"} />
+      <span>{text}</span>
+    </button>
+  );
+}

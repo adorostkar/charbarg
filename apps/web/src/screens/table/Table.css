@@ -379,6 +379,14 @@
 .table-foot--no-mic {
   grid-template-columns: 1fr 1.2fr;
 }
+/* A person who watches has the switch for the sound and the chat, or
+   only the chat. */
+.table-foot--two {
+  grid-template-columns: 1fr 1fr;
+}
+.table-foot--one {
+  grid-template-columns: 1fr;
+}
 .table-foot .btn {
   min-height: 44px;
   padding: 6px 4px;
@@ -481,6 +489,13 @@
   min-width: 0;
   padding: 8px 11px;
 }
+/* A person who watches cannot write. */
+.chat__read-only {
+  margin: 0;
+  padding: 8px 14px 14px;
+  font-size: 13px;
+  color: var(--ink-2);
+}
 /* The chat of the phone fills its sheet from edge to edge. */
 .chat--in-sheet {
   margin: -18px -16px 0;
@@ -554,6 +569,13 @@
 }
 :where(.is-desktop) .table-side--no-voice {
   grid-template-rows: auto auto minmax(0, 1fr);
+}
+/* A person who watches has no box with reactions. */
+:where(.is-desktop) .table-side--watching {
+  grid-template-rows: auto auto minmax(0, 1fr);
+}
+:where(.is-desktop) .table-side--no-voice.table-side--watching {
+  grid-template-rows: auto minmax(0, 1fr);
 }
 :where(.is-desktop) .score-box {
   max-height: calc(var(--vh) * 30);

@@ -116,6 +116,7 @@ export function useSampleTalk(
   | "onSendChat"
   | "onReact"
   | "onToggleMic"
+  | "onToggleSound"
   | "onToggleMute"
 > {
   const me = sampleMe(lang);
@@ -143,6 +144,8 @@ export function useSampleTalk(
       ]),
     onReact: (kind) => setReaction(sampleReaction(me, mySeat, kind)),
     onToggleMic: () => setVoice((old) => ({ ...old, micOn: !old.micOn })),
+    onToggleSound: () =>
+      setVoice((old) => ({ ...old, soundOn: old.soundOn === false })),
     onToggleMute: (seat) =>
       setVoice((old) => ({
         ...old,

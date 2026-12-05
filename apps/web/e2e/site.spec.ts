@@ -117,13 +117,17 @@ test("the member signs out and in, opens a table, and the admin sits down and le
   await expect(
     cloth(admin).getByText("Waiting for 2 more players"),
   ).toBeVisible();
-  await expect(cloth(admin).getByText(SARA.name)).toBeVisible();
+  await expect(
+    cloth(admin).getByText(SARA.name, { exact: true }),
+  ).toBeVisible();
 
   // Sara sees the admin at her table at once: the table is live.
   await expect(
     cloth(sara).getByText("Waiting for 2 more players"),
   ).toBeVisible();
-  await expect(cloth(sara).getByText(ADMIN.name)).toBeVisible();
+  await expect(
+    cloth(sara).getByText(ADMIN.name, { exact: true }),
+  ).toBeVisible();
 
   // The admin leaves, and is back in the lobby with no seat.
   await admin.getByRole("button", { name: "Leave the table" }).click();
@@ -191,7 +195,9 @@ test("a guest joins from a guest link and cannot reach the lobby", async ({
   await expect(
     cloth(guest).getByText("Waiting for 2 more players"),
   ).toBeVisible();
-  await expect(cloth(guest).getByText(SARA.name)).toBeVisible();
+  await expect(
+    cloth(guest).getByText(SARA.name, { exact: true }),
+  ).toBeVisible();
 
   // The guest has no way to the lobby: no link, and the address leads back.
   await expect(guest.getByRole("link", { name: "Lobby" })).toHaveCount(0);

@@ -93,17 +93,28 @@ test("two people sit at a table, bots take the other seats, and the game starts"
   // Leila sits down from the lobby. Both see each other at once.
   const row = leila.locator("article", { hasText: TABLE });
   await row.getByRole("button", { name: "Sit down" }).click();
-  await expect(cloth(leila).getByText(OMID.name)).toBeVisible();
-  await expect(cloth(omid).getByText(LEILA.name)).toBeVisible();
-  // Only the host has the start button.
+  await expect(
+    cloth(leila).getByText(OMID.name, { exact: true }),
+  ).toBeVisible();
+  await expect(
+    cloth(omid).getByText(LEILA.name, { exact: true }),
+  ).toBeVisible();
+  // Only the host has the start button. Leila reads who starts.
   await expect(
     leila.getByRole("button", { name: "Start the game" }),
   ).toHaveCount(0);
+  await expect(
+    cloth(leila).getByText(
+      `${OMID.name} is the host and starts the game. Bots can take the empty seats.`,
+    ),
+  ).toBeVisible();
 
   // The admin comes to watch, by the address of the table. (The lobby
   // offers a seat at a table that waits, not a place to watch.)
   await admin.goto(omid.url());
-  await expect(cloth(admin).getByText(OMID.name)).toBeVisible();
+  await expect(
+    cloth(admin).getByText(OMID.name, { exact: true }),
+  ).toBeVisible();
   await expect(omid.getByText("1 watching")).toBeVisible();
 
   // Omid starts. Bots take the two empty seats, and the first Hakem is found.
@@ -141,6 +152,12 @@ test("they play a hand, with chat, a reaction, a new connection, and a watcher w
     cloth(admin).getByRole("img", { name: /^Trump:/ }),
   ).toBeVisible();
   await expect(handCards(admin)).toHaveCount(0);
+  await expect(cloth(admin).getByText("You are watching")).toBeVisible();
+  await expect(
+    cloth(admin).getByText(
+      "All seats are taken. Only players can react and write.",
+    ),
+  ).toBeVisible();
 
   // Chat: a player writes, everyone reads. The watcher cannot write.
   await omid.getByPlaceholder("Write a message").fill("Good luck, Leila");
@@ -149,6 +166,7 @@ test("they play a hand, with chat, a reaction, a new connection, and a watcher w
     await expect(page.getByText("Good luck, Leila")).toBeVisible();
   }
   await expect(admin.getByPlaceholder("Write a message")).toHaveCount(0);
+  await expect(admin.getByText("Only players can write here.")).toBeVisible();
 
   // A reaction lands as a stamp on the other pages.
   await leila.getByRole("button", { name: "Wow" }).click();

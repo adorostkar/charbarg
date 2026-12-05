@@ -29,6 +29,8 @@ export function Seat(props: {
   voice?: ReactNode;
   /** Invite someone to this seat, if it is empty and I may invite. */
   onInvite?: () => void;
+  /** Sit down here, if the seat is empty and I watch. It comes before `onInvite`. */
+  onSit?: () => void;
 }) {
   const { t, dir } = useI18n();
   const { face } = props;
@@ -36,8 +38,8 @@ export function Seat(props: {
     return (
       <div className={`seat seat--${props.side} seat--empty`} dir={dir}>
         <EmptySeatMark
-          label={`${t("emptySeat")}. ${t("w_invite")}`}
-          onInvite={props.onInvite}
+          label={`${t("emptySeat")}. ${t(props.onSit ? "wt_sitHere" : "w_invite")}`}
+          onInvite={props.onSit ?? props.onInvite}
         />
         <span className="seat__who">
           <span className="seat__name">
@@ -50,8 +52,8 @@ export function Seat(props: {
   // One small line under the name: whom a bot plays for, a lost
   // connection, or that this is my partner.
   const sub =
-    face.kind === "bot"
-      ? face.standsInFor !== null && t("botFor", face.standsInFor)
+    face.kind === "bot" && face.standsInFor !== null
+      ? t("botFor", face.standsInFor)
       : face.away
         ? t("r_tag")
         : props.partner && t("partner");
@@ -104,6 +106,8 @@ export function MySeat(props: {
   now: ReactNode;
   /** What I must do, or more about what happens. */
   hint: ReactNode;
+  /** Sit down here, if the seat is empty and I watch. */
+  onSit?: () => void;
 }) {
   const { t, num, dir } = useI18n();
   const { face, countdown } = props;
@@ -117,7 +121,10 @@ export function MySeat(props: {
       dir={dir}
     >
       {face.kind === "empty" ? (
-        <EmptySeatMark label={t("emptySeat")} />
+        <EmptySeatMark
+          label={`${t("emptySeat")}. ${t("wt_sitHere")}`}
+          onInvite={props.onSit}
+        />
       ) : (
         <SeatMark
           name={face.name}

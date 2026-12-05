@@ -189,6 +189,7 @@ export function HokmTableView(
             onPlay={(card) => play({ type: "playCard", card })}
             onChooseTrump={(suit) => play({ type: "chooseTrump", suit })}
             slip={parts.slip}
+            watchBrief={parts.watchBrief}
             layer={
               leftEnd ? (
                 <LeftEnd

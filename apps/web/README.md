@@ -103,6 +103,9 @@ are for review and for the comparison with the mockup. Their names:
 
 - `wait`: before the game, two seats are empty.
 - `wait-bots`: before the game, bots took the empty seats.
+- `wait-seated`: before the game, I sat down at the table of another host.
+- `wait-watch`: before the game, I watch and can sit down.
+- `watch`: a game in play, I watch.
 - `deal`: the first Hakem is found.
 - `trump`: I am the Hakem and choose the trump.
 - `trump-wait`: another player is the Hakem and chooses.
@@ -127,6 +130,8 @@ folder under `src/screens/table/`:
   behind the handle, the side boxes, the bottom row of the phone, the
   sheets (chat, invite, "Leave the table?") and the stamp of a reaction.
   The game gives it the score line, the score sheet and the cloth.
+  A person who watches has no hand: the cloth of a game shows
+  `parts.watchBrief` in that place.
 - `TableCloth.tsx`: where things lie on a cloth with up to four sides.
   A game with another layout builds its cloth from `ui/Cloth.tsx`.
 - `Seat.tsx`: a seat at a side, and my own row at the bottom.
@@ -134,8 +139,9 @@ folder under `src/screens/table/`:
   countdown.
 - `FramePlayer.ts`: shows the pictures of a game one after the other.
   Each game gives the function that makes its pictures.
-- `moments/BeforeGame.tsx` (the table before a game), `moments/Notice.tsx`
-  (a lost connection, a player who left), `moments/Result.tsx` and
+- `moments/BeforeGame.tsx` (the table before a game), `moments/Watch.tsx`
+  (what a person who watches reads), `moments/Notice.tsx` (a lost
+  connection, a player who left), `moments/Result.tsx` and
   `moments/Slip.tsx` (a result layer and a slip on the cloth).
 - `src/site/tableScreens.tsx`: one line for each game that has a table
   screen. A game with no line shows the plain page of the table.

@@ -81,13 +81,19 @@ test("two people sit at a table for two, and the match starts", async () => {
 
   // Kaveh sits down from the lobby. Both see each other at once.
   await sitDownAt(kaveh, TABLE);
-  await expect(cloth(kaveh).getByText(GOLNAR.name)).toBeVisible();
-  await expect(cloth(golnar).getByText(KAVEH.name)).toBeVisible();
+  await expect(
+    cloth(kaveh).getByText(GOLNAR.name, { exact: true }),
+  ).toBeVisible();
+  await expect(
+    cloth(golnar).getByText(KAVEH.name, { exact: true }),
+  ).toBeVisible();
   await expect(cloth(golnar).getByText("Everyone is here")).toBeVisible();
 
   // The admin comes to watch, by the address of the table.
   await admin.goto(golnar.url());
-  await expect(cloth(admin).getByText(GOLNAR.name)).toBeVisible();
+  await expect(
+    cloth(admin).getByText(GOLNAR.name, { exact: true }),
+  ).toBeVisible();
   await expect(golnar.getByText("1 watching")).toBeVisible();
 
   // Golnar starts. Each player gets four cards, four lie on the table,
@@ -247,7 +253,9 @@ test("three players: two people and a bot, each alone", async () => {
   await openCharbargTable(golnar, name, 3, true);
   await expect(cloth(golnar).getByText("2 seats are free")).toBeVisible();
   await sitDownAt(kaveh, name);
-  await expect(cloth(golnar).getByText(KAVEH.name)).toBeVisible();
+  await expect(
+    cloth(golnar).getByText(KAVEH.name, { exact: true }),
+  ).toBeVisible();
   await golnar.getByRole("button", { name: "Start the game" }).click();
 
   // A bot takes the third seat. Nobody sits at the top of the cloth.

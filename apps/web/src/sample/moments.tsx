@@ -27,6 +27,7 @@ import {
   sampleMessage,
   type PastHand,
 } from "./hokm.ts";
+import { sampleTables } from "./lobby.ts";
 import { sampleMe, samplePeople } from "./people.ts";
 import {
   sampleMatchDebts,
@@ -51,6 +52,8 @@ interface Moment {
   end?: GameEnd;
   /** News on the cloth. */
   notice?: TableNotice;
+  /** I watch, and a seat is free for me. */
+  canSit?: boolean;
 }
 
 /** The pictures a step of the game gives, as the table screen makes them. */
@@ -145,6 +148,44 @@ function matchEndFrame(more: readonly PastHand[]): TableFrame {
   };
 }
 
+/**
+ * "Quick Hokm", the open table of Omid, with these people in its seats.
+ * Seat 0 is at the bottom of the cloth, seat 1 on the right, seat 2 at
+ * the top, seat 3 on the left. `mine` is my seat, or `null` when I watch.
+ */
+function quickHokm(
+  lang: Lang,
+  people: readonly (keyof ReturnType<typeof samplePeople> | null)[],
+  mine: number | null,
+): TableInfo {
+  const p = samplePeople(lang);
+  const table = sampleTables(lang).find((one) => one.id === "t2")!;
+  return {
+    ...table,
+    seats: people.map((name) =>
+      name === null
+        ? { kind: "empty" }
+        : {
+            kind: "person",
+            user: p[name],
+            guest: false,
+            connected: true,
+            keptUntil: null,
+            chips: null,
+          },
+    ),
+    // A person who watches is in the list of the people who watch.
+    watchers: mine === null ? [p.ali] : [],
+    you: {
+      seat: mine,
+      isHost: false,
+      canSit: mine === null && people.includes(null),
+      canStart: false,
+      canInvite: mine !== null,
+    },
+  };
+}
+
 /** Every moment by name. The name is the last part of the address. */
 const MOMENTS: Record<string, (lang: Lang) => Moment> = {
   /** Before the game: two seats are empty, the start button is dimmed. */
@@ -154,6 +195,37 @@ const MOMENTS: Record<string, (lang: Lang) => Moment> = {
     table: withBots(sampleTableWaiting(lang)),
     frame: null,
   }),
+  /** Before the game at the table of Omid: I sat down, and I am not the host. */
+  "wait-seated": (lang) => ({
+    table: quickHokm(lang, ["ali", "leila", "omid", null], 0),
+    frame: null,
+  }),
+  /** Before the game at the table of Omid: I watch, and two seats are free. */
+  "wait-watch": (lang) => ({
+    table: quickHokm(lang, [null, "leila", "omid", null], null),
+    frame: null,
+    canSit: true,
+  }),
+  /** The same table in play: I watch, and all seats are taken. */
+  watch: (lang) => {
+    const p = samplePeople(lang);
+    const table = quickHokm(lang, ["kaveh", "leila", "omid", "nasrin"], null);
+    const message = sampleMessage(
+      { id: "moment", state: sampleHokmState(), seq: 0, events: [], now: 0 },
+      null,
+    );
+    return {
+      table: {
+        ...table,
+        status: "playing",
+        watchers: [p.ali, p.saman, p.roya],
+      },
+      frame: framesFor(null, {
+        ...message,
+        view: hokm.view(sampleHokmState(), "spectator"),
+      })[0]!,
+    };
+  },
   /** The first Hakem is found: the ace lies in front of Babak. */
   deal: (lang) => ({
     table: sampleTableInPlay(lang),
@@ -313,7 +385,7 @@ function MomentView(props: { moment: Moment }) {
       onSendInvite={() => {}}
       onStart={() => {}}
       onFillBots={() => {}}
-      onSit={null}
+      onSit={props.moment.canSit ? () => {} : null}
       end={end ?? null}
       onPlayAgain={() => {}}
       onSeeAccounts={() => {}}

@@ -25,6 +25,11 @@ export interface TableVoice {
   talking: readonly number[];
   /** The seats I muted. This is for me only. */
   muted: readonly number[];
+  /**
+   * A person who watches hears the table. `false`: they turned the
+   * sound off. Left out means on.
+   */
+  soundOn?: boolean;
 }
 
 /** How a game ended: the `gameOver` message, with what the server says about it. */
@@ -53,6 +58,11 @@ export interface TableShellProps {
   onSendChat: (text: string) => void;
   onReact: (reaction: Reaction) => void;
   onToggleMic: () => void;
+  /**
+   * A person who watches turns the sound of the table on or off.
+   * Without it they get no switch.
+   */
+  onToggleSound?: () => void;
   /** Mute or unmute the player at a table seat, for me only. */
   onToggleMute: (tableSeat: number) => void;
   /** Invite someone by email. A refusal is thrown and shown in the form. */

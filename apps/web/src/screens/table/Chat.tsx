@@ -18,7 +18,8 @@ export type ChatLine =
  * smaller, second way.
  *
  * `inSheet` is the chat of the phone: its head says who watches.
- * Without `onSend` there is no box to write in. People who watch only read.
+ * Without `onSend` a line says that only players can write. People who
+ * watch only read.
  */
 export function Chat(props: {
   lines: readonly ChatLine[];
@@ -86,7 +87,7 @@ export function Chat(props: {
           ),
         )}
       </div>
-      {onSend && (
+      {onSend ? (
         <form className="chat__form" onSubmit={submit} noValidate>
           <input
             className="textbox"
@@ -102,6 +103,8 @@ export function Chat(props: {
             {t("sendMsg")}
           </Button>
         </form>
+      ) : (
+        <p className="chat__read-only">{t("wt_chat")}</p>
       )}
     </>
   );
