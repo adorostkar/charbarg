@@ -313,20 +313,167 @@ docker compose up -d
 The backup scripts do not work with a PostgreSQL of your own. Back it
 up with `pg_dump`.
 
-## Voice chat, later
+## Voice at the tables
 
-Voice chat is not there yet. This is where it will go, so you know
-what to expect:
+People who sit at a table can talk to each other. People who watch can
+only listen. Voice is off until you turn it on here. Without it the
+site works as before, and a table with voice says that voice is not
+available.
 
-- It will be **one more service in `docker-compose.yml`**, beside
-  `app`.
-- nginx will pass one more address on to it, in the same site file.
-- The sound itself does not go through nginx. It needs **a few UDP
-  ports** that are open on the machine directly: in the firewall
-  (`ufw`), and in the `ports:` list of the new service.
+### How it is put together
 
-Nothing in this setup is in the way of that. The site uses one port,
-and only on `127.0.0.1`.
+Voice is one more container beside the site: the voice service. It is
+[LiveKit](https://livekit.io), an open media server. Nothing leaves
+your machine: there is no outside service and no account.
+
+```text
+browser ──https──> nginx ──> Charbarg         the pages and the calls
+browser ──https──> nginx ──> voice service    /rtc: sets a call up
+browser ──────────────────> voice service    the sound: UDP 7882, or TCP 7881
+```
+
+- Every person sends their sound once, to the voice service. It passes
+  the sound on to the others. So nine people at a poker table and some
+  watchers are no problem, also on a phone.
+- Charbarg decides who may talk. The voice service takes sound only
+  from a person that Charbarg gave the right to: a person with a seat.
+  A page that was changed by hand cannot get around this.
+- The sound does not go through nginx. It needs two ports of the
+  machine that the world can reach.
+
+| Port | Kind | Open to           | What it is for                                |
+| ---- | ---- | ----------------- | --------------------------------------------- |
+| 7882 | UDP  | the world         | The sound. All tables use this one port.      |
+| 7881 | TCP  | the world         | The sound, for networks that block UDP.       |
+| 7880 | TCP  | this machine only | Sets a call up. nginx passes `/rtc` on to it. |
+
+Memory: the voice service takes about 45 MB when nobody talks, and
+about 80 MB with three people at one table. Sound is light: count a
+few MB more for each table that talks.
+
+### Turn it on
+
+1. Open `.env` and turn on these three lines (take the `#` away):
+
+   ```sh
+   COMPOSE_FILE=docker-compose.yml:docker-compose.voice.yml
+   VOICE_SECRET=the-secret-you-made
+   VOICE_PUBLIC_IP=203.0.113.7
+   ```
+
+   - Make the secret with `openssl rand -hex 32`. The site and the
+     voice service share it. Nobody else needs it.
+   - `VOICE_PUBLIC_IP` is the address of the machine on the internet,
+     in numbers: the address that the name of the site points to. This
+     shows it:
+
+     ```sh
+     getent ahostsv4 cards.example.com | head -1
+     ```
+
+   - With PostgreSQL too, name all three files:
+     `COMPOSE_FILE=docker-compose.yml:docker-compose.postgres.yml:docker-compose.voice.yml`
+
+2. Open the two ports. If the firewall `ufw` is on:
+
+   ```sh
+   sudo ufw allow 7882/udp
+   sudo ufw allow 7881/tcp
+   ```
+
+   If your provider has a firewall of its own (often called a security
+   group), open the two ports there too. If the machine is at home
+   behind a router, pass the two ports on to the machine in the router.
+
+3. Check the nginx file of the site. It must have the block
+   `location /rtc`, as in `deploy/nginx/cards.example.com.conf`. If
+   your file is older, copy that block into it, above `location /`.
+   Then:
+
+   ```sh
+   sudo nginx -t
+   sudo systemctl reload nginx
+   ```
+
+4. Start it:
+
+   ```sh
+   docker compose up -d
+   ```
+
+### Check that it works
+
+1. Both containers run:
+
+   ```sh
+   docker compose ps
+   ```
+
+   The lines of `app` and `voice` must say `healthy`.
+
+2. The site reaches the voice service:
+
+   ```sh
+   docker compose logs app | grep Voice
+   ```
+
+   It must say `Voice is on. The voice service answers`.
+
+3. nginx reaches the voice service:
+
+   ```sh
+   curl -i https://cards.example.com/rtc/validate
+   ```
+
+   The answer must be `401`, with the line
+   `no permissions to access the room`. That is the voice service
+   saying "no" to a call without a key, which is right. A `404` or a
+   page of the site means that the block `location /rtc` is missing. A
+   `502` means that the voice container does not run.
+
+4. The TCP port is open. Run this on another computer, not on the
+   server:
+
+   ```sh
+   nc -vz cards.example.com 7881
+   ```
+
+5. The real test: open a table with voice on your computer and sit
+   down. Open the same table on a phone that uses mobile data, not
+   your Wi-Fi, with a second account, and sit down. Turn the mic on at
+   both and talk. If each hears the other, the UDP port is open too.
+
+### Good to know
+
+- To turn voice off again, take `docker-compose.voice.yml` out of
+  `COMPOSE_FILE` and run `docker compose up -d --remove-orphans`.
+- If the address of the machine changes, change `VOICE_PUBLIC_IP` and
+  run `docker compose up -d`.
+- The version of the voice service is fixed in
+  `docker-compose.voice.yml`. `deploy/update.sh` does not change it.
+- A browser asks before it opens the microphone, and it does so only
+  on an `https` site.
+- A few networks, such as some offices, let nothing through but the
+  web (port 443). People there see the table and cannot use voice.
+- Voice works over IPv4.
+
+### Why LiveKit
+
+- Browsers can also talk to each other directly, with no media server.
+  Then every person sends their sound to every other person. That is
+  heavy on a phone at a table of nine. And no server is in the middle
+  that can stop a person who watches from sending. It still needs a
+  relay server of its own for people behind strict routers, with many
+  open UDP ports.
+- With a media server, every person sends once, and the server in the
+  middle decides who may send.
+- Among the open media servers, LiveKit is the smallest to run: one
+  container, no database, one UDP port and one TCP port. It has rights
+  per person that the site can change at any moment, and a library for
+  the browser. Its licence is Apache 2.0. Janus is harder to set up
+  and has a stricter licence (GPL 3). mediasoup is a library: we would
+  have to write and run our own media service around it. Jitsi is
+  several containers and needs much more memory.
 
 ## When something is wrong
 
@@ -361,6 +508,21 @@ server.
 The WebSocket does not get through. The nginx file needs the two lines
 `proxy_set_header Upgrade` and `proxy_set_header Connection`, as in
 the example.
+
+**A table with voice says that voice is not available.**
+Voice is off, or the voice service does not answer. Go through "Check
+that it works" under "Voice at the tables". Look at
+`docker compose logs --tail 50 voice` too.
+
+**Voice connects, but nobody hears anything, or it stops after a few seconds.**
+The sound does not reach the machine. Port 7882 (UDP) and port 7881
+(TCP) must be open to the world, and `VOICE_PUBLIC_IP` must be the
+address of the machine on the internet.
+
+**People are at a table with voice, but nobody can turn the mic on.**
+The voice service cannot tell the site who came in. Look for `webhook`
+in `docker compose logs voice`. The secret must be the same for both:
+run `docker compose up -d` after a change of `VOICE_SECRET`.
 
 **No mail arrives.**
 Look in the log for a line about mail. At Resend, look at the list of

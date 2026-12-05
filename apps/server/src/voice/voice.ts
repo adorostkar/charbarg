@@ -41,6 +41,12 @@ function rightsOf(table: Table): string {
 /** After a failed try to set a room right: when to try again. */
 const RETRY_MS = [1000, 3000, 10_000, 30_000];
 
+/**
+ * At the start, with no answer from the voice service: when to ask
+ * again. The last wait is used again and again.
+ */
+const START_RETRY_MS = [1000, 5000, 15_000];
+
 /** What the server remembers about the voice room of one table. */
 interface Room {
   /** The work on this room, one piece after the other. */
@@ -67,6 +73,9 @@ export class Voice {
   readonly #api: LiveKit | null;
   readonly #rooms = new Map<string, Room>();
   #stopped = false;
+  /** The wait for the next look at a voice service that is not up yet. */
+  #starting: NodeJS.Timeout | null = null;
+  #startTries = 0;
 
   constructor(ctx: Context, lobby: Lobby) {
     this.#ctx = ctx;
@@ -115,26 +124,35 @@ export class Voice {
 
   /**
    * Call once at start. Rooms may be left from before the server
-   * stopped: set each of them right.
+   * stopped: set each of them right. If the voice service is not up
+   * yet, look again a little later.
    */
   async start(): Promise<void> {
-    if (!this.#api) return;
+    if (!this.#api || this.#stopped) return;
+    const { apiUrl } = this.#ctx.config.voice!;
     try {
       const rooms = await this.#api.listRooms();
       for (const room of rooms) this.#sync(room);
       this.#ctx.log.info(
-        `Voice is on. The voice service answers at ${this.#ctx.config.voice!.apiUrl}.`,
+        `Voice is on. The voice service answers at ${apiUrl}.`,
       );
     } catch (error) {
-      this.#ctx.log.warn(
-        `Voice is on, but the voice service does not answer yet. ${(error as Error).message}`,
-      );
+      if (this.#startTries === 0) {
+        this.#ctx.log.warn(
+          `Voice is on, but the voice service at ${apiUrl} does not answer yet. ${(error as Error).message}`,
+        );
+      }
+      const wait = START_RETRY_MS[this.#startTries] ?? START_RETRY_MS.at(-1)!;
+      this.#startTries += 1;
+      this.#starting = setTimeout(() => void this.start(), wait);
+      this.#starting.unref();
     }
   }
 
   /** The server stops: no clock may run on. */
   stop(): void {
     this.#stopped = true;
+    if (this.#starting) clearTimeout(this.#starting);
     for (const room of this.#rooms.values()) {
       if (room.retry) clearTimeout(room.retry);
     }

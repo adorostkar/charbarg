@@ -1,0 +1,72 @@
+# Charbarg with voice at the tables.
+#
+# This file adds to docker-compose.yml. It starts one more container,
+# the voice service (LiveKit), and tells the site where it is. To turn
+# it on, set these three in .env. After that every "docker compose"
+# command uses both files.
+#
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.voice.yml
+#   VOICE_SECRET=<letters and digits, 32 or more>
+#   VOICE_PUBLIC_IP=<the address of this machine on the internet>
+#
+# The sound does not go through nginx. Two ports of this machine must be
+# open to the world for it: 7882 for UDP and 7881 for TCP. See "Voice at
+# the tables" in docs/deploy.md.
+
+services:
+  app:
+    environment:
+      # Where the site reaches the voice service. This line is what turns
+      # voice on.
+      VOICE_API_URL: http://voice:7880
+      VOICE_KEY: charbarg
+      VOICE_SECRET: ${VOICE_SECRET:?Set VOICE_SECRET in .env}
+
+  voice:
+    # Stay on a fixed version, and change it when you choose to.
+    image: livekit/livekit-server:v1.13.11
+    restart: unless-stopped
+    environment:
+      # All settings of the voice service. It reads this text as its
+      # settings file.
+      LIVEKIT_CONFIG: |
+        port: 7880
+        rtc:
+          # The sound: one UDP port, and one TCP port for networks that
+          # block UDP.
+          udp_port: 7882
+          tcp_port: 7881
+          # The address that browsers send the sound to.
+          node_ip: ${VOICE_PUBLIC_IP:?Set VOICE_PUBLIC_IP in .env}
+          use_external_ip: false
+        room:
+          # Only the site makes rooms: one for each table with voice.
+          auto_create: false
+          # Sound only. Nobody can send pictures.
+          enabled_codecs:
+            - mime: audio/opus
+            - mime: audio/red
+        keys:
+          charbarg: ${VOICE_SECRET:?Set VOICE_SECRET in .env}
+        # Tell the site when a person comes into a room. The site then
+        # says if that person may talk.
+        webhook:
+          api_key: charbarg
+          urls:
+            - http://app:3000/api/voice/events
+    ports:
+      # The connection that sets a call up. Only this machine reaches
+      # it: nginx passes it on, with https.
+      - "127.0.0.1:${VOICE_PORT:-7880}:7880"
+      # The sound. These two are open to the world.
+      - "7881:7881/tcp"
+      - "7882:7882/udp"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:7880/"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+    logging:
+      options:
+        max-size: 10m
+        max-file: "5"

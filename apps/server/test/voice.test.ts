@@ -445,6 +445,16 @@ describe("voice at a table", () => {
       // The two still have their seats, so they still talk.
       await people(tableId, { talk: [ids.ali!, ids.sara!], listen: [] });
     });
+
+    it("waits for a voice service that comes up after the server", async () => {
+      await server.stop();
+      voice.rooms.set("gone-table", new Map());
+      voice.broken = true;
+      server = await start({ DATABASE_URL: server.database.url });
+      expect(voice.rooms.has("gone-table")).toBe(true);
+      voice.broken = false;
+      await voice.until(() => !voice.rooms.has("gone-table"));
+    });
   });
 });
 
