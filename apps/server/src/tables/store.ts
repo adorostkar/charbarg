@@ -2,6 +2,7 @@ import type {
   Db,
   GameRow,
   GameSeatRow,
+  PokerVisitRow,
   SeatControl,
   TableInviteRow,
   TableRow,
@@ -41,6 +42,15 @@ export async function saveSeatChips(
     .where("table_id", "=", tableId)
     .where("seat", "=", seat)
     .execute();
+}
+
+/** Save the stays of people at a poker table that are over. */
+export async function insertVisits(
+  db: Db,
+  visits: PokerVisitRow[],
+): Promise<void> {
+  if (visits.length === 0) return;
+  await db.insertInto("poker_visits").values(visits).execute();
 }
 
 /** Save the score sheet of a table. */

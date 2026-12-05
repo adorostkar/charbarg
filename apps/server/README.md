@@ -145,8 +145,8 @@ TEST_DATABASE_URL=postgres://user@localhost:5432/postgres npm test -w @charbarg/
 
 ## Games at a table
 
-- The server hosts Hokm, Shelem, Spades and Charbarg, each with its own
-  bot, and 21. A game is added in `src/tables/registry.ts`; the table
+- The server hosts Hokm, Shelem, Spades, Charbarg and poker, each with
+  its own bot, and 21. A game is added in `src/tables/registry.ts`; the table
   host needs nothing else.
 - The settings of a table are the settings of its game (Shelem: strict
   mode, triple penalty). The game refuses settings it does not know.
@@ -231,6 +231,27 @@ enough to play. Each person plays against the dealer with play chips:
 1000 to start, and 1000 again when they run out, which the sheet counts
 as one more buy-in. There is no stake and there are no bots. The shoe
 of cards goes from round to round on the server and is never sent.
+
+Poker (`src/tables/poker.ts`): Hold'em and Omaha with 2 to 9 seats,
+Five-Card Draw with 2 to 6. The host sets the blinds (`smallBlind` and
+`bigBlind` in the settings of the table) and the buy-in (the stake of
+the table).
+
+- A person buys in on sitting down, and again when they have no chips
+  left. The buy-in must be at least the big blind. One chip is one
+  smallest unit of the site currency: `POKER_CHIP_VALUE` is the one
+  place that says so. With a buy-in of 0 the table plays for nothing:
+  everyone gets 100 big blinds of play chips.
+- The server gives each hand its setup: the seats with chips get cards,
+  the button moves to the next of them, and a player who was not in the
+  hand before posts a big blind.
+- Each stay of a person is written to `poker_visits` exactly once, when
+  it ends: how many times they bought in, for how much, and what they
+  left with, in money. A stay ends when the person leaves, when their
+  seat is freed because they were gone too long, or when the table
+  closes. A person who leaves in a hand gets the row when that hand is
+  over. When the server stops, nothing is written: the people still sit
+  there, with their chips, when it starts again.
 
 ## A player who is not there
 

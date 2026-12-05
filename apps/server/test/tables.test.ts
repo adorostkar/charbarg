@@ -42,6 +42,7 @@ describe("tables in the lobby", () => {
       "spades",
       "charbarg",
       "twenty-one",
+      "poker",
     ]);
   });
 

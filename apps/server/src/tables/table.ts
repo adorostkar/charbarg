@@ -15,6 +15,7 @@ import type { Context } from "../context.ts";
 import type {
   GameRow,
   GameSeatRow,
+  PokerVisitRow,
   TableRow,
   TableSeatRow,
   UserRow,
@@ -49,6 +50,7 @@ import {
   endGame,
   insertGame,
   insertSeat,
+  insertVisits,
   saveGameStep,
   saveSeatChips,
   saveSheet,
@@ -86,6 +88,16 @@ interface HandPlan {
   seats: { seat: number; chips: number; buyIns: number; boughtIn: number }[];
   /** The seats of bots that have no chips left. They leave. */
   bustedBots: number[];
+  /** The stays of people who left in the hand. They are over now. */
+  staysOver: StayOver[];
+}
+
+/** A stay of a person at a table with chips that is over. */
+interface StayOver {
+  user: PublicUser;
+  buyIns: number;
+  boughtIn: number;
+  leftWith: number;
 }
 
 /** What a table tells the lobby. */
@@ -952,24 +964,29 @@ export class Table {
    * that was in play does not count: every player of it gets back the
    * chips they had before it.
    */
-  #withAllOut(): StoredSheet | null {
+  #withAllOut(): { sheet: StoredSheet | null; staysOver: StayOver[] } {
     let sheet = this.#sheet;
-    if (!sheet) return null;
+    const staysOver: StayOver[] = [];
+    if (!sheet) return { sheet, staysOver };
     for (const leaver of sheet.leaving) {
-      sheet = withStayOver(sheet, leaver.user, {
+      const stay = {
         buyIns: leaver.buyIns,
         boughtIn: leaver.boughtIn,
         leftWith: leaver.chips,
-      });
+      };
+      sheet = withStayOver(sheet, leaver.user, stay);
+      if (leaver.user) staysOver.push({ user: leaver.user, ...stay });
     }
     sheet = { ...sheet, leaving: [] };
     for (const seat of this.seats) {
       if (seat.kind === "person") {
-        sheet = withStayOver(sheet, seat.user, {
+        const stay = {
           buyIns: seat.buyIns,
           boughtIn: seat.boughtIn,
           leftWith: seat.chips ?? 0,
-        });
+        };
+        sheet = withStayOver(sheet, seat.user, stay);
+        staysOver.push({ user: seat.user, ...stay });
       } else if (seat.kind === "bot") {
         sheet = withStayOver(sheet, null, {
           buyIns: 0,
@@ -978,7 +995,25 @@ export class Table {
         });
       }
     }
-    return sheet;
+    return { sheet, staysOver };
+  }
+
+  /**
+   * The rows for `poker_visits`: one for each stay that is over, in
+   * money. Empty at a table where chips are not money.
+   */
+  #visits(stays: StayOver[], now: number): PokerVisitRow[] {
+    const value = this.entry.chips?.moneyPerChip?.(this.#settings());
+    if (value === undefined) return [];
+    return stays.map((stay) => ({
+      id: newId(),
+      table_id: this.id,
+      user_id: stay.user.id,
+      buy_ins: stay.buyIns,
+      bought_in: stay.boughtIn * value,
+      left_with: stay.leftWith * value,
+      left_at: now,
+    }));
   }
 
   /**
@@ -1014,9 +1049,12 @@ export class Table {
 
       if (lastPerson) {
         if (run) await this.#endGame(run, "table_closed", null, true, left);
-        const sheet = this.#withAllOut();
+        // Everyone takes their chips: their stays are over.
+        const { sheet, staysOver } = this.#withAllOut();
+        const visits = this.#visits(staysOver, now);
         await closeTable(this.#ctx.db, this.id, now, async (trx) => {
           if (sheet) await saveSheet(trx, this.id, sheet);
+          await insertVisits(trx, visits);
         });
         this.#sheet = sheet;
         this.status = "closed";
@@ -1052,16 +1090,24 @@ export class Table {
         await this.#endGame(run, "player_left", null, false, left);
         this.seats[seat] = { kind: "empty" };
       } else {
-        const sheet = this.#withExit(person.user, person.chips, gameSeat, {
-          buyIns: person.buyIns,
-          boughtIn: person.boughtIn,
-        });
+        const stay = { buyIns: person.buyIns, boughtIn: person.boughtIn };
+        const sheet = this.#withExit(person.user, person.chips, gameSeat, stay);
+        // A person who is not in the hand in play takes their chips now:
+        // the stay is over. Otherwise it is over when the hand is.
+        const visits =
+          sheet && gameSeat < 0
+            ? this.#visits(
+                [{ user: person.user, ...stay, leftWith: person.chips ?? 0 }],
+                now,
+              )
+            : [];
         await this.#ctx.db.transaction().execute(async (trx) => {
           await deleteSeat(trx, this.id, seat);
           if (run && gameSeat >= 0) {
             await setGameSeatControl(trx, run.id, gameSeat, "auto", now);
           }
           if (sheet) await saveSheet(trx, this.id, sheet);
+          await insertVisits(trx, visits);
         });
         this.#sheet = sheet;
         this.seats[seat] = { kind: "empty" };
@@ -1375,6 +1421,7 @@ export class Table {
           await deleteSeat(trx, this.id, seat);
         }
         await saveSheet(trx, this.id, plan.sheet);
+        await insertVisits(trx, this.#visits(plan.staysOver, now));
       },
     });
     if (plan) {
@@ -1415,7 +1462,12 @@ export class Table {
   #handPlan(run: GameRun, end: GameEnd<unknown>, now: number): HandPlan | null {
     let sheet = this.#sheet;
     if (!sheet || !end.chips) return null;
-    const plan: HandPlan = { sheet, seats: [], bustedBots: [] };
+    const plan: HandPlan = {
+      sheet,
+      seats: [],
+      bustedBots: [],
+      staysOver: [],
+    };
     const results: { seat: number; user: PublicUser | null; net: number }[] =
       [];
     run.players.forEach((player, gameSeat) => {
@@ -1438,18 +1490,20 @@ export class Table {
         // The player left during the hand. Now they get their chips.
         const leaver = sheet!.leaving.find((one) => one.gameSeat === gameSeat);
         if (!leaver) return;
+        const stay = {
+          buyIns: leaver.buyIns + more.buyIns,
+          boughtIn: leaver.boughtIn + more.boughtIn,
+          leftWith: chips,
+        };
         sheet = withStayOver(
           {
             ...sheet!,
             leaving: sheet!.leaving.filter((one) => one !== leaver),
           },
           leaver.user,
-          {
-            buyIns: leaver.buyIns + more.buyIns,
-            boughtIn: leaver.boughtIn + more.boughtIn,
-            leftWith: chips,
-          },
+          stay,
         );
+        if (leaver.user) plan.staysOver.push({ user: leaver.user, ...stay });
         return;
       }
       const seat = this.seats[player.tableSeat]!;

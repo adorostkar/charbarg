@@ -1,0 +1,142 @@
+import { randomInt } from "node:crypto";
+import {
+  checkPokerTableOptions,
+  nextPokerButton,
+  poker,
+  POKER_MAX_SEATS,
+  POKER_MIN_SEATS,
+  pokerBot,
+  type PokerTypes,
+  type PokerVariant,
+} from "@charbarg/engine";
+import type { HostedGame, SeatedPlayer, TableSettings } from "./registry.ts";
+
+/**
+ * What one chip is worth, in the smallest unit of the site currency, at
+ * a table with a buy-in. This is the one place that says so.
+ */
+export const POKER_CHIP_VALUE = 1;
+
+/**
+ * At a table with no buy-in the chips are play chips, worth nothing.
+ * Each player gets this many big blinds.
+ */
+export const POKER_PLAY_CHIPS_BIG_BLINDS = 100;
+
+/** What a poker table keeps from hand to hand. Nothing of it is secret. */
+export interface PokerCarry {
+  /** The seat that had the dealer button in the last hand. */
+  button: number;
+  /** Who got cards in the last hand. See `playerKey`. */
+  played: string[];
+}
+
+/** A name for a player that is the same from hand to hand. */
+const playerKey = (seat: SeatedPlayer, tableSeat: number): string =>
+  seat.userId ?? `bot at seat ${tableSeat}`;
+
+/**
+ * The settings of a poker table: the variant, and the blinds that the
+ * host chose. Throws if they are not valid.
+ */
+function tableOptions({ variant, options }: TableSettings) {
+  for (const key of Object.keys(options)) {
+    if (key !== "smallBlind" && key !== "bigBlind") {
+      throw new Error(`unknown poker option: ${key}`);
+    }
+  }
+  return checkPokerTableOptions({ ...options, variant });
+}
+
+/**
+ * Poker at a table. One game of the engine is one hand. The table keeps
+ * the chips of each seat. This piece gives each hand its setup: who gets
+ * cards, the button, and who must post a blind because they are new.
+ */
+export const hostedPoker: HostedGame<PokerTypes, PokerCarry> = {
+  id: "poker",
+  game: poker,
+  bot: pokerBot,
+  mode: "hands",
+  seats: (variant) => ({
+    min: POKER_MIN_SEATS,
+    max: POKER_MAX_SEATS[variant as PokerVariant] ?? poker.maxSeats,
+  }),
+
+  chips: {
+    buyIn(table) {
+      const { bigBlind } = tableOptions(table);
+      if (table.stake === 0) return POKER_PLAY_CHIPS_BIG_BLINDS * bigBlind;
+      const chips = table.stake / POKER_CHIP_VALUE;
+      if (!Number.isInteger(chips) || chips < bigBlind) {
+        throw new Error("the buy-in must be at least the big blind");
+      }
+      return chips;
+    },
+    // With no buy-in the chips are play chips: no money moves.
+    moneyPerChip: (table) => (table.stake === 0 ? 0 : POKER_CHIP_VALUE),
+  },
+
+  start({ seats, carry, seed, ...table }) {
+    const dealtIn = seats.map((seat) => seat !== null);
+    return {
+      step: poker.create({
+        seatCount: seats.length,
+        options: {
+          ...tableOptions(table),
+          seats: seats.map(
+            (seat, index) =>
+              seat && {
+                stack: seat.chips ?? 0,
+                // A player who was not in the last hand of this table
+                // posts a big blind. In the first hand nobody does.
+                postsBigBlind:
+                  carry !== null &&
+                  !carry.played.includes(playerKey(seat, index)),
+              },
+          ),
+          // The button moves on to the next seat that gets cards. The
+          // first button of a table is drawn by chance.
+          button: nextPokerButton(
+            carry?.button ?? randomInt(seats.length),
+            dealtIn,
+          ),
+        },
+        seed,
+      }),
+      // One game seat per table seat, with holes for seats with no cards.
+      seatMap: seats.map((_, index) => index),
+    };
+  },
+
+  finish({ state, result, seats }) {
+    // After the hand, the cards that were shown are face up for all.
+    const view = poker.view(state, "spectator");
+    const pots = result.pots.map((pot) => ({
+      amount: pot.amount,
+      winners: pot.winners.map((winner) => ({
+        seat: winner.seat,
+        amount: winner.amount,
+        // The hand that won, or `null` if the cards were not shown.
+        hand: view.seats[winner.seat]?.hand ?? null,
+      })),
+    }));
+    return {
+      carry: {
+        button: state.button,
+        played: seats.flatMap((seat, index) =>
+          seat ? [playerKey(seat, index)] : [],
+        ),
+      },
+      chips: result.seats.map((seat) => seat?.stack ?? null),
+      summary: {
+        pot: pots.reduce((sum, pot) => sum + pot.amount, 0),
+        // With no showdown, the last player in the hand took the pot.
+        showdown: pots.some((pot) =>
+          pot.winners.some((winner) => winner.hand !== null),
+        ),
+        pots,
+      },
+    };
+  },
+};
