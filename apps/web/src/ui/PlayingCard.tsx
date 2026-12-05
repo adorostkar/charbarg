@@ -131,6 +131,11 @@ export function CardBack(props: {
  * the card I chose: it is lifted with a saffron outline. `onPlay` is
  * then a tap on a card, and the game decides what it means.
  *
+ * To choose several cards, `picked` is a list: the cards to put down, or
+ * the cards to change. Then a card I can tap is not lifted: only the
+ * chosen cards are. A tap on a card is `onPlay`, and the game puts the
+ * card into the list or takes it out.
+ *
  * With `apart`, the cards never overlap, also on the phone. Use it for a
  * hand of four cards or fewer.
  *
@@ -139,16 +144,37 @@ export function CardBack(props: {
 export function Hand(props: {
   cards: readonly Card[];
   playable: readonly Card[] | null;
-  /** The card I chose, in a game that asks to choose first. */
-  picked?: Card | null;
+  /**
+   * The card I chose, in a game that asks to choose first. A list in a
+   * game that asks to choose several.
+   */
+  picked?: Card | readonly Card[] | null;
   /** The cards lie side by side and never overlap. */
   apart?: boolean;
+  /** What the row is, for screen readers. With it the row is a group. */
+  label?: string;
+  /** One more class for the row, for a layout of the game. */
+  className?: string;
+  /** One more class for a card, for a mark of the game. */
+  cardClass?: (card: Card) => string | false | undefined;
   onPlay: (card: Card) => void;
 }) {
-  const { cards, playable, onPlay } = props;
+  const { cards, playable, picked, onPlay } = props;
   const name = useCardName();
+  const several = typeof picked === "object" && picked !== null;
+  const isPicked = (card: Card) =>
+    several ? picked.includes(card) : card === picked;
   return (
-    <div className={cx("hand", props.apart && "hand--apart")}>
+    <div
+      className={cx(
+        "hand",
+        props.apart && "hand--apart",
+        several && "hand--choose",
+        props.className,
+      )}
+      role={props.label ? "group" : undefined}
+      aria-label={props.label}
+    >
       {cards.map((card) => {
         const ok = playable !== null && playable.includes(card);
         return (
@@ -158,13 +184,12 @@ export function Hand(props: {
               className={cx(
                 faceClass(card),
                 playable !== null && (ok ? "is-ok" : "is-no"),
-                card === props.picked && "is-picked",
+                isPicked(card) && "is-picked",
+                props.cardClass?.(card),
               )}
               aria-label={name(card)}
               aria-disabled={!ok}
-              aria-pressed={
-                props.picked === undefined ? undefined : card === props.picked
-              }
+              aria-pressed={picked === undefined ? undefined : isPicked(card)}
               onClick={() => {
                 if (ok) onPlay(card);
               }}

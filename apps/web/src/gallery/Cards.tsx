@@ -14,6 +14,7 @@ export function CardsAndCloth() {
   const { t } = useI18n();
   const [played, setPlayed] = useState<Card | null>(null);
   const [picked, setPicked] = useState<Card | null>("7D");
+  const [chosen, setChosen] = useState<Card[]>(["9S", "JD"]);
   return (
     <Section title="Playing cards and the cloth">
       <Specimens wide>
@@ -65,6 +66,22 @@ export function CardsAndCloth() {
               picked={picked}
               apart
               onPlay={setPicked}
+            />
+          </Cloth>
+        </Specimen>
+        <Specimen name="Hand with several picked cards: a card I can tap is not lifted, only the chosen ones are. Click cards to choose them and to put them back.">
+          <Cloth className="grow">
+            <Hand
+              cards={HAND}
+              playable={HAND}
+              picked={chosen}
+              onPlay={(card) =>
+                setChosen((old) =>
+                  old.includes(card)
+                    ? old.filter((one) => one !== card)
+                    : [...old, card],
+                )
+              }
             />
           </Cloth>
         </Specimen>

@@ -92,6 +92,35 @@ test("a game that asks to choose first marks the card I chose", () => {
   ).toBe(true);
 });
 
+test("a game that asks to choose several marks each card I chose", async () => {
+  const onPlay = vi.fn();
+  render(
+    <I18nProvider currency={euro} lang="en">
+      <Hand
+        cards={["4C", "7D", "KS"]}
+        playable={["4C", "7D", "KS"]}
+        picked={["4C", "KS"]}
+        label="My cards"
+        className="two-rows"
+        cardClass={(one) => one === "7D" && "is-new"}
+        onPlay={onPlay}
+      />
+    </I18nProvider>,
+  );
+  const pressed = ["4 Clubs", "7 Diamonds", "K Spades"].map((name) =>
+    card(name).getAttribute("aria-pressed"),
+  );
+  expect(pressed).toEqual(["true", "false", "true"]);
+  expect(card("K Spades").classList.contains("is-picked")).toBe(true);
+  expect(card("7 Diamonds").classList.contains("is-new")).toBe(true);
+  // The row says that it is for choosing, and takes the extras.
+  const row = screen.getByRole("group", { name: "My cards" });
+  expect(row.className).toBe("hand hand--choose two-rows");
+  // A tap on a chosen card goes out like any other: the game puts it back.
+  await userEvent.click(card("K Spades"));
+  expect(onPlay).toHaveBeenCalledWith("KS");
+});
+
 test("a hand with no choosing has no pressed state", () => {
   render(hand(["AC"]));
   expect(card("A Clubs").hasAttribute("aria-pressed")).toBe(false);

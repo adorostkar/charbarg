@@ -123,6 +123,13 @@
   outline: 2px solid var(--zaferan);
   outline-offset: 1px;
 }
+/* A hand to choose several cards from: a card I can tap is not lifted.
+   Only the chosen cards are. */
+.hand--choose .playing-card.is-ok:not(.is-picked),
+.hand--choose .playing-card.is-ok:not(.is-picked):hover,
+.hand--choose .playing-card.is-ok:not(.is-picked):focus-visible {
+  transform: none;
+}
 /* A hand of four cards or fewer: side by side, also on the phone. */
 .hand--apart .hand__slot,
 .hand--apart .hand__slot:last-child {
