@@ -212,10 +212,11 @@ Then, in the repo root:
 npm run e2e -w @charbarg/web
 npm run e2e:match -w @charbarg/web
 npm run e2e:shelem-match -w @charbarg/web
+npm run e2e:charbarg-match -w @charbarg/web
 npm run shots -w @charbarg/web
 ```
 
-- `e2e` runs these groups of checks. It takes one to two minutes.
+- `e2e` runs these groups of checks. It takes two to three minutes.
   - `checks` looks at the gallery and the sample pages: they open with no
     errors, the language switch, the phone and desktop layout, the phone
     preview, keyboard use and focus marks, reduced motion, and one card
@@ -234,6 +235,15 @@ npm run shots -w @charbarg/web
     back while the 4 cards are chosen and again in the middle of the
     hand, the end of the hand, and a watcher who never sees a card that
     is not on the table.
+  - `charbarg` is Charbarg on the real server: two people in two
+    browsers play a whole hand at a table for two, and a third person
+    watches and never gets a card that a player holds. It has the chat,
+    a reaction, a page that is lost and comes back, the count at the end
+    of the hand, leaving, and a table of three with a bot. It also plays
+    a card on the sample page.
+- `e2e:charbarg-match` lets two people play a whole match of Charbarg
+  against each other, at a table of four with two bots, to 62 points,
+  and start another. It takes about four minutes.
 - `e2e:match` lets two people play a whole match of Hokm against each
   other, to the end, and start another. It takes about five minutes: a
   trick stays on the table for a moment, as it does for people.

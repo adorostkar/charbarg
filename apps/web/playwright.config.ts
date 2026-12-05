@@ -33,6 +33,19 @@ export default defineConfig({
       fullyParallel: false,
       dependencies: ["site"],
     },
+    // Charbarg, live: two people, a watcher, and a table of three.
+    {
+      name: "charbarg",
+      testMatch: "charbarg.spec.ts",
+      fullyParallel: false,
+      dependencies: ["play"],
+    },
+    // A whole match of Charbarg. It takes minutes: its own command.
+    {
+      name: "charbarg-match",
+      testMatch: "charbarg-match.spec.ts",
+      dependencies: ["site"],
+    },
     // A whole match. It takes minutes, so it has its own command.
     { name: "match", testMatch: "match.spec.ts", dependencies: ["play"] },
     // Shelem: its sample pages, and a hand of live play on the server.
