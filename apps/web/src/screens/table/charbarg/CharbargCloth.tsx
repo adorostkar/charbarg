@@ -15,12 +15,11 @@ import {
   SurStamp,
   TableCards,
 } from "./CharbargParts.tsx";
-import { useSideLabel } from "./CharbargScore.tsx";
+import { useSideWords } from "./CharbargScore.tsx";
 import {
   bySide,
   capturesOf,
   nowLine,
-  sidesOf,
   surOf,
   viewerSeat,
   type Play,
@@ -48,11 +47,12 @@ export function CharbargCloth(props: {
   slip?: ReactNode;
   /** A layer over the cloth, such as the end of the match. */
   layer?: ReactNode;
+  /** What a person who watches reads in the place of a hand. */
+  watchBrief?: ReactNode;
   /** A card that is chosen from the start, for the picture of a moment. */
   pick?: Card;
 }) {
   const { t, num } = useI18n();
-  const sideLabel = useSideLabel();
   const { frame, faceOf } = props;
   const { view, count } = frame;
   const seats = view.sides.length;
@@ -60,6 +60,7 @@ export function CharbargCloth(props: {
   const watching = view.viewer === "spectator";
   const myTurn = frame.live && !watching && view.turn === me;
   const nameOf = (seat: GameSeat) => faceOf(seat).name;
+  const labels = useSideWords(view, nameOf).short;
 
   // The card I chose and the way it captures. Both are forgotten when
   // the card is gone or the turn is over.
@@ -136,7 +137,6 @@ export function CharbargCloth(props: {
   const sur = surOf(frame);
   const { taking, last } = frame;
   const from = last && frame.fresh ? sideOf(last.seat, me, seats) : null;
-  const sides = sidesOf(view);
 
   return (
     <TableCloth
@@ -182,30 +182,32 @@ export function CharbargCloth(props: {
         />
       }
       bottom={
-        <div className="cb-bottom">
-          {picked !== null && ways !== null && (
-            <PlayControls
-              ways={ways}
-              chosen={way}
-              onChoose={(index) => setChoice({ card: picked, way: index })}
-              onPlay={() => {
-                props.onPlay(picked, ways[way] ?? []);
-                setChoice(null);
-              }}
-            />
-          )}
-          {/* A card is not played with one tap. I choose it first, and
+        props.watchBrief ?? (
+          <div className="cb-bottom">
+            {picked !== null && ways !== null && (
+              <PlayControls
+                ways={ways}
+                chosen={way}
+                onChoose={(index) => setChoice({ card: picked, way: index })}
+                onPlay={() => {
+                  props.onPlay(picked, ways[way] ?? []);
+                  setChoice(null);
+                }}
+              />
+            )}
+            {/* A card is not played with one tap. I choose it first, and
               a tap on the chosen card puts it back. */}
-          <Hand
-            cards={view.hand}
-            playable={myTurn ? view.hand : null}
-            picked={myTurn ? picked : undefined}
-            apart
-            onPlay={(card) =>
-              setChoice(card === picked ? null : { card, way: 0 })
-            }
-          />
-        </div>
+            <Hand
+              cards={view.hand}
+              playable={myTurn ? view.hand : null}
+              picked={myTurn ? picked : undefined}
+              apart
+              onPlay={(card) =>
+                setChoice(card === picked ? null : { card, way: 0 })
+              }
+            />
+          </div>
+        )
       }
       layer={
         count ? (
@@ -213,7 +215,7 @@ export function CharbargCloth(props: {
             // A new hand gets a new countdown.
             key={count.hand.handNumber}
             count={count}
-            labels={sides.map((side) => sideLabel(side, view, nameOf))}
+            labels={labels}
             points={bySide(view, count.hand.points)}
             score={bySide(view, count.hand.score)}
             takenBy={

@@ -5,30 +5,50 @@ import {
 } from "@charbarg/engine";
 import { useI18n } from "../../../i18n/I18n.tsx";
 import { cx } from "../../../ui/cx.ts";
-import { bySide, sheetRows, sidesOf, type SideInfo } from "./charbargTable.ts";
+import { useTeamWords } from "../teams.ts";
+import { bySide, sheetRows, sidesOf } from "./charbargTable.ts";
 
 /** The name of a game seat, as the table shows it. */
 export type NameOf = (seat: Seat) => string;
 
 /**
- * How a side is called on the score line and the sheet.
- * - A team: "We" and "They" for a player. A person who watches gets the
- *   two names.
- * - A player alone: "You" for me, the name for the others.
+ * How the sides of a match are called on this page, in the order of
+ * `sidesOf`.
+ * - Two teams: "We" and "They" for a player. A person who watches reads
+ *   "Team 1" and "Team 2" where there is little room, and the names of
+ *   the players where there is room.
+ * - Every player alone: "You" for me, the name for the others.
  */
-export function useSideLabel(): (
-  side: SideInfo,
-  view: CharbargView,
-  nameOf: NameOf,
-) => string {
+export interface SideWords {
+  /** For a place with little room, such as the head of a column. */
+  short: string[];
+  /** For a place with room, such as the score line. */
+  long: string[];
+  /** The title of the end of the match, for the side that won. */
+  won: (index: number) => string;
+}
+
+export function useSideWords(view: CharbargView, nameOf: NameOf): SideWords {
   const { t } = useI18n();
-  return (side, view, nameOf) => {
-    const [first, second] = side.seats;
-    if (second === undefined) return side.mine ? t("you") : nameOf(first!);
-    if (side.mine) return t("we");
-    return view.viewer === "spectator"
-      ? t("and", nameOf(first!), nameOf(second))
-      : t("they");
+  const sides = sidesOf(view);
+  const names = sides.map((side) => side.seats.map(nameOf));
+  const watching = view.viewer === "spectator";
+  const teams = useTeamWords(watching, [names[0] ?? [], names[1] ?? []]);
+  if (sides.length === 2 && sides.every((side) => side.seats.length === 2)) {
+    return {
+      short: [...teams.short],
+      long: [...teams.long],
+      won: (index) => teams.won("match", index === 0),
+    };
+  }
+  const alone = sides.map((side, index) =>
+    side.mine ? t("you") : names[index]![0]!,
+  );
+  return {
+    short: alone,
+    long: alone,
+    won: (index) =>
+      sides[index]?.mine ? t("cb_wonYou") : t("cb_wonBy", alone[index]!),
   };
 }
 
@@ -92,11 +112,10 @@ export function CharbargScoreLine(props: {
   nameOf: NameOf;
 }) {
   const { t, num } = useI18n();
-  const label = useSideLabel();
   const counts = useCounts();
   const { view, nameOf } = props;
   const sides = sidesOf(view);
-  const labels = sides.map((side) => label(side, view, nameOf));
+  const labels = useSideWords(view, nameOf).long;
   const won = bySide(view, view.capturedCounts);
   const surs = bySide(view, view.surs);
   const points = bySide(view, view.score);
@@ -160,10 +179,8 @@ export function CharbargScoreSheet(props: {
   stake: number;
   full?: boolean;
 }) {
-  const { t, num, money } = useI18n();
-  const label = useSideLabel();
-  const counts = useCounts();
-  const { view, nameOf } = props;
+  const { t, money } = useI18n();
+  const { view } = props;
   const head = (
     <>
       <h2 className="heading score-sheet__title">{t("scoreTitle")}</h2>
@@ -174,17 +191,29 @@ export function CharbargScoreSheet(props: {
       </p>
     </>
   );
-  if (!view) {
-    return (
-      <div className="score-sheet">
-        {head}
+  return (
+    <div className="score-sheet cb-sheet">
+      {head}
+      {view ? (
+        <SheetBody view={view} nameOf={props.nameOf} full={props.full} />
+      ) : (
         <p className="note">{t("ss_none")}</p>
-      </div>
-    );
-  }
+      )}
+    </div>
+  );
+}
 
+/** The sides and the hands of the score sheet, once a match is known. */
+function SheetBody(props: {
+  view: CharbargView;
+  nameOf: NameOf;
+  full?: boolean;
+}) {
+  const { t, num } = useI18n();
+  const counts = useCounts();
+  const { view, nameOf } = props;
   const sides = sidesOf(view);
-  const labels = sides.map((side) => label(side, view, nameOf));
+  const labels = useSideWords(view, nameOf).short;
   const won = bySide(view, view.capturedCounts);
   const surs = bySide(view, view.surs);
   const points = bySide(view, view.score);
@@ -214,8 +243,7 @@ export function CharbargScoreSheet(props: {
   };
 
   return (
-    <div className="score-sheet cb-sheet">
-      {head}
+    <>
       <div
         className={cx("score-sheet__teams", three && "cb-sheet__teams--three")}
       >
@@ -272,6 +300,6 @@ export function CharbargScoreSheet(props: {
           </tbody>
         </table>
       )}
-    </div>
+    </>
   );
 }

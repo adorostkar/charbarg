@@ -265,11 +265,10 @@ const BOT_MS = 900;
  */
 function pauseAfter(events: readonly CharbargEvent[]): number {
   if (events.some((event) => event.type === "handEnded")) return 5000;
-  return events.some(
-    (event) => event.type === "cardPlayed" && event.captured.length > 0,
-  )
-    ? 1200
-    : 0;
+  const played = events.find((event) => event.type === "cardPlayed");
+  if (!played || played.captured.length === 0) return 0;
+  // A sur gets a longer look than another capture.
+  return played.sur === "none" ? 1200 : 2500;
 }
 
 /**

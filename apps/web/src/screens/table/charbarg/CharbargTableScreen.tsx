@@ -20,7 +20,7 @@ import { CharbargCloth } from "./CharbargCloth.tsx";
 import {
   CharbargScoreLine,
   CharbargScoreSheet,
-  useSideLabel,
+  useSideWords,
 } from "./CharbargScore.tsx";
 import {
   bySide,
@@ -140,7 +140,6 @@ export function CharbargTableView(
   },
 ) {
   const { t, money } = useI18n();
-  const sideLabel = useSideLabel();
   const { table, notice, end } = props;
   const faceAt = useSeatFaces(table);
   // The match ended early because a player left: its last picture stays
@@ -180,7 +179,7 @@ export function CharbargTableView(
 
   const shown = view ?? emptyView(table);
   const sides = sidesOf(shown);
-  const labels = sides.map((side) => sideLabel(side, shown, nameOf));
+  const words = useSideWords(shown, nameOf);
   // The partner of the player who left, for the rule under the lines.
   const leftSide = sides.find((side) =>
     side.seats.some((seat) => faceAt(tableSeatOf(seat)).kind === "empty"),
@@ -190,14 +189,9 @@ export function CharbargTableView(
   );
 
   const { result } = shown;
-  const winner = result && sides.find((side) => side.side === result.winner);
-  const wonTitle = !winner
-    ? ""
-    : winner.seats.length === 2 && shown.viewer !== "spectator"
-      ? t(winner.mine ? "e_won" : "e_lost")
-      : winner.mine
-        ? t("cb_wonYou")
-        : t("cb_wonBy", sideLabel(winner, shown, nameOf));
+  const winner = result
+    ? sides.findIndex((side) => side.side === result.winner)
+    : -1;
 
   return (
     <TableShell
@@ -256,6 +250,7 @@ export function CharbargTableView(
             voiceOf={(seat) => parts.voiceOf(tableSeatOf(seat))}
             onPlay={(card, capture) => play({ type: "play", card, capture })}
             slip={parts.slip}
+            watchBrief={parts.watchBrief}
             pick={props.pick}
             layer={
               leftEnd ? (
@@ -275,10 +270,10 @@ export function CharbargTableView(
                 result &&
                 frame.live && (
                   <MatchEnd
-                    title={wonTitle}
+                    title={winner < 0 ? "" : words.won(winner)}
                     hands={shown.history.length}
                     sides={bySide(shown, result.score).map((points, index) => ({
-                      label: labels[index]!,
+                      label: words.short[index]!,
                       points,
                     }))}
                     stake={table.stake}

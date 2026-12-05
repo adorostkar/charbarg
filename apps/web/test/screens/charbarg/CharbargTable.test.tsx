@@ -312,6 +312,14 @@ describe("another player's turn", () => {
     ).toBeTruthy();
     expect(cloth().queryByText("Partner")).toBeNull();
     expect(cloth().queryByText("You")).toBeNull();
+    // In the place of a hand the page says that the person watches.
+    expect(cloth().getByText("You are watching")).toBeTruthy();
+    // The sheet has little room: the teams are numbered, with the names.
+    const sheet = within(document.querySelector<HTMLElement>(".score-box")!);
+    expect(
+      sheet.getAllByRole("columnheader").map((head) => head.textContent),
+    ).toEqual(["Hand", "Team 1", "Team 2", "Match"]);
+    expect(sheet.getByText("Ali & Leila")).toBeTruthy();
     expect(screen.queryByPlaceholderText("Write a message")).toBeNull();
     expect(
       screen.queryByRole("button", { name: "Leave the table" }),
