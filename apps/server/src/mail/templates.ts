@@ -1,0 +1,208 @@
+import type { GameId, Locale } from "@charbarg/protocol";
+import type { Mail } from "./mailer.ts";
+
+/** Every mail the site sends, with the facts it needs. */
+export type MailContent =
+  | { kind: "siteInvite"; inviter: string; link: string; days: number }
+  | { kind: "passwordReset"; name: string; link: string; minutes: number }
+  | {
+      kind: "tableInvite";
+      name: string;
+      inviter: string;
+      table: string;
+      game: GameId;
+      link: string;
+    }
+  | {
+      kind: "guestInvite";
+      inviter: string;
+      table: string;
+      game: GameId;
+      link: string;
+      hours: number;
+    };
+
+/** A mail before it is laid out as text and as HTML. */
+interface Parts {
+  subject: string;
+  /** Paragraphs above the link. */
+  before: string[];
+  /** The words on the link button. */
+  action: string;
+  /** Paragraphs below the link. */
+  after: string[];
+}
+
+const GAME_NAMES: Record<Locale, Record<GameId, string>> = {
+  en: {
+    hokm: "Hokm",
+    shelem: "Shelem",
+    spades: "Spades",
+    "twenty-one": "21",
+    poker: "Poker",
+    charbarg: "Charbarg",
+  },
+  fa: {
+    hokm: "حکم",
+    shelem: "شلم",
+    spades: "اسپیدز",
+    "twenty-one": "۲۱",
+    poker: "پوکر",
+    charbarg: "چهاربرگ",
+  },
+};
+
+/** 15 becomes ۱۵. */
+function persianNumber(n: number): string {
+  return String(n).replace(/\d/g, (digit) => "۰۱۲۳۴۵۶۷۸۹"[Number(digit)]!);
+}
+
+function english(mail: MailContent): Parts {
+  switch (mail.kind) {
+    case "siteInvite":
+      return {
+        subject: `${mail.inviter} invites you to Charbarg`,
+        before: [
+          "Hello,",
+          `${mail.inviter} invites you to Charbarg, a private site where friends play card games.`,
+          "Open this link to make your account:",
+        ],
+        action: "Make your account",
+        after: [
+          `The link works once, for ${mail.days} days. If you did not expect this email, you can ignore it.`,
+        ],
+      };
+    case "passwordReset":
+      return {
+        subject: "Reset your Charbarg password",
+        before: [
+          `Hello ${mail.name},`,
+          "Someone asked for a new password for your Charbarg account. Open this link to choose one:",
+        ],
+        action: "Choose a new password",
+        after: [
+          `The link works once, for ${mail.minutes} minutes. If it was not you, ignore this email. Your password stays the same.`,
+        ],
+      };
+    case "tableInvite": {
+      const game = GAME_NAMES.en[mail.game];
+      return {
+        subject: `${mail.inviter} invites you to a ${game} table`,
+        before: [
+          `Hello ${mail.name},`,
+          `${mail.inviter} invites you to the ${game} table "${mail.table}" on Charbarg.`,
+          "Open this link to go to the table:",
+        ],
+        action: "Open the table",
+        after: [],
+      };
+    }
+    case "guestInvite": {
+      const game = GAME_NAMES.en[mail.game];
+      return {
+        subject: `${mail.inviter} invites you to a ${game} table`,
+        before: [
+          "Hello,",
+          `${mail.inviter} invites you to play ${game} at the table "${mail.table}" on Charbarg, a private site where friends play card games.`,
+          "You need no account. Open this link to come in as a guest:",
+        ],
+        action: "Come in as a guest",
+        after: [
+          `The link works once, for ${mail.hours} hours. As a guest you can play at this table only.`,
+        ],
+      };
+    }
+  }
+}
+
+function persian(mail: MailContent): Parts {
+  switch (mail.kind) {
+    case "siteInvite":
+      return {
+        subject: `${mail.inviter} شما را به چهاربرگ دعوت کرده است`,
+        before: [
+          "سلام،",
+          `${mail.inviter} شما را به چهاربرگ دعوت کرده است؛ سایتی خصوصی برای بازی ورق با دوستان.`,
+          "برای ساختن حساب، این پیوند را باز کنید:",
+        ],
+        action: "ساختن حساب",
+        after: [
+          `این پیوند فقط یک بار و تا ${persianNumber(mail.days)} روز کار می‌کند. اگر منتظر این ایمیل نبودید، آن را نادیده بگیرید.`,
+        ],
+      };
+    case "passwordReset":
+      return {
+        subject: "رمز عبور تازه برای چهاربرگ",
+        before: [
+          `سلام ${mail.name}،`,
+          "برای حساب شما در چهاربرگ رمز عبور تازه خواسته شده است. برای انتخاب رمز تازه، این پیوند را باز کنید:",
+        ],
+        action: "انتخاب رمز تازه",
+        after: [
+          `این پیوند فقط یک بار و تا ${persianNumber(mail.minutes)} دقیقه کار می‌کند. اگر شما این را نخواسته‌اید، این ایمیل را نادیده بگیرید؛ رمز شما همان می‌ماند.`,
+        ],
+      };
+    case "tableInvite": {
+      const game = GAME_NAMES.fa[mail.game];
+      return {
+        subject: `${mail.inviter} شما را به میز ${game} دعوت کرده است`,
+        before: [
+          `سلام ${mail.name}،`,
+          `${mail.inviter} شما را به میز ${game} «${mail.table}» در چهاربرگ دعوت کرده است.`,
+          "برای رفتن سر میز، این پیوند را باز کنید:",
+        ],
+        action: "رفتن سر میز",
+        after: [],
+      };
+    }
+    case "guestInvite": {
+      const game = GAME_NAMES.fa[mail.game];
+      return {
+        subject: `${mail.inviter} شما را به میز ${game} دعوت کرده است`,
+        before: [
+          "سلام،",
+          `${mail.inviter} شما را به بازی ${game} سر میز «${mail.table}» در چهاربرگ دعوت کرده است؛ سایتی خصوصی برای بازی ورق با دوستان.`,
+          "به حساب کاربری نیاز ندارید. برای ورود به‌عنوان مهمان، این پیوند را باز کنید:",
+        ],
+        action: "ورود به‌عنوان مهمان",
+        after: [
+          `این پیوند فقط یک بار و تا ${persianNumber(mail.hours)} ساعت کار می‌کند. به‌عنوان مهمان فقط سر همین میز می‌توانید بازی کنید.`,
+        ],
+      };
+    }
+  }
+}
+
+function escapeHtml(text: string): string {
+  return text
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
+}
+
+/** Lay a mail out in one language, as plain text and as HTML. */
+export function renderMail(
+  locale: Locale,
+  to: string,
+  content: MailContent,
+): Mail {
+  const parts = locale === "fa" ? persian(content) : english(content);
+  const text = [...parts.before, content.link, ...parts.after].join("\n\n");
+
+  const paragraph = (line: string) =>
+    `<p style="margin:0 0 14px">${escapeHtml(line)}</p>`;
+  const link = escapeHtml(content.link);
+  const html = [
+    `<div lang="${locale}" dir="${locale === "fa" ? "rtl" : "ltr"}" style="font-family:Vazirmatn,Tahoma,Arial,sans-serif;font-size:15px;line-height:1.7;color:#172b5c;background:#f6efdf;padding:24px">`,
+    ...parts.before.map(paragraph),
+    `<p style="margin:0 0 14px"><a href="${link}" style="display:inline-block;background:#e0a11f;color:#101f45;font-weight:700;text-decoration:none;padding:10px 18px">${escapeHtml(parts.action)}</a></p>`,
+    `<p style="margin:0 0 14px;direction:ltr;word-break:break-all"><a href="${link}" style="color:#0e6769">${link}</a></p>`,
+    ...parts.after.map(paragraph),
+    "</div>",
+  ].join("\n");
+
+  // A subject is one line.
+  const subject = parts.subject.replace(/\s+/g, " ").trim();
+  return { to, subject, text, html };
+}
