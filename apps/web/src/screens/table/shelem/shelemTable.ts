@@ -359,3 +359,30 @@ export function scoreLineOf(frame: ShelemFrame): {
     score: weFirst(view.score, we),
   };
 }
+
+/** What the server did for a seat whose time ran out. */
+export type ShelemLateAction =
+  | { kind: "pass" }
+  | { kind: "bid"; bid: ShelemBid }
+  | { kind: "discard"; count: number }
+  | { kind: "card"; card: Card };
+
+/**
+ * What the server did for `seat` in a step, from the events of that
+ * step. `null` when the events hold no action of that seat.
+ */
+export function lateAction(
+  seat: Seat,
+  events: readonly ShelemEvent[],
+): ShelemLateAction | null {
+  for (const event of events) {
+    if (!("seat" in event) || event.seat !== seat) continue;
+    if (event.type === "passed") return { kind: "pass" };
+    if (event.type === "bid") return { kind: "bid", bid: event.bid };
+    if (event.type === "discarded") {
+      return { kind: "discard", count: event.count };
+    }
+    if (event.type === "cardPlayed") return { kind: "card", card: event.card };
+  }
+  return null;
+}

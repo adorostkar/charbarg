@@ -3,6 +3,7 @@ import {
   spadesBot,
   type SpadesState,
   type SpadesView,
+  type SpadesEvent,
 } from "@charbarg/engine";
 import type { SeatInfo, TableInfo } from "@charbarg/protocol";
 import { useState } from "react";
@@ -17,6 +18,7 @@ import {
 import { useI18n } from "../../i18n/I18n.tsx";
 import type { Lang } from "../../i18n/format.ts";
 import type { Debt } from "../../screens/lobby/lobby.ts";
+import type { TimedOut } from "../../screens/table/bidding/TimedOut.tsx";
 import { HAND_RESULT_MS } from "../../screens/table/hokmTable.ts";
 import type { SpadesFrame } from "../../screens/table/spades/spadesTable.ts";
 import {
@@ -195,6 +197,8 @@ interface Moment {
   frame: SpadesFrame | null;
   /** How the game ended, for the moments after a game. */
   end?: GameEnd;
+  /** The time of a player ran out, and the game acted for them. */
+  timedOut?: TimedOut<SpadesEvent>;
 }
 
 /** The view a seat, or a person who watches, has of a state. */
@@ -363,6 +367,18 @@ const MOMENTS: Record<string, (lang: Lang) => Moment> = {
       },
     };
   },
+  /** My time ran out in the bidding: the game bid 4 for me, and I lead. */
+  "timed-out": (lang) => ({
+    table: sampleSpadesTable(lang),
+    frame: liveFrame(viewOf(sampleSpadesLead())),
+    timedOut: { seat: 0, events: [{ type: "bid", seat: 0, bid: 4 }] },
+  }),
+  /** The time of Nasrin ran out in the bidding: the game bid 3 for her. */
+  "timed-out-other": (lang) => ({
+    table: sampleSpadesTable(lang),
+    frame: liveFrame(viewOf(sampleSpadesBidding())),
+    timedOut: { seat: 2, events: [{ type: "bid", seat: 2, bid: 3 }] },
+  }),
 };
 
 /** The names of the sample moments of the Spades table. */
@@ -370,7 +386,7 @@ export const SAMPLE_SPADES_MOMENTS = Object.keys(MOMENTS);
 
 function MomentView(props: { moment: Moment }) {
   const { lang } = useI18n();
-  const { table, frame, end } = props.moment;
+  const { table, frame, end, timedOut } = props.moment;
   const talk = useSpadesTalk(lang, table);
   return (
     <SpadesTableView
@@ -379,6 +395,7 @@ function MomentView(props: { moment: Moment }) {
       frame={frame}
       seatMap={null}
       players={null}
+      timedOut={timedOut ?? null}
       secondsLeft={null}
       {...talk}
       onAction={() => {}}

@@ -3,14 +3,22 @@ import {
   SHELEM_SEATS,
   type Seat as GameSeat,
   type ShelemAction,
+  type ShelemEvent,
 } from "@charbarg/engine";
 import type { GameMessage } from "@charbarg/protocol";
 import { useI18n } from "../../../i18n/I18n.tsx";
+import {
+  GameTimeoutSlip,
+  playedCard,
+  timedOutOf,
+  type TimedOut,
+} from "../bidding/TimedOut.tsx";
 import { seatAt, weFirst, type Side } from "../common.ts";
 import { useSecondsLeft, useTableFrame } from "../FramePlayer.ts";
 import { LeftEnd } from "../moments/LeftEnd.tsx";
 import { MatchEnd } from "../moments/MatchEnd.tsx";
 import { useTableNotice, type TableNotice } from "../moments/Notice.tsx";
+import { useTimedOutStep } from "../moments/Timeout.tsx";
 import {
   tableSeatAt,
   useGameFaces,
@@ -20,10 +28,12 @@ import {
 import { useTeamWords } from "../teams.ts";
 import type { TableScreenProps } from "../tableScreen.ts";
 import { TableShell } from "../TableShell.tsx";
+import { useBidText } from "./ShelemBidding.tsx";
 import { ShelemCloth } from "./ShelemCloth.tsx";
 import { ShelemScoreLine, ShelemScoreSheet } from "./ShelemScore.tsx";
 import {
   framesFor,
+  lateAction,
   ourTeam,
   scoreLineOf,
   sheetHands,
@@ -71,12 +81,15 @@ export function ShelemTableScreen(
   const myDeadline =
     game?.turn.find((turn) => turn.seat === me)?.deadline ?? null;
   const secondsLeft = useSecondsLeft(watching ? null : myDeadline, clockOffset);
+  // The step in which the time of a player ran out, for a while.
+  const late = useTimedOutStep(game);
   return (
     <ShelemTableView
       {...rest}
       frame={frame}
       seatMap={game?.seatMap ?? null}
       players={game?.players ?? null}
+      timedOut={timedOutOf(late)}
       secondsLeft={secondsLeft}
       notice={notice}
     />
@@ -99,13 +112,16 @@ export function ShelemTableView(
     seatMap: readonly number[] | null;
     /** Who plays the game, per game seat. `null`: read it from the table. */
     players: GameMessage["players"] | null;
+    /** The time of a player ran out, and the server acted for them. */
+    timedOut?: TimedOut<ShelemEvent> | null;
     /** Seconds left of my turn, or `null` when the table has no timer. */
     secondsLeft: number | null;
     /** News about the people at the table, shown as a slip on the cloth. */
     notice: TableNotice | null;
   },
 ) {
-  const { t } = useI18n();
+  const { t, num } = useI18n();
+  const bidText = useBidText();
   const { table, notice, end } = props;
   const faceAt = useSeatFaces(table);
   // The match ended early because a player left: its last picture stays
@@ -176,6 +192,38 @@ export function ShelemTableView(
   const sparedName =
     leftSide === -1 ? null : nameAt(sides[(leftSide + 2) % sides.length]!);
 
+  // The time of a player ran out: who, and what the game did for them.
+  const late = props.timedOut ?? null;
+  const lateDid = late && view ? lateAction(late.seat, late.events) : null;
+  const lateMine =
+    late !== null &&
+    view !== null &&
+    !watching &&
+    late.seat === viewerSeat(view);
+  const lateName = late && !lateMine ? playerName(late.seat) : null;
+  const lateSlip =
+    lateDid === null ? null : lateDid.kind === "pass" ? (
+      <GameTimeoutSlip name={lateName} text="sh_toPass" />
+    ) : lateDid.kind === "bid" ? (
+      <GameTimeoutSlip
+        name={lateName}
+        text="sh_toBid"
+        parts={[bidText(lateDid.bid)]}
+      />
+    ) : lateDid.kind === "discard" ? (
+      <GameTimeoutSlip
+        name={lateName}
+        text="sh_toDown"
+        parts={[num(lateDid.count)]}
+      />
+    ) : (
+      <GameTimeoutSlip
+        name={lateName}
+        text="tu_played"
+        parts={[playedCard(lateDid.card)]}
+      />
+    );
+
   const act = (action: ShelemAction) => {
     if (frame?.live) props.onAction(action);
   };
@@ -231,7 +279,7 @@ export function ShelemTableView(
               return tableSeat === null ? null : parts.voiceOf(tableSeat);
             }}
             onAction={act}
-            slip={parts.slip}
+            slip={lateSlip || parts.slip}
             layer={
               leftEnd ? (
                 <LeftEnd

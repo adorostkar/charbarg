@@ -38,6 +38,11 @@ export const spadesEn = {
   /** For a person who watches: {0} is the team, by the names of its players. */
   sp_madeTeam: "{0} made the bid",
   sp_failTeam: "{0} did not make the bid",
+  /** A turn timer ran out: what the game did. The last value is the player. */
+  sp_toLook: "The game turned the cards of {0} face up.",
+  sp_toLookYou: "The game turned your cards face up.",
+  sp_toBid: "The game bid {0} for {1}.",
+  sp_toBidYou: "The game bid {0} for you.",
   sp_rBid: "Bid",
   sp_rWon: "Tricks won",
   sp_rBags: "Bags",
@@ -86,6 +91,10 @@ export const spadesFa: Record<keyof typeof spadesEn, string> = {
   sp_failWe: "تیم شما خوانده‌اش را نگرفت",
   sp_madeTeam: "{0} خوانده‌اش را گرفت",
   sp_failTeam: "{0} خوانده‌اش را نگرفت",
+  sp_toLook: "بازی برگ‌های {0} را رو کرد.",
+  sp_toLookYou: "بازی برگ‌های شما را رو کرد.",
+  sp_toBid: "بازی به جای {1}، {0} خواند.",
+  sp_toBidYou: "بازی به جای شما {0} خواند.",
   sp_rBid: "خوانده",
   sp_rWon: "دستِ برده",
   sp_rBags: "دستِ اضافه",

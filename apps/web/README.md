@@ -206,7 +206,11 @@ The text of the game is in `messages.ts` there.
 
 `src/screens/table/bidding/` has what Shelem and Spades share: points
 that may be below zero, the ivory pad with the calls, the controls on
-the cloth, the countdown to the next hand.
+the cloth, the countdown to the next hand, and `TimedOut.tsx`: the
+shared slip for a player whose time ran out, with the sentence of the
+game in it ("The game passed for you."). What the game did comes from
+the events of that step (`lateAction` in `shelemTable.ts` and
+`spadesTable.ts`).
 
 | Address                         | What it shows                                       |
 | ------------------------------- | --------------------------------------------------- |
@@ -219,7 +223,9 @@ The real rules run in the browser and bots play the other seats.
 moments: `wait`, `bid` (my call), `bid-wait` (another player calls),
 `widow` (I put 4 cards down), `widow-wait`, `lead` (my first card makes
 the trump), `play`, `watch` (a person who watches), `made` and `fail`
-(the end of a hand), `match-end`, `match-end-lost`.
+(the end of a hand), `match-end`, `match-end-lost`, `timed-out` and
+`timed-out-other` (the time of a player ran out, and the slip says what
+the game did for them).
 
 ### The Spades table
 
@@ -241,7 +247,9 @@ The real rules run in the browser and bots play the other seats.
 moments: `wait`, `bid` (my bid), `bid-wait` (another player bids),
 `blind` (Blind Nil, or look at my cards), `blind-wait`, `lead` (my lead,
 spades not broken), `play`, `watch` (a person who watches), `end` and
-`end-nil` (the end of a hand), `match-end`.
+`end-nil` (the end of a hand), `match-end`, `timed-out` and
+`timed-out-other` (the time of a player ran out, and the slip says what
+the game did for them).
 
 ### The poker table
 
@@ -357,7 +365,8 @@ npm run shots -w @charbarg/web
     hand, the end of the hand, and a watcher who never sees a card that
     is not on the table.
     Four short stories at tables of their own: a turn timer runs out and
-    the game passes, puts 4 cards down and leads for the person; a player
+    the game passes, puts 4 cards down and leads for the person, with a
+    slip on both pages that says so; a player
     leaves a match with bots and takes the seat back; a player leaves a
     match with no bots and it ends for everyone; a person bids Shelem,
     then Blind Shelem, and the match ends by the gap of 1165 points.
@@ -368,7 +377,8 @@ npm run shots -w @charbarg/web
     and a watcher who never sees a card that is not on the table. The
     sample page plays on to the next hand.
     Four short stories at tables of their own: a turn timer runs out and
-    the game bids and plays a card for the person; a player leaves a
+    the game bids and plays a card for the person, with a slip on both
+    pages that says so; a player leaves a
     match with bots and takes the seat back; a player leaves a match
     with no bots and it ends for everyone; a person bids 13 in every
     hand, gets the cards face down in the next hand, and the team loses

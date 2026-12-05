@@ -56,6 +56,11 @@ const PAGES = [
     path: "/sample/shelem/moments/match-end-lost",
   },
   { name: "shelem-wait", path: "/sample/shelem/moments/wait" },
+  { name: "shelem-timed-out", path: "/sample/shelem/moments/timed-out" },
+  {
+    name: "shelem-timed-out-other",
+    path: "/sample/shelem/moments/timed-out-other",
+  },
   { name: "poker-play", path: "/sample/poker/moments/play" },
   { name: "poker-nine", path: "/sample/poker/moments/nine" },
   { name: "poker-allin", path: "/sample/poker/moments/allin" },
@@ -83,6 +88,11 @@ const PAGES = [
   { name: "spades-end-nil", path: "/sample/spades/moments/end-nil" },
   { name: "spades-match-end", path: "/sample/spades/moments/match-end" },
   { name: "spades-wait", path: "/sample/spades/moments/wait" },
+  { name: "spades-timed-out", path: "/sample/spades/moments/timed-out" },
+  {
+    name: "spades-timed-out-other",
+    path: "/sample/spades/moments/timed-out-other",
+  },
   { name: "twenty-one-bet", path: "/sample/twenty-one/moments/bet" },
   {
     name: "twenty-one-insurance",

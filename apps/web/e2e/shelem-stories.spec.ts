@@ -45,6 +45,9 @@ const callsOf = (page: Page, name: string) =>
       has: page.getByRole("rowheader", { name, exact: true }),
     })
     .getByRole("cell");
+/** The slip that says the time of a player ran out, and what the game did. */
+const lateSlip = (page: Page) =>
+  cloth(page).locator(".slip", { hasText: "ran out of time" });
 const start = (page: Page) =>
   page.getByRole("button", { name: "Start the game" }).click();
 
@@ -79,6 +82,13 @@ test("a turn timer runs out: the game passes, puts 4 cards down and leads for th
   if (await nedaCalled()) {
     await expect(callsOf(neda, "You")).toHaveText(["Pass"]);
     await expect(callsOf(arash, NEDA.name)).toHaveText(["Pass"]);
+    // A slip says so on both pages: to her, and by her name to him.
+    await expect(lateSlip(neda)).toHaveText(
+      "You ran out of timeThe game passed for you.",
+    );
+    await expect(lateSlip(arash)).toHaveText(
+      `${NEDA.name} ran out of timeThe game passed for ${NEDA.name}.`,
+    );
     expect(counted).toBe(true);
     await expect(
       neda.getByRole("button", { name: "Pass", exact: true }),
@@ -102,6 +112,12 @@ test("a turn timer runs out: the game passes, puts 4 cards down and leads for th
   await expect(pickCards(arash)).toHaveCount(16);
   await expect(turnLine(arash)).toContainText("Put 4 cards down");
   await expect(handCards(arash)).toHaveCount(12, { timeout: 30_000 });
+  await expect(lateSlip(arash)).toHaveText(
+    "You ran out of timeThe game put 4 cards down for you.",
+  );
+  await expect(lateSlip(neda)).toHaveText(
+    `${ARASH.name} ran out of timeThe game put 4 cards down for ${ARASH.name}.`,
+  );
   await expect(pickCards(arash)).toHaveCount(0);
   await expect(cloth(arash).getByText("No trump yet")).toBeVisible();
   await expect(turnLine(arash)).toContainText("Your lead");
@@ -112,6 +128,14 @@ test("a turn timer runs out: the game passes, puts 4 cards down and leads for th
     timeout: 30_000,
   });
   await expect(handCards(arash)).toHaveCount(11);
+  await expect(lateSlip(arash)).toHaveText(
+    /^You ran out of timeThe game played .+ for you\.$/,
+  );
+  await expect(lateSlip(neda)).toHaveText(
+    new RegExp(
+      `^${ARASH.name} ran out of timeThe game played .+ for ${ARASH.name}\\.$`,
+    ),
+  );
   await expect(cloth(neda).getByRole("img", { name: /^Trump:/ })).toBeVisible();
   await leaveAll([neda, arash]);
 });

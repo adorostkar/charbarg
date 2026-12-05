@@ -4,6 +4,7 @@ import {
   type ShelemHandSummary,
   type ShelemState,
   type ShelemView,
+  type ShelemEvent,
 } from "@charbarg/engine";
 import type { SeatInfo, TableInfo } from "@charbarg/protocol";
 import { useState } from "react";
@@ -18,6 +19,7 @@ import {
 import { useI18n } from "../../i18n/I18n.tsx";
 import type { Lang } from "../../i18n/format.ts";
 import type { Debt } from "../../screens/lobby/lobby.ts";
+import type { TimedOut } from "../../screens/table/bidding/TimedOut.tsx";
 import { HAND_RESULT_MS } from "../../screens/table/hokmTable.ts";
 import {
   framesFor,
@@ -200,6 +202,8 @@ interface Moment {
   frame: ShelemFrame | null;
   /** How the game ended, for the moments after a game. */
   end?: GameEnd;
+  /** The time of a player ran out, and the game acted for them. */
+  timedOut?: TimedOut<ShelemEvent>;
 }
 
 /** The view a seat, or a person who watches, has of a state. */
@@ -375,6 +379,18 @@ const MOMENTS: Record<string, (lang: Lang) => Moment> = {
       },
     };
   },
+  /** My time ran out with 16 cards: the game put 4 down, and I lead. */
+  "timed-out": (lang) => ({
+    table: sampleShelemTable(lang),
+    frame: liveFrame(viewOf(sampleShelemLead())),
+    timedOut: { seat: 0, events: [{ type: "discarded", seat: 0, count: 4 }] },
+  }),
+  /** The time of Kaveh ran out in the bidding: the game passed for him. */
+  "timed-out-other": (lang) => ({
+    table: sampleShelemTable(lang),
+    frame: liveFrame(viewOf(sampleShelemBidding())),
+    timedOut: { seat: 2, events: [{ type: "passed", seat: 2 }] },
+  }),
 };
 
 /** The names of the sample moments of the Shelem table. */
@@ -382,7 +398,7 @@ export const SAMPLE_SHELEM_MOMENTS = Object.keys(MOMENTS);
 
 function MomentView(props: { moment: Moment }) {
   const { lang } = useI18n();
-  const { table, frame, end } = props.moment;
+  const { table, frame, end, timedOut } = props.moment;
   const talk = useShelemTalk(lang, table);
   return (
     <ShelemTableView
@@ -391,6 +407,7 @@ function MomentView(props: { moment: Moment }) {
       frame={frame}
       seatMap={null}
       players={null}
+      timedOut={timedOut ?? null}
       secondsLeft={null}
       {...talk}
       onAction={() => {}}

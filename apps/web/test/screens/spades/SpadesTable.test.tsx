@@ -30,6 +30,7 @@ import {
   HAND_RESULT_MS,
   TRICK_HOLD_MS,
 } from "../../../src/screens/table/hokmTable.ts";
+import { TIMEOUT_SLIP_MS } from "../../../src/screens/table/moments/Timeout.tsx";
 import type { SpadesGameMessage } from "../../../src/screens/table/spades/spadesTable.ts";
 import { SpadesTableScreen } from "../../../src/screens/table/spades/SpadesTableScreen.tsx";
 import { ToastProvider } from "../../../src/ui/Toast.tsx";
@@ -378,6 +379,83 @@ describe("who plays, from the message of the server", () => {
     render(table({ table: withSeat({ kind: "empty" }), game }));
     expect(seatText("e")).toBe("SamanLeft the table");
     expect(cloth().getByRole("rowheader", { name: "Saman" })).toBeTruthy();
+  });
+});
+
+describe("a player whose time ran out", () => {
+  /** A step the server did for `seat`, because the time of its person ran out. */
+  let steps = 0;
+  const lateStep = (seat: number, events: SpadesEvent[]) => ({
+    ...message(sampleSpadesBidding(), events, ++steps),
+    timedOut: [seat],
+  });
+  const slip = () => document.querySelector(".slip");
+
+  test("a slip says who, and what the game bid for them", () => {
+    vi.useFakeTimers();
+    const { rerender } = render(
+      table({ game: message(sampleSpadesBidding()) }),
+    );
+    expect(slip()).toBeNull();
+
+    rerender(table({ game: lateStep(1, [{ type: "bid", seat: 1, bid: 3 }]) }));
+    expect(slip()!.textContent).toBe(
+      "Saman ran out of timeThe game bid 3 for Saman.",
+    );
+    // A step of another player a moment later does not take it away.
+    rerender(table({ game: message(sampleSpadesBidding(), [], 99) }));
+    expect(slip()).not.toBeNull();
+    act(() => vi.advanceTimersByTime(TIMEOUT_SLIP_MS));
+    expect(slip()).toBeNull();
+  });
+
+  test("my own time: the slip speaks to me, for each thing the game can do", () => {
+    const { rerender } = render(
+      table({ game: lateStep(0, [{ type: "looked", seat: 0 }]) }),
+    );
+    expect(slip()!.textContent).toBe(
+      "You ran out of timeThe game turned your cards face up.",
+    );
+    rerender(table({ game: lateStep(0, [{ type: "bid", seat: 0, bid: 2 }]) }));
+    expect(slip()!.textContent).toBe(
+      "You ran out of timeThe game bid 2 for you.",
+    );
+    rerender(
+      table({
+        game: lateStep(0, [
+          { type: "cardPlayed", seat: 0, card: "2S" },
+          { type: "spadesBroken", seat: 0 },
+        ]),
+      }),
+    );
+    expect(slip()!.textContent).toBe(
+      "You ran out of timeThe game played 2 for you.",
+    );
+    expect(
+      within(slip() as HTMLElement).getByRole("img", { name: "2 Spades" }),
+    ).toBeTruthy();
+  });
+
+  test("another player whose cards the game turned up", () => {
+    render(table({ game: lateStep(1, [{ type: "looked", seat: 1 }]) }));
+    expect(slip()!.textContent).toBe(
+      "Saman ran out of timeThe game turned the cards of Saman face up.",
+    );
+  });
+
+  test("a step the server played for a player who left is no time-out", () => {
+    const game = {
+      ...lateStep(1, [{ type: "bid", seat: 1, bid: 3 }]),
+      timedOut: [],
+    };
+    render(table({ game }));
+    expect(slip()).toBeNull();
+  });
+
+  test("in Persian the slip reads naturally", () => {
+    const game = lateStep(0, [{ type: "bid", seat: 0, bid: 2 }]);
+    render(table({ game }, "phone", "fa"));
+    expect(slip()!.textContent).toBe("وقت شما تمام شدبازی به جای شما ۲ خواند.");
   });
 });
 

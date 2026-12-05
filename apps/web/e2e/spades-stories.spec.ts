@@ -37,6 +37,9 @@ const spadeMark = (page: Page) =>
   cloth(page).getByRole("img", { name: /^Spades are/ });
 /** The small line under my name: "You · Bid 3", "You · Won 1 of 3". */
 const myLine = (page: Page) => page.locator(".my-seat .seat__sub");
+/** The slip that says the time of a player ran out, and what the game did. */
+const lateSlip = (page: Page) =>
+  cloth(page).locator(".slip", { hasText: "ran out of time" });
 const start = (page: Page) =>
   page.getByRole("button", { name: "Start the game" }).click();
 const cardNames = (page: Page) =>
@@ -76,6 +79,13 @@ test("a turn timer runs out: the game bids and plays a card for the person", asy
   );
   // Her seat on his page says the same bid, also once the play started.
   const bid = /\d+$/.exec(line)![0];
+  // A slip says so on both pages: to her, and by her name to him.
+  await expect(lateSlip(yasaman)).toHaveText(
+    `You ran out of timeThe game bid ${bid} for you.`,
+  );
+  await expect(lateSlip(behrouz)).toHaveText(
+    `${YASAMAN.name} ran out of timeThe game bid ${bid} for ${YASAMAN.name}.`,
+  );
   await expect(
     cloth(behrouz).locator(".seat", { hasText: YASAMAN.name }),
   ).toContainText(new RegExp(`(Bid|of) ${bid}$`));
@@ -88,6 +98,14 @@ test("a turn timer runs out: the game bids and plays a card for the person", asy
   );
   await expect(spadeMark(yasaman)).toBeVisible();
   await expect(handCards(yasaman)).toHaveCount(12);
+  await expect(lateSlip(yasaman)).toHaveText(
+    /^You ran out of timeThe game played .+ for you\.$/,
+  );
+  await expect(lateSlip(behrouz)).toHaveText(
+    new RegExp(
+      `^${YASAMAN.name} ran out of timeThe game played .+ for ${YASAMAN.name}\\.$`,
+    ),
+  );
   await leaveAll([yasaman, behrouz]);
 });
 
