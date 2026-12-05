@@ -15,6 +15,7 @@ import { inviteRoutes } from "./http/invite-routes.ts";
 import { siteRoutes } from "./http/site-routes.ts";
 import { socketRoutes } from "./http/socket-routes.ts";
 import { tableRoutes } from "./http/table-routes.ts";
+import { webRoutes } from "./http/web-routes.ts";
 import { createMailer, type Mailer } from "./mail/mailer.ts";
 import { Lobby } from "./tables/lobby.ts";
 import { defaultGames, type GameRegistry } from "./tables/registry.ts";
@@ -133,6 +134,7 @@ export async function createServer(options: ServerOptions): Promise<Server> {
   tableRoutes(app, ctx, lobby);
   inviteRoutes(app, ctx, lobby);
   socketRoutes(app, ctx, lobby);
+  webRoutes(app);
 
   return { app, ctx, lobby };
 }
