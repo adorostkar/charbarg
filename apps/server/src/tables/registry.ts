@@ -19,7 +19,7 @@ import {
   type SeatRange,
 } from "@charbarg/protocol";
 import { TIMING } from "../timing.ts";
-import { hostedPoker } from "./poker.ts";
+import { hostPoker } from "./poker.ts";
 import { hostedTwentyOne } from "./twenty-one.ts";
 
 /** Who holds a seat when a game starts. */
@@ -61,6 +61,11 @@ export interface GameEnd<Carry> {
   given?: (number | null)[];
   /** What the score sheet says about this game. Plain JSON, no secrets. */
   summary?: unknown;
+  /**
+   * At a table of hands: extra time to show the end of this game, in
+   * milliseconds, before the wait for the next hand begins.
+   */
+  showMs?: number;
 }
 
 /** What a game gets from its table to start. */
@@ -129,6 +134,8 @@ export interface HostedGame<T extends GameTypes = GameTypes, Carry = unknown> {
   finish?(input: {
     state: T["state"];
     result: T["result"];
+    /** The public events of the last step. */
+    events: T["event"][];
     /** The seats this game was started with: who played where. */
     seats: (SeatedPlayer | null)[];
     seatMap: number[];
@@ -221,6 +228,7 @@ export interface GameWaits {
   afterSurMs: number;
   afterCountMs: number;
   hakemSearch: { startMs: number; cardMs: number; doneMs: number };
+  pokerHandEnd: { boardCardMs: number; showdownMs: number };
 }
 
 /**
@@ -297,5 +305,5 @@ export function defaultGames(shorter: Partial<GameWaits> = {}): GameRegistry {
       },
     })
     .register(hostedTwentyOne)
-    .register(hostedPoker);
+    .register(hostPoker(waits.pokerHandEnd));
 }

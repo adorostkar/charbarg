@@ -28,6 +28,7 @@ const SHORT: GameWaits = {
   afterSurMs: 3,
   afterCountMs: 4,
   hakemSearch: { startMs: 0, cardMs: 0, doneMs: 0 },
+  pokerHandEnd: { boardCardMs: 0, showdownMs: 0 },
 };
 const watched = () => watchedGames(SHORT);
 const base: CreateTableRequest = {

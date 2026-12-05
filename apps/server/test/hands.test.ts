@@ -191,6 +191,28 @@ describe("a table of hands", () => {
     ]);
   });
 
+  it("tells when the next hand starts", async () => {
+    const table = await open(ali);
+    const when = async () =>
+      (await ali.ok(API.getTable, undefined, at(table))).table.nextHandAt;
+    // No hand is coming while the table waits for the host.
+    expect(await when()).toBeNull();
+    await ali.ok(API.startGame, undefined, at(table));
+    const first = table.game!;
+    // And none while a hand is in play.
+    expect(await when()).toBeNull();
+    await playRound(table, ["Ali"]);
+    // Between two hands: the time the next one starts, on the clock of
+    // the server. It is the end of the hand and the wait after it.
+    const seen = (await ali.ok(API.getTable, undefined, at(table))).table;
+    const ended = seen.sheet!.hands.at(-1)!.endedAt;
+    expect(seen.nextHandAt! - ended).toBeGreaterThanOrEqual(NEXT_HAND_MS);
+    expect(seen.nextHandAt! - ended).toBeLessThan(NEXT_HAND_MS + 150);
+    await nextHand(table, first.id);
+    expect(Date.now()).toBeGreaterThanOrEqual(seen.nextHandAt! - 20);
+    expect(await when()).toBeNull();
+  });
+
   it("keeps what a hand leaves behind on the server, away from every browser", async () => {
     const table = await open(ali);
     await sara.ok(API.sitDown, {}, at(table));

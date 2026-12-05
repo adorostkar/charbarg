@@ -219,6 +219,13 @@ export const TableInfo = z.object({
    * is open.
    */
   chipValue: Amount.nullable(),
+  /**
+   * At a table of hands: when the next hand starts. `null` while a hand
+   * is in play, while the table waits for the host to start, and at a
+   * table of a match game. Compare it with the clock of the server: the
+   * `now` of the newest message.
+   */
+  nextHandAt: Timestamp.nullable(),
   /** People with an open connection to the table who are not seated. */
   watchers: z.array(PublicUser),
   createdAt: Timestamp,

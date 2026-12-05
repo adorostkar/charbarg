@@ -25,3 +25,27 @@ export function hakemSearchMs(
 ): number {
   return scene.startMs + cardsTurned * scene.cardMs + scene.doneMs;
 }
+
+/**
+ * Poker: the end of a hand stays on the cloth for longer when there is
+ * more to see. This time comes on top of the wait for the next hand.
+ */
+export const POKER_HAND_END = {
+  /**
+   * For each card of the board that is shown in the last step. After an
+   * all-in the page turns the rest of the board, one card after another.
+   */
+  boardCardMs: 800,
+  /** For a showdown: the hands and the pots, also the side pots. */
+  showdownMs: 3000,
+} as const;
+
+/** The extra time the end of a poker hand is shown. 0 after a fold. */
+export function pokerHandEndMs(
+  end: { boardCards: number; showdown: boolean },
+  scene: { boardCardMs: number; showdownMs: number } = POKER_HAND_END,
+): number {
+  return (
+    end.boardCards * scene.boardCardMs + (end.showdown ? scene.showdownMs : 0)
+  );
+}

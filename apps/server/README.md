@@ -194,6 +194,10 @@ game goes on from hand to hand.
 
 - The host starts the first hand. After a hand, the next one starts by
   itself after `NEXT_HAND_SECONDS`, with the people who are seated then.
+  The table tells when (`nextHandAt`), so a page can count down. A poker
+  hand that ended with a showdown is shown for longer first, and longer
+  again for each board card that was turned at the very end
+  (`POKER_HAND_END` in the protocol package).
   If too few are left, the table waits until someone starts again.
 - A person may sit down while a hand is in play. They watch that hand
   and play from the next one.

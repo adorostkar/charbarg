@@ -1,4 +1,4 @@
-import { HAKEM_SEARCH } from "@charbarg/protocol";
+import { HAKEM_SEARCH, POKER_HAND_END } from "@charbarg/protocol";
 
 /**
  * The waits of the server that exist for people: time to see what
@@ -11,6 +11,12 @@ export const TIMING = {
    * card, so its numbers are in the protocol package, for both sides.
    */
   hakemSearch: HAKEM_SEARCH,
+  /**
+   * Poker: how much longer the end of a hand is shown after a showdown
+   * and for board cards that are turned at the end. Also in the protocol
+   * package. It comes on top of `nextHandSeconds`.
+   */
+  pokerHandEnd: POKER_HAND_END,
   /**
    * Hokm, Shelem, Spades: after a trick is won, before the next turn
    * counts.

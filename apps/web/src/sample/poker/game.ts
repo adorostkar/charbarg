@@ -419,6 +419,7 @@ export function useSamplePoker(
     turnSeconds,
     stake: BUY_IN_MONEY,
     chipValue: BUY_IN_MONEY / BUY_IN,
+    nextHandAt: null,
     options: { smallBlind: SMALL_BLIND, bigBlind: BIG_BLIND },
     status: running ? "playing" : "waiting",
     // The names follow the language of the page.

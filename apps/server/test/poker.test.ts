@@ -7,9 +7,18 @@ import {
   type PokerState,
   type PokerView,
 } from "@charbarg/engine";
-import { API, type CreateTableRequest } from "@charbarg/protocol";
+import {
+  API,
+  type CreateTableRequest,
+  pokerHandEndMs,
+} from "@charbarg/protocol";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { hostedPoker, type PokerCarry } from "../src/tables/poker.ts";
+import {
+  hostedPoker,
+  hostPoker,
+  type PokerCarry,
+} from "../src/tables/poker.ts";
+import { defaultGames, type GameWaits } from "../src/tables/registry.ts";
 import type { StoredSheet } from "../src/tables/sheet.ts";
 import type { Table } from "../src/tables/table.ts";
 import { gamesOf, isGame, playHands } from "./helpers/play.ts";
@@ -24,6 +33,10 @@ type Viewer = number | "spectator";
 const BUY_IN = 2000;
 const CHIP = 100;
 const STAKE = BUY_IN * CHIP;
+/** No extra time to show the end of a hand, unless a test asks. */
+const QUICK = { pokerHandEnd: { boardCardMs: 0, showdownMs: 0 } };
+/** The waits of the games of a test server. A test may change them. */
+let waits: Partial<GameWaits> = QUICK;
 const env = {
   BOT_DELAY_MS: "0",
   SEAT_GRACE_SECONDS: "600",
@@ -69,6 +82,7 @@ describe("poker at a table", () => {
   let sockets: TableSocket[] = [];
   let agents: { stop(): Promise<void> }[] = [];
   afterEach(async () => {
+    waits = QUICK;
     await Promise.all(agents.map((agent) => agent.stop()));
     await Promise.all(sockets.map((socket) => socket.close()));
     agents = [];
@@ -118,7 +132,7 @@ describe("poker at a table", () => {
 
   describe.each(["holdem", "omaha", "five-card-draw"])("%s", (variant) => {
     it("plays hand after hand over the sockets, and the chips add up to zero", async () => {
-      const { games, hands } = watched();
+      const { games, hands } = watched(QUICK);
       server = await startTestServer({ games, env, listen: true });
       const ali = await server.admin();
       const sara = (await server.member("Sara")).browser;
@@ -391,7 +405,11 @@ describe("poker at a table", () => {
   });
 
   it("goes on with a hand after a restart of the server", async () => {
-    server = await startTestServer({ env, listen: true });
+    server = await startTestServer({
+      games: defaultGames(waits),
+      env,
+      listen: true,
+    });
     const ali = await server.admin();
     const sara = (await server.member("Sara")).browser;
     const tableId = (
@@ -410,6 +428,7 @@ describe("poker at a table", () => {
     await server.stop();
 
     server = await startTestServer({
+      games: defaultGames(waits),
       database: server.database,
       env,
       listen: true,
@@ -444,8 +463,13 @@ describe("poker at a table", () => {
     let ali: Client;
     let sara: Client;
     let omid: Client;
-    const start = async (more: Record<string, string> = {}) => {
+    const start = async (
+      more: Record<string, string> = {},
+      scene: Partial<GameWaits> = QUICK,
+    ) => {
+      waits = scene;
       server = await startTestServer({
+        games: defaultGames(waits),
         env: { ...env, ...more },
         listen: true,
       });
@@ -685,6 +709,7 @@ describe("poker at a table", () => {
       const result = await finishHand(table);
       await server.stop();
       server = await startTestServer({
+        games: defaultGames(waits),
         database: server.database,
         env: { ...env, ...oneHand },
         listen: true,
@@ -781,6 +806,37 @@ describe("poker at a table", () => {
       expect(table.chipValue).toBeNull();
     });
 
+    it("tells when the next hand starts, later after a showdown", async () => {
+      // 50 ms between two hands, and 400 ms more to show a showdown.
+      await start({}, { pokerHandEnd: { boardCardMs: 0, showdownMs: 400 } });
+      const table = await open();
+      await sara.ok(API.sitDown, {}, at(table));
+      expect(
+        (await ali.ok(API.getTable, undefined, at(table))).table.nextHandAt,
+      ).toBeNull();
+      await ali.ok(API.startGame, undefined, at(table));
+      // Everyone checks or calls: the hand ends with a showdown.
+      await finishHand(table);
+      const seen = (await ali.ok(API.getTable, undefined, at(table))).table;
+      const hand = seen.sheet!.hands.at(-1)!;
+      expect(hand.summary).toMatchObject({ showdown: true });
+      const wait = seen.nextHandAt! - hand.endedAt;
+      expect(wait).toBeGreaterThanOrEqual(450);
+      expect(wait).toBeLessThan(450 + 200);
+      // The next hand does start then, not before.
+      const startedAt = await new Promise<number>((resolve) => {
+        const timer = setInterval(() => {
+          if (!table.game) return;
+          clearInterval(timer);
+          resolve(Date.now());
+        }, 5);
+      });
+      expect(startedAt).toBeGreaterThanOrEqual(seen.nextHandAt! - 20);
+      expect(
+        (await ali.ok(API.getTable, undefined, at(table))).table.nextHandAt,
+      ).toBeNull();
+    });
+
     it("plays for nothing at a table with no buy-in", async () => {
       // One hand only: the next one must not start while the test looks.
       await start({ NEXT_HAND_SECONDS: "600" });
@@ -870,6 +926,65 @@ describe("poker at a table", () => {
       expect(blinds).not.toContain("3:post");
     });
 
+    it("shows the end of a hand longer after a showdown, and for board cards turned at the end", () => {
+      const scene = { boardCardMs: 7, showdownMs: 100 };
+      const seats = [seat("a"), seat("b"), null, null, null, null];
+      /** Play one hand with two ways to play, and ask how long to show it. */
+      const showMs = (
+        first: (view: PokerView) => unknown,
+        second: (view: PokerView) => unknown,
+      ) => {
+        const hosted = hostPoker(scene);
+        const started = hosted.start({
+          ...table,
+          seats,
+          carry: null,
+          seed: "the end of a hand",
+        });
+        let { state, events } = started.step as {
+          state: PokerState;
+          events: PokerEvent[];
+        };
+        while (poker.result(state) === null) {
+          const [turn] = poker.seatsToAct(state);
+          const how = turn === state.smallBlindSeat ? first : second;
+          ({ state, events } = poker.apply(
+            state,
+            turn!,
+            how(poker.view(state, turn!)) as never,
+          ));
+        }
+        const end = hosted.finish!({
+          state,
+          result: poker.result(state)!,
+          events,
+          seats,
+          seatMap: started.seatMap,
+          carry: null,
+        });
+        return {
+          showMs: end.showMs,
+          showdown: (end.summary as { showdown: boolean }).showdown,
+        };
+      };
+      const folder = () => ({ type: "fold" });
+      // A fold: nothing to show beyond the usual wait.
+      expect(showMs(folder, caller)).toEqual({ showMs: 0, showdown: false });
+      // Checked down to the river: a showdown. The board came card by
+      // card during the hand, none in the last step.
+      expect(showMs(caller, caller)).toEqual({ showMs: 100, showdown: true });
+      // All chips in before the flop, and called: the whole board comes
+      // in the last step, five cards, and then the showdown.
+      expect(showMs(shover, caller)).toEqual({
+        showMs: 100 + 5 * 7,
+        showdown: true,
+      });
+      // The real numbers: both sides read them from the protocol.
+      expect(pokerHandEndMs({ boardCards: 5, showdown: true })).toBe(
+        5 * 800 + 3000,
+      );
+    });
+
     it("leaves the button and the players of the hand for the next one", () => {
       const started = hostedPoker.start({
         ...table,
@@ -890,6 +1005,7 @@ describe("poker at a table", () => {
       const end = hostedPoker.finish!({
         state,
         result: poker.result(state)!,
+        events: [],
         seats: [seat("a"), seat("b"), null, null, null, null],
         seatMap: started.seatMap,
         carry: { button: 0, played: ["a", "b"] },

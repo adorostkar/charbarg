@@ -168,6 +168,8 @@ export class Table {
   #shutDown = false;
   /** At a table of hands: the clock that starts the next hand. */
   #nextHand: NodeJS.Timeout | null = null;
+  /** When that clock runs out, on the clock of the server. */
+  #nextHandAt: number | null = null;
   #queue: Promise<unknown> = Promise.resolve();
 
   constructor(
@@ -283,10 +285,7 @@ export class Table {
    * good: see `leave` for what that means while a game is in play.
    */
   #checkPresence(): void {
-    if (this.status === "closed" && this.#nextHand) {
-      clearTimeout(this.#nextHand);
-      this.#nextHand = null;
-    }
+    if (this.status === "closed") this.#stopNextHand();
     if (this.status === "closed" || this.#shutDown) {
       for (const timer of this.#grace.values()) clearTimeout(timer);
       this.#grace.clear();
@@ -341,8 +340,7 @@ export class Table {
     this.game?.stop();
     for (const timer of this.#grace.values()) clearTimeout(timer);
     this.#grace.clear();
-    if (this.#nextHand) clearTimeout(this.#nextHand);
-    this.#nextHand = null;
+    this.#stopNextHand();
   }
 
   /**
@@ -350,12 +348,14 @@ export class Table {
    * people who are seated then. If too few are left, the table goes back
    * to waiting.
    */
-  #scheduleNextHand(): void {
+  #scheduleNextHand(showMs = 0): void {
     if (this.#shutDown || this.#nextHand) return;
+    // The end of the hand may need time to be seen, before the wait.
+    const wait = showMs + this.#ctx.config.nextHandSeconds * 1000;
     const clock = setTimeout(() => {
       void this.#run(async () => {
         if (this.#nextHand !== clock) return;
-        this.#nextHand = null;
+        this.#stopNextHand();
         if (this.status !== "playing" || this.game) return;
         const people = this.seats.filter(
           (seat) => seat.kind === "person",
@@ -372,10 +372,18 @@ export class Table {
           `Could not start the next hand at table ${this.id}: ${String(error)}`,
         );
       });
-    }, this.#ctx.config.nextHandSeconds * 1000);
+    }, wait);
     // A clock must not keep the server from stopping.
     clock.unref();
     this.#nextHand = clock;
+    this.#nextHandAt = this.#ctx.now() + wait;
+  }
+
+  /** No next hand is coming by itself any more. */
+  #stopNextHand(): void {
+    if (this.#nextHand) clearTimeout(this.#nextHand);
+    this.#nextHand = null;
+    this.#nextHandAt = null;
   }
 
   /**
@@ -707,6 +715,7 @@ export class Table {
       seats,
       sheet: this.#sheet ? sheetFor(this.#sheet, this.seats) : null,
       chipValue: this.row.chip_value,
+      nextHandAt: this.#nextHandAt,
       watchers: [...watchers.values()],
       createdAt: this.row.created_at,
     };
@@ -1386,15 +1395,18 @@ export class Table {
     const goesOn = reason === "finished" && this.entry.mode === "hands";
     const now = this.#ctx.now();
     let plan: HandPlan | null = null;
+    let showMs = 0;
     if (reason === "finished" && this.entry.finish) {
       const end = this.entry.finish({
         state: run.state,
         result,
+        events: run.lastEvents,
         seats: run.seats,
         seatMap: run.seatMap,
         carry: this.#carry,
       });
       this.#carry = end.carry;
+      showMs = end.showMs ?? 0;
       plan = this.#handPlan(run, end, now);
     }
     await endGame(this.#ctx.db, {
@@ -1439,7 +1451,7 @@ export class Table {
     }
     this.game = null;
     if (goesOn) {
-      this.#scheduleNextHand();
+      this.#scheduleNextHand(showMs);
     } else {
       this.status = "waiting";
       if (this.entry.mode === "match") {

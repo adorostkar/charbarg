@@ -72,6 +72,8 @@ export class GameRun {
   state: unknown;
   /** How many steps were played. */
   seq: number;
+  /** The public events of the last step that was played. */
+  lastEvents: unknown[] = [];
 
   readonly #host: GameHost;
   readonly #botRng: Rng;
@@ -171,6 +173,7 @@ export class GameRun {
       throw error;
     }
     this.state = step.state;
+    this.lastEvents = step.events;
     this.seq += 1;
     await this.#host.save(this);
     this.#clearTimer(seat);

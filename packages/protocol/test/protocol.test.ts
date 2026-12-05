@@ -200,6 +200,7 @@ describe("table socket", () => {
       ],
       sheet: null,
       chipValue: null,
+      nextHandAt: null,
       watchers: [],
       createdAt: 1,
       you: {

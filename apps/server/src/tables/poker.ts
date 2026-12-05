@@ -9,6 +9,7 @@ import {
   type PokerTypes,
   type PokerVariant,
 } from "@charbarg/engine";
+import { POKER_HAND_END, pokerHandEndMs } from "@charbarg/protocol";
 import type { HostedGame, SeatedPlayer, TableSettings } from "./registry.ts";
 
 /**
@@ -63,7 +64,15 @@ function tableOptions({ variant, options }: TableSettings) {
  * the chips of each seat. This piece gives each hand its setup: who gets
  * cards, the button, and who must post a blind because they are new.
  */
-export const hostedPoker: HostedGame<PokerTypes, PokerCarry> = {
+export function hostPoker(
+  scene: { boardCardMs: number; showdownMs: number } = POKER_HAND_END,
+): HostedGame<PokerTypes, PokerCarry> {
+  return { ...hostedHand, finish: (input) => finishHand(input, scene) };
+}
+
+type Poker = HostedGame<PokerTypes, PokerCarry>;
+
+const hostedHand: Omit<Poker, "finish"> = {
   id: "poker",
   game: poker,
   bot: pokerBot,
@@ -124,8 +133,14 @@ export const hostedPoker: HostedGame<PokerTypes, PokerCarry> = {
       seatMap: seats.map((_, index) => index),
     };
   },
+};
 
-  finish({ state, result, seats }) {
+/** What a hand that was played to its end leaves at the table. */
+function finishHand(
+  { state, result, events, seats }: Parameters<NonNullable<Poker["finish"]>>[0],
+  scene: { boardCardMs: number; showdownMs: number },
+): ReturnType<NonNullable<Poker["finish"]>> {
+  {
     // After the hand, the cards that were shown are face up for all.
     const view = poker.view(state, "spectator");
     const pots = result.pots.map((pot) => ({
@@ -137,7 +152,18 @@ export const hostedPoker: HostedGame<PokerTypes, PokerCarry> = {
         hand: view.seats[winner.seat]?.hand ?? null,
       })),
     }));
+    const showdown = pots.some((pot) =>
+      pot.winners.some((winner) => winner.hand !== null),
+    );
+    // After an all-in the rest of the board comes in the last step. The
+    // page turns those cards one by one before it shows who won.
+    const boardCards = events.reduce(
+      (count, event) =>
+        event.type === "boardDealt" ? count + event.cards.length : count,
+      0,
+    );
     return {
+      showMs: pokerHandEndMs({ boardCards, showdown }, scene),
       carry: {
         button: state.button,
         played: seats.flatMap((seat, index) =>
@@ -148,11 +174,12 @@ export const hostedPoker: HostedGame<PokerTypes, PokerCarry> = {
       summary: {
         pot: pots.reduce((sum, pot) => sum + pot.amount, 0),
         // With no showdown, the last player in the hand took the pot.
-        showdown: pots.some((pot) =>
-          pot.winners.some((winner) => winner.hand !== null),
-        ),
+        showdown,
         pots,
       },
     };
-  },
-};
+  }
+}
+
+/** Poker with the waits of the real site. */
+export const hostedPoker = hostPoker();

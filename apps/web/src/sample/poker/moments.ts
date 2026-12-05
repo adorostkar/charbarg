@@ -202,6 +202,7 @@ function table(
     turnSeconds: 20,
     stake: BUY_IN * CENTS,
     chipValue: CENTS,
+    nextHandAt: null,
     options: { smallBlind: 1, bigBlind: 2 },
     status: "playing",
     watchers: [p.behrouz],
