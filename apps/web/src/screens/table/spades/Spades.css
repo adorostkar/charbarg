@@ -1,0 +1,119 @@
+/* The Spades table. */
+
+/* The spade mark in the corner: an empty dashed star while spades may
+   not be led, a full ivory star once they are broken. */
+.trump__outline {
+  display: none;
+}
+.trump--shut .trump__star {
+  position: relative;
+  background: none;
+  clip-path: none;
+  color: var(--gach);
+}
+.trump--shut .trump__star .trump__outline {
+  display: block;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: rgba(246, 239, 223, 0.07);
+  stroke: currentColor;
+  stroke-width: 1.2;
+  stroke-dasharray: 3 2.6;
+}
+.trump--shut .trump__star svg:not(.trump__outline) {
+  position: relative;
+}
+.trump--spades .label {
+  max-width: 66px;
+  text-align: center;
+  line-height: 1.25;
+}
+
+/* The Nil button beside my bid is only as wide as its word. */
+.cloth-controls__row > .btn.btn--narrow {
+  flex: 0 1 auto;
+}
+
+/* Bags beside a team in the score line: only where there is room. */
+.score-line__bags {
+  display: none;
+  font-size: 12.5px;
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+
+/* A small table on the result layer: one column for each team. */
+.result-table {
+  border-collapse: collapse;
+  margin: 2px 0;
+  font-size: 14px;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+}
+.result-table th,
+.result-table td {
+  padding: 5px 12px;
+  border-bottom: 1px solid rgba(246, 239, 223, 0.2);
+}
+.result-table thead th {
+  font-size: 12.5px;
+  font-weight: 400;
+  opacity: 0.85;
+  border-bottom-color: rgba(246, 239, 223, 0.5);
+}
+.result-table th[scope="row"] {
+  text-align: start;
+  font-weight: 400;
+  opacity: 0.9;
+  white-space: nowrap;
+}
+.result-table td {
+  text-align: center;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.result-table small {
+  display: block;
+  font-size: 12px;
+  font-weight: 400;
+  opacity: 0.85;
+}
+.result-table tr.result-table__total th,
+.result-table tr.result-table__total td {
+  border-bottom: 0;
+  padding-top: 7px;
+}
+.result-table tr.result-table__total td {
+  font-size: 27px;
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+/* The score sheet: a Nil beside the tricks, the bags under a team. */
+.score-sheet__hands small {
+  font-size: 12px;
+  color: var(--ink-2);
+}
+.score-sheet__team i {
+  font-style: normal;
+  font-size: 12.5px;
+  color: var(--ink-2);
+}
+
+:where(.is-desktop) .score-line__bags {
+  display: inline;
+}
+:where(.is-desktop) .trump--spades .label {
+  max-width: none;
+}
+
+/* On the phone the spade mark takes the room beside the top seat. */
+.table-cloth:has(> .trump--spades) .seat--n .card-backs {
+  display: none;
+}
+:where(.is-desktop) .table-cloth:has(> .trump--spades) .seat--n .card-backs {
+  display: flex;
+}

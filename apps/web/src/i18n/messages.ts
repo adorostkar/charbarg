@@ -1,6 +1,7 @@
 import { charbargEn, charbargFa } from "../screens/table/charbarg/messages.ts";
 import { pokerEn, pokerFa } from "../screens/table/poker/messages.ts";
 import { shelemEn, shelemFa } from "../screens/table/shelem/messages.ts";
+import { spadesEn, spadesFa } from "../screens/table/spades/messages.ts";
 
 /**
  * All text of the site, in English and in Persian.
@@ -438,6 +439,7 @@ export const en = {
   ...charbargEn,
   ...pokerEn,
   ...shelemEn,
+  ...spadesEn,
 };
 
 export type MessageKey = keyof typeof en;
@@ -871,4 +873,5 @@ export const fa: Record<MessageKey, string> = {
   ...charbargFa,
   ...pokerFa,
   ...shelemFa,
+  ...spadesFa,
 };

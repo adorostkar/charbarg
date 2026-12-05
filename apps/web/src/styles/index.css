@@ -29,5 +29,6 @@
 @import "../screens/table/poker/Poker.css";
 @import "../screens/table/bidding/Bidding.css";
 @import "../screens/table/shelem/Shelem.css";
+@import "../screens/table/spades/Spades.css";
 @import "../screens/auth/Auth.css";
 @import "../screens/admin/Admin.css";
