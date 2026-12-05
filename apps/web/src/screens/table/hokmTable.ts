@@ -12,7 +12,7 @@ import {
   type Team,
   type TrickPlay,
 } from "@charbarg/engine";
-import type { GameMessage } from "@charbarg/protocol";
+import { HAKEM_SEARCH, type GameMessage } from "@charbarg/protocol";
 import type { MessageKey } from "../../i18n/messages.ts";
 import type { SheetHand } from "../../ui/Score.tsx";
 import { seatAt, sideOf, weFirst, type Side } from "./common.ts";
@@ -109,23 +109,6 @@ export const TRICK_HOLD_MS = 1600;
  */
 export const HAND_RESULT_MS = 4000;
 
-/** Before the first card of the search for the Hakem, in milliseconds. */
-export const DEAL_START_MS = 800;
-/** From one card of the search to the next, in milliseconds. */
-export const DEAL_CARD_MS = 620;
-/** How long the ace and the name of the Hakem stay, in milliseconds. */
-export const DEAL_DONE_MS = 3600;
-/** A long search is dealt faster, so that it stays under this time. */
-const DEAL_LONGEST_MS = 9000;
-
-/** The time between two cards of a search with `count` cards. */
-export function dealCardMs(count: number): number {
-  return Math.max(
-    200,
-    Math.min(DEAL_CARD_MS, Math.round(DEAL_LONGEST_MS / count)),
-  );
-}
-
 /** A view that nobody can act on. */
 function still(view: HokmView): HokmView {
   return { ...view, turn: null, legalActions: [] };
@@ -196,8 +179,13 @@ export function framesFor(
         fresh: shown > 0,
         handEnded: null,
         nextHakem: null,
+        // The server holds the turn timer for the same times.
         holdMs:
-          shown === 0 ? DEAL_START_MS : done ? DEAL_DONE_MS : dealCardMs(count),
+          shown === 0
+            ? HAKEM_SEARCH.startMs
+            : done
+              ? HAKEM_SEARCH.doneMs
+              : HAKEM_SEARCH.cardMs,
         live: false,
       });
     }

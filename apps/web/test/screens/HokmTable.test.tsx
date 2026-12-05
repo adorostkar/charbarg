@@ -1,4 +1,5 @@
 import { hokm, type HokmEvent, type HokmState } from "@charbarg/engine";
+import { HAKEM_SEARCH } from "@charbarg/protocol";
 import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
@@ -21,10 +22,7 @@ import { sampleMe, samplePeople } from "../../src/sample/people.ts";
 import { SAMPLE_SITE } from "../../src/sample/site.ts";
 import { sampleTableWaiting, withBots } from "../../src/sample/table.tsx";
 import { HokmTableScreen } from "../../src/screens/table/HokmTableScreen.tsx";
-import {
-  dealCardMs,
-  type HokmGameMessage,
-} from "../../src/screens/table/hokmTable.ts";
+import { type HokmGameMessage } from "../../src/screens/table/hokmTable.ts";
 import { ToastProvider } from "../../src/ui/Toast.tsx";
 
 type Props = Parameters<typeof HokmTableScreen>[0];
@@ -249,7 +247,7 @@ describe("finding the first Hakem", () => {
 
     // Up to the ace: its card is marked, and its seat is the Hakem.
     const count = chosen.draws.length;
-    act(() => vi.advanceTimersByTime(dealCardMs(count) * (count - 1)));
+    act(() => vi.advanceTimersByTime(HAKEM_SEARCH.cardMs * (count - 1)));
     const ace = document.querySelector(".trick .is-first-ace")!;
     expect(ace.getAttribute("aria-label")).toMatch(/^A /);
     const name = ["Ali", "Babak", "Shirin", "Mina"][chosen.hakem]!;

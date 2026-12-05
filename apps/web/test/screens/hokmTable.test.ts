@@ -1,4 +1,5 @@
 import { hokm, type HokmState } from "@charbarg/engine";
+import { HAKEM_SEARCH, hakemSearchMs } from "@charbarg/protocol";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { sampleHokmState, sampleMessage } from "../../src/sample/hokm.ts";
 import {
@@ -10,10 +11,6 @@ import {
 } from "../../src/screens/table/common.ts";
 import { FramePlayer } from "../../src/screens/table/FramePlayer.ts";
 import {
-  DEAL_CARD_MS,
-  DEAL_DONE_MS,
-  DEAL_START_MS,
-  dealCardMs,
   framesFor,
   HAND_RESULT_MS,
   playableCards,
@@ -280,13 +277,13 @@ describe("the search for the first Hakem", () => {
     // An empty table, one picture for each card, and the game as it is.
     expect(frames).toHaveLength(count + 2);
     expect(frames[0]!.deal).toEqual({ draws: [], done: false });
-    expect(frames[0]!.holdMs).toBe(DEAL_START_MS);
+    expect(frames[0]!.holdMs).toBe(HAKEM_SEARCH.startMs);
     expect(frames[1]!.deal!.draws).toEqual(chosen.draws.slice(0, 1));
 
     const ace = frames[count]!;
     expect(ace.deal).toEqual({ draws: chosen.draws, done: true });
     expect(ace.deal!.draws.at(-1)!.seat).toBe(chosen.hakem);
-    expect(ace.holdMs).toBe(DEAL_DONE_MS);
+    expect(ace.holdMs).toBe(HAKEM_SEARCH.doneMs);
 
     // During the search nobody holds cards and nobody can act.
     for (const frame of frames.slice(0, -1)) {
@@ -303,10 +300,11 @@ describe("the search for the first Hakem", () => {
     expect(turnLine(frames.at(-2)!, nameOf).main).toBeNull();
   });
 
-  test("a long search is dealt faster", () => {
-    expect(dealCardMs(8)).toBe(DEAL_CARD_MS);
-    expect(dealCardMs(40) * 40).toBeLessThanOrEqual(9000);
-    expect(dealCardMs(49)).toBe(200);
+  test("the search is over when the server lets the first turn count", () => {
+    const scene = frames.slice(0, -1).reduce((ms, f) => ms + f.holdMs, 0);
+    const wait = hakemSearchMs(chosen.draws.length);
+    // The server counts one card more than the pictures need.
+    expect(wait - scene).toBe(HAKEM_SEARCH.cardMs);
   });
 
   test("a person who connects later does not see the search again", () => {

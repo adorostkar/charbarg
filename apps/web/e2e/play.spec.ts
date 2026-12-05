@@ -80,7 +80,7 @@ test("a table of each game opens from the form, as the server asks for it", asyn
 });
 
 test("two people sit at a table, bots take the other seats, and the game starts", async () => {
-  test.setTimeout(60_000);
+  test.setTimeout(90_000);
   // Omid opens a table where bots may sit.
   await omid.getByRole("button", { name: "New table" }).click();
   const form = omid.getByRole("dialog", { name: "New table" });
@@ -112,10 +112,11 @@ test("two people sit at a table, bots take the other seats, and the game starts"
     await expect(cloth(page).getByText("Bot")).toHaveCount(2);
   }
   await expect(cloth(leila).getByText("Finding the first Hakem")).toBeVisible();
-  // The search ends with the Hakem named, on every page.
+  // The search ends with the Hakem named, on every page. It turns up to
+  // 49 cards, one at a time.
   for (const page of [omid, leila, admin]) {
     await expect(cloth(page).locator(".hakem-tag")).toBeVisible({
-      timeout: 20_000,
+      timeout: 40_000,
     });
   }
 });
