@@ -65,19 +65,20 @@ test("a turn timer runs out: the game bids and plays a card for the person", asy
   // Behrouz bids when it is his turn. Yasaman does nothing. When her time
   // runs out, the game bids a number of tricks for her: her seat says so
   // on both pages. In the last seconds the countdown shows on her page.
+  // If she bids last, the play starts in the same step: her line reads
+  // "Won 0 of 3" at once, and never "Bid 3".
   let counted = false;
   let line = "";
   await playSpadesUntil([{ page: behrouz }], async () => {
     counted ||= await yasaman.locator(".my-seat.is-count").isVisible();
     line = (await myLine(yasaman).textContent()) ?? "";
-    return /Bid \d+$/.test(line);
+    return /(Bid|of) \d+$/.test(line);
   });
   expect(counted).toBe(true);
-  expect(line).toMatch(/^You · Bid \d+$/);
+  expect(line).toMatch(/^You · (Bid|Won 0 of) \d+$/);
   await expect(yasaman.getByRole("button", { name: /^Bid \d+$/ })).toHaveCount(
     0,
   );
-  // Her seat on his page says the same bid, also once the play started.
   const bid = /\d+$/.exec(line)![0];
   // A slip says so on both pages: to her, and by her name to him.
   await expect(lateSlip(yasaman)).toHaveText(
@@ -86,6 +87,7 @@ test("a turn timer runs out: the game bids and plays a card for the person", asy
   await expect(lateSlip(behrouz)).toHaveText(
     `${YASAMAN.name} ran out of timeThe game bid ${bid} for ${YASAMAN.name}.`,
   );
+  // Her seat on his page says the same bid, also once the play started.
   await expect(
     cloth(behrouz).locator(".seat", { hasText: YASAMAN.name }),
   ).toContainText(new RegExp(`(Bid|of) ${bid}$`));
