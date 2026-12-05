@@ -271,6 +271,41 @@ seats, check or bet), `allin`, `show` (a showdown with a side pot),
 `seats-8` (a full table of each size). `?panel=open` opens the panel
 with the score sheet on the phone.
 
+### Voice at the table
+
+`src/voice/` has voice: people who sit at a table talk to each other,
+and people who watch listen. The sound goes through the voice service
+that runs beside the server (LiveKit). See "Voice at the table" in
+`apps/server/README.md` for who may talk, and `docs/deploy.md` for how
+to turn it on.
+
+- `useTableVoice(me, table)` is all a page needs. It gives the `voice`
+  that the frame around the cloth shows (`TableVoice`), and the three
+  things a person does: `onToggleMic`, `onToggleSound`, `onToggleMute`.
+  It comes into the voice of the table when I sit at it or watch it,
+  and leaves when I leave or the page goes away.
+- `session.ts` has the rules, with no React and no sound in it.
+  `livekit.ts` is the real connection. `text.ts` has the texts, in both
+  languages.
+- The microphone opens only after a tap on "Mic". "Mic off" closes it
+  for real: the browser lets go of it. A page that is loaded again
+  opens it again by itself only if the person had it on and the browser
+  no longer asks. If the browser refuses, a note says so.
+- A person who gives up the seat loses the microphone at once. The
+  server takes the right to talk away as well, so a changed page gains
+  nothing.
+- A person I mute, and a table whose sound I turn off, are not sent to
+  my browser at all.
+- A browser holds sound back on a page that was just opened. The first
+  tap anywhere lets it play.
+- If the site runs without voice, or the voice service is down,
+  `voice.usable` is `false` and `voice.note` says that voice is not
+  available. A tap on "Mic" says it too. When the voice service comes
+  back, the page finds it by itself.
+- The library of LiveKit (`livekit-client`, Apache 2.0) is the one new
+  package. It is about 150 KB on the wire. It is loaded only when a
+  person opens a table with voice.
+
 ## Check it
 
 ```sh
