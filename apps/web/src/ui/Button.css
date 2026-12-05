@@ -87,6 +87,7 @@
   --fill: var(--lajvard);
   --edge: #8a93ad;
   --fg: var(--gach);
+  text-decoration: none;
 }
 .barbtn--lang {
   min-height: 32px;

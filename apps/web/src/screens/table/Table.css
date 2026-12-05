@@ -1,0 +1,604 @@
+/* The table screen. It fills the window and does not scroll. */
+.table-screen {
+  position: relative;
+  height: calc(var(--dvh) * 100);
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  overflow: hidden;
+}
+
+/* On the phone the top bar and the score live in one panel that drops
+   down over the table. On desktop the bar stays in the page and the same
+   handle folds it away. */
+.table-panel {
+  grid-row: 1;
+  position: absolute;
+  z-index: 12;
+  top: 0;
+  inset-inline: 0;
+  max-height: calc(100% - 72px);
+  display: flex;
+  flex-direction: column;
+  background: var(--gach);
+  border-bottom: 2px solid var(--zaferan);
+  visibility: hidden;
+  transform: translateY(-102%);
+  transition:
+    transform 0.2s ease-out,
+    visibility 0s 0.2s;
+}
+.table-screen.is-open .table-panel {
+  visibility: visible;
+  transform: none;
+  transition: transform 0.2s ease-out;
+}
+.table-panel__score {
+  min-height: 0;
+  overflow-y: auto;
+  padding: 12px 16px 2px;
+}
+.table-screen__scrim {
+  display: none;
+  position: absolute;
+  z-index: 11;
+  inset: 0;
+  background: rgba(16, 31, 69, 0.6);
+}
+.table-screen.is-open .table-screen__scrim {
+  display: block;
+}
+
+/* The handle: a faint arrow on the top edge. It takes no room. Its tap
+   area (104 by 32 px) is larger than the mark (24 by 8 px). */
+.handle {
+  position: absolute;
+  z-index: 10;
+  top: 0;
+  left: 50%;
+  width: 104px;
+  height: 32px;
+  margin-left: -52px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--lajvard);
+  display: grid;
+  justify-items: center;
+  align-content: start;
+}
+.handle svg {
+  width: 24px;
+  height: 8px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.3;
+  transition: opacity 0.2s;
+}
+/* Right after the bar closes the handle is clear for a moment, then it
+   fades. With reduced motion it is at its faint level. */
+.handle.is-fresh svg {
+  animation: handle-fade 3.2s both;
+}
+@keyframes handle-fade {
+  0%,
+  50% {
+    opacity: 0.95;
+  }
+  100% {
+    opacity: 0.3;
+  }
+}
+.handle:focus-visible svg {
+  opacity: 1;
+}
+@media (hover: hover) {
+  .handle:hover svg {
+    opacity: 0.9;
+  }
+}
+.table-screen.is-open .handle--open {
+  display: none;
+}
+.table-panel .handle {
+  position: static;
+  flex: none;
+  width: 100%;
+  height: 32px;
+  margin: 0;
+  align-content: center;
+}
+.table-panel .handle svg {
+  opacity: 0.75;
+}
+
+.table-bar,
+.table-foot {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.table-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px 10px;
+  background: var(--lajvard);
+  color: var(--gach);
+}
+.table-bar__title {
+  flex: 1;
+  min-width: 0;
+  text-align: center;
+}
+.table-bar__title h1 {
+  font: 700 16px/1.3 var(--f-body);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.table-bar__title p {
+  font-size: 12px;
+  opacity: 0.8;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.table-body {
+  grid-row: 2;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 8px;
+  padding: 8px 8px calc(9px + env(safe-area-inset-bottom));
+}
+.table-side {
+  display: none;
+}
+.table-body > .score-line {
+  grid-row: 1;
+}
+
+/* The cloth of the Hokm table: the top seat, the middle with the two side
+   seats and the trick, my row, my hand. */
+.hokm-cloth {
+  grid-row: 2;
+  grid-column: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+}
+.seat {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+/* The top seat is in the middle. With many cards it is wide: then it
+   moves to the right, so it never lies under the trump mark in the
+   corner. --trump-room is the room the trump mark takes. */
+.hokm-cloth__top {
+  --trump-room: 66px;
+  display: grid;
+  grid-template-columns: minmax(var(--trump-room), 1fr) auto minmax(0, 1fr);
+  min-width: 0;
+}
+.seat--n {
+  grid-column: 2;
+}
+.seat--w,
+.seat--e {
+  flex-direction: column;
+  gap: 3px;
+  text-align: center;
+}
+.seat__who {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.25;
+}
+.seat--w .seat__who,
+.seat--e .seat__who {
+  align-items: center;
+}
+.seat__name {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.seat__name b {
+  font-weight: 700;
+  font-size: 14px;
+}
+.seat__sub {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.seat__sub i {
+  font-style: normal;
+  font-size: 11.5px;
+  opacity: 0.85;
+}
+.hokm-cloth__mid {
+  position: relative;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  justify-items: center;
+}
+
+/* The cards of the current trick: each a little turned and nearer to the
+   player who played it. --fx and --fy say where a new card slides from. */
+.trick {
+  position: relative;
+  width: calc(var(--cw) * 3);
+  height: calc(var(--cw) * 2.88 + 8px);
+}
+.trick__card {
+  --w: var(--cw);
+  position: absolute;
+}
+.trick__card--n {
+  left: var(--cw);
+  top: 0;
+  transform: rotate(-3deg);
+  --fx: 0px;
+  --fy: -34px;
+}
+.trick__card--s {
+  left: var(--cw);
+  bottom: 0;
+  transform: rotate(2deg);
+  --fx: 0px;
+  --fy: 34px;
+}
+.trick__card--w {
+  left: calc(var(--cw) * 0.16);
+  top: calc(50% - var(--cw) * 0.72);
+  transform: rotate(-6deg);
+  --fx: -34px;
+  --fy: 0px;
+}
+.trick__card--e {
+  right: calc(var(--cw) * 0.16);
+  top: calc(50% - var(--cw) * 0.72);
+  transform: rotate(5deg);
+  --fx: 34px;
+  --fy: 0px;
+}
+.trick__card.is-new {
+  animation: lay-card 0.28s ease-out;
+}
+@keyframes lay-card {
+  from {
+    opacity: 0;
+    translate: var(--fx) var(--fy);
+  }
+}
+/* When a trick is won, the winning card gets an ivory outline. */
+.trick__card.is-won {
+  outline: 2px solid var(--gach);
+  outline-offset: 2px;
+}
+
+/* My own row: my star and name, and on the other side whose turn it is. */
+.my-seat {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px 9px;
+  padding: 8px 4px 0;
+}
+.my-seat .monogram {
+  width: 34px;
+  height: 34px;
+  font-size: 15px;
+}
+.my-seat__now {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  text-align: end;
+  line-height: 1.25;
+}
+.my-seat__now b {
+  font-size: 14px;
+  font-weight: 700;
+}
+.my-seat.is-turn .my-seat__now b {
+  font-weight: 800;
+}
+.my-seat__now i {
+  font-style: normal;
+  font-size: 12px;
+  opacity: 0.9;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* The countdown shows only in the last seconds of a turn, and only if the
+   table has a timer: a number, and a 3 px bar that runs down. */
+.my-seat__seconds {
+  min-width: 1.3em;
+  font: 700 21px/1 var(--f-body);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.my-seat:not(.is-count) .my-seat__seconds {
+  display: none;
+}
+.my-seat__timer {
+  grid-column: 1 / -1;
+  height: 3px;
+  margin-top: 3px;
+  background: rgba(246, 239, 223, 0.2);
+}
+.my-seat:not(.is-count) .my-seat__timer {
+  visibility: hidden;
+}
+.my-seat__timer i {
+  display: block;
+  height: 100%;
+  width: calc(var(--t, 0) * 12.5%);
+  background: var(--gach);
+  transition: width 0.9s linear;
+}
+
+/* End of a hand: a turquoise layer covers the cloth with the result. */
+.hand-result {
+  position: absolute;
+  z-index: 6;
+  inset: 5px;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(10, 85, 87, 0.93);
+  text-align: center;
+}
+.hand-result h2 {
+  font: 800 23px/1.3 var(--f-body);
+}
+.hand-result p {
+  margin: 4px 0 18px;
+  font-size: 15px;
+}
+
+/* The bottom row of the phone: Mic, Chat, React. */
+.table-foot {
+  position: relative;
+  grid-row: 3;
+  display: grid;
+  grid-template-columns: 1.2fr 1fr 1.2fr;
+  gap: 8px;
+  min-width: 0;
+}
+/* A table with no voice has no Mic button. */
+.table-foot--no-mic {
+  grid-template-columns: 1fr 1.2fr;
+}
+.table-foot .btn {
+  min-height: 44px;
+  padding: 6px 4px;
+  font-size: 14.5px;
+}
+/* A sent reaction lands in the middle of the cloth. */
+.table-body__stamp {
+  grid-column: 1;
+  grid-row: 2;
+  place-self: center;
+  z-index: 7;
+  pointer-events: none;
+}
+
+/* The side column of desktop: voice first, then the score sheet, the
+   reactions, and a small chat. */
+.voice-box {
+  padding: 10px 14px 9px;
+}
+.voice-box__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 3px;
+}
+.voice-box__head h2 {
+  font-size: 19px;
+  line-height: 1.3;
+}
+.voice-box__people {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin: 8px 0 7px;
+}
+.voice-box__person {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13.5px;
+}
+.voice-box__note {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  color: var(--ink-2);
+}
+.shout-box {
+  padding: 9px 10px 12px;
+}
+.chat {
+  min-height: 0;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+.chat__head {
+  padding: 7px 14px 5px;
+  border-bottom: 1px solid var(--hair);
+}
+.chat__head p {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  color: var(--ink-2);
+}
+.chat__lines {
+  min-height: 120px;
+  overflow-y: auto;
+  padding: 9px 14px 4px;
+}
+.chat__line {
+  margin-bottom: 8px;
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+.chat__line b {
+  margin-inline-end: 6px;
+  color: var(--firuze);
+}
+.chat__line--me b {
+  color: var(--zaferan-d);
+}
+.chat__line--note {
+  font-size: 12.5px;
+  color: var(--ink-2);
+}
+.chat__form {
+  display: flex;
+  gap: 8px;
+  padding: 6px 14px 14px;
+}
+.chat__form .textbox {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+  padding: 8px 11px;
+}
+/* The chat of the phone fills its sheet from edge to edge. */
+.chat--in-sheet {
+  margin: -18px -16px 0;
+}
+.chat--in-sheet .chat__lines {
+  max-height: calc(var(--vh) * 42);
+}
+
+:where(.is-desktop) .chat--in-sheet {
+  margin: -22px -22px 0;
+}
+:where(.is-desktop) .table-bar {
+  padding: 9px 20px 12px;
+}
+:where(.is-desktop) .table-bar__title h1 {
+  font-size: 18px;
+}
+:where(.is-desktop) .table-body {
+  grid-template-columns: minmax(0, 1fr) 340px;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 12px 20px;
+  padding: 16px 20px;
+}
+/* The cloth is at most 1000 px wide. */
+:where(.is-desktop) .table-body > .score-line,
+:where(.is-desktop) .hokm-cloth {
+  grid-column: 1;
+  width: 100%;
+  max-width: 1000px;
+  justify-self: center;
+}
+:where(.is-desktop) .table-panel {
+  position: relative;
+  max-height: none;
+  display: block;
+  border: 0;
+  visibility: visible;
+  transform: none;
+  transition: none;
+}
+:where(.is-desktop) .table-screen:not(.is-open) .table-panel {
+  display: none;
+}
+:where(.is-desktop) .table-panel__score,
+:where(.is-desktop) .table-screen.is-open .table-screen__scrim {
+  display: none;
+}
+:where(.is-desktop) .table-panel .handle {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  width: 104px;
+  height: 30px;
+  margin-left: -52px;
+  align-content: start;
+}
+:where(.is-desktop) .handle svg,
+:where(.is-desktop) .table-panel .handle svg {
+  margin-top: 4px;
+  opacity: 0.3;
+}
+:where(.is-desktop) .table-side {
+  display: grid;
+  grid-column: 2;
+  grid-row: 1 / 3;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto auto minmax(0, 1fr);
+  gap: 12px;
+  min-height: 0;
+  min-width: 0;
+}
+:where(.is-desktop) .table-side--no-voice {
+  grid-template-rows: auto auto minmax(0, 1fr);
+}
+:where(.is-desktop) .score-box {
+  max-height: calc(var(--vh) * 30);
+  overflow: auto;
+  padding: 10px 14px 8px;
+}
+:where(.is-desktop) .chat__lines {
+  min-height: 0;
+}
+:where(.is-desktop) .table-foot {
+  display: none;
+}
+:where(.is-desktop) .hand-result {
+  inset: 7px;
+}
+:where(.is-desktop) .hokm-cloth__top {
+  --trump-room: 86px;
+}
+:where(.is-desktop) .seat__name b {
+  font-size: 16px;
+}
+:where(.is-desktop) .seat__sub i {
+  font-size: 12.5px;
+}
+:where(.is-desktop) .my-seat {
+  max-width: 880px;
+  width: 100%;
+  justify-self: center;
+}
+:where(.is-desktop) .my-seat .monogram {
+  width: 40px;
+  height: 40px;
+}
+:where(.is-desktop) .my-seat__now b {
+  font-size: 15px;
+}
+:where(.is-desktop) .my-seat__now i {
+  font-size: 13px;
+}
+:where(.is-desktop) .my-seat__seconds {
+  font-size: 26px;
+}

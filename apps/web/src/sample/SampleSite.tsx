@@ -1,4 +1,4 @@
-import type { TableInfo } from "@charbarg/protocol";
+import type { ReactionServerMessage, TableInfo } from "@charbarg/protocol";
 import {
   createContext,
   useContext,
@@ -11,8 +11,19 @@ import { LobbyScreen } from "../screens/lobby/LobbyScreen.tsx";
 import { StatsScreen } from "../screens/stats/StatsScreen.tsx";
 import type { SiteShellData } from "../screens/shell/SiteShell.tsx";
 import { SiteShell } from "../screens/shell/SiteShell.tsx";
+import type { ChatLine } from "../screens/table/Chat.tsx";
+import {
+  HokmTableScreen,
+  type TableVoice,
+} from "../screens/table/HokmTableScreen.tsx";
 import { useToast } from "../ui/Toast.tsx";
-import { sampleDebts, sampleNewTable, sampleTables } from "./lobby.ts";
+import { sampleChat, sampleReaction, useSampleHokm } from "./hokm.ts";
+import {
+  MY_TABLE_ID,
+  sampleDebts,
+  sampleNewTable,
+  sampleTables,
+} from "./lobby.ts";
 import { sampleMe } from "./people.ts";
 import { sampleStats } from "./stats.ts";
 import { SAMPLE_SITE } from "./site.ts";
@@ -121,5 +132,60 @@ export function SampleStatsPage() {
         onSeeAllGames={() => {}}
       />
     </SiteShell>
+  );
+}
+
+/** The table where I sit in the sample: the Hokm table of the design. */
+export function SampleTablePage() {
+  const { lang } = useI18n();
+  const me = sampleMe(lang);
+  const table = sampleTables(lang).find((one) => one.id === MY_TABLE_ID)!;
+  const mySeat = table.you.seat ?? 0;
+  const game = useSampleHokm(table);
+
+  // What I wrote in this visit, after the sample lines.
+  const [sent, setSent] = useState<readonly ChatLine[]>([]);
+  const [reaction, setReaction] = useState<ReactionServerMessage | null>(null);
+  // There is no audio in the sample. Shirin (seat 2) shows as talking.
+  const [voice, setVoice] = useState<TableVoice>({
+    micOn: true,
+    talking: [2],
+    muted: [],
+  });
+
+  return (
+    <HokmTableScreen
+      me={me}
+      table={table}
+      game={game.message}
+      chat={[...sampleChat(lang), ...sent]}
+      reaction={reaction}
+      voice={table.voice ? voice : null}
+      onAction={game.act}
+      onSendChat={(text) =>
+        setSent((old) => [
+          ...old,
+          {
+            kind: "message",
+            message: {
+              id: `mine-${old.length}`,
+              from: me,
+              text,
+              at: Date.now(),
+            },
+          },
+        ])
+      }
+      onReact={(kind) => setReaction(sampleReaction(me, mySeat, kind))}
+      onToggleMic={() => setVoice((old) => ({ ...old, micOn: !old.micOn }))}
+      onToggleMute={(seat) =>
+        setVoice((old) => ({
+          ...old,
+          muted: old.muted.includes(seat)
+            ? old.muted.filter((one) => one !== seat)
+            : [...old.muted, seat],
+        }))
+      }
+    />
   );
 }

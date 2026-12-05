@@ -1,0 +1,269 @@
+import { hokm, type HokmState } from "@charbarg/engine";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { sampleHokmState, sampleMessage } from "../../src/sample/hokm.ts";
+import { FramePlayer } from "../../src/screens/table/FramePlayer.ts";
+import {
+  framesFor,
+  HAND_RESULT_MS,
+  playableCards,
+  seatAt,
+  secondsLeft,
+  sheetHands,
+  sideOf,
+  sortHand,
+  TRICK_HOLD_MS,
+  turnLine,
+  type HokmGameMessage,
+  type TableFrame,
+} from "../../src/screens/table/hokmTable.ts";
+
+const NAMES = ["Ali", "Babak", "Shirin", "Mina"];
+const nameOf = (seat: number) => NAMES[seat]!;
+
+/** The message for seat 0 after a list of plays, from the sample state. */
+function messagesAfter(
+  ...plays: [seat: number, card: string][]
+): HokmGameMessage[] {
+  let state: HokmState = sampleHokmState();
+  const messages = [sampleMessage({ state, seq: 0, events: [], now: 0 }, 20)];
+  plays.forEach(([seat, card], index) => {
+    const step = hokm.apply(state, seat, {
+      type: "playCard",
+      card: card as "AC",
+    });
+    state = step.state;
+    messages.push(sampleMessage({ ...step, seq: index + 1, now: 0 }, 20));
+  });
+  return messages;
+}
+const live = (message: HokmGameMessage): TableFrame =>
+  framesFor(null, message).at(-1)!;
+
+describe("where the seats are drawn", () => {
+  test("I am at the bottom, and the next seat is on my right", () => {
+    expect([0, 1, 2, 3].map((seat) => sideOf(seat, 0))).toEqual([
+      "s",
+      "e",
+      "n",
+      "w",
+    ]);
+    // Seen from seat 2, seat 3 plays next and sits on the right.
+    expect([0, 1, 2, 3].map((seat) => sideOf(seat, 2))).toEqual([
+      "n",
+      "w",
+      "s",
+      "e",
+    ]);
+    expect(seatAt("n", 3)).toBe(1);
+    expect(seatAt("e", 3)).toBe(0);
+  });
+});
+
+describe("my hand", () => {
+  const [start] = messagesAfter();
+
+  test("is shown by suit, high cards first", () => {
+    expect(sortHand(start!.view.hand)).toEqual([
+      "KS",
+      "9S",
+      "QH",
+      "5H",
+      "AC",
+      "7C",
+      "JD",
+      "6D",
+    ]);
+  });
+
+  test("the cards I may play come from the legal actions", () => {
+    // Clubs were led, and I hold two clubs.
+    expect(playableCards(start!.view).sort()).toEqual(["7C", "AC"]);
+  });
+});
+
+describe("the turn line", () => {
+  const text = (frame: TableFrame) => turnLine(frame, nameOf);
+
+  test("says what I must do on my turn", () => {
+    const [start, , led] = messagesAfter([0, "7C"], [2, "AS"]);
+    expect(text(live(start!))).toEqual({
+      main: ["yourTurn"],
+      hint: ["follow", "C"],
+    });
+    // Shirin won the trick with the king and led a spade. Mina is next.
+    expect(text(live(led!))).toEqual({
+      main: ["turnOf", "Mina"],
+      hint: null,
+    });
+  });
+
+  test("I may lead any card, and play any card when I cannot follow", () => {
+    const [start, mine] = messagesAfter([0, "AC"]);
+    expect(text(live(mine!))).toEqual({
+      main: ["yourTurn"],
+      hint: ["leadAny"],
+    });
+    const noClubs: TableFrame = {
+      ...live(start!),
+      view: { ...start!.view, hand: ["KS", "QH"] },
+    };
+    expect(text(noClubs).hint).toEqual(["anyCard", "C"]);
+  });
+
+  test("names the winner while a trick is held", () => {
+    const [start, mine] = messagesAfter([0, "7C"]);
+    expect(text(framesFor(start!.view, mine!)[0]!).main).toEqual([
+      "takes",
+      "Shirin",
+    ]);
+    const [, won] = messagesAfter([0, "AC"]);
+    expect(text(framesFor(start!.view, won!)[0]!).main).toEqual(["youTake"]);
+  });
+});
+
+describe("the pictures for a new message", () => {
+  const [start, won] = messagesAfter([0, "AC"]);
+
+  test("the first message is one live picture", () => {
+    expect(framesFor(null, start!)).toEqual([
+      {
+        view: start!.view,
+        wonBy: null,
+        fresh: false,
+        handEnded: null,
+        holdMs: 0,
+        live: true,
+      },
+    ]);
+  });
+
+  test("a trick that ends is first held on the table, then the game moves on", () => {
+    const [held, next] = framesFor(start!.view, won!);
+    expect(held!.live).toBe(false);
+    expect(held!.wonBy).toBe(0);
+    expect(held!.view.trick.map((play) => play.card)).toEqual([
+      "TC",
+      "KC",
+      "4C",
+      "AC",
+    ]);
+    // My card is on the table, not in my hand. Nobody can act.
+    expect(held!.view.hand).not.toContain("AC");
+    expect(held!.view.cardCounts).toEqual([7, 7, 7, 7]);
+    expect(held!.view.legalActions).toEqual([]);
+    // The tally changes only when the trick is taken away.
+    expect(held!.view.tricksWon).toEqual([3, 2]);
+
+    expect(next).toMatchObject({ wonBy: null, live: true, fresh: false });
+    expect(next!.view.tricksWon).toEqual([4, 2]);
+    expect(next!.view.trick).toEqual([]);
+  });
+
+  test("a card that does not end the trick slides in on the live picture", () => {
+    const [, , led] = messagesAfter([0, "AC"], [0, "KS"]);
+    const frames = framesFor(won!.view, led!);
+    expect(frames).toHaveLength(1);
+    expect(frames[0]).toMatchObject({ fresh: true, live: true, wonBy: null });
+  });
+
+  test("the end of a hand holds the result before the next hand shows", () => {
+    const ended: HokmGameMessage = {
+      ...won!,
+      events: [
+        ...won!.events,
+        {
+          type: "handEnded",
+          handNumber: 10,
+          hakem: 1,
+          trump: "H",
+          tricksWon: [7, 2],
+          winner: 0,
+          kot: "none",
+          points: 1,
+          score: [5, 5],
+        },
+      ],
+    };
+    const [trick, result, next] = framesFor(start!.view, ended);
+    expect(trick!.holdMs).toBe(TRICK_HOLD_MS);
+    expect(result).toMatchObject({ holdMs: HAND_RESULT_MS, live: false });
+    expect(result!.handEnded).toMatchObject({ handNumber: 10, winner: 0 });
+    // Under the result: the table of that hand, cleared, with its numbers.
+    expect(result!.view.trick).toEqual([]);
+    expect(result!.view.tricksWon).toEqual([7, 2]);
+    expect(result!.view.score).toEqual([5, 5]);
+    expect(result!.view.legalActions).toEqual([]);
+    expect(next).toMatchObject({ live: true, handEnded: null, holdMs: 0 });
+  });
+});
+
+describe("the player of pictures", () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  test("holds a finished trick, and makes later messages wait", () => {
+    const [start, won, led] = messagesAfter([0, "AC"], [0, "KS"]);
+    const player = new FramePlayer(start!);
+    const seen = vi.fn();
+    player.subscribe(seen);
+
+    player.push(won!);
+    expect(player.current().wonBy).toBe(0);
+    // The next card comes in while the trick is still held.
+    player.push(led!);
+    vi.advanceTimersByTime(TRICK_HOLD_MS - 1);
+    expect(player.current().wonBy).toBe(0);
+
+    vi.advanceTimersByTime(1);
+    expect(player.current().live).toBe(true);
+    expect(player.current().view).toBe(led!.view);
+    expect(seen).toHaveBeenCalled();
+  });
+
+  test("the same message twice counts once", () => {
+    const [start, won] = messagesAfter([0, "AC"]);
+    const player = new FramePlayer(start!);
+    player.push(won!);
+    player.push(won!);
+    vi.advanceTimersByTime(TRICK_HOLD_MS);
+    expect(player.current().view).toBe(won!.view);
+    vi.advanceTimersByTime(TRICK_HOLD_MS);
+    expect(player.current().wonBy).toBeNull();
+  });
+});
+
+test("the countdown is in whole seconds and stops at zero", () => {
+  expect(secondsLeft(20_000, 0)).toBe(20);
+  expect(secondsLeft(20_000, 13_001)).toBe(7);
+  expect(secondsLeft(20_000, 14_000)).toBe(6);
+  expect(secondsLeft(20_000, 25_000)).toBe(0);
+});
+
+describe("the rows of the score sheet", () => {
+  const [start] = messagesAfter();
+
+  test("the hand in play is first, then the finished hands, newest first", () => {
+    const rows = sheetHands(start!.view, nameOf);
+    expect(rows.map((row) => row.number)).toEqual([
+      10, 9, 8, 7, 6, 5, 4, 3, 2, 1,
+    ]);
+    expect(rows[0]).toEqual({
+      number: 10,
+      hakem: "Babak",
+      trump: "H",
+      tricks: [3, 2],
+      current: true,
+    });
+    expect(rows[9]).toEqual({
+      number: 1,
+      hakem: "Shirin",
+      trump: "S",
+      tricks: [7, 4],
+    });
+  });
+
+  test("the other team sees its own tricks first", () => {
+    const theirs = hokm.view(sampleHokmState(), 1);
+    expect(sheetHands(theirs, nameOf)[0]!.tricks).toEqual([2, 3]);
+  });
+});

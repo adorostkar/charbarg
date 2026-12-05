@@ -32,12 +32,16 @@
   stroke-width: 1.8;
   stroke-linecap: round;
 }
-/* The tally mirrors on the "They" side, and both sides swap in Persian. */
+/* The tally mirrors on the "They" side, and both sides swap in Persian.
+   The same holds for the two teams of the score sheet. */
 .score-line__team--they .tally,
-html[dir="rtl"] .score-line__team--we .tally {
+.score-sheet__team--end .tally,
+html[dir="rtl"] .score-line__team--we .tally,
+html[dir="rtl"] .score-sheet__team--start .tally {
   transform: scaleX(-1);
 }
-html[dir="rtl"] .score-line__team--they .tally {
+html[dir="rtl"] .score-line__team--they .tally,
+html[dir="rtl"] .score-sheet__team--end .tally {
   transform: none;
 }
 .score-line__points {

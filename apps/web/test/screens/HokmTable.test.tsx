@@ -1,0 +1,309 @@
+import { hokm } from "@charbarg/engine";
+import { act, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router";
+import { afterEach, describe, expect, test, vi } from "vitest";
+import { I18nProvider } from "../../src/i18n/I18n.tsx";
+import type { Lang } from "../../src/i18n/format.ts";
+import {
+  LayoutProvider,
+  type LayoutMode,
+} from "../../src/layout/LayoutMode.tsx";
+import {
+  sampleChat,
+  sampleHokmState,
+  sampleMessage,
+  sampleReaction,
+} from "../../src/sample/hokm.ts";
+import { sampleTables } from "../../src/sample/lobby.ts";
+import { sampleMe, samplePeople } from "../../src/sample/people.ts";
+import { SAMPLE_SITE } from "../../src/sample/site.ts";
+import { HokmTableScreen } from "../../src/screens/table/HokmTableScreen.tsx";
+import type { HokmGameMessage } from "../../src/screens/table/hokmTable.ts";
+import { ToastProvider } from "../../src/ui/Toast.tsx";
+
+type Props = Parameters<typeof HokmTableScreen>[0];
+
+const startMessage = (now = 0): HokmGameMessage =>
+  sampleMessage({ state: sampleHokmState(), seq: 0, events: [], now }, 20);
+
+function table(
+  over: Partial<Props> = {},
+  layout: LayoutMode = "desktop",
+  lang: Lang = "en",
+) {
+  const props: Props = {
+    me: sampleMe(lang),
+    table: sampleTables(lang)[0]!,
+    game: startMessage(),
+    chat: sampleChat(lang),
+    reaction: null,
+    voice: { micOn: true, talking: [2], muted: [] },
+    onAction: () => {},
+    onSendChat: () => {},
+    onReact: () => {},
+    onToggleMic: () => {},
+    onToggleMute: () => {},
+    ...over,
+  };
+  return (
+    <I18nProvider currency={SAMPLE_SITE.currency} lang={lang}>
+      <LayoutProvider force={layout}>
+        <ToastProvider>
+          <MemoryRouter>
+            <HokmTableScreen {...props} />
+          </MemoryRouter>
+        </ToastProvider>
+      </LayoutProvider>
+    </I18nProvider>
+  );
+}
+
+const card = (name: string) => screen.getByRole("button", { name });
+const cloth = () => within(document.querySelector<HTMLElement>(".cloth")!);
+
+afterEach(() => vi.useRealTimers());
+
+describe("my hand follows the legal actions", () => {
+  test("only the cards of a legal action can be played, and the action goes out", async () => {
+    const onAction = vi.fn();
+    render(table({ onAction }));
+    expect(card("A Clubs").classList.contains("is-ok")).toBe(true);
+    expect(card("7 Clubs").classList.contains("is-ok")).toBe(true);
+    expect(card("K Spades").classList.contains("is-no")).toBe(true);
+
+    await userEvent.click(card("K Spades"));
+    expect(onAction).not.toHaveBeenCalled();
+    await userEvent.click(card("7 Clubs"));
+    expect(onAction).toHaveBeenCalledExactlyOnceWith({
+      type: "playCard",
+      card: "7C",
+    });
+  });
+
+  test("when it is not my turn no card is marked", () => {
+    const state = { ...sampleHokmState(), turn: 1 };
+    const game = sampleMessage({ state, seq: 0, events: [], now: 0 }, 20);
+    render(table({ game }));
+    expect(document.querySelector(".hand .is-ok, .hand .is-no")).toBeNull();
+    expect(cloth().getByText("Babak’s turn")).toBeTruthy();
+  });
+
+  test("a person who watches has no hand, no chat box and no reactions", () => {
+    const state = sampleHokmState();
+    const game: HokmGameMessage = {
+      ...startMessage(),
+      view: hokm.view(state, "spectator"),
+    };
+    render(table({ game }));
+    expect(document.querySelectorAll(".hand button")).toHaveLength(0);
+    expect(screen.queryByPlaceholderText("Write a message")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Nice one" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Microphone/ })).toBeNull();
+  });
+});
+
+describe("the cloth", () => {
+  test("shows the seats, the Hakem, the trump and whose turn it is", () => {
+    render(table());
+    const partner = cloth().getByText("Shirin").closest(".seat")!;
+    expect(partner.classList.contains("seat--n")).toBe(true);
+    expect(within(partner as HTMLElement).getByText("Partner")).toBeTruthy();
+    expect(partner.querySelectorAll(".card-backs i")).toHaveLength(7);
+
+    // Babak plays after me, so he sits on my right. He is the Hakem.
+    const hakem = cloth().getByText("Babak").closest(".seat")!;
+    expect(hakem.classList.contains("seat--e")).toBe(true);
+    expect(within(hakem as HTMLElement).getByText("Hakem")).toBeTruthy();
+    expect(hakem.querySelector(".seat-mark.is-hakem")).toBeTruthy();
+    expect(
+      cloth().getByText("Mina").closest(".seat")!.classList.contains("seat--w"),
+    ).toBe(true);
+
+    expect(cloth().getByRole("img", { name: "Trump: Hearts" })).toBeTruthy();
+    expect(cloth().getByText("Your turn")).toBeTruthy();
+    expect(cloth().getByText("You must follow Clubs")).toBeTruthy();
+    expect(document.querySelector(".my-seat .seat-mark.is-turn")).toBeTruthy();
+    // The cards of the trick lie nearer to the player who played them.
+    expect(
+      cloth()
+        .getByRole("img", { name: "K Clubs" })
+        .classList.contains("trick__card--n"),
+    ).toBe(true);
+  });
+
+  test("the score line and the top bar come from the view and the table", () => {
+    render(table());
+    expect(screen.getByRole("img", { name: "We: 3 tricks" })).toBeTruthy();
+    expect(
+      screen.getAllByRole("img", { name: "Points: We 4, They 5" }).length,
+    ).toBeGreaterThan(0);
+    expect(
+      screen.getByRole("heading", { name: "Friday night Hokm" }),
+    ).toBeTruthy();
+    expect(screen.getByText("Hokm · Private · 3 watching")).toBeTruthy();
+    expect(
+      screen.getByRole("link", { name: "Lobby" }).getAttribute("href"),
+    ).toBe("/");
+  });
+
+  test("the end of a hand covers the cloth with the result, with no button", () => {
+    const game: HokmGameMessage = {
+      ...startMessage(),
+      seq: 1,
+      events: [
+        {
+          type: "handEnded",
+          handNumber: 10,
+          hakem: 1,
+          trump: "H",
+          tricksWon: [7, 4],
+          winner: 0,
+          kot: "none",
+          points: 1,
+          score: [5, 5],
+        },
+      ],
+    };
+    const { rerender } = render(table());
+    rerender(table({ game }));
+    const layer = within(document.querySelector<HTMLElement>(".hand-result")!);
+    expect(
+      layer.getByRole("heading", { name: "Your team wins the hand" }),
+    ).toBeTruthy();
+    expect(layer.getByText("7 tricks to 4")).toBeTruthy();
+    expect(layer.queryByRole("button")).toBeNull();
+    // While the result shows, no card can be played.
+    expect(document.querySelector(".hand .is-ok")).toBeNull();
+  });
+});
+
+describe("the turn timer", () => {
+  test("shows only in the last 8 seconds of my turn", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(1_000_000);
+    render(table({ game: startMessage(1_000_000) }));
+    const row = document.querySelector(".my-seat")!;
+    act(() => vi.advanceTimersByTime(11_000));
+    expect(row.classList.contains("is-count")).toBe(false);
+
+    act(() => vi.advanceTimersByTime(1_000));
+    expect(row.classList.contains("is-count")).toBe(true);
+    expect(row.querySelector(".my-seat__seconds")!.textContent).toBe("8");
+
+    act(() => vi.advanceTimersByTime(2_000));
+    expect(row.querySelector(".my-seat__seconds")!.textContent).toBe("6");
+  });
+
+  test("a table with no timer shows nothing", () => {
+    vi.useFakeTimers();
+    const game = sampleMessage(
+      { state: sampleHokmState(), seq: 0, events: [], now: Date.now() },
+      null,
+    );
+    render(table({ game }));
+    act(() => vi.advanceTimersByTime(60_000));
+    expect(document.querySelector(".my-seat.is-count")).toBeNull();
+  });
+});
+
+describe("voice, reactions and chat", () => {
+  test("a tap on a speaker mark mutes that player for me", async () => {
+    const onToggleMute = vi.fn();
+    render(table({ onToggleMute }));
+    const [onCloth] = screen.getAllByRole("button", { name: "Mute Babak" });
+    await userEvent.click(onCloth!);
+    // Babak sits at table seat 1.
+    expect(onToggleMute).toHaveBeenCalledExactlyOnceWith(1);
+    expect(screen.getByText("Babak is muted for you.")).toBeTruthy();
+  });
+
+  test("a table with no voice has no mic and no speaker marks", () => {
+    render(table({ voice: null }));
+    expect(screen.queryByRole("button", { name: /Microphone/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Mute/ })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Voice" })).toBeNull();
+  });
+
+  test("a reaction goes out, and a sent one lands as a stamp for 2 seconds", async () => {
+    const onReact = vi.fn();
+    const { rerender } = render(table({ onReact }));
+    await userEvent.click(screen.getByRole("button", { name: "Well played" }));
+    expect(onReact).toHaveBeenCalledExactlyOnceWith("well-played");
+
+    vi.useFakeTimers();
+    const shirin = samplePeople("en").shirin;
+    rerender(table({ reaction: sampleReaction(shirin, 2, "oof") }));
+    const stamp = document.querySelector(".stamp")!;
+    expect(stamp.textContent).toBe("ShirinOof");
+    act(() => vi.advanceTimersByTime(2000));
+    expect(document.querySelector(".stamp")).toBeNull();
+  });
+
+  test("a chat line goes out trimmed, and an empty one does not", async () => {
+    const onSendChat = vi.fn();
+    render(table({ onSendChat }));
+    const box = screen.getByPlaceholderText("Write a message");
+    await userEvent.type(box, "   {Enter}");
+    expect(onSendChat).not.toHaveBeenCalled();
+    await userEvent.type(box, "  Good hand  {Enter}");
+    expect(onSendChat).toHaveBeenCalledExactlyOnceWith("Good hand");
+    expect((box as HTMLInputElement).value).toBe("");
+  });
+});
+
+describe("the panel with the top bar", () => {
+  const openHandle = () =>
+    screen.getByRole("button", { name: "Open the table panel", hidden: true });
+  const isOpen = () =>
+    document.querySelector(".table-screen")!.classList.contains("is-open");
+
+  test("is open at the start on desktop and closed on the phone", () => {
+    const { unmount } = render(table({}, "desktop"));
+    expect(isOpen()).toBe(true);
+    unmount();
+    render(table({}, "phone"));
+    expect(isOpen()).toBe(false);
+  });
+
+  test("on the phone it opens by the handle and closes by Escape, by the handle and by a tap outside", async () => {
+    render(table({}, "phone"));
+    await userEvent.click(openHandle());
+    expect(isOpen()).toBe(true);
+    await userEvent.keyboard("{Escape}");
+    expect(isOpen()).toBe(false);
+
+    await userEvent.click(openHandle());
+    await userEvent.click(
+      screen.getByRole("button", { name: "Close the table panel" }),
+    );
+    expect(isOpen()).toBe(false);
+
+    await userEvent.click(openHandle());
+    await userEvent.click(document.querySelector(".table-screen__scrim")!);
+    expect(isOpen()).toBe(false);
+  });
+
+  test("on the phone the React button opens the tray, and a reaction closes it", async () => {
+    const onReact = vi.fn();
+    render(table({ onReact }, "phone"));
+    const react = screen.getByRole("button", { name: "React" });
+    expect(react.getAttribute("aria-expanded")).toBe("false");
+    await userEvent.click(react);
+    expect(react.getAttribute("aria-expanded")).toBe("true");
+    const tray = within(document.querySelector<HTMLElement>(".shout-tray")!);
+    await userEvent.click(tray.getByRole("button", { name: "Lucky" }));
+    expect(onReact).toHaveBeenCalledExactlyOnceWith("lucky");
+    expect(document.querySelector(".shout-tray")).toBeNull();
+  });
+});
+
+test("Persian keeps the seats in place and turns only the text", () => {
+  render(table({}, "desktop", "fa"));
+  expect(document.querySelector(".cloth")!.getAttribute("dir")).toBe("ltr");
+  const hakem = cloth().getByText("بابک").closest(".seat")!;
+  expect(hakem.classList.contains("seat--e")).toBe(true);
+  expect(hakem.getAttribute("dir")).toBe("rtl");
+  expect(document.querySelector(".hand")).toBeTruthy();
+  expect(card("K پیک")).toBeTruthy();
+});

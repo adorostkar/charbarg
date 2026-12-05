@@ -102,7 +102,8 @@ export interface SheetHand {
   number: number;
   /** The name of the Hakem of this hand. */
   hakem: string;
-  trump: Suit;
+  /** `null` while the Hakem has not chosen yet. */
+  trump: Suit | null;
   tricks: Pair;
   /** The hand in play now. It is the marked row and has no winner yet. */
   current?: boolean;
@@ -140,10 +141,7 @@ export function ScoreSheet(props: {
     const pair = t("and", names[0], names[1]);
     return (
       <div
-        className={cx(
-          "score-sheet__team",
-          kind === "they" && "score-sheet__team--end",
-        )}
+        className={`score-sheet__team score-sheet__team--${kind === "we" ? "start" : "end"}`}
         role="img"
         aria-label={`${pair}${t("sep")}${tricksLabel(t(kind), tricks)}`}
       >
@@ -201,16 +199,18 @@ export function ScoreSheet(props: {
                 <td>{num(hand.number)}</td>
                 <td>{hand.hakem}</td>
                 <td>
-                  <span
-                    className={cx(
-                      "score-sheet__suit",
-                      isRedSuit(hand.trump) && "score-sheet__suit--red",
-                    )}
-                    role="img"
-                    aria-label={t(`s_${hand.trump}`)}
-                  >
-                    <SuitIcon suit={hand.trump} />
-                  </span>
+                  {hand.trump && (
+                    <span
+                      className={cx(
+                        "score-sheet__suit",
+                        isRedSuit(hand.trump) && "score-sheet__suit--red",
+                      )}
+                      role="img"
+                      aria-label={t(`s_${hand.trump}`)}
+                    >
+                      <SuitIcon suit={hand.trump} />
+                    </span>
+                  )}
                 </td>
                 <td className={cx("is-num", winner === "we" && "is-win")}>
                   {num(we)}

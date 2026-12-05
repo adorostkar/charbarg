@@ -13,6 +13,7 @@ import {
   SampleLobbyPage,
   SampleSiteProvider,
   SampleStatsPage,
+  SampleTablePage,
 } from "./sample/SampleSite.tsx";
 import { SAMPLE_SITE } from "./sample/site.ts";
 import { ToastProvider } from "./ui/Toast.tsx";
@@ -37,6 +38,7 @@ export function App() {
           <Routes>
             <Route path="/" element={<SampleLobbyPage />} />
             <Route path="/stats" element={<SampleStatsPage />} />
+            <Route path="/tables/:tableId" element={<SampleTablePage />} />
             <Route path="/gallery" element={<GalleryPage />} />
           </Routes>
         </BrowserRouter>
