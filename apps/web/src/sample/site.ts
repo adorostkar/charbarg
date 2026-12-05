@@ -9,4 +9,5 @@ export const SAMPLE_SITE: SiteInfo = {
   games: [...GAME_IDS],
   voice: true,
   seatGraceSeconds: 120,
+  idleTurnSeconds: 300,
 };

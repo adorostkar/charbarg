@@ -564,12 +564,37 @@ describe("a table of hands", () => {
       await vi.waitFor(() => expect(view(table, "Ali").bets[1]).toBe(1));
       expect(Date.now() - before).toBeGreaterThanOrEqual(ACT_TOGETHER_MS);
 
-      // Now they show one after the other. One seat at a time has no
-      // limit at a table with no timer.
-      expect(table.game!.turn()).toEqual([{ seat: 0, deadline: null }]);
+      // Now they show one after the other. One seat at a time has the
+      // long time of a table with no timer: Sara waits for Ali.
+      const [turn] = table.game!.turn();
+      expect(turn!.seat).toBe(0);
+      expect(turn!.deadline).toBeGreaterThan(Date.now() + 250_000);
       await new Promise((resolve) => setTimeout(resolve, ACT_TOGETHER_MS * 2));
       expect(view(table, "Ali").phase).toBe("show");
       expect(view(table, "Ali").shown).toEqual([null, null, null, null, null]);
+    });
+
+    it("gives a person with no other person in the hand all the time they want", async () => {
+      // Alone at a table of 21: nobody waits for Ali.
+      const alone = await open(ali);
+      await ali.ok(API.startGame, undefined, at(alone));
+      expect(alone.game!.turn()).toEqual([{ seat: 0, deadline: null }]);
+      await act(alone, "Ali", { type: "bet", amount: 1 });
+      expect(view(alone, "Ali").phase).toBe("show");
+      expect(alone.game!.turn()).toEqual([{ seat: 0, deadline: null }]);
+      await ali.ok(API.leaveTable, undefined, at(alone));
+
+      // With a bot only, at poker: the same, when his turn comes.
+      const withBot = await open(ali, {
+        game: "poker",
+        variant: "holdem",
+        botsAllowed: true,
+      });
+      await ali.ok(API.addBot, {}, at(withBot));
+      await ali.ok(API.startGame, undefined, at(withBot));
+      await act(withBot, "Ali", { type: "bet", amount: 1 });
+      await vi.waitFor(() => expect(view(withBot, "Ali").phase).toBe("show"));
+      expect(withBot.game!.turn()).toEqual([{ seat: 0, deadline: null }]);
     });
 
     it("takes the action of each of them, though the others moved the game on", async () => {

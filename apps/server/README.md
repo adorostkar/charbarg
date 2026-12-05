@@ -47,6 +47,7 @@ All settings come from the environment. For development, put them in
 | `MAX_SOCKETS`          | `1000`                          | How many WebSockets the server has open at most, for all people together. One more is refused.                                                                                                                                                         |
 | `NEXT_HAND_SECONDS`    | `4`                             | At a table of hands: the wait from the end of one hand to the start of the next.                                                                                                                                                                       |
 | `ACT_TOGETHER_SECONDS` | `30`                            | How long seats have that must act at the same time, at a table with no turn timer.                                                                                                                                                                     |
+| `IDLE_TURN_SECONDS`    | `300`                           | How long a person has for one turn at a table with no turn timer, while other people wait. Then the server plays for them.                                                                                                                             |
 | `RATE_LIMITS`          | `on`                            | `off` lifts the limits on tries of logins, links and mails. For a test server only: the server refuses to start with it on an https `PUBLIC_URL`, and says in its log that the limits are off.                                                         |
 | `WEB_DIR`              |                                 | The folder with the built web app (`apps/web/dist` after `npm run build -w @charbarg/web`). With it, the server also sends the pages of the site, on the same address as the calls. Without it, it sends no pages: in development they come from Vite. |
 | `TEST_DEAL_SEED`       |                                 | For a test server only: every game is dealt from this value, the same every time. See "Deals that repeat, for tests". The server refuses to start with it on an https `PUBLIC_URL`, and says in its log that the cards are not secret.                 |
@@ -322,6 +323,15 @@ game goes on from hand to hand.
   `ACT_TOGETHER_SECONDS`, also at a table with no turn timer. Then the
   server plays the default action for the ones who did not act. So one
   person who walked away does not hold up the others.
+- A table with no turn timer still ends a turn that takes very long:
+  after `IDLE_TURN_SECONDS` (5 minutes) the server plays the default
+  action for that seat, and the step says so (`timedOut`), as with a
+  turn timer. Without this, a person who never plays could hold a match
+  for ever, and the others could only leave it. The site tells the page
+  this time (`idleTurnSeconds`), and each turn has its `deadline`.
+  In a match this holds for every person. In a hand of 21 or poker it
+  holds when another person plays the hand: a person alone, or with
+  bots only, has all the time they want.
 - An action says which step of the game it answers. An answer to an
   old step is refused as late. But when several seats act at the same
   time, the others move the game on while a person thinks: the action

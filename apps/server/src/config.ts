@@ -68,6 +68,11 @@ export interface Config {
    */
   actTogetherSeconds: number;
   /**
+   * How long a person has for one turn at a table with no turn timer,
+   * while other people wait.
+   */
+  idleTurnSeconds: number;
+  /**
    * `false` lifts the limits on tries of logins, links and mails. It is
    * for a test server only: browser tests use more tries than a person.
    * It is refused together with an https `publicUrl`.
@@ -130,6 +135,7 @@ const Env = z.object({
   BOT_DELAY_MS: number(900, 0),
   NEXT_HAND_SECONDS: seconds(TIMING.nextHandSeconds),
   ACT_TOGETHER_SECONDS: seconds(TIMING.actTogetherSeconds),
+  IDLE_TURN_SECONDS: seconds(TIMING.idleTurnSeconds),
   RATE_LIMITS: z.enum(["on", "off"]).default("on"),
   TEST_DEAL_SEED: z.string().min(1).max(200).optional(),
   WEB_DIR: z.string().optional(),
@@ -224,6 +230,7 @@ export function loadConfig(
     botDelayMs: e.BOT_DELAY_MS,
     nextHandSeconds: e.NEXT_HAND_SECONDS,
     actTogetherSeconds: e.ACT_TOGETHER_SECONDS,
+    idleTurnSeconds: e.IDLE_TURN_SECONDS,
     rateLimits: e.RATE_LIMITS === "on",
     testDealSeed: e.TEST_DEAL_SEED ?? null,
     webDir: e.WEB_DIR ?? null,

@@ -261,7 +261,9 @@ describe("a game at a table", () => {
       expect(table.game!.seq).toBe(1);
       // The played token is public now.
       expect(view(table, "Omid").played).toEqual([{ seat: 0, token }]);
-      expect(table.game!.turn()).toEqual([{ seat: 1, deadline: null }]);
+      expect(table.game!.turn()).toEqual([
+        { seat: 1, deadline: expect.any(Number) },
+      ]);
 
       const [row] = await gameRows();
       expect(row).toMatchObject({ status: "active", seq: 1, result: null });
@@ -399,7 +401,9 @@ describe("a game at a table", () => {
       await play(table, "Ali");
       // The two bots play without anyone asking, and the turn comes back.
       await vi.waitFor(() =>
-        expect(table.game!.turn()).toEqual([{ seat: 0, deadline: null }]),
+        expect(table.game!.turn()).toEqual([
+          { seat: 0, deadline: expect.any(Number) },
+        ]),
       );
       // This bot plays its last token. The default action would play the first.
       expect(view(table, "Ali").played.slice(1)).toEqual([
@@ -602,14 +606,79 @@ describe("a game at a table", () => {
       expect(second.startsWith("tok-0-")).toBe(true);
     });
 
-    it("waits for ever at a table with no timer", async () => {
+    it("gives a turn a long time at a table with no timer, but not for ever", async () => {
+      // The site tells the page how long: the setting IDLE_TURN_SECONDS.
+      expect((await sara.ok(API.getSite)).idleTurnSeconds).toBe(300);
       const table = await open(ali, { botsAllowed: false });
       await sara.ok(API.sitDown, {}, at(table));
       await omid.ok(API.sitDown, {}, at(table));
+      const before = server.ctx.now();
       await ali.ok(API.startGame, undefined, at(table));
       await new Promise((resolve) => setTimeout(resolve, 400));
       expect(table.game!.seq).toBe(0);
-      expect(table.game!.turn()).toEqual([{ seat: 0, deadline: null }]);
+      const [turn] = table.game!.turn();
+      expect(turn!.seat).toBe(0);
+      expect(turn!.deadline).toBeGreaterThanOrEqual(before + 300_000);
+      expect(turn!.deadline).toBeLessThanOrEqual(server.ctx.now() + 300_000);
+    });
+
+    it("plays for a person who never plays at a table with no timer, so the others need not leave", async () => {
+      // The same table on a server where the long time is short.
+      await server.stop();
+      server = await startTestServer({
+        database: server.database,
+        games: testGames(),
+        env: { BOT_DELAY_MS: "0", IDLE_TURN_SECONDS: "0.5" },
+      });
+      // Two people, no bots, no timer: with nothing to end a turn, the
+      // one who waits could only leave, and would owe the stake.
+      const table = await server.lobby.create(users.Ali!, {
+        ...base,
+        game: "charbarg",
+        botsAllowed: false,
+        turnSeconds: null,
+        stake: 1000,
+        seats: 2,
+      });
+      await table.sit(users.Sara!, undefined);
+      const steps: { seq: number; seat: number; timedOut: number[] }[] = [];
+      await table.connect({
+        user: users.Omid!,
+        send(message) {
+          if (message.type !== "game" || message.seq === 0) return;
+          const [event] = message.events as { seat: number }[];
+          const { seq, timedOut } = message;
+          if (event) steps.push({ seq, seat: event.seat, timedOut });
+        },
+        close() {},
+      });
+      const before = Date.now();
+      await table.start(users.Ali!);
+      expect(table.game!.turn()[0]!.deadline).toBeGreaterThanOrEqual(
+        before + 500,
+      );
+
+      // Ali never plays. Sara plays each time the turn comes to her.
+      const gameId = table.game!.id;
+      for (const seq of [1, 3]) {
+        await vi.waitFor(() => expect(table.game?.seq).toBe(seq), {
+          timeout: 5000,
+        });
+        await play(table, "Sara");
+      }
+      await vi.waitFor(() => expect(table.game).toBeNull(), { timeout: 5000 });
+      expect(Date.now() - before).toBeGreaterThanOrEqual(1000);
+      // The page is told which steps the game made for him.
+      expect(steps.slice(0, 4)).toEqual([
+        { seq: 1, seat: 0, timedOut: [0] },
+        { seq: 2, seat: 1, timedOut: [] },
+        { seq: 3, seat: 0, timedOut: [0] },
+        { seq: 4, seat: 1, timedOut: [] },
+      ]);
+      // The match was played to its end. Nobody left it.
+      const [row] = await gameRows();
+      expect(row).toMatchObject({ id: gameId, status: "finished" });
+      expect(row!.end_reason).toBe("finished");
     });
   });
 
@@ -936,7 +1005,9 @@ describe("a game at a table", () => {
         ["Ali", "Sara", "Omid"].map((name) => view(table, name).hand),
       ).toEqual(before.hands);
       expect(view(table, null).played).toEqual(before.played);
-      expect(table.game!.turn()).toEqual([{ seat: 2, deadline: null }]);
+      expect(table.game!.turn()).toEqual([
+        { seat: 2, deadline: expect.any(Number) },
+      ]);
       // A person still sits at one table only.
       expect(server.lobby.seatedAt(users.Sara!.id)).toBe(table.id);
 

@@ -129,7 +129,12 @@ export const GameMessage = z.object({
   turn: z.array(
     z.object({
       seat: z.int().nonnegative(),
-      /** When the server acts for this seat. `null` with no timer. */
+      /**
+       * When the server acts for this seat. At a table with no turn
+       * timer this is far away (`idleTurnSeconds` of the site), and
+       * `null` only where nobody waits: a seat that a bot plays, and a
+       * person with no other person in a hand of 21 or poker.
+       */
       deadline: Timestamp.nullable(),
     }),
   ),

@@ -1369,6 +1369,7 @@ export class Table {
         this.row.turn_seconds === null ? null : this.row.turn_seconds * 1000,
       botDelayMs: this.#ctx.config.botDelayMs,
       actTogetherMs: this.#ctx.config.actTogetherSeconds * 1000,
+      idleTurnMs: this.#ctx.config.idleTurnSeconds * 1000,
       now: () => this.#ctx.now(),
       save: (run) => saveGameStep(this.#ctx.db, run.id, run.state, run.seq),
       announce: (_run, step) => this.#moved(step),

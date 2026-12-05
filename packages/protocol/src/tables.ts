@@ -17,7 +17,11 @@ export type TableStatus = z.infer<typeof TableStatus>;
 /** The timer the new-table form offers. */
 export const DEFAULT_TURN_SECONDS = 20;
 
-/** Seconds for one turn, or `null` for no timer. */
+/**
+ * Seconds for one turn, or `null` for no timer. With no timer a turn
+ * still ends when a person takes very long: see `idleTurnSeconds` of
+ * the site.
+ */
 export const TurnSeconds = z.int().min(5).max(300).nullable();
 
 /** An amount of money in the smallest unit of the site currency. */

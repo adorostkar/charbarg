@@ -268,7 +268,10 @@ describe("the socket of a table", () => {
       for (let seq = 0; seq < 6; seq++) {
         const turn = players[seq % 3]!;
         const game = await gameAt(turn.socket, seq);
-        expect(game.turn).toEqual([{ seat: seq % 3, deadline: null }]);
+        // The table has no timer, so the time of a turn is far away.
+        expect(game.turn).toEqual([
+          { seat: seq % 3, deadline: expect.any(Number) },
+        ]);
         const { legalActions } = game.view as { legalActions: unknown[] };
         expect(legalActions).toHaveLength(seq < 3 ? 2 : 1);
         turn.socket.send({

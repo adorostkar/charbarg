@@ -47,6 +47,11 @@ export interface GameHost {
    * with no turn timer.
    */
   actTogetherMs: number;
+  /**
+   * Milliseconds for one turn at a table with no turn timer, while
+   * other people wait.
+   */
+  idleTurnMs: number;
   now(): number;
   /** Save the game after a step. */
   save(run: GameRun): Promise<void>;
@@ -241,12 +246,18 @@ export class GameRun {
     for (const seat of [...this.#turns.keys()]) {
       if (!toAct.has(seat)) this.#turns.delete(seat);
     }
-    // The turn timer of the table. With no timer, a person has all the
-    // time they want, but not when others must act at the same time:
-    // one person who walked away would hold up everyone.
+    // The turn timer of the table. With no timer a turn still has an
+    // end, so that nobody can hold a game for ever: a short time when
+    // several seats must act at the same time, and a long one for a
+    // seat that acts alone.
     const together = toAct.size > 1;
     const limit =
-      this.#host.turnMs ?? (together ? this.#host.actTogetherMs : null);
+      this.#host.turnMs ??
+      (together
+        ? this.#host.actTogetherMs
+        : this.#othersWait()
+          ? this.#host.idleTurnMs
+          : null);
     const ends = limit === null ? null : this.#host.now() + pauseMs + limit;
     for (const seat of toAct) {
       const turn = this.#turns.get(seat);
@@ -258,6 +269,21 @@ export class GameRun {
     for (const seat of toAct) {
       if (!this.#timers.has(seat)) this.#startTimer(seat, pauseMs);
     }
+  }
+
+  /**
+   * Does anyone wait for a person who takes long? In a match, always:
+   * its result counts for every seat that belongs to a person, also for
+   * one who left it to a bot. A hand of 21 or poker is over for a
+   * person who leaves, so there only the people who play it now wait.
+   * A person with no other person in the hand harms nobody, and has
+   * all the time they want.
+   */
+  #othersWait(): boolean {
+    if (this.entry.mode === "match") return true;
+    return (
+      this.players.filter((player) => player?.control === "person").length > 1
+    );
   }
 
   /** Start the clock of one seat, by who plays it. */

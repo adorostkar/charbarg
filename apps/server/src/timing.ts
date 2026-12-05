@@ -54,4 +54,11 @@ export const TIMING = {
    * ACT_TOGETHER_SECONDS.
    */
   actTogetherSeconds: 30,
+  /**
+   * At a table with no turn timer: how long a person may take for one
+   * turn while other people wait. Without it, a person who never plays
+   * could hold a game for ever, and the others could only leave. The
+   * default of the setting IDLE_TURN_SECONDS.
+   */
+  idleTurnSeconds: 300,
 } as const;

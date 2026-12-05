@@ -96,6 +96,7 @@ export const SITE: SiteInfo = {
   games: ["hokm", "twenty-one"],
   voice: true,
   seatGraceSeconds: 120,
+  idleTurnSeconds: 300,
 };
 
 export function person(over: Partial<Me> = {}): Me {

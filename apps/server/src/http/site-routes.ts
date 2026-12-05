@@ -22,6 +22,7 @@ export function siteRoutes(
       games: games.ids(),
       voice: ctx.config.voice !== null,
       seatGraceSeconds: ctx.config.seatGraceSeconds,
+      idleTurnSeconds: ctx.config.idleTurnSeconds,
     };
   });
 

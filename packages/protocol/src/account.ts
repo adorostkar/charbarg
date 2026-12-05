@@ -168,6 +168,14 @@ export const SiteInfo = z.object({
    * seat of another person, the table tells the exact time: `keptUntil`.
    */
   seatGraceSeconds: z.number().positive(),
+  /**
+   * At a table with no turn timer: how long a person may take for one
+   * turn while other people wait, in seconds. After it the server plays
+   * for the person, and says so in `timedOut`. So nobody can hold a
+   * game for ever. The game message tells the exact time for each turn:
+   * `deadline`.
+   */
+  idleTurnSeconds: z.number().positive(),
 });
 export type SiteInfo = z.infer<typeof SiteInfo>;
 
