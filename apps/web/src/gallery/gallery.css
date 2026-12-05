@@ -169,3 +169,22 @@
 .gallery-box {
   padding: 10px 14px 8px;
 }
+.gallery-cloth--stamp {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+.gallery-cloth--stamp .stamp {
+  font-size: 30px;
+}
+.stamp-still .stamp {
+  animation: none;
+}
+.tray-host {
+  position: relative;
+  margin-top: 150px;
+}
+.tray-host > .btn {
+  width: 100%;
+  min-height: 44px;
+}

@@ -14,6 +14,7 @@ import "./gallery.css";
 import { SAMPLE_NAMES } from "./parts.tsx";
 import { SeatAndVoice } from "./Seats.tsx";
 import { Score } from "./Scores.tsx";
+import { Reactions } from "./Shouts.tsx";
 
 /**
  * Every component of the design system in every state.
@@ -45,6 +46,7 @@ export function GalleryPage() {
       <CardsAndCloth />
       <SeatAndVoice names={names} />
       <Score names={names} />
+      <Reactions names={names} />
     </main>
   );
 }

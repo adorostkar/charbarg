@@ -1,0 +1,112 @@
+.shouts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px 6px;
+}
+/* Reaction buttons: dark lapis face, saffron edge and text, very bold. */
+.shout-btn,
+.btn--react {
+  --fill: var(--lajvard-d);
+  --edge: var(--zaferan);
+  --fg: var(--zaferan);
+  --bw: 2px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.shout-btn {
+  min-height: 44px;
+  padding: 4px 5px;
+  font-size: 13px;
+  line-height: 1.15;
+}
+html[lang="fa"] :is(.shout-btn, .btn--react) {
+  letter-spacing: 0;
+}
+html[lang="fa"] .shout-btn {
+  font-size: 15px;
+}
+.shout-btn:active,
+.btn--react[aria-expanded="true"] {
+  --fill: var(--zaferan);
+  --fg: var(--lajvard-d);
+}
+@media (hover: hover) {
+  :is(.shout-btn, .btn--react):hover {
+    --fill: var(--zaferan);
+    --fg: var(--lajvard-d);
+  }
+}
+
+/* The tray above the bottom row of the phone. It stays square. */
+.shout-tray {
+  position: absolute;
+  z-index: 8;
+  inset-inline: 0;
+  bottom: calc(100% + 8px);
+  padding: 8px 8px 11px;
+  background: var(--lajvard);
+  border: 1px solid var(--zaferan);
+}
+.shout-tray .shout-btn {
+  min-height: 52px;
+  font-size: 14.5px;
+}
+html[lang="fa"] .shout-tray .shout-btn {
+  font-size: 16.5px;
+}
+
+/* The stamp on the cloth: dark lapis with a double saffron line, turned
+   by 5 degrees. It stays for 2 seconds. */
+.stamp {
+  position: relative;
+  padding: 0.16em 0.5em 0.2em;
+  border: 2px solid var(--zaferan);
+  background: var(--lajvard-d);
+  color: var(--zaferan);
+  box-shadow:
+    0 0 0 5px var(--lajvard-d),
+    0 0 0 6px var(--zaferan);
+  font: 900 clamp(30px, calc(var(--vw) * 9.5), 58px) / 1.15 var(--f-body);
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  transform: rotate(-5deg);
+  animation: stamp 2s both;
+}
+html[lang="fa"] .stamp {
+  letter-spacing: 0;
+  line-height: 1.5;
+}
+.stamp small {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  inset-inline-start: -8px;
+  padding: 0 9px;
+  background: var(--zaferan);
+  color: var(--lajvard-d);
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1.7;
+  letter-spacing: 0;
+  text-transform: none;
+}
+@keyframes stamp {
+  0% {
+    opacity: 0;
+    transform: rotate(-5deg) scale(1.5);
+  }
+  9%,
+  82% {
+    opacity: 1;
+    transform: rotate(-5deg) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: rotate(-5deg) scale(1);
+  }
+}
+
+:where(.is-desktop) .shout-btn {
+  min-height: 40px;
+}
