@@ -154,7 +154,8 @@ export function useLobbyTables() {
   return useLive<LobbyServerMessage, TableInfo[]>(
     SOCKETS.lobby,
     (json) => LobbyServerMessage.safeParse(json).data ?? null,
-    (_old, message) => message.tables,
+    // A note for the person (`invited`) is not a list of tables.
+    (old, message) => (message.type === "tables" ? message.tables : old),
     listTables,
   );
 }

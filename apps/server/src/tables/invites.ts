@@ -51,7 +51,9 @@ export async function inviteToTable(
   await insertTableInvite(ctx.db, invite);
   // A guest link opens nothing for a member, so only a member's email is
   // remembered at the table.
-  const forget = member ? table.addInvited(email) : () => {};
+  const forget = member
+    ? table.invite({ id: member.id, email }, inviter, now)
+    : () => {};
 
   const mail = member
     ? renderMail(member.locale, email, {
@@ -82,8 +84,28 @@ export async function inviteToTable(
     ctx.log.error(`Could not send a table invite: ${String(error)}`);
     throw new ApiFailure("mail_failed", "The email could not be sent");
   }
-  // The table may now show in the lobby of the invited member.
-  if (member) table.announce();
+  if (member) tellInvited(ctx, table, member, inviter, now);
+}
+
+/**
+ * A member was invited to a table. The table may now show in their
+ * lobby, as "you are invited". If they are on the site, their open
+ * pages get a note at once.
+ */
+export function tellInvited(
+  ctx: Context,
+  table: Table,
+  member: UserRow,
+  inviter: UserRow,
+  at: number,
+): void {
+  table.announce();
+  ctx.sockets.tell(member.id, {
+    type: "invited",
+    table: table.info(member),
+    by: { id: inviter.id, name: inviter.name },
+    at,
+  });
 }
 
 const BAD_LINK = "This link is wrong, too old, or was used before";

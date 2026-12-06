@@ -1,6 +1,8 @@
 import {
   fillPath,
+  type InvitedMessage,
   LobbyServerMessage,
+  type LobbyTablesMessage,
   SOCKETS,
   type TableClientMessage,
   TableServerMessage,
@@ -26,11 +28,16 @@ class RecordingSocket<Message extends { type: string }> {
   readonly #socket: WebSocket;
   #waiting: (() => void)[] = [];
 
+  /**
+   * `aside` may take a message for itself. Such a message is not kept
+   * in `messages`. Its text is in `raw`.
+   */
   constructor(
     url: string,
     schema: z.ZodType<Message>,
     browser: Client | null,
     headers: Record<string, string> = {},
+    aside: (message: Message) => boolean = () => false,
   ) {
     // The header "x-test-no-pong" is not sent. It makes this client act
     // like a browser that is gone: it does not answer the server's pings.
@@ -47,7 +54,8 @@ class RecordingSocket<Message extends { type: string }> {
       const text = String(data);
       this.raw.push(text);
       // A message that the protocol does not know fails the test here.
-      this.messages.push(schema.parse(JSON.parse(text)));
+      const message = schema.parse(JSON.parse(text));
+      if (!aside(message)) this.messages.push(message);
       for (const wake of this.#waiting.splice(0)) wake();
     });
     this.closed = new Promise((resolve) => {
@@ -160,14 +168,33 @@ export class TableSocket extends RecordingSocket<TableServerMessage> {
   }
 }
 
-/** A real WebSocket to the lobby. */
-export class LobbySocket extends RecordingSocket<LobbyServerMessage> {
+/**
+ * A real WebSocket to the lobby. `messages` holds the lists of tables.
+ * The notes for the person are kept apart, in `notes`.
+ */
+export class LobbySocket extends RecordingSocket<LobbyTablesMessage> {
+  /** The notes that someone invited this person to a table, in order. */
+  readonly notes: InvitedMessage[];
+
   constructor(
     address: string,
     browser: Client | null,
     headers: Record<string, string> = {},
   ) {
-    super(address + SOCKETS.lobby, LobbyServerMessage, browser, headers);
+    const notes: InvitedMessage[] = [];
+    super(
+      address + SOCKETS.lobby,
+      // Checked against all that the lobby socket may send.
+      LobbyServerMessage as z.ZodType<LobbyTablesMessage>,
+      browser,
+      headers,
+      (message: LobbyServerMessage) => {
+        if (message.type !== "invited") return false;
+        notes.push(message);
+        return true;
+      },
+    );
+    this.notes = notes;
   }
 
   /** The names of the tables in the newest list, sorted. */

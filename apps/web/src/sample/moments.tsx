@@ -202,6 +202,7 @@ function quickHokm(
       canSit: mine === null && people.includes(null),
       canStart: false,
       canInvite: mine !== null,
+      invited: null,
       left: null,
     },
   };

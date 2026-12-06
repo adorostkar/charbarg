@@ -319,6 +319,24 @@ the start.
 - A person with no account gets a guest link. It holds a random secret
   of 256 bits, and the database keeps only a hash of it. It works once
   and for 24 hours. Tries of links are counted like the other links.
+- A member can also choose other members from a list
+  (`listTablePeople`, `inviteMembers`). The list has every member and
+  the admin by name, never an address, and no guest. It says who is on
+  the site now: a person with an open socket, to the lobby or to a
+  table. Only a person who may invite at the table can read it.
+- A chosen member who is on the site gets a note on every open socket
+  (`invited`), and no mail. One who is not gets the mail of a table
+  invite. A mail that cannot be sent does not undo the invite.
+- A table shows as "you are invited" to an invited member
+  (`you.invited`: who invited, and when), until the member sits down at
+  it or the table closes. This holds for an invite by email too. It is
+  kept in `table_invites` (`used_at` is the moment the member sat
+  down), so it stays after a restart.
+- A member can be invited to the same table again after 10 minutes
+  (`MEMBER_INVITE_AGAIN_SECONDS`), whoever invites. One call names at
+  most 20 members (`MEMBER_INVITES_PER_CALL`). Every chosen member
+  counts as one of the 30 invites of an hour, with or without a mail. A
+  call that names more than are left is refused as a whole.
 - The guest page may look at the link first. It gets the invited address
   and the table as a guest will see it (names, stake, voice, seats), with
   no email address of anyone else. Looking does not use the link up.

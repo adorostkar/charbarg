@@ -1590,6 +1590,7 @@ describe("the lobby", () => {
         canSit: false,
         canStart: false,
         canInvite: true,
+        invited: null,
         left: null,
       },
     });

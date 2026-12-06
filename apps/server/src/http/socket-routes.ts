@@ -9,6 +9,7 @@ import {
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { WebSocket } from "ws";
 import { sessionLives } from "../accounts/sessions.ts";
+import type { PersonMessage } from "../accounts/login-sockets.ts";
 import type { Context } from "../context.ts";
 import { ApiFailure } from "../errors.ts";
 import type { Connection } from "../tables/connection.ts";
@@ -132,13 +133,18 @@ export function socketRoutes(
 
   /**
    * A socket lives as long as the login it came in with. Whoever ends
-   * the login closes the socket through `ctx.sockets`.
+   * the login closes the socket through `ctx.sockets`. Until then the
+   * person counts as on the site, and gets the notes for them on it.
    */
-  const tieToLogin = (socket: WebSocket, request: FastifyRequest) => {
+  const tieToLogin = (
+    socket: WebSocket,
+    request: FastifyRequest,
+    tell: (message: PersonMessage) => void,
+  ) => {
     const token = request.sessionToken;
     const end = () => socket.close(CLOSE_CODES.unauthorized);
     if (!request.user || !token) return end();
-    socket.on("close", ctx.sockets.add(token, request.user, end));
+    socket.on("close", ctx.sockets.add(token, request.user, end, tell));
     // The login was read a moment ago. It may have ended since, before
     // this socket was on the list. Look once more, now that it is.
     sessionLives(ctx, token).then(
@@ -165,8 +171,8 @@ export function socketRoutes(
     const place = admit(socket, `lobby ${user.id}`, SOCKETS_PER_PERSON.lobby);
     if (!place) return;
     watchOver(socket);
-    tieToLogin(socket, request);
     const connection = { user, send: sender<LobbyServerMessage>(socket) };
+    tieToLogin(socket, request, connection.send);
     // This socket is for listening. A client that talks on it is wrong.
     socket.on("message", () => socket.close(CLOSE_CODES.rateLimited));
     place.leave = () => lobby.unwatch(connection);
@@ -204,8 +210,8 @@ export function socketRoutes(
     const place = admit(socket, key, SOCKETS_PER_PERSON.table);
     if (!place) return;
     watchOver(socket);
-    tieToLogin(socket, request);
     const send = sender(socket);
+    tieToLogin(socket, request, send);
     const connection: Connection = {
       user,
       send,

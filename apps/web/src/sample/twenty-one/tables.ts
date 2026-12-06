@@ -136,6 +136,7 @@ export function sampleTwentyOneTable(
       canSit: false,
       canStart: false,
       canInvite: true,
+      invited: null,
       left: null,
     },
   };
@@ -235,6 +236,7 @@ export function asWatcher(table: TableInfo, me: PublicUser): TableInfo {
       canSit: true,
       canStart: false,
       canInvite: false,
+      invited: null,
       left: null,
     },
   };
@@ -327,6 +329,7 @@ export function sampleNewTwentyOneTable(lang: Lang): TableInfo {
       canSit: false,
       canStart: true,
       canInvite: true,
+      invited: null,
       left: null,
     },
   };

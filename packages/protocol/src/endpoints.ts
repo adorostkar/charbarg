@@ -38,8 +38,11 @@ import {
 } from "./records.ts";
 import {
   CreateTableRequest,
+  InviteMembersRequest,
+  InviteMembersResponse,
   SitRequest,
   TableInviteRequest,
+  TablePeopleResponse,
   TableResponse,
   TablesResponse,
 } from "./tables.ts";
@@ -345,6 +348,35 @@ export const API = {
     path: "/api/tables/:tableId/invites",
     request: TableInviteRequest,
     response: Empty,
+  }),
+  /**
+   * The members I can invite to this table, by name, with a mark for
+   * who is on the site now. For those who may invite: `you.canInvite`
+   * of the table. Others get `forbidden`. Not for guests.
+   */
+  listTablePeople: endpoint({
+    method: "GET",
+    path: "/api/tables/:tableId/people",
+    request: null,
+    response: TablePeopleResponse,
+  }),
+  /**
+   * Invite members to this table by their ids from `listTablePeople`.
+   * A member who is on the site is told at once (`invited` on their
+   * sockets). A member who is not gets the email of a table invite. The
+   * table shows as "you are invited" to them (`you.invited`), and at a
+   * private table they may sit down from now on.
+   *
+   * Refused as a whole, with nothing sent: `forbidden` for a person who
+   * may not invite, `not_found` if one id is not a member (a guest, me,
+   * nobody), `rate_limited` if these are more invites than I have left
+   * in this hour.
+   */
+  inviteMembers: endpoint({
+    method: "POST",
+    path: "/api/tables/:tableId/invites/members",
+    request: InviteMembersRequest,
+    response: InviteMembersResponse,
   }),
   /**
    * Come into the voice of a table. Only for a table with voice, and

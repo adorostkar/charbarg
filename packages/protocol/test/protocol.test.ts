@@ -263,6 +263,7 @@ describe("table socket", () => {
         canSit: false,
         canStart: false,
         canInvite: true,
+        invited: null,
         left: null,
       },
     };

@@ -58,6 +58,7 @@ function tableOf(
       canSit: mine !== "seat",
       canStart: false,
       canInvite: false,
+      invited: null,
       left: null,
     },
     ...changes,

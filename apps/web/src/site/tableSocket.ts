@@ -81,6 +81,9 @@ export function takeTableMessage(
         : { ...live, chat: [...live.chat, message.message].slice(-CHAT_KEPT) };
     case "reaction":
       return { ...live, reaction: message };
+    case "invited":
+      // A note for the person, not a change of this table.
+      return live;
     case "error":
       // A late action is no news: the next step of the game shows the truth.
       return message.code === "stale_action"

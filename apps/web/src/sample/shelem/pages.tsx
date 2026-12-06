@@ -94,6 +94,7 @@ function sampleShelemWaiting(lang: Lang): TableInfo {
       canSit: false,
       canStart: false,
       canInvite: true,
+      invited: null,
       left: null,
     },
   };
@@ -387,6 +388,7 @@ const MOMENTS: Record<string, (lang: Lang) => Moment> = {
         canSit: false,
         canStart: false,
         canInvite: false,
+        invited: null,
         left: null,
       },
     },

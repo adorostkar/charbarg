@@ -27,6 +27,25 @@ export class RateLimiter {
     return window.count <= this.#max;
   }
 
+  /**
+   * Count `tries` at once, or none of them. `false` means: these are
+   * more than are left, refuse them all. Nothing is counted then.
+   */
+  allowAll(key: string, tries: number): boolean {
+    if (tries <= 0) return true;
+    const now = this.#now();
+    if (this.#windows.size > 10_000) this.#sweep(now);
+    const window = this.#windows.get(key);
+    if (window === undefined || window.resetAt <= now) {
+      if (tries > this.#max) return false;
+      this.#windows.set(key, { count: tries, resetAt: now + this.#windowMs });
+      return true;
+    }
+    if (window.count + tries > this.#max) return false;
+    window.count += tries;
+    return true;
+  }
+
   /** Start this key from zero again. */
   forget(key: string): void {
     this.#windows.delete(key);
@@ -85,7 +104,11 @@ export function createLimits(now: () => number, on = true) {
     forgotEmail: limiter(3, 60 * MINUTE),
     /** Tries of links from emails (sign-up, reset, guest) from one address. */
     tokenIp: limiter(20, 10 * MINUTE),
-    /** Invite mails one person sends (site and table invites). */
+    /**
+     * Invites one person sends: mails to the site and to a table, and
+     * members chosen from the list of a table, also those who are told
+     * on the site with no mail.
+     */
     inviteUser: limiter(30, 60 * MINUTE),
     /** Asks for an invite from one address. */
     askIp: limiter(10, 60 * MINUTE),

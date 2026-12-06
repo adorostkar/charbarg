@@ -10,6 +10,7 @@ import {
   joinAsGuest,
 } from "../tables/invites.ts";
 import { ApiFailure } from "../errors.ts";
+import { inviteMembers, listTablePeople } from "../tables/member-invites.ts";
 import type { Lobby } from "../tables/lobby.ts";
 import { logIn } from "./auth-routes.ts";
 import { limit, route } from "./route.ts";
@@ -73,6 +74,17 @@ export function tableRoutes(
     await sweepInvites(ctx);
     await inviteToTable(ctx, table, user, body.email, body.locale);
     return {};
+  });
+
+  route(app, API.listTablePeople, "member", async ({ user, params }) => {
+    const table = lobby.find(user, params.tableId!);
+    return { people: await listTablePeople(ctx, lobby, table, user) };
+  });
+
+  route(app, API.inviteMembers, "member", async ({ body, user, params }) => {
+    const table = lobby.find(user, params.tableId!);
+    await sweepInvites(ctx);
+    return inviteMembers(ctx, lobby, table, user, body.userIds);
   });
 
   route(app, API.checkGuestInvite, "public", ({ body, request }) => {

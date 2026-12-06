@@ -47,6 +47,7 @@ import {
   withStayOver,
 } from "./sheet.ts";
 import {
+  answerTableInvites,
   closeTable,
   closeTableIn,
   countGames,
@@ -63,6 +64,7 @@ import {
   setGameSeatControl,
   setTableWaiting,
   type StoredTable,
+  type StoredTableInvite,
 } from "./store.ts";
 
 /** How many chat lines a table keeps for people who come later. */
@@ -157,7 +159,7 @@ export class Table {
   readonly #ctx: Context;
   readonly #listener: TableListener;
   /** The emails that were invited to this table, in lower case. */
-  readonly #invited: Set<string>;
+  readonly #invited: Map<string, Omit<StoredTableInvite, "email">>;
   /**
    * What the last game left for the next one. It can hold hidden cards
    * and never leaves the server.
@@ -210,7 +212,10 @@ export class Table {
     this.row = stored.table;
     this.host = { id: stored.table.host_id, name: stored.hostName };
     this.status = stored.table.status;
-    this.#invited = new Set(stored.invitedEmails);
+    // The newest invite of an address is the one that counts.
+    this.#invited = new Map(
+      stored.invites.map(({ email, ...invite }) => [email, invite]),
+    );
     this.#talk = new RateLimiter(8, 10_000, ctx.now);
     this.#carry =
       stored.table.carry === null ? null : JSON.parse(stored.table.carry);
@@ -524,7 +529,8 @@ export class Table {
    * A person has a new name. The table keeps the name of a person in
    * several places, so that it need not ask the database at every step.
    * All of them get the new name here, and everyone at the table is
-   * told: the seats, the host, a bot that stands in for the person, the
+   * told: the seats, the host, the invites the person made, a bot that
+   * stands in for the person, the
    * players of the game in play, the score sheet with the people who
    * left and the last hands, and the open connections of the person,
    * which give the name to their chat lines and to the list of people
@@ -555,6 +561,8 @@ export class Table {
         if (connection.user.name !== user.name) count += 1;
         connection.user.name = user.name;
       }
+      // The person who invited someone to this table.
+      for (const invite of this.#invited.values()) invite.by = put(invite.by);
 
       // The score sheet is saved with the table.
       const sheet = this.#sheet;
@@ -798,6 +806,47 @@ export class Table {
   }
 
   /**
+   * The open invite of a member to this table: someone invited them,
+   * and they have not sat down at the table since.
+   */
+  #openInvite(user: { id: string; email: string | null }) {
+    if (user.email === null || this.seatOf(user.id) >= 0) return null;
+    const invite = this.#invited.get(user.email);
+    return invite && !invite.answered ? invite : null;
+  }
+
+  /** When the open invite of this member was made, or `null`. */
+  invitedAt(user: { id: string; email: string | null }): number | null {
+    return this.#openInvite(user)?.at ?? null;
+  }
+
+  /**
+   * A person sat down. If they were invited to this table, that invite
+   * is answered: the table does not show as "you are invited" again
+   * when they get up.
+   */
+  async #answerInvite(user: UserRow): Promise<void> {
+    if (user.email === null) return;
+    const invite = this.#invited.get(user.email);
+    if (!invite || invite.answered) return;
+    invite.answered = true;
+    try {
+      await answerTableInvites(
+        this.#ctx.db,
+        this.id,
+        user.email,
+        this.#ctx.now(),
+      );
+    } catch (error) {
+      // The seat is taken. Only a restart of the server would show the
+      // old invite again.
+      this.#ctx.log.error(
+        `Could not note the answer to an invite at table ${this.id}: ${String(error)}`,
+      );
+    }
+  }
+
+  /**
    * May this person invite others to the table? The host and the people
    * who sit at it may. A guest may not.
    */
@@ -814,11 +863,29 @@ export class Table {
     this.#changed();
   }
 
-  /** Remember that an email was invited. Returns a way to undo it. */
-  addInvited(email: string): () => void {
-    if (this.#invited.has(email)) return () => {};
-    this.#invited.add(email);
-    return () => this.#invited.delete(email);
+  /**
+   * Remember that a member was invited: who invited them, and when.
+   * From now on the member may see the table, and it shows as "you are
+   * invited" to them until they sit down. Returns a way to undo it.
+   */
+  invite(
+    member: { id: string; email: string },
+    by: PublicUser,
+    at: number,
+  ): () => void {
+    const before = this.#invited.get(member.email);
+    const invite = {
+      by: { id: by.id, name: by.name },
+      at,
+      // A person who sits here has nothing to answer.
+      answered: this.seatOf(member.id) >= 0,
+    };
+    this.#invited.set(member.email, invite);
+    return () => {
+      if (this.#invited.get(member.email) !== invite) return;
+      if (before) this.#invited.set(member.email, before);
+      else this.#invited.delete(member.email);
+    };
   }
 
   /** The seat a person would get, or the reason they get none. */
@@ -939,6 +1006,7 @@ export class Table {
    */
   info(user: UserRow, shared: TablePublic = this.publicInfo()): TableInfo {
     const mySeat = this.seatOf(user.id);
+    const invite = this.#openInvite(user);
     return {
       ...shared,
       you: {
@@ -947,6 +1015,7 @@ export class Table {
         canSit: this.#canSit(user),
         canStart: this.#startProblem(user) === null,
         canInvite: this.canInvite(user),
+        invited: invite ? { by: invite.by, at: invite.at } : null,
         left: this.#leavers[user.id] ?? null,
       },
     };
@@ -1021,6 +1090,7 @@ export class Table {
         buyIns: chips === null ? 0 : 1,
         boughtIn: chips ?? 0,
       };
+      await this.#answerInvite(user);
       this.#changed();
     });
   }
@@ -1446,6 +1516,7 @@ export class Table {
       buyIns: 0,
       boughtIn: 0,
     };
+    await this.#answerInvite(user);
     if (run && gameSeat >= 0) {
       await run.setControl(gameSeat, "person");
       this.#playersChanged();

@@ -319,7 +319,7 @@ export class Lobby implements TableListener {
     const table = new Table(this.#ctx, this, entry, {
       table: row,
       hostName: user.name,
-      invitedEmails: [],
+      invites: [],
       seats: [{ ...hostSeat, user_name: user.name, user_is_guest: false }],
       game: null,
     });

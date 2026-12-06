@@ -267,6 +267,13 @@ export const TableInfo = z.object({
     canStart: z.boolean(),
     canInvite: z.boolean(),
     /**
+     * Someone invited me to this table, and I have not sat down at it
+     * since: who, and when. `null` otherwise. It stays until I sit down
+     * at the table or the table closes. The lobby shows such a table as
+     * "you are invited". See `inviteMembers`.
+     */
+    invited: z.object({ by: PublicUser, at: Timestamp }).nullable(),
+    /**
      * The last time I gave up my seat at this table, if I have not sat
      * down again since. `null` otherwise. It tells a person who comes
      * back what happened: why a bot plays for them, or why their match
@@ -324,3 +331,87 @@ export const TableInviteRequest = z.object({
   locale: Locale.optional(),
 });
 export type TableInviteRequest = z.infer<typeof TableInviteRequest>;
+
+/** How many members one call of `inviteMembers` may name. */
+export const MEMBER_INVITES_PER_CALL = 20;
+
+/**
+ * A member who was invited to a table can be invited to the same table
+ * again after this many seconds, by anyone.
+ */
+export const MEMBER_INVITE_AGAIN_SECONDS = 600;
+
+/**
+ * A member of the site, as the invite sheet of one table lists them. It
+ * holds the name, never the email address.
+ */
+export const TablePerson = z.object({
+  user: PublicUser,
+  /** Has the site open right now: the lobby or a table. */
+  online: z.boolean(),
+  /** Sits at this table. */
+  seated: z.boolean(),
+  /**
+   * Sits at another table now. They can be invited, and must leave
+   * that table before they can sit down at this one.
+   */
+  busy: z.boolean(),
+  /**
+   * When this person was last invited to this table, if they have not
+   * sat down at it since. `null` otherwise.
+   */
+  invitedAt: Timestamp.nullable(),
+  /**
+   * Can I invite this person now? `false` for a person who sits at the
+   * table, and for one who was invited to it a short time ago: see
+   * `MEMBER_INVITE_AGAIN_SECONDS`.
+   */
+  canInvite: z.boolean(),
+});
+export type TablePerson = z.infer<typeof TablePerson>;
+
+/**
+ * The members I can choose from: every member of the site and the
+ * admin, without me and without guests. People who are on the site now
+ * come first, then by name.
+ */
+export const TablePeopleResponse = z.object({ people: z.array(TablePerson) });
+export type TablePeopleResponse = z.infer<typeof TablePeopleResponse>;
+
+/** Invite members to a table by choosing them from the list. */
+export const InviteMembersRequest = z.object({
+  /** The ids of `TablePerson.user`. Each one once. */
+  userIds: z.array(Id).min(1).max(MEMBER_INVITES_PER_CALL),
+});
+export type InviteMembersRequest = z.infer<typeof InviteMembersRequest>;
+
+/**
+ * What happened with one invited member.
+ * - `told`: they are on the site. Their open pages got the note
+ *   (`invited` on the sockets). No email was sent.
+ * - `mailed`: they are not on the site. They got the email of a table
+ *   invite, in their language.
+ * - `mail_failed`: they are not on the site and the email could not be
+ *   sent. The invite stands: they see it when they open the site.
+ * - `seated`: they sit at this table already. Nothing was sent.
+ * - `recent`: they were invited to this table a short time ago. Nothing
+ *   was sent again.
+ */
+export const MemberInviteOutcome = z.enum([
+  "told",
+  "mailed",
+  "mail_failed",
+  "seated",
+  "recent",
+]);
+export type MemberInviteOutcome = z.infer<typeof MemberInviteOutcome>;
+
+export const InviteMembersResponse = z.object({
+  /** One entry for each member that was named, in the order asked. */
+  results: z.array(
+    z.object({ user: PublicUser, outcome: MemberInviteOutcome }),
+  ),
+  /** The list of `listTablePeople` as it is now. */
+  people: z.array(TablePerson),
+});
+export type InviteMembersResponse = z.infer<typeof InviteMembersResponse>;

@@ -221,8 +221,51 @@ export async function insertTableInvite(
   await db.insertInto("table_invites").values(invite).execute();
 }
 
+export async function insertTableInvites(
+  db: Db,
+  invites: TableInviteRow[],
+): Promise<void> {
+  if (invites.length === 0) return;
+  await db.insertInto("table_invites").values(invites).execute();
+}
+
+/**
+ * A member who was invited to a table sat down at it. The invites of
+ * the member to this table are answered: the table no longer shows as
+ * "you are invited" to them. They still let the member see the table.
+ */
+export async function answerTableInvites(
+  db: Db,
+  tableId: string,
+  email: string,
+  now: number,
+): Promise<void> {
+  await db
+    .updateTable("table_invites")
+    .set({ used_at: now })
+    .where("table_id", "=", tableId)
+    .where("email", "=", email)
+    .where("token_hash", "is", null)
+    .where("used_at", "is", null)
+    .execute();
+}
+
 export async function deleteTableInvite(db: Db, id: string): Promise<void> {
   await db.deleteFrom("table_invites").where("id", "=", id).execute();
+}
+
+/** An invite to a table, as the table keeps it in memory. */
+export interface StoredTableInvite {
+  /** The address that was invited. Lower case. */
+  email: string;
+  by: { id: string; name: string };
+  at: number;
+  /**
+   * `true` for an invite that is not open any more: the member sat
+   * down at the table since. Also for a guest link, which is never
+   * shown as an invite on the site.
+   */
+  answered: boolean;
 }
 
 export interface StoredTable {
@@ -233,8 +276,8 @@ export interface StoredTable {
     /** `true` if the person in the seat is a guest. */
     user_is_guest: boolean;
   })[];
-  /** The emails that were invited to this table. */
-  invitedEmails: string[];
+  /** The invites to this table, oldest first. */
+  invites: StoredTableInvite[];
   /** The game that was in play when the tables were saved, if any. */
   game: { row: GameRow; seats: GameSeatRow[] } | null;
 }
@@ -264,7 +307,18 @@ export async function loadOpenTables(db: Db): Promise<StoredTable[]> {
     .execute();
   const invites = await db
     .selectFrom("table_invites")
-    .select(["table_id", "email"])
+    .innerJoin("users", "users.id", "table_invites.invited_by")
+    .select([
+      "table_invites.table_id",
+      "table_invites.email",
+      "table_invites.token_hash",
+      "table_invites.invited_by",
+      "table_invites.created_at",
+      "table_invites.used_at",
+      "users.name as inviter_name",
+    ])
+    .orderBy("table_invites.created_at")
+    .orderBy("table_invites.id")
     .execute();
   const games = await db
     .selectFrom("games")
@@ -294,9 +348,14 @@ export async function loadOpenTables(db: Db): Promise<StoredTable[]> {
         ...seat,
         user_is_guest: role === "guest",
       })),
-    invitedEmails: invites
+    invites: invites
       .filter((invite) => invite.table_id === table.id)
-      .map((invite) => invite.email),
+      .map((invite) => ({
+        email: invite.email,
+        by: { id: invite.invited_by, name: invite.inviter_name },
+        at: invite.created_at,
+        answered: invite.token_hash !== null || invite.used_at !== null,
+      })),
   }));
 }
 

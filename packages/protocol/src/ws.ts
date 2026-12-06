@@ -10,6 +10,8 @@ import { TableInfo } from "./tables.ts";
  *
  * - The lobby socket only sends. It sends the list of tables when it opens
  *   and again after every change.
+ * - Both kinds also carry the notes for the person, whatever the socket
+ *   is open for: see `InvitedMessage`.
  * - A table socket is for one table. A person who is seated plays through
  *   it. A person who is not seated watches.
  */
@@ -46,13 +48,41 @@ export const CLOSE_CODES = {
  */
 export const SOCKETS_PER_PERSON = { table: 3, lobby: 5 } as const;
 
+// --------------------------------------------------------------- person
+
+/**
+ * A note for one person: someone invited me to a table just now. It is
+ * sent once, to every socket I have open at that moment: the lobby, and
+ * a table I play or watch at, also another table than the one of the
+ * invite. A person with several open sockets gets it on each: `table.id`
+ * and `at` together tell one invite from the next.
+ *
+ * It is not sent again after a new connection. What stays is
+ * `you.invited` of the table, in the lobby list and at the table.
+ */
+export const InvitedMessage = z.object({
+  type: z.literal("invited"),
+  /** The table, as I see it now: `you.canSit` says if I can sit down. */
+  table: TableInfo,
+  /** The person who invited me. */
+  by: PublicUser,
+  at: Timestamp,
+});
+export type InvitedMessage = z.infer<typeof InvitedMessage>;
+
 // ---------------------------------------------------------------- lobby
 
 /** The tables this person may see. Sent whole each time. */
-export const LobbyServerMessage = z.object({
+export const LobbyTablesMessage = z.object({
   type: z.literal("tables"),
   tables: z.array(TableInfo),
 });
+export type LobbyTablesMessage = z.infer<typeof LobbyTablesMessage>;
+
+export const LobbyServerMessage = z.discriminatedUnion("type", [
+  LobbyTablesMessage,
+  InvitedMessage,
+]);
 export type LobbyServerMessage = z.infer<typeof LobbyServerMessage>;
 
 // ---------------------------------------------------------------- table
@@ -199,6 +229,7 @@ export const TableServerMessage = z.discriminatedUnion("type", [
   ChatServerMessage,
   ReactionServerMessage,
   ErrorMessage,
+  InvitedMessage,
 ]);
 export type TableServerMessage = z.infer<typeof TableServerMessage>;
 
