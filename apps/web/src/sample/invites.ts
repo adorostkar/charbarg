@@ -50,6 +50,40 @@ export function sampleInvites(now: number): InvitesResponse {
   };
 }
 
+/**
+ * The invites of a member, who has a number. The three cases:
+ * - `some`: 3 of the 5 of the site are left.
+ * - `none`: all 3 of their own number are used.
+ * - `zero`: their own number is 0, so they cannot invite to the site.
+ */
+export type SampleAllowance = "some" | "none" | "zero";
+
+export function sampleMemberInvites(
+  now: number,
+  kind: SampleAllowance,
+): InvitesResponse {
+  const base = sampleInvites(now);
+  const allowance = {
+    some: { limit: 5, own: null, used: 2, left: 3, renewedAt: null },
+    none: { limit: 3, own: 3, used: 3, left: 0, renewedAt: null },
+    zero: { limit: 0, own: 0, used: 0, left: 0, renewedAt: null },
+  }[kind];
+  // A person who cannot invite to the site has only a guest in the list.
+  const invites =
+    kind === "zero"
+      ? base.invites.filter((invite) => invite.kind === "guest")
+      : base.invites.slice(0, allowance.used + 1);
+  const site = invites.filter((invite) => invite.kind === "site").length;
+  return {
+    invites,
+    total: invites.length,
+    counts: { site, guest: invites.length - site },
+    allowance,
+    limit: allowance.limit,
+    used: allowance.used,
+  };
+}
+
 /** A person who has not invited anyone. */
 export const NO_INVITES: InvitesResponse = {
   invites: [],

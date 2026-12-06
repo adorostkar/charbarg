@@ -784,8 +784,8 @@ describe("the invites I sent", () => {
     });
     open("/");
     await heading("Tables");
-    // A member has a limit: the line says how much of it is used.
-    expect(await panel().findByText("2 of 5 site invites used")).toBeTruthy();
+    // A member has a limit: the line says how much of it is left.
+    expect(await panel().findByText("3 of 5 site invites left")).toBeTruthy();
     // The list is not on the page until it is asked for.
     expect(screen.queryByRole("dialog", { name: "Your invites" })).toBeNull();
     expect(rows()).toEqual([]);
@@ -822,7 +822,7 @@ describe("the invites I sent", () => {
       "sina@example.com",
     );
     await userEvent.click(panel().getByRole("button", { name: "Send invite" }));
-    expect(await panel().findByText("3 of 5 site invites used")).toBeTruthy();
+    expect(await panel().findByText("2 of 5 site invites left")).toBeTruthy();
     expect(server.sent("GET /api/invites")).toHaveLength(2);
     await userEvent.click(
       panel().getByRole("button", { name: "Your invites" }),

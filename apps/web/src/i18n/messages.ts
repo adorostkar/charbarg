@@ -139,13 +139,18 @@ export const en = {
   iv_h: "Your invites",
   iv_sent: "{0} site invites sent",
   iv_sent1: "1 site invite sent",
-  iv_used: "{0} of {1} site invites used",
+  iv_left: "{0} of {1} site invites left",
+  iv_noneLeft: "You have no invites to the site left.",
+  iv_cannot: "You cannot invite to the site.",
+  iv_stillTable: "You can still invite a guest to a table.",
   iv_admin: "no limit for the admin",
   iv_none: "You have not invited anyone yet",
   iv_noneAdmin:
     "Charbarg is invite-only, so the site starts with your invites. As the admin you have no limit.",
   iv_noneText:
     "You can invite {0} people to the site. A guest you invite to one game table does not count.",
+  iv_noneText1:
+    "You can invite 1 person to the site. A guest you invite to one game table does not count.",
   iv_site: "To the site",
   iv_table: "To a table, as a guest",
   iv_joined: "Joined",
@@ -791,13 +796,18 @@ export const fa: Record<MessageKey, string> = {
   iv_h: "دعوت‌های شما",
   iv_sent: "{0} دعوت به سایت فرستاده‌اید",
   iv_sent1: "۱ دعوت به سایت فرستاده‌اید",
-  iv_used: "{0} از {1} دعوتِ سایت را استفاده کرده‌اید",
+  iv_left: "{0} از {1} دعوتِ سایت مانده است",
+  iv_noneLeft: "دعوت به سایت برای شما نمانده است.",
+  iv_cannot: "شما نمی‌توانید کسی را به سایت دعوت کنید.",
+  iv_stillTable: "هنوز می‌توانید مهمان به یک میز دعوت کنید.",
   iv_admin: "مدیر سقف ندارد",
   iv_none: "هنوز کسی را دعوت نکرده‌اید",
   iv_noneAdmin:
     "چهاربرگ فقط با دعوت‌نامه عضو می‌گیرد و با دعوت‌های شما شروع می‌شود. مدیر سقف دعوت ندارد.",
   iv_noneText:
     "می‌توانید {0} نفر را به سایت دعوت کنید. مهمانی که فقط به یک میز دعوت می‌کنید حساب نمی‌شود.",
+  iv_noneText1:
+    "می‌توانید ۱ نفر را به سایت دعوت کنید. مهمانی که فقط به یک میز دعوت می‌کنید حساب نمی‌شود.",
   iv_site: "به سایت",
   iv_table: "به یک میز، به‌عنوان مهمان",
   iv_joined: "عضو شد",

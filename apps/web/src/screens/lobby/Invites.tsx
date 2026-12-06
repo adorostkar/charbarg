@@ -1,5 +1,6 @@
 import {
   INVITE_KEPT_DAYS,
+  type InviteAllowance,
   type InvitesResponse,
   type SentInvite,
 } from "@charbarg/protocol";
@@ -29,34 +30,71 @@ const STATE: Record<SentInvite["status"], MessageKey> = {
 };
 
 /**
- * How many invites to the site I used, in one line. The admin has no
- * limit: "4 site invites sent · no limit for the admin". A member has
- * one: "2 of 5 site invites used".
+ * What a person may still do with invites to the site.
+ * - `some`: they can send one now. The admin always can.
+ * - `none`: they used all they have. The admin can renew them.
+ * - `never`: their number is 0. They cannot invite to the site.
  */
-function useCountText(): (invites: InvitesResponse) => string {
+export type SiteInvites = "some" | "none" | "never";
+
+export function siteInvites(allowance: InviteAllowance): SiteInvites {
+  if (allowance.limit === null || allowance.left === null) return "some";
+  if (allowance.limit === 0) return "never";
+  return allowance.left === 0 ? "none" : "some";
+}
+
+/**
+ * Why I cannot invite to the site, in two parts: what is so, and what I
+ * can still do. `null` while I can.
+ */
+export function useNoSiteInvites(): (
+  allowance: InviteAllowance,
+) => { why: string; still: string } | null {
   const { t } = useI18n();
-  return (invites) => {
-    if (invites.limit !== null) {
-      return t("iv_used", invites.used, invites.limit);
-    }
-    const sent = invites.counts.site;
-    return `${sent === 1 ? t("iv_sent1") : t("iv_sent", sent)} · ${t("iv_admin")}`;
+  return (allowance) => {
+    const state = siteInvites(allowance);
+    if (state === "some") return null;
+    return {
+      why: t(state === "never" ? "iv_cannot" : "iv_noneLeft"),
+      still: t("iv_stillTable"),
+    };
   };
 }
 
 /**
- * One quiet line under the invite form: how many invites I used, and
- * the link to the list. The list itself shows only after a tap.
+ * How many invites to the site I have left, in one line. The admin has
+ * no limit: "4 site invites sent · no limit for the admin". A member
+ * has one: "3 of 5 site invites left". It counts what is left, so a
+ * number that the admin made smaller never reads wrong. `null` for a
+ * person with none: other words say that.
+ */
+function useCountText(): (invites: InvitesResponse) => string | null {
+  const { t } = useI18n();
+  return (invites) => {
+    const { limit, left } = invites.allowance;
+    if (limit === null || left === null) {
+      const sent = invites.counts.site;
+      return `${sent === 1 ? t("iv_sent1") : t("iv_sent", sent)} · ${t("iv_admin")}`;
+    }
+    return siteInvites(invites.allowance) === "some"
+      ? t("iv_left", left, limit)
+      : null;
+  };
+}
+
+/**
+ * One quiet line under the invite form: how many invites I have left,
+ * and the link to the list. The list itself shows only after a tap.
  */
 export function InvitesLine(props: {
   invites: InvitesResponse;
   onSee: () => void;
 }) {
   const { t } = useI18n();
-  const countText = useCountText();
+  const count = useCountText()(props.invites);
   return (
     <p className="invites-line">
-      <span>{countText(props.invites)}</span>
+      {count !== null && <span>{count}</span>}
       <LinkButton onClick={props.onSee}>{t("iv_h")}</LinkButton>
     </p>
   );
@@ -74,6 +112,7 @@ export function InvitesList(props: {
 }) {
   const { t, lang } = useI18n();
   const countText = useCountText();
+  const noSiteInvites = useNoSiteInvites();
   const [now] = useState(() => props.now ?? Date.now());
   const { invites } = props;
   if (invites === null) return <p className="note" />;
@@ -84,21 +123,29 @@ export function InvitesList(props: {
       </p>
     );
   }
+  const blocked = noSiteInvites(invites.allowance);
   if (invites.invites.length === 0) {
+    const { left } = invites.allowance;
     return (
       <div className="empty-state">
         <b>{t("iv_none")}</b>
         <span>
-          {invites.limit === null
-            ? t("iv_noneAdmin")
-            : t("iv_noneText", invites.limit)}
+          {blocked
+            ? `${blocked.why} ${blocked.still}`
+            : left === null
+              ? t("iv_noneAdmin")
+              : left === 1
+                ? t("iv_noneText1")
+                : t("iv_noneText", left)}
         </span>
       </div>
     );
   }
   return (
     <>
-      <p className="panel__text">{countText(invites)}</p>
+      <p className="panel__text">
+        {blocked ? `${blocked.why} ${blocked.still}` : countText(invites)}
+      </p>
       <ul className="recent invites">
         {invites.invites.map((invite) => (
           <li key={invite.id}>

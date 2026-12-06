@@ -1,5 +1,6 @@
 import {
   Email,
+  type InviteAllowance,
   type InvitesResponse,
   type TableInfo,
 } from "@charbarg/protocol";
@@ -9,7 +10,7 @@ import { useI18n } from "../../i18n/I18n.tsx";
 import { Button } from "../../ui/Button.tsx";
 import { FieldGroup, FormResult, TextField } from "../../ui/Field.tsx";
 import { Segmented } from "../../ui/Pickers.tsx";
-import { InvitesLine } from "./Invites.tsx";
+import { InvitesLine, useNoSiteInvites } from "./Invites.tsx";
 
 /** An invite as the form sends it. */
 export interface InviteDraft {
@@ -27,7 +28,12 @@ export interface InviteDraft {
  * If `onSend` throws, the form shows the text of the refusal.
  *
  * With `invites`, one quiet line stands under the form: how many
- * invites to the site I used, and the link to the list of my invites.
+ * invites to the site I have left, and the link to the list of my
+ * invites.
+ *
+ * A person with no invite to the site left, or with none at all, reads
+ * that in place of the form. They can still invite to their table, so
+ * with a table the form stays, for the table only.
  */
 export function InviteForm(props: {
   table: TableInfo | null;
@@ -42,9 +48,13 @@ export function InviteForm(props: {
 }) {
   const { t } = useI18n();
   const { table } = props;
-  const [to, setTo] = useState<InviteDraft["to"]>(
+  const blocked = useNoSiteInvites()(
+    props.invites ? props.invites.allowance : NO_LIMIT,
+  );
+  const [chosen, setTo] = useState<InviteDraft["to"]>(
     table && props.startTo === "table" ? "table" : "site",
   );
+  const to = blocked ? "table" : chosen;
   const [email, setEmail] = useState(props.startEmail ?? "");
   const [sentTo, setSentTo] = useState<string | null>(null);
   const { busy, error, setError, run } = useSubmit();
@@ -67,19 +77,40 @@ export function InviteForm(props: {
     setEmail((now) => (now === email ? "" : now));
   };
 
+  const line = props.invites && props.onSeeInvites && (
+    <InvitesLine invites={props.invites} onSee={props.onSeeInvites} />
+  );
+  const tableChoice = table && {
+    value: "table" as const,
+    label: t("toTable", t(`g_${table.game}`)),
+  };
+  if (blocked && !tableChoice) {
+    return (
+      <>
+        <NoSiteInvites {...blocked} />
+        {line}
+      </>
+    );
+  }
+
   return (
     <>
-      <p className="panel__text">{t("inviteText")}</p>
+      {blocked ? (
+        <NoSiteInvites {...blocked} />
+      ) : (
+        <p className="panel__text">{t("inviteText")}</p>
+      )}
       <form onSubmit={submit} noValidate>
-        {table && (
+        {tableChoice && (
           <FieldGroup label={t("inviteTo")}>
             <Segmented
               value={to}
               onChange={setTo}
-              options={[
-                { value: "site", label: t("toSite") },
-                { value: "table", label: t("toTable", t(`g_${table.game}`)) },
-              ]}
+              options={
+                blocked
+                  ? [tableChoice]
+                  : [{ value: "site", label: t("toSite") }, tableChoice]
+              }
             />
           </FieldGroup>
         )}
@@ -100,9 +131,26 @@ export function InviteForm(props: {
           {error ? t(error) : sentTo !== null && t("sent", sentTo)}
         </FormResult>
       </form>
-      {props.invites && props.onSeeInvites && (
-        <InvitesLine invites={props.invites} onSee={props.onSeeInvites} />
-      )}
+      {line}
     </>
+  );
+}
+
+/** While the invites of a person are not known, nothing is held back. */
+const NO_LIMIT: InviteAllowance = {
+  limit: null,
+  own: null,
+  used: 0,
+  left: null,
+  renewedAt: null,
+};
+
+/** The words in place of the invite form to the site. */
+function NoSiteInvites(props: { why: string; still: string }) {
+  return (
+    <div className="empty-state invite-none" role="note">
+      <b>{props.why}</b>
+      <span>{props.still}</span>
+    </div>
   );
 }

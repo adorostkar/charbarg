@@ -207,7 +207,9 @@ test("a guest joins from a guest link and cannot reach the lobby", async ({
   await expect(panel.getByText(`Invite sent to ${GUEST.email}`)).toBeVisible();
   // A guest invite to a table does not count against the limit of a
   // member, and it is in the list of the invites she sent.
-  await expect(panel.getByText(/^0 of \d+ site invites used$/)).toBeVisible();
+  await expect(
+    panel.getByText(/^(\d+) of \1 site invites left$/),
+  ).toBeVisible();
   await expect(await inviteRow(sara, GUEST.email)).toHaveText(
     `S${GUEST.email}To a table, as a guest · TodayWaiting`,
   );

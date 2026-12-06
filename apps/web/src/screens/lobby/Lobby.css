@@ -261,6 +261,10 @@ html[lang="fa"] .table-row__game {
   color: var(--ink-2);
 }
 /* The list of the invites I sent, in a sheet. */
+/* In place of the invite form to the site: no invites left. */
+.invite-none {
+  padding: 4px 0 14px;
+}
 .invites .monogram {
   width: 30px;
   height: 30px;

@@ -59,8 +59,15 @@ The link starts with the address of the pages (`http://localhost:5173`).
 
 The invites I sent (`listInvites`): one quiet line under the invite
 form, in the lobby panel and in the invite sheet, says how many invites
-to the site I used ("2 of 5 site invites used"; for the admin "4 site
-invites sent · no limit for the admin"). Its link "Your invites" opens
+to the site I have left ("3 of 5 site invites left"; for the admin "4
+site invites sent · no limit for the admin"). The numbers come from
+`allowance` (`left` and `limit`), so a number that the admin made
+smaller never reads wrong. A member with none left, or with a number
+of 0, reads that in place of the form to the site ("You have no invites
+to the site left." / "You cannot invite to the site."). They can still
+invite to their own table: with a table the form stays, for the table
+only. `/sample/invites-some`, `/sample/invites-none` and
+`/sample/invites-zero` show the three cases. Its link "Your invites" opens
 a sheet with the list: the address, where the invite leads, when, and
 what became of it (waiting, joined, played, expired, taken back). The
 list shows only after a tap. The frame of the main pages asks for the

@@ -51,7 +51,12 @@ import {
   sampleTableAccounts,
 } from "./accounts.ts";
 import { SAMPLE_SETTINGS, sampleMembers } from "./admin.ts";
-import { NO_INVITES, sampleInvites } from "./invites.ts";
+import {
+  NO_INVITES,
+  sampleInvites,
+  sampleMemberInvites,
+  type SampleAllowance,
+} from "./invites.ts";
 import { MY_TABLE_ID, sampleNewTable, sampleTables } from "./lobby.ts";
 import { SampleCharbargRoutes } from "./charbarg/pages.tsx";
 import { SampleTwentyOneRoutes } from "./twenty-one/pages.tsx";
@@ -116,16 +121,29 @@ export function useSampleTables(): TableInfo[] {
 }
 
 /** What the shell of the main pages needs, from the sample data. */
-export function useSampleShell(empty = false): SiteShellData {
+export function useSampleShell(
+  empty = false,
+  /** I am a member with a number of invites, not the admin. */
+  allowance?: SampleAllowance,
+): SiteShellData {
   const { lang } = useI18n();
   const tables = useSampleTables();
   const [now] = useState(() => Date.now());
+  const me = sampleMe(lang);
   return {
-    me: sampleMe(lang),
-    inviteTable: tables.find((table) => table.you.canInvite) ?? null,
+    me: allowance ? { ...me, role: "member" } : me,
+    // The member with no invites at all has no table either.
+    inviteTable:
+      empty && allowance
+        ? null
+        : (tables.find((table) => table.you.canInvite) ?? null),
     // Only the server can send an email. The form then says "sent".
     onSendInvite: () => {},
-    invites: empty ? NO_INVITES : sampleInvites(now),
+    invites: allowance
+      ? sampleMemberInvites(now, allowance)
+      : empty
+        ? NO_INVITES
+        : sampleInvites(now),
     onSignOut: () => {},
   };
 }
@@ -169,12 +187,14 @@ export function SampleLobbyPage(props: {
   bot?: "seat" | "busy";
   /** Nothing is owed yet. */
   empty?: boolean;
+  /** I am a member with this many invites to the site, not the admin. */
+  allowance?: SampleAllowance;
 }) {
   const { t, lang } = useI18n();
   const [now] = useState(() => Date.now());
   const toast = useToast();
   const { added, addTable } = useSampleSite();
-  const shell = useSampleShell(props.empty);
+  const shell = useSampleShell(props.empty, props.allowance);
   const all = useSampleTables();
   const tables = props.empty
     ? []
@@ -438,6 +458,20 @@ export function SampleRoutes() {
         <Route path="/bot-seat" element={<SampleLobbyPage bot="seat" />} />
         <Route path="/bot-busy" element={<SampleLobbyPage bot="busy" />} />
         <Route path="/empty" element={<SampleLobbyPage empty />} />
+        {/* A member and their invites to the site: some left, none left
+            (with a table to invite to), and a number of 0 (with none). */}
+        <Route
+          path="/invites-some"
+          element={<SampleLobbyPage allowance="some" />}
+        />
+        <Route
+          path="/invites-none"
+          element={<SampleLobbyPage allowance="none" />}
+        />
+        <Route
+          path="/invites-zero"
+          element={<SampleLobbyPage empty allowance="zero" />}
+        />
         <Route path="/stats" element={<SampleStatsPage />} />
         <Route path="/stats-empty" element={<SampleStatsPage kind="site" />} />
         <Route path="/stats-empty-me" element={<SampleStatsPage kind="me" />} />
