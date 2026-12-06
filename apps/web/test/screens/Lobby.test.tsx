@@ -17,6 +17,7 @@ import {
   openTablesKey,
   otherTables,
   rowAction,
+  shuffleOf,
 } from "../../src/screens/lobby/lobby.ts";
 import { SiteShell } from "../../src/screens/shell/SiteShell.tsx";
 
@@ -129,6 +130,35 @@ describe("a table row", () => {
     ])
       expect(hokm.getByText(term), term).toBeTruthy();
     expect(hokm.queryByText(/watching/)).toBeNull();
+  });
+
+  test("a shuffle that is not full is one of the terms, and the full shuffle is not named", () => {
+    const withShuffle = (id: string, shuffle: string) =>
+      tables.map((table) =>
+        table.id === id ? { ...table, options: { shuffle } } : table,
+      );
+    const quick = tables.find((table) => table.name === "Quick Hokm")!;
+    const page = render(lobby({ tables: withShuffle(quick.id, "light") }));
+    expect(within(row(quick.name)).getByText("Light shuffle")).toBeTruthy();
+    // No other table of the list says anything about the shuffle.
+    expect(screen.getAllByText(/shuffle/i)).toHaveLength(1);
+    page.rerender(lobby({ tables: withShuffle(quick.id, "barely") }));
+    expect(within(row(quick.name)).getByText("Barely shuffled")).toBeTruthy();
+    page.rerender(lobby({ tables: withShuffle(quick.id, "full") }));
+    expect(screen.queryByText(/shuffle/i)).toBeNull();
+  });
+
+  test("the level of shuffle is read from the settings of a Hokm or Shelem table only", () => {
+    const of = (game: TableInfo["game"], options: TableInfo["options"]) =>
+      shuffleOf({ game, options });
+    expect(of("hokm", {})).toBe("full");
+    expect(of("hokm", { shuffle: "light" })).toBe("light");
+    expect(of("shelem", { strictMode: true, shuffle: "barely" })).toBe(
+      "barely",
+    );
+    // A value that is no level, and a game with no such setting.
+    expect(of("shelem", { shuffle: "none" })).toBe("full");
+    expect(of("spades", { shuffle: "light" })).toBe("full");
   });
 
   test("a 21 table shows no stake and says nothing about bots", () => {

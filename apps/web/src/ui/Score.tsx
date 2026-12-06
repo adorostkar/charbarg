@@ -147,6 +147,11 @@ export function ScoreSheet(props: {
   target: number;
   /** The stake of the match, in the smallest unit of the site currency. */
   stake: number;
+  /**
+   * One more term of the match, after the stake: how much the cards are
+   * shuffled, when it is not the full shuffle.
+   */
+  term?: string | null;
   hands: readonly SheetHand[];
   teams?: {
     we: readonly [string, string];
@@ -194,6 +199,7 @@ export function ScoreSheet(props: {
         {props.stake > 0
           ? t("scoreSub", props.target, money(props.stake))
           : t("scoreSub0", props.target)}
+        {props.term && ` · ${props.term}`}
       </p>
       {props.hands.length === 0 && <p className="note">{t("ss_none")}</p>}
       {props.hands.length > 0 && teams && (

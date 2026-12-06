@@ -33,6 +33,7 @@ import {
   type SeatFace,
 } from "./seats.ts";
 import type { TableScreenProps } from "./tableScreen.ts";
+import { useShuffleTerm } from "../lobby/TableRow.tsx";
 import { TableShell } from "./TableShell.tsx";
 import { useTeamWords } from "./teams.ts";
 
@@ -128,6 +129,8 @@ export function HokmTableView(
 ) {
   const { t } = useI18n();
   const { table, notice, end } = props;
+  // The level of shuffle is a setting of the table, fixed for the match.
+  const shuffle = useShuffleTerm()(table);
   const faceAt = useSeatFaces(table);
   // The match ended early because a player left: its last picture stays
   // under the layer that says so. With no connection nobody can act.
@@ -263,6 +266,7 @@ export function HokmTableView(
         <ScoreSheet
           target={HOKM_POINTS_TO_WIN}
           stake={table.stake}
+          term={shuffle}
           hands={hands}
           labels={words.short}
           teams={

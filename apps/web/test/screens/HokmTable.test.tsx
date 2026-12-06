@@ -296,6 +296,28 @@ describe("before the game", () => {
     expect(screen.getAllByText("No hand has been played yet.")).toHaveLength(2);
   });
 
+  test("a table with less shuffle says so in its terms, before the game and on the score sheet", () => {
+    const light = { ...waiting, options: { shuffle: "light" } };
+    const page = render(table({ table: light, game: null }));
+    expect(cloth().getByText("Light shuffle")).toBeTruthy();
+    // The score sheet of the panel and of the side column.
+    expect(
+      screen.getAllByText("Match to 7 points · Stake €20 · Light shuffle"),
+    ).toHaveLength(2);
+    // In a game the sheet still says it.
+    const playing = { ...sampleTables("en")[0]!, options: light.options };
+    page.rerender(table({ table: playing }));
+    expect(
+      screen.getAllByText("Match to 7 points · Stake €20 · Light shuffle"),
+    ).toHaveLength(2);
+    // The full shuffle is not named anywhere.
+    page.rerender(table({ table: waiting, game: null }));
+    expect(screen.queryByText(/shuffle/i)).toBeNull();
+    expect(screen.getAllByText("Match to 7 points · Stake €20")).toHaveLength(
+      2,
+    );
+  });
+
   test("an empty seat and the invite button open the invite to my table", async () => {
     const onSendInvite = vi.fn();
     render(table({ table: waiting, game: null, onSendInvite }));

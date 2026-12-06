@@ -73,6 +73,11 @@ export function ShelemScoreLine(props: {
 export function ShelemScoreSheet(props: {
   /** The stake of the match, in the smallest unit of the site currency. */
   stake: number;
+  /**
+   * One more term of the match, after the stake: how much the cards are
+   * shuffled, when it is not the full shuffle.
+   */
+  term?: string | null;
   hands: readonly ShelemSheetHand[];
   /** The name to show for a game seat. */
   nameOf: (seat: Seat) => string;
@@ -106,6 +111,7 @@ export function ShelemScoreSheet(props: {
         {props.stake > 0
           ? t("scoreSub", SHELEM_GOAL, money(props.stake))
           : t("scoreSub0", SHELEM_GOAL)}
+        {props.term && ` · ${props.term}`}
       </p>
       {hands.length === 0 && <p className="note">{t("ss_none")}</p>}
       {hands.length > 0 && teams && (

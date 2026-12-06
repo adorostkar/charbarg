@@ -301,6 +301,19 @@ describe("join a table as a guest", () => {
     invitedBy: "Shirin",
   };
 
+  test("a table with less shuffle says so in its terms", () => {
+    const light = {
+      ...invite,
+      table: { ...invite.table, options: { shuffle: "light" } },
+    };
+    show(<GuestJoinScreen invite={light} onJoin={async () => {}} />);
+    expect(
+      screen.getByText(
+        "Match to 7 points · Stake €20 a player · Light shuffle · Voice",
+      ),
+    ).toBeTruthy();
+  });
+
   test("says which table, and asks only for a name", async () => {
     const onJoin = vi.fn(async () => {});
     show(<GuestJoinScreen invite={invite} onJoin={onJoin} />);
@@ -311,6 +324,7 @@ describe("join a table as a guest", () => {
     expect(
       screen.getByText("Match to 7 points · Stake €20 a player · Voice"),
     ).toBeTruthy();
+    expect(screen.queryByText(/shuffle/i)).toBeNull();
     expect(
       (screen.getByLabelText("Email address") as HTMLInputElement).readOnly,
     ).toBe(true);

@@ -1,4 +1,4 @@
-import { SHUFFLE_LEVELS, type ShuffleLevel } from "@charbarg/engine";
+import type { ShuffleLevel } from "@charbarg/engine";
 import {
   DEFAULT_TURN_SECONDS,
   GAME_RULES,
@@ -7,6 +7,7 @@ import {
   type GameId,
 } from "@charbarg/protocol";
 import type { Currency } from "../../i18n/format.ts";
+import { shuffleChoices } from "../lobby/lobby.ts";
 
 /** What the person chose in the new-table form, before it is sent. */
 export interface NewTableDraft {
@@ -34,32 +35,6 @@ export interface NewTableDraft {
   shelemTriple: boolean;
   /** Hokm and Shelem: how much the cards are shuffled before a deal. */
   shuffle: ShuffleLevel;
-}
-
-/** The games whose table has a choice of how much the cards are shuffled. */
-const SHUFFLE_GAMES: readonly GameId[] = ["hokm", "shelem"];
-
-/**
- * The levels of shuffle to choose from at a table of this game. Empty:
- * the game always shuffles in full, and the form has no such field.
- */
-export function shuffleChoices(game: GameId): readonly ShuffleLevel[] {
-  return SHUFFLE_GAMES.includes(game) ? SHUFFLE_LEVELS : [];
-}
-
-/**
- * How much the cards are shuffled at a table, from its settings. A
- * table that says nothing, or a game with no such setting, shuffles in
- * full.
- */
-export function shuffleOf(table: {
-  game: GameId;
-  options: CreateTableRequest["options"];
-}): ShuffleLevel {
-  const level = shuffleChoices(table.game).find(
-    (one) => one === table.options.shuffle,
-  );
-  return level ?? "full";
 }
 
 /**

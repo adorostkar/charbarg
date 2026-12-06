@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { useI18n } from "../../../i18n/I18n.tsx";
 import { Button } from "../../../ui/Button.tsx";
 import { freeSeats } from "../../lobby/lobby.ts";
+import { useShuffleTerm } from "../../lobby/TableRow.tsx";
 import { seatAt } from "../common.ts";
 import { MySeat, Seat } from "../Seat.tsx";
 import { viewerTableSeat, type SeatFace } from "../seats.ts";
@@ -79,6 +80,8 @@ export function BeforeGameCloth(props: {
         ? t("w_terms", props.target, money(table.stake))
         : t("scoreSub0", props.target);
   const timer = useTimerTerms()(table);
+  // Hokm and Shelem: said only when the cards are not shuffled in full.
+  const shuffle = useShuffleTerm()(table);
   const hint = !seated
     ? ""
     : free === 1
@@ -119,6 +122,7 @@ export function BeforeGameCloth(props: {
           <b>{title}</b>
           {terms && <span>{terms}</span>}
           <span>{`${t(table.botsAllowed ? "botsOk" : "botsNo")} · ${timer}`}</span>
+          {shuffle && <span>{shuffle}</span>}
         </div>
       }
       slip={props.slip}

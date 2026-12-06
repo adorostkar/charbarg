@@ -11,12 +11,12 @@ import { useI18n } from "../../i18n/I18n.tsx";
 import { Button } from "../../ui/Button.tsx";
 import { FieldGroup, TextField } from "../../ui/Field.tsx";
 import { Segmented, Tiles } from "../../ui/Pickers.tsx";
+import { shuffleChoices } from "../lobby/lobby.ts";
 import {
   blindsOf,
   fieldsFor,
   seatChoices,
   seatsOf,
-  shuffleChoices,
   startDraft,
   toRequest,
   withGame,

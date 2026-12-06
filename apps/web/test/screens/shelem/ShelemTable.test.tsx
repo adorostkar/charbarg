@@ -390,6 +390,28 @@ describe("before the game", () => {
       cloth().getByText("Match to 1165 points · Stake €30 a player"),
     ).toBeTruthy();
     expect(screen.getAllByText("No hand has been played yet.")).toHaveLength(2);
+    // The full shuffle is not named.
+    expect(screen.queryByText(/shuffl/i)).toBeNull();
+  });
+
+  test("a table with less shuffle says so in its terms, before the game and on the score sheet", () => {
+    const base = sampleShelemTable("en");
+    const barely = {
+      ...base,
+      options: { ...base.options, shuffle: "barely" },
+    };
+    const page = render(
+      table({ table: { ...barely, status: "waiting" }, game: null }),
+    );
+    expect(cloth().getByText("Barely shuffled")).toBeTruthy();
+    expect(
+      screen.getAllByText("Match to 1165 points · Stake €30 · Barely shuffled"),
+    ).toHaveLength(2);
+    // In a game the sheet still says it.
+    page.rerender(table({ table: barely }));
+    expect(
+      screen.getAllByText("Match to 1165 points · Stake €30 · Barely shuffled"),
+    ).toHaveLength(2);
   });
 });
 

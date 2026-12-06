@@ -1,3 +1,4 @@
+import { SHUFFLE_LEVELS, type ShuffleLevel } from "@charbarg/engine";
 import {
   GAME_RULES,
   type GameId,
@@ -116,4 +117,29 @@ export function openTablesKey(
     : others === 1
       ? "helloSubFree1"
       : "helloSubFree";
+}
+
+/** The games whose table has a choice of how much the cards are shuffled. */
+const SHUFFLE_GAMES: readonly GameId[] = ["hokm", "shelem"];
+
+/**
+ * The levels of shuffle to choose from at a table of this game. Empty:
+ * the game always shuffles in full, and the form has no such field.
+ */
+export function shuffleChoices(game: GameId): readonly ShuffleLevel[] {
+  return SHUFFLE_GAMES.includes(game) ? SHUFFLE_LEVELS : [];
+}
+
+/**
+ * How much the cards are shuffled at a table, from its settings. A
+ * table that says nothing, or a game with no such setting, shuffles in
+ * full.
+ */
+export function shuffleOf(
+  table: Pick<TableInfo, "game" | "options">,
+): ShuffleLevel {
+  const level = shuffleChoices(table.game).find(
+    (one) => one === table.options.shuffle,
+  );
+  return level ?? "full";
 }
