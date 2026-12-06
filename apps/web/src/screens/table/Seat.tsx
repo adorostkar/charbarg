@@ -2,7 +2,6 @@ import type { CSSProperties, ReactNode } from "react";
 import { useI18n } from "../../i18n/I18n.tsx";
 import { cx } from "../../ui/cx.ts";
 import { CardBacks } from "../../ui/PlayingCard.tsx";
-import { useLeftStamp } from "../../ui/LeftStamp.tsx";
 import { EmptySeatMark, HakemTag, SeatMark } from "../../ui/SeatMark.tsx";
 import type { SeatFace } from "./seats.ts";
 
@@ -34,7 +33,6 @@ export function Seat(props: {
   onSit?: () => void;
 }) {
   const { t, dir } = useI18n();
-  const stamp = useLeftStamp();
   const { face } = props;
   if (face.kind === "empty") {
     return (
@@ -57,8 +55,8 @@ export function Seat(props: {
     face.kind === "bot" && face.standsInFor !== null
       ? t("botFor", face.standsInFor)
       : face.left
-        ? // With the stamp on the star, the words are not said twice.
-          !stamp && t("leftTag")
+        ? // The stamp on the star says it. The words do not say it twice.
+          false
         : face.away
           ? t("r_tag")
           : props.partner && t("partner");

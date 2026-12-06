@@ -426,7 +426,7 @@ describe("who plays a game seat", () => {
     expect(seatFace(one, 1, words).name).toBe("Bot");
   });
 
-  test("a player who left with no bot in the seat is marked under the name", () => {
+  test("a player who left with no bot in the seat has the stamp on the star", () => {
     render(
       within(
         <Seat
@@ -445,7 +445,10 @@ describe("who plays a game seat", () => {
         />,
       ),
     );
-    expect(screen.getByText("Left the table")).toBeTruthy();
+    expect(document.querySelector(".seat-mark .left-stamp")!.textContent).toBe(
+      "Left",
+    );
+    expect(document.querySelector(".seat__who")!.textContent).toBe("Mina");
     expect(screen.queryByText("Partner")).toBeNull();
   });
 });

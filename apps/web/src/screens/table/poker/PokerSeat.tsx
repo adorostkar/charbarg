@@ -10,7 +10,6 @@ import { LinkButton } from "../../../ui/Button.tsx";
 import { cx } from "../../../ui/cx.ts";
 import { Icon, STAR_OUTLINE } from "../../../ui/Icon.tsx";
 import { CardBacks, PlayingCard } from "../../../ui/PlayingCard.tsx";
-import { useLeftStamp } from "../../../ui/LeftStamp.tsx";
 import { SeatMark } from "../../../ui/SeatMark.tsx";
 import type { SeatFace } from "../seats.ts";
 import { holeCards } from "./pokerTable.ts";
@@ -172,7 +171,6 @@ export function PokerSeat(props: {
   onRemoveBot?: () => void;
 }) {
   const { t, num } = useI18n();
-  const stamp = useLeftStamp();
   const handName = useHandName();
   const { face, seat } = props;
   if (face.kind === "empty") {
@@ -212,7 +210,6 @@ export function PokerSeat(props: {
       <span className="pk-seat__who">
         <span className="pk-seat__name">
           <b>{face.name}</b>
-          {props.left && !stamp && <small>{`(${t("pk_leftTag")})`}</small>}
           {!folded && !out && props.voice}
         </span>
         <span className="pk-seat__chips">

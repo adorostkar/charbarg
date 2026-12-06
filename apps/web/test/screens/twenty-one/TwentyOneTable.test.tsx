@@ -569,8 +569,12 @@ describe("people who come and go", () => {
       ),
     };
     render(page({ table: taken, game: left }));
-    // The cards are Kian's, with the chips he has in the round.
-    expect(seats()[1]).toBe("Kian42014Left the table");
+    // The cards are Kian's, with the chips he has in the round. The
+    // stamp on his star says that he left.
+    expect(seats()[1]).toBe("LeftKian42014");
+    expect(
+      document.querySelectorAll(".t21-seat")[1]!.querySelector(".left-stamp"),
+    ).not.toBeNull();
     expect(seats().join()).not.toContain("Omid");
   });
 

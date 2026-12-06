@@ -311,9 +311,10 @@ test("the table in Persian, and leaving with the chips", async () => {
 
   // The round began with him, so his place in it stays to its end: the
   // game sits out for him. The seat of the table is free at once.
+  // The stamp on his star says that he left.
   await expect(
-    otherSeats(yasaman).filter({ hasText: KIAN.name }),
-  ).toContainText("Left the table");
+    otherSeats(yasaman).filter({ hasText: KIAN.name }).locator(".left-stamp"),
+  ).toHaveText("Left");
   // The round goes on with Yasaman alone.
   await playUntil([yasaman], [50], () => roundOver(yasaman));
   // The sheet keeps what he left with.

@@ -377,7 +377,10 @@ describe("who plays, from the message of the server", () => {
   test("a player who left with no bot keeps the cards of the seat by name", () => {
     const game = { ...message(sampleSpadesBidding()), players };
     render(table({ table: withSeat({ kind: "empty" }), game }));
-    expect(seatText("e")).toBe("SamanLeft the table");
+    expect(seatText("e")).toBe("Saman");
+    expect(document.querySelector(".seat--e .left-stamp")!.textContent).toBe(
+      "Left",
+    );
     expect(cloth().getByRole("rowheader", { name: "Saman" })).toBeTruthy();
   });
 });

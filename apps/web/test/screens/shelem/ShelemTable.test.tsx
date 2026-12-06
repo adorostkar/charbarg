@@ -511,7 +511,10 @@ describe("who plays, from the message of the server", () => {
     const game = { ...message(sampleShelemBidding()), players: players(3) };
     render(table({ table: without, game }));
     expect(document.querySelector(".seat--w .seat__who")!.textContent).toBe(
-      "FarhadLeft the table",
+      "Farhad",
+    );
+    expect(document.querySelector(".seat--w .left-stamp")!.textContent).toBe(
+      "Left",
     );
     expect(cloth().getByRole("rowheader", { name: "Farhad" })).toBeTruthy();
   });

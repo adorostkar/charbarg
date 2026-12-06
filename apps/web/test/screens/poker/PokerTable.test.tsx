@@ -291,7 +291,7 @@ describe("the seats around the board", () => {
     );
     render(moment("play", { table: { ...made.table, seats }, players }));
     const seat = within(cloth().getByRole("group", { name: "Sara" }));
-    expect(seat.getByText("(left)")).toBeTruthy();
+    expect(seat.getByText("Left").className).toBe("left-stamp");
     expect(seat.getByText("148")).toBeTruthy();
     expect(cloth().queryByText("Kaveh")).toBeNull();
   });
@@ -306,7 +306,7 @@ describe("the seats around the board", () => {
     );
     render(moment("play", { table: { ...made.table, seats }, players }));
     const seat = within(cloth().getByRole("group", { name: "Dariush" }));
-    expect(seat.getByText("(left)")).toBeTruthy();
+    expect(seat.getByText("Left").className).toBe("left-stamp");
     expect(seat.getByText("40")).toBeTruthy();
   });
 });
@@ -1195,7 +1195,7 @@ describe("the table driven by the messages of the server", () => {
     const bots = cloth().getAllByRole("group", { name: "Bot" });
     expect(bots).toHaveLength(2);
     expect(
-      bots.map((one) => within(one).queryByText("(left)") !== null),
+      bots.map((one) => one.querySelector(".left-stamp") !== null),
     ).toEqual([true, false]);
   });
 });

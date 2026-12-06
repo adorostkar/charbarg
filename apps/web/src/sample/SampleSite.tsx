@@ -43,7 +43,6 @@ import { StatsScreen } from "../screens/stats/StatsScreen.tsx";
 import type { SiteShellData } from "../screens/shell/SiteShell.tsx";
 import { ADMIN_PATH, SiteShell } from "../screens/shell/SiteShell.tsx";
 import { HokmTableScreen } from "../screens/table/HokmTableScreen.tsx";
-import { LeftStampPreview } from "../ui/LeftStamp.tsx";
 import { useToast } from "../ui/Toast.tsx";
 import {
   NO_ACCOUNTS,
@@ -453,24 +452,6 @@ export function SampleRoutes() {
         <Route path="/poker/*" element={<SamplePokerRoutes />} />
         <Route path="/spades/*" element={<SampleSpadesRoutes />} />
         <Route path={ADMIN_PATH} element={<SampleAdminPage />} />
-        {/* A new look that waits for a yes: the stamp on a player who
-            left. Under this address the sample tables show it. */}
-        <Route
-          path="/left-stamp/poker/*"
-          element={
-            <LeftStampPreview>
-              <SamplePokerRoutes />
-            </LeftStampPreview>
-          }
-        />
-        <Route
-          path="/left-stamp/twenty-one/*"
-          element={
-            <LeftStampPreview>
-              <SampleTwentyOneRoutes />
-            </LeftStampPreview>
-          }
-        />
         <Route path="/left-stamp" element={<SampleLeftStampPage />} />
         <Route path={ACCOUNT_PATH} element={<SampleAccountPage />} />
         {SampleAuthRoutes()}
