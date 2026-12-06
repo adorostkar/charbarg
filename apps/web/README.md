@@ -84,6 +84,23 @@ list shows only after a tap. The frame of the main pages asks for the
 invites when a page opens and again after an invite was sent
 (`useShell` in `src/site/pages.tsx`, `screens/lobby/Invites.tsx`).
 
+To my table I can also choose members from a list
+(`screens/lobby/MemberPicker.tsx`, `listTablePeople` and
+`inviteMembers`): names with a mark for who is on the site now, several
+at once, and under the button what happened with each (told on the
+site, got an email, ...). The list is asked again every 15 seconds
+while it shows. "Open and invite" in the new-table form opens a table
+with this list. The sample pages play a small server for it
+(`sample/members.ts`): a person on the site is told, the others get an
+email, and the email to Hamid fails.
+
+A person who is invited while they have the site open gets a note
+(`invited` on their sockets). The lobby socket and the socket of a
+table both give it to `api/invited.ts`, and `site/InvitedNotes.tsx`
+shows the notes over every page behind the sign-in
+(`screens/shell/InviteNotes.tsx`). A table I am invited to
+(`you.invited`) stands first in the lobby with its mark.
+
 The admin settings (`/admin`, `screens/admin/`): in the list of
 members, the invites of a member are a link ("3 of 5": what is left of
 the number that holds for them). It opens a sheet with what holds for
@@ -219,6 +236,8 @@ The Hokm table with sample data:
 | `/sample/moments/<name>` | One moment of the table as a fixed picture.         |
 | `/sample/bot-seat`       | The lobby when a bot plays in my seat at a table.   |
 | `/sample/bot-busy`       | The same, while I sit at another table.             |
+| `/sample/invited`        | The lobby with the note of an invite, and its mark. |
+| `/sample/invited-two`    | Two invites at once, while I sit at my table.       |
 
 `/sample/tables/new?seed=abc` deals the same cards each time. The moments
 are for review and for the comparison with the mockup. Their names:
@@ -227,6 +246,9 @@ are for review and for the comparison with the mockup. Their names:
 - `wait-bots`: before the game, bots took the empty seats.
 - `wait-seated`: before the game, I sat down at the table of another host.
 - `wait-watch`: before the game, I watch and can sit down.
+- `wait-invited`: the same, and the host invited me.
+- `invited`: in the middle of a hand, the note of an invite to another
+  table. I sit here, so it has no way there.
 - `watch`: a game in play, I watch.
 - `guest`: I am a guest at the table.
 - `seat-bot`: I was away too long, a bot plays in my seat, and I can
@@ -557,6 +579,12 @@ npm run shots -w @charbarg/web
     shows at once at an open table and in the lobby, a new password (the
     old one fails, the new one works, a second browser is signed out),
     and "Sign out everywhere else".
+  - `members` is the list of members in the invite sheet, on the real
+    server: the host opens a private table with "Open and invite" and
+    chooses two members. The one in the lobby is told and sits down
+    from the note, with no reload. The one who does not have the site
+    open gets the email and comes by its link. A member who sits at a
+    table is invited to another one and reads the note over the table.
   - `waiting` is a page whose live connection hangs: the sockets of the
     site stay in "connecting" for ever. The lobby shows its tables from
     the plain call. With the plain call held too, it says that it

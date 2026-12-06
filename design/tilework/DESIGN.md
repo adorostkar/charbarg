@@ -642,7 +642,8 @@ A guest comes in by a table invite, needs no account, and can play at that one t
   - A Hokm or Shelem table with less shuffle has one more term after that: "Light shuffle", or for Shelem also "Barely shuffled". The full shuffle is not named. These terms also stand at the table before the game (one line of their own), on the page of a guest and on the score sheet. A line of terms that is too long breaks at a dot, never inside a term. The mockup has no picture of them.
   - One button: "Sit down" (dark) when a seat is free, "Ask to join" when the table is private, "Watch" when it is in play, "Invite" on my own table.
 - **Who owes whom**: my total in large turquoise numbers, the lines that involve me (owed to me in turquoise, owed by me in red), a note that no real money moves, and a link to all accounts.
-- **Invite a friend**: a choice between "Join Charbarg" and "My Hokm table", an email box, and "Send invite". Under it the line with the link "Your invites": see "Invites".
+- **Invite a friend**: a choice between "Join Charbarg" and "My Hokm table", an email box, and "Send invite". Under it the line with the link "Your invites": see "Invites". To my table, the members of the site come first, as a list of names: see "Invites: members from a list".
+- **A table I am invited to** stands first in the list, the newest invite at the top, with a saffron tag over its row: "You are invited · by Ali" (ink on saffron, 12.5 px bold, square). The tag stays until I sit down at the table or the table closes. The mockup has no picture of it.
 - On desktop these two are quiet panels in a side column (320 px). On the phone they open as sheets from the bottom tab bar.
 - **When a bot plays in my seat** (`#lobby/botseat`): the "Your table" banner names that table, says "A bot plays in your seat. The result still counts for you.", and its main button is "Take my seat back". The greeting line says "A bot plays for you at one table. 5 more are open." That table is not in the list of open tables.
 - **When a bot plays for me and I sit at another table** (`#lobby/botbusy`): see "Connections and seats".
@@ -668,7 +669,7 @@ Some games add fields, after the variant. They show only when that game is chose
 - Hokm and Shelem: **Shuffle**. "Full shuffle" (chosen at the start) or "Light shuffle"; Shelem has a third, "Barely shuffled". Hokm has no such choice: with it the Hakem's side wins too many hands. A hint says what it does: less shuffle gives longer suits; in Shelem the bids go higher, in Hokm the Hakem's side wins a hand more often; every seat gets the same chance. The mockup has no picture of this field.
 - Poker: **Small blind** and **Big blind**.
 
-Then Cancel and the main button "Open the table".
+Then Cancel, "Open and invite" (dark) and the main button "Open the table". "Open and invite" opens the same table with its invite sheet, on the list of members: the short way from a new table to the people I want to play with. Plain "Open the table" opens no sheet: a person who plays alone or with bots is not stopped by one. On a phone narrower than about 370 px the three buttons take two rows, with the main one alone in the last. (The mockup has two buttons.)
 
 **A 21 table** is a normal table. Friends sit together and each plays against the computer dealer.
 
@@ -717,6 +718,29 @@ Who owes whom has its own page, "Debts" (`#debts`; in the app `/debts`, `DebtsSc
 - **A member with none left** reads, in place of the form to the site: "You have no invites to the site left." in bold, and under it "You can still invite a guest to a table." **A member whose number is 0** reads "You cannot invite to the site." With a table of their own, the form stays for that table only: the choice shows "My Hokm table" alone. With no table there is no form, only the words and the link "Your invites". The invite sheet at a table follows the same rule. The mockup has no picture of these.
 - The link opens a sheet with the list (`#lobby/inv`). Each row: a star with the first letter, the address, "To the site" or "To a table, as a guest", when, and the state at the end: "Waiting" (grey), "Joined" or "Played" (turquoise).
 - The host and the members who sit at a table may invite to it. A guest may not.
+
+### Invites: members from a list
+
+The mockup has no picture of any of this.
+
+- **Two ways to invite to a table.** Under "Invite to", when "My Hokm table" is chosen, a second choice "Who": "Members" (chosen at the start) and "By email". The email way is the form as before. An invite to the site has only the email way. A guest has only the email way.
+- **The list** shows every member and the admin by name, never an address, and not me. People who are on the site now come first. It is a box of rows with a hairline, 44 px a row, that scrolls by itself (at most 42 % of the height of the screen, or 308 px), so a long list keeps the button in reach. A list of more than 8 has a box "Find a name" over it.
+- **A row**: a small square to tick, the name in bold, and at the end what the person does now, in small grey words divided by thin lines: "On the site" (turquoise, bold, with a small turquoise diamond before it), "At another table", "Invited". A person who sits at the table has only "At this table". A person who is not on the site and was not invited has no words.
+- **Choosing**: a tap chooses a person, and a second tap takes the choice back. A chosen row is a solid lapis fill with ivory text and a saffron square with the check mark, like every chosen option. Several people can be chosen, 20 at most; with 20 the other rows cannot be chosen and the line under the list says "You can invite 20 people at a time." A person at the table, or invited less than 10 minutes ago, has no square and cannot be chosen.
+- **Under the list** one grey line: "People on the site are told at once. The others get an email." Then the main button. Nobody is chosen for me: the button is dim and says "Choose who to invite". Then it says "Invite Sara" or "Invite 3 people".
+- **What happened**, under the button, one line for each person, in turquoise: "Sara was told." / "Sara got an email." / "Sara was invited a moment ago." / "Sara sits at the table." In red: "The email to Sara could not be sent. They will see the invite on the site." A refusal of the whole invite (too many in this hour) is one red line, and the choice stays.
+- The list is asked again every 15 seconds while it shows, so a friend who opens the site gets "On the site" by itself.
+
+### Invites: the note
+
+- When someone invites me while I have the site open, a note shows on whatever page is open: the lobby, another page of the site, a table. It is a lapis-dark box with a 1 px saffron edge, square, like the toast, with the emblem of the game and one sentence: "Ali invites you to the Hokm table “Friday night”."
+- **On the phone** it lies at the top edge, as wide as the screen less 8 px a side (440 px at most). At a table that is over the score line and the seat across: never over the cards in play or my hand. **On desktop** it is in the corner at the end side, under the top bar, 344 px wide: as wide as the side column of a table, so it stays off the cloth.
+- **Its buttons**: "Sit down" (saffron) when a seat is free for me; it takes the seat and goes to the table. "See the table" (light) when I cannot sit down now, with a grey line that says why: "Leave your table first." or "All seats are taken." Beside either one: "Not now".
+- **At the table where I sit** the note has no way to the other table: going there would leave my game alone. It says "Leave your table first. The invite waits for you in the lobby." and has only "Close".
+- **It goes by itself** after 30 seconds, or after 12 when there is nothing to do but to read it. The time does not run while a sheet lies over the page: the note waits behind it. Nothing is lost when it goes: the table keeps its mark in the lobby.
+- **Two invites at once** are two notes, one under the other, the newest first, three at most. A new invite to the same table takes the place of the old note. The notes go when I sit down at that table.
+- It comes in with a short slide from the top (0.22 s). With reduced motion it is just there.
+- A person who was not on the site gets the email, and no note. They find the mark in the lobby, and at the table, in the place of "You are watching": "Ali invited you to this table."
 
 ## Getting in
 
