@@ -329,7 +329,20 @@ export function TablePage() {
   const { t } = useI18n();
   const navigate = useNavigate();
   const toast = useToast();
-  const sendInvite = useSendInvite();
+  const sendInviteNow = useSendInvite();
+  // My invites to the site, for the invite sheet of the table: a member
+  // with none left reads that there. A guest cannot invite at all.
+  const myInvites = useLoad(
+    async () => (me.role === "guest" ? null : call(API.listInvites, null)),
+    `invites:${me.id}`,
+  );
+  const reloadInvites = myInvites.reload;
+  const sendInvite = async (invite: InviteDraft) => {
+    await sendInviteNow(invite);
+    // An invite to the site counts against what is left.
+    void reloadInvites();
+  };
+  const invites = myInvites.state.status === "ok" ? myInvites.state.data : null;
   // A guest who left reads the goodbye page. The table may close a
   // moment later, and the login of the guest ends with it: the page
   // must not hear that, or it would go to the sign-in.
@@ -519,6 +532,7 @@ export function TablePage() {
         }}
         onLeave={leave}
         onSendInvite={sendInvite}
+        invites={invites}
       />
     );
   }
@@ -546,6 +560,7 @@ export function TablePage() {
       onSendChat={(text) => sent(sendChat(text))}
       onReact={(reaction) => sent(react(reaction))}
       onSendInvite={sendInvite}
+      invites={invites}
       onStart={() => void run(() => call(API.startGame, null, { tableId }))}
       // The server puts bots in the empty seats when the game starts.
       onFillBots={null}

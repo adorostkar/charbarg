@@ -338,6 +338,32 @@ describe("before the game", () => {
     expect(button("Invite someone")).toBeTruthy();
   });
 
+  test("a member with no invites to the site left reads that in the invite sheet, and invites to the table only", async () => {
+    const invites = {
+      invites: [],
+      total: 0,
+      counts: { site: 0, guest: 0 },
+      allowance: { limit: 2, own: null, used: 2, left: 0, renewedAt: null },
+      limit: 2,
+      used: 2,
+    };
+    render(table({ table: waiting, game: null, invites }));
+    await userEvent.click(button("Invite someone"));
+    const sheet = within(
+      screen.getByRole("dialog", { name: "Invite a friend" }),
+    );
+    expect(sheet.getByRole("note").textContent).toBe(
+      "You have no invites to the site left.You can still invite a guest to a table.",
+    );
+    expect(
+      within(sheet.getByRole("group", { name: "Invite to" }))
+        .getAllByRole("button")
+        .map((choice) => choice.textContent),
+    ).toEqual(["My Hokm table"]);
+    // The sheet of a table has no line with the list of my invites.
+    expect(sheet.queryByRole("button", { name: "Your invites" })).toBeNull();
+  });
+
   test("bots fill the seats, and then the game can start", async () => {
     const onFillBots = vi.fn();
     const onStart = vi.fn();

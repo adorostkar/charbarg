@@ -1,5 +1,6 @@
 import type {
   GameMessage,
+  InvitesResponse,
   Me,
   Reaction,
   ReactionServerMessage,
@@ -80,6 +81,12 @@ export interface TableShellProps {
   onToggleMute: (tableSeat: number) => void;
   /** Invite someone by email. A refusal is thrown and shown in the form. */
   onSendInvite: (invite: InviteDraft) => void | Promise<void>;
+  /**
+   * My invites to the site. With none left, the invite sheet says so
+   * and invites to this table only. Left out or not known: the sheet
+   * offers both, and the server refuses what I may not send.
+   */
+  invites?: InvitesResponse | null;
   /** Start the game. The button is dimmed until the server says I may. */
   onStart: () => void;
   /** Put bots in the empty seats, before the game. `null` hides the button. */

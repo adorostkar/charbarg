@@ -1,4 +1,4 @@
-import type { Me, TableInfo } from "@charbarg/protocol";
+import type { InvitesResponse, Me, TableInfo } from "@charbarg/protocol";
 import { useState } from "react";
 import { Link } from "react-router";
 import { useSubmit } from "../../api/useSubmit.ts";
@@ -24,6 +24,8 @@ export function TableRoomScreen(props: {
   onSit: () => Promise<void>;
   onLeave: () => Promise<void>;
   onSendInvite: (invite: InviteDraft) => Promise<void>;
+  /** My invites to the site: see `TableScreenProps.invites`. */
+  invites?: InvitesResponse | null;
 }) {
   const { t } = useI18n();
   const gameName = useGameName();
@@ -109,7 +111,12 @@ export function TableRoomScreen(props: {
         onClose={() => setInviteOpen(false)}
         title={t("invite")}
       >
-        <InviteForm table={table} startTo="table" onSend={props.onSendInvite} />
+        <InviteForm
+          table={table}
+          startTo="table"
+          onSend={props.onSendInvite}
+          invites={props.invites}
+        />
       </Sheet>
     </div>
   );
