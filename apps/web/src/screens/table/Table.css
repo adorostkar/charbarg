@@ -1,7 +1,7 @@
 /* The table screen. It fills the window and does not scroll. */
 .table-screen {
   position: relative;
-  height: calc(var(--dvh) * 100);
+  height: calc(var(--dvh) * 100 - var(--app-top));
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
   overflow: hidden;

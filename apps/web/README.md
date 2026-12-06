@@ -57,6 +57,16 @@ The link starts with the address of the pages (`http://localhost:5173`).
 | `/sample/...`            | The pages with sample data. They need no server.      |
 | `/phone/...`             | Any of these in the phone preview.                    |
 
+The site as an app on the home screen of a phone ("Add to Home
+Screen"): `public/site.webmanifest` gives it its name, its icon and its
+reach (the whole site, so no page shows a browser bar). There the phone
+lays its status bar over the top of the page and fades the first lines
+under it. `src/homeScreenApp.ts` marks the page (`is-app` on `<html>`),
+and the styles (`.is-app` in `styles/base.css`) put a lapis band of 8 px
+at the top edge, fixed: the status bar takes its colour, and nothing is
+faded. The band is the element `.app-band` in `index.html`; every page
+begins under it (`--app-top`). In a browser the band is not there.
+
 The invites I sent (`listInvites`): one quiet line under the invite
 form, in the lobby panel and in the invite sheet, says how many invites
 to the site I have left ("3 of 5 site invites left"; for the admin "4

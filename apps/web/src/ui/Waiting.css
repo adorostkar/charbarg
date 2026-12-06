@@ -5,8 +5,8 @@
   padding: 72px 16px;
 }
 .waiting--page {
-  min-height: 100vh;
-  min-height: 100dvh;
+  min-height: calc(100vh - var(--app-top));
+  min-height: calc(100dvh - var(--app-top));
   padding: 16px;
 }
 .waiting p {

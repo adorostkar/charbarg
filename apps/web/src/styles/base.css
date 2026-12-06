@@ -16,6 +16,35 @@ body {
 html[lang="fa"] body {
   line-height: 1.75;
 }
+
+/* Opened from the home screen of a phone, the site is an app with no
+   browser bars. The phone then lays its status bar over the top of the
+   page: it takes the colour of the page for it and fades the first lines
+   of the page under it. A band that is fixed at the top edge stops that:
+   the status bar takes the colour of the band, and nothing is faded. So
+   every page starts with a lapis band, the colour of the bars of the
+   site, and the page begins under it. (A thinner band does not do it.) */
+html.is-app {
+  --app-top: 8px;
+}
+/* The band is an element of its own in index.html, not a ::before: the
+   phone only takes the colour of a real element. */
+.app-band {
+  display: none;
+}
+html.is-app .app-band {
+  display: block;
+  position: fixed;
+  z-index: 30;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: var(--app-top);
+  background: var(--lajvard);
+}
+html.is-app #root {
+  padding-top: var(--app-top);
+}
 button,
 input {
   font: inherit;

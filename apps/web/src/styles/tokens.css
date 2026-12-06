@@ -96,6 +96,9 @@
   --vw: 1vw;
   --vh: 1vh;
   --dvh: 1vh;
+  /* Room at the top of every page that the site keeps for itself. It is
+     0 in a browser: see `.is-app` in base.css. */
+  --app-top: 0px;
 }
 @supports (height: 1dvh) {
   :root {

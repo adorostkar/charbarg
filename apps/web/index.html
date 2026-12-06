@@ -10,6 +10,7 @@
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/site.webmanifest" />
     <link
       rel="preload"
       href="/src/assets/fonts/Vazirmatn-wght.woff2"
@@ -20,6 +21,9 @@
     <title>Charbarg</title>
   </head>
   <body>
+    <!-- Only shown when the site runs as an app from the home screen of a
+         phone: see `.is-app` in src/styles/base.css. -->
+    <div class="app-band" aria-hidden="true"></div>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

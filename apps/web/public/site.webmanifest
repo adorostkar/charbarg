@@ -1,0 +1,13 @@
+{
+  "name": "Charbarg",
+  "short_name": "Charbarg",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f6efdf",
+  "theme_color": "#172b5c",
+  "icons": [
+    { "src": "/apple-touch-icon.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}

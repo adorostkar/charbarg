@@ -1,6 +1,6 @@
 /* Getting in: sign in, new password, sign up, guest. */
 .auth {
-  min-height: calc(var(--dvh) * 100);
+  min-height: calc(var(--dvh) * 100 - var(--app-top));
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr);
