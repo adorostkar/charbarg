@@ -259,6 +259,12 @@ few MB more for each table that talks.
      site uses PostgreSQL, turn on the line "With PostgreSQL and
      voice" in place of the one above, and turn the line "With
      PostgreSQL" off.
+   - Docker looks for the files of `COMPOSE_FILE` in the folder where
+     a command runs. The commands of this guide run in the folder of
+     Charbarg, so the short names work. If you run `docker compose`
+     from another folder (with `--project-directory`), give each file
+     with its full path:
+     `COMPOSE_FILE=/opt/charbarg/docker-compose.yml:/opt/charbarg/docker-compose.voice.yml`
    - Make the secret with `openssl rand -hex 32`. The site and the
      voice service share it. Nobody else needs it.
    - `VOICE_PUBLIC_IP` is the address of the machine on the internet,
@@ -267,6 +273,16 @@ few MB more for each table that talks.
 
      ```sh
      getent ahostsv4 cards.example.com | head -1
+     ```
+
+     If the pages come through another service (Cloudflare, for
+     example), the name of the site points to that service, and the
+     line above shows its address. The sound does not go through it.
+     Use the address of your own machine, or of your home if the
+     machine is behind a router. This shows it, on the machine:
+
+     ```sh
+     curl -4 -s https://www.cloudflare.com/cdn-cgi/trace | grep ip=
      ```
 
 2. Open the two ports. If the firewall `ufw` is on:
