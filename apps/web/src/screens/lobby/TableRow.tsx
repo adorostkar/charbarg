@@ -156,8 +156,12 @@ export function TableRow(props: {
   const gameName = useGameName();
   const { table } = props;
   const action = rowAction(table);
+  const { invited } = table.you;
   return (
-    <article className="table-row">
+    <article className={cx("table-row", invited && "is-invited")}>
+      {invited && (
+        <div className="table-row__invited">{t("li_by", invited.by.name)}</div>
+      )}
       <div className="table-row__id">
         <Emblem game={table.game} />
         <div>

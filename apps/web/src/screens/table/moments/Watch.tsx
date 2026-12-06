@@ -14,6 +14,11 @@ export function WatchBrief(props: {
   voice: boolean;
   /** Take a seat. `null`: no seat is free for me. */
   onSit: (() => void) | null;
+  /**
+   * The name of the person who invited me to this table, if I was
+   * invited and have not sat down since.
+   */
+  invitedBy?: string | null;
 }) {
   const { t, dir } = useI18n();
   const { free } = props;
@@ -21,7 +26,7 @@ export function WatchBrief(props: {
     free === 0 ? t("wt_full") : free === 1 ? t("wt_free1") : t("wt_free", free);
   return (
     <div className="table-brief" dir={dir}>
-      <b>{t("wt_you")}</b>
+      <b>{props.invitedBy ? t("wt_invited", props.invitedBy) : t("wt_you")}</b>
       <p>{`${seats} ${t(props.voice ? "wt_can" : "wt_canNoVoice")}`}</p>
       {props.onSit && (
         <div className="table-brief__acts">

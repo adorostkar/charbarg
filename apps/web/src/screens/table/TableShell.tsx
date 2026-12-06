@@ -336,6 +336,7 @@ export function TableShell(
         // Only where voice works the watcher hears the table.
         voice={voice !== null && voice.usable !== false}
         onSit={props.onSit}
+        invitedBy={table.you.invited?.by.name}
       />
     ),
     openInvite: () => setInviteOpen(true),

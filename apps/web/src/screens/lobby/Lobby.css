@@ -113,6 +113,22 @@ html[dir="rtl"] .your-table__ornament {
 .table-row:last-child {
   border-bottom: 0;
 }
+/* A table I am invited to: a saffron tag over the row, and the row
+   stands first in the list. */
+.table-row.is-invited {
+  grid-template-areas: "mark mark" "id act" "meta meta";
+}
+.table-row__invited {
+  grid-area: mark;
+  justify-self: start;
+  margin-bottom: 1px;
+  padding: 2px 8px 3px;
+  background: var(--zaferan);
+  color: var(--lajvard-d);
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1.4;
+}
 .table-row__id {
   grid-area: id;
   display: flex;
@@ -442,6 +458,9 @@ html[lang="fa"] .table-row__game {
   grid-template-areas: "id meta act";
   align-items: center;
   padding: 16px 0 18px;
+}
+:where(.is-desktop) .table-row.is-invited {
+  grid-template-areas: "mark mark mark" "id meta act";
 }
 :where(.is-desktop) .table-row__action {
   justify-self: end;

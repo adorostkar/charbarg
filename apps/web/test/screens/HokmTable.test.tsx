@@ -440,6 +440,32 @@ describe("before the game", () => {
     expect(cloth().getByText("Partner")).toBeTruthy();
   });
 
+  test("a person who was invited and came to look reads who invited them", () => {
+    const shirin = samplePeople("en").shirin;
+    const invited = {
+      ...waiting,
+      host: shirin,
+      seats: waiting.seats.map((seat, at) =>
+        at === 0 ? ({ kind: "empty" } as const) : seat,
+      ),
+      you: {
+        ...waiting.you,
+        seat: null,
+        isHost: false,
+        canSit: true,
+        canInvite: false,
+        invited: { by: shirin, at: 5 },
+      },
+    };
+    render(table({ table: invited, game: null, onSit: () => {} }));
+    expect(cloth().getByText("Shirin invited you to this table.")).toBeTruthy();
+    expect(cloth().queryByText("You are watching")).toBeNull();
+    // The seat is still one tap away.
+    expect(
+      cloth().getAllByRole("button", { name: "Sit down" }),
+    ).not.toHaveLength(0);
+  });
+
   test("a person who watches can take a free seat", async () => {
     const onSit = vi.fn();
     // Only Shirin sits at the table. She is the host.

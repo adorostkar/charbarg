@@ -60,6 +60,9 @@ export function botTable(
 /**
  * The tables of the list: all but the one where I sit, and the one
  * where a bot plays for me (`meId` given). Those are my tables.
+ *
+ * A table I am invited to stands first, the newest invite at the top.
+ * The others keep the order of the server.
  */
 export function otherTables(
   tables: readonly TableInfo[],
@@ -67,12 +70,19 @@ export function otherTables(
   meId?: string,
 ): TableInfo[] {
   const held = meId === undefined ? null : botTable(tables, meId);
-  return tables.filter(
+  const list = tables.filter(
     (table) =>
       table.you.seat === null &&
       table !== held &&
       (filter === "all" || table.game === filter),
   );
+  const invitedAt = (table: TableInfo) => table.you.invited?.at ?? null;
+  return [
+    ...list
+      .filter((table) => invitedAt(table) !== null)
+      .sort((a, b) => invitedAt(b)! - invitedAt(a)!),
+    ...list.filter((table) => invitedAt(table) === null),
+  ];
 }
 
 export function freeSeats(table: TableInfo): number {

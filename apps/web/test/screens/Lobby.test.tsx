@@ -260,6 +260,47 @@ describe("the table list", () => {
     expect(back.getAttribute("href")).toBe("/tables/t1");
   });
 
+  test("a table I am invited to stands first with its mark, the newest invite at the top", () => {
+    const invitedBy = (id: string, name: string, at: number) => ({
+      ...byId(id),
+      you: { ...byId(id).you, invited: { by: { id: name, name }, at } },
+    });
+    const withInvites = tables.map((table) =>
+      table.id === "t5"
+        ? invitedBy("t5", "Dariush", 100)
+        : table.id === "t3"
+          ? invitedBy("t3", "Kaveh", 900)
+          : table,
+    );
+    expect(otherTables(withInvites, "all").map((table) => table.id)).toEqual([
+      "t3",
+      "t5",
+      "t2",
+      "t4",
+      "t6",
+      "t7",
+    ]);
+    // Under a filter the order holds for the tables of that game.
+    expect(otherTables(withInvites, "poker").map((table) => table.id)).toEqual([
+      "t5",
+    ]);
+    render(lobby({ tables: withInvites }));
+    const rows = [...document.querySelectorAll<HTMLElement>(".table-row")];
+    expect(
+      rows.map((row) => row.querySelector(".table-row__invited")?.textContent),
+    ).toEqual([
+      "You are invited · by Kaveh",
+      "You are invited · by Dariush",
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+    ]);
+    expect(within(rows[0]!).getByRole("heading").textContent).toBe(
+      byId("t3").name,
+    );
+  });
+
   test("with no seat there is no banner", () => {
     render(lobby({ tables: tables.filter((table) => table.id !== "t1") }));
     expect(screen.queryByText("Your table")).toBeNull();
