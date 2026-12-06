@@ -337,7 +337,7 @@ In the app: `HokmTableScreen.tsx`, `HokmCloth.tsx`, `hokmTable.ts`, and the file
 
 - **Gold marks the Hakem.** The Hakem's star is saffron, and a small saffron "HAKEM" tag sits under the name. This is true wherever the Hakem sits.
 - **Trump** is the corner mark: one large suit in the ivory star, with the label TRUMP. There is no trump box in the score line. The name of the Hakem is not repeated there.
-- **Score line**: tricks are tally marks only. Four upright marks, and the fifth mark is struck across them. The tally sits right beside the team name. There is no "3 tricks" text. Each tally has a label for screen readers, such as "We: 3 tricks".
+- **Score line**: the tricks of each side are a row of seven small diamonds, in the look of the seat marks of the lobby (◆◆◆◇◇◇◇). One fills with lapis for each trick won, from the team name outward. Seven filled diamonds: the hand is won. So a person sees at once what the marks count and how far a side is. The diamond of a trick that was just won comes in with a small move (0.36 s, a little larger and saffron at the start); with reduced motion it only fills. The row sits right beside the team name. There is no "3 tricks" text. Each row has a label for screen readers, such as "We: 3 of 7 tricks". A diamond is 6 px on a phone (5 px on a phone narrower than 346 px, so 7 and 7 fit at 320) and 8 px on desktop. A person who watches reads the names of the players in place of "We" and "They"; on a phone the diamonds then stand under the names, so the names are not cut short. The score sheet on the phone has the same rows under the names of the two teams. (The mockup has tally marks here: four upright marks and the fifth struck across. Players took time to read them as tricks won.)
 - **Score sheet**: "Match to 7 points · Stake €20". The columns: hand number, Hakem, trump suit, tricks for We, tricks for They. The winner's number is bold.
 
 **Before the game** (`#table/s-wait`, `s-waitg`)
@@ -790,7 +790,7 @@ In the lobby with no table the greeting line says "You are not seated at a table
 - The back arrow on the Lobby button.
 - The banner ornament moves to the other side.
 - The marked-row bar moves to the right edge.
-- The score line: "We" is at the start side, so in Persian it is on the right. The tally marks mirror with it.
+- The score line: "We" is at the start side, so in Persian it is on the right. The diamonds of the tricks mirror with it: they fill from the team name outward on both sides.
 
 **What stays**
 
