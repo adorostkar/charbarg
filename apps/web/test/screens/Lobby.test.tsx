@@ -17,6 +17,7 @@ import {
   openTablesKey,
   otherTables,
   rowAction,
+  shelemRulesOf,
   shuffleOf,
 } from "../../src/screens/lobby/lobby.ts";
 import { SiteShell } from "../../src/screens/shell/SiteShell.tsx";
@@ -146,6 +147,61 @@ describe("a table row", () => {
     expect(within(row(quick.name)).getByText("Barely shuffled")).toBeTruthy();
     page.rerender(lobby({ tables: withShuffle(quick.id, "full") }));
     expect(screen.queryByText(/shuffle/i)).toBeNull();
+  });
+
+  test("a Shelem table names its rules in the terms, only where they are not the usual ones", () => {
+    const shelemTable = tables.find((table) => table.game === "shelem")!;
+    const withRules = (options: TableInfo["options"]) =>
+      tables.map((table) =>
+        table.id === shelemTable.id ? { ...table, options } : table,
+      );
+    const terms = () =>
+      [...row(shelemTable.name).querySelectorAll(".terms__in > span")].map(
+        (term) => term.textContent,
+      );
+    // The rules of the game as it is: nothing is said.
+    const page = render(
+      lobby({ tables: withRules({ strictMode: false, triplePenalty: true }) }),
+    );
+    const usual = terms();
+    expect(usual.join()).not.toMatch(/bid/i);
+    // Both rules changed, and less shuffle: after the stake, in this order.
+    page.rerender(
+      lobby({
+        tables: withRules({
+          strictMode: true,
+          triplePenalty: false,
+          shuffle: "barely",
+        }),
+      }),
+    );
+    const stake = usual.findIndex((term) => term!.startsWith("Stake"));
+    expect(terms()).toEqual([
+      ...usual.slice(0, stake + 1),
+      "Made bid: only the bid",
+      "Failed bid: double at most",
+      "Barely shuffled",
+      ...usual.slice(stake + 1),
+    ]);
+    // One rule alone.
+    page.rerender(lobby({ tables: withRules({ triplePenalty: false }) }));
+    expect(terms()).toContain("Failed bid: double at most");
+    expect(terms()).not.toContain("Made bid: only the bid");
+  });
+
+  test("the rules are read from the settings of a Shelem table only", () => {
+    const of = (game: TableInfo["game"], options: TableInfo["options"]) =>
+      shelemRulesOf({ game, options });
+    expect(of("shelem", {})).toEqual([]);
+    expect(of("shelem", { strictMode: false, triplePenalty: true })).toEqual(
+      [],
+    );
+    expect(of("shelem", { strictMode: true })).toEqual(["strict"]);
+    expect(of("shelem", { strictMode: true, triplePenalty: false })).toEqual([
+      "strict",
+      "double",
+    ]);
+    expect(of("hokm", { strictMode: true, triplePenalty: false })).toEqual([]);
   });
 
   test("the level of shuffle is read from the settings of a Hokm or Shelem table only", () => {

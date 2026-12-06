@@ -28,7 +28,7 @@ import {
 } from "../seats.ts";
 import { useTeamWords } from "../teams.ts";
 import type { TableScreenProps } from "../tableScreen.ts";
-import { useShuffleTerm } from "../../lobby/TableRow.tsx";
+import { useGameTerms } from "../../lobby/TableRow.tsx";
 import { TableShell } from "../TableShell.tsx";
 import { useBidText } from "./ShelemBidding.tsx";
 import { ShelemCloth } from "./ShelemCloth.tsx";
@@ -126,8 +126,9 @@ export function ShelemTableView(
   const { t, num } = useI18n();
   const bidText = useBidText();
   const { table, notice, end } = props;
-  // The level of shuffle is a setting of the table, fixed for the match.
-  const shuffle = useShuffleTerm()(table);
+  // The settings of the game that are not the usual ones. They are
+  // settings of the table, fixed for the match.
+  const gameTerms = useGameTerms()(table).join(" · ");
   const faceAt = useSeatFaces(table);
   // The match ended early because a player left: its last picture stays
   // under the layer that says so. With no connection nobody can act.
@@ -259,7 +260,7 @@ export function ShelemTableView(
       scoreSheet={(withTeams) => (
         <ShelemScoreSheet
           stake={table.stake}
-          term={shuffle}
+          term={gameTerms || null}
           hands={hands}
           nameOf={playerName}
           labels={words.short}

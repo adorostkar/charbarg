@@ -124,6 +124,21 @@ export function openTablesKey(
 }
 
 /**
+ * The rules of a Shelem table that differ from the rules the game has
+ * when nothing is chosen. `strict`: a bid that is made scores only the
+ * bid. `double`: a bid that fails costs double at most, not triple.
+ */
+export function shelemRulesOf(
+  table: Pick<TableInfo, "game" | "options">,
+): ("strict" | "double")[] {
+  if (table.game !== "shelem") return [];
+  const rules: ("strict" | "double")[] = [];
+  if (table.options.strictMode === true) rules.push("strict");
+  if (table.options.triplePenalty === false) rules.push("double");
+  return rules;
+}
+
+/**
  * The levels of shuffle a person may choose for a new table of each
  * game, as the game takes them. Shelem has all three. Hokm has no
  * "barely": with it the side of the Hakem wins too many hands. A game

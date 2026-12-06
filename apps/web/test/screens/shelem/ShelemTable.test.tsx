@@ -413,6 +413,31 @@ describe("before the game", () => {
       screen.getAllByText("Match to 1165 points · Stake €30 · Barely shuffled"),
     ).toHaveLength(2);
   });
+
+  test("a table with rules of its own names them in its terms, before the game and on the score sheet", () => {
+    const base = sampleShelemTable("en");
+    const own = {
+      ...base,
+      options: { strictMode: true, triplePenalty: false, shuffle: "light" },
+    };
+    const sheet =
+      "Match to 1165 points · Stake €30 · Made bid: only the bid · Failed bid: double at most · Light shuffle";
+    const page = render(
+      table({ table: { ...own, status: "waiting" }, game: null }),
+    );
+    expect(
+      cloth().getByText(
+        "Made bid: only the bid · Failed bid: double at most · Light shuffle",
+      ),
+    ).toBeTruthy();
+    expect(screen.getAllByText(sheet)).toHaveLength(2);
+    // In a game the sheet still says it.
+    page.rerender(table({ table: own }));
+    expect(screen.getAllByText(sheet)).toHaveLength(2);
+    // The rules of the game as it is are not named.
+    page.rerender(table({ table: base }));
+    expect(screen.queryByText(/Made bid|Failed bid/)).toBeNull();
+  });
 });
 
 describe("the end of the match", () => {

@@ -148,8 +148,8 @@ export function ScoreSheet(props: {
   /** The stake of the match, in the smallest unit of the site currency. */
   stake: number;
   /**
-   * One more term of the match, after the stake: how much the cards are
-   * shuffled, when it is not the full shuffle.
+   * More terms of the match, after the stake: the settings of the game
+   * that are not the usual ones, such as less shuffle.
    */
   term?: string | null;
   hands: readonly SheetHand[];

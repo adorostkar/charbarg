@@ -187,6 +187,8 @@ export const en = {
   nt_shTriple0: "Double at most",
   nt_shHint:
     "A failed bid costs the bid. It costs double if the other team made 85 or more, and triple at 125 or more.",
+  term_shStrict: "Made bid: only the bid",
+  term_shDouble: "Failed bid: double at most",
   nt_shuffle: "Shuffle",
   shuffle_full: "Full shuffle",
   shuffle_light: "Light shuffle",
@@ -870,6 +872,8 @@ export const fa: Record<MessageKey, string> = {
   nt_shTriple0: "حداکثر دو برابر",
   nt_shHint:
     "تیمی که خوانده‌اش را نگیرد، به اندازهٔ خوانده منفی می‌شود. اگر تیم مقابل ۸۵ یا بیشتر گرفته باشد دو برابر، و با ۱۲۵ یا بیشتر سه برابر.",
+  term_shStrict: "امتیاز فقط به اندازهٔ خوانده",
+  term_shDouble: "جریمه حداکثر دو برابر",
   nt_shuffle: "بُر زدن برگ‌ها",
   shuffle_full: "بُر کامل",
   shuffle_light: "بُر سبک",

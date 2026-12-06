@@ -314,6 +314,25 @@ describe("join a table as a guest", () => {
     ).toBeTruthy();
   });
 
+  test("a Shelem table with rules of its own says so in its terms", () => {
+    const shelemTable = sampleTables("en").find(
+      (table) => table.game === "shelem",
+    )!;
+    const own = {
+      ...invite,
+      table: {
+        ...shelemTable,
+        options: { strictMode: true, triplePenalty: false },
+      },
+    };
+    show(<GuestJoinScreen invite={own} onJoin={async () => {}} />);
+    expect(
+      screen.getByText(
+        /· Made bid: only the bid · Failed bid: double at most( · Voice)?$/,
+      ),
+    ).toBeTruthy();
+  });
+
   test("says which table, and asks only for a name", async () => {
     const onJoin = vi.fn(async () => {});
     show(<GuestJoinScreen invite={invite} onJoin={onJoin} />);

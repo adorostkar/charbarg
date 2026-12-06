@@ -4,7 +4,13 @@ import { useI18n } from "../../i18n/I18n.tsx";
 import { Button } from "../../ui/Button.tsx";
 import { cx } from "../../ui/cx.ts";
 import { Emblem, Icon } from "../../ui/Icon.tsx";
-import { freeSeats, rowAction, shuffleOf, stakeKind } from "./lobby.ts";
+import {
+  freeSeats,
+  rowAction,
+  shelemRulesOf,
+  shuffleOf,
+  stakeKind,
+} from "./lobby.ts";
 
 /** Seat pips: filled lapis is a person, turquoise is a bot, empty is free. */
 export function SeatPips(props: { seats: readonly SeatInfo[] }) {
@@ -28,28 +34,37 @@ export function SeatPips(props: { seats: readonly SeatInfo[] }) {
 }
 
 /**
- * How much the cards are shuffled at a table, as one term of the table:
- * "Light shuffle". `null` for the full shuffle, which is what a person
- * expects: nothing is said about it.
+ * The terms of a table that come from the settings of its game, each
+ * in a few words: the rules of a Shelem table ("Made bid: only the
+ * bid", "Failed bid: double at most"), and how much the cards are
+ * shuffled ("Light shuffle").
+ *
+ * Only what differs from the game as it is when nothing is chosen. A
+ * person expects that game, so nothing is said about it: most tables
+ * have no such term.
  */
-export function useShuffleTerm(): (
+export function useGameTerms(): (
   table: Pick<TableInfo, "game" | "options">,
-) => string | null {
+) => string[] {
   const { t } = useI18n();
   return (table) => {
+    const terms = shelemRulesOf(table).map((rule) =>
+      t(rule === "strict" ? "term_shStrict" : "term_shDouble"),
+    );
     const level = shuffleOf(table);
-    return level === "full" ? null : t(`shuffle_${level}`);
+    if (level !== "full") terms.push(t(`shuffle_${level}`));
+    return terms;
   };
 }
 
 /**
  * The facts of a table: who sits at it, and its terms divided by thin
- * lines (the state, open or private, bots, the stake, a shuffle that is
- * not full, voice, watchers).
+ * lines (the state, open or private, bots, the stake, the settings of
+ * the game that are not the usual ones, voice, watchers).
  */
 export function TableFacts(props: { table: TableInfo }) {
   const { t, money } = useI18n();
-  const shuffle = useShuffleTerm()(props.table);
+  const gameTerms = useGameTerms()(props.table);
   const { table } = props;
   const seated = table.seats.filter((seat) => seat.kind !== "empty");
   const names = seated
@@ -83,7 +98,7 @@ export function TableFacts(props: { table: TableInfo }) {
       ? t("noStake")
       : t(stake === "buy-in" ? "buyin" : "stake", money(table.stake)),
   );
-  if (shuffle !== null) terms.push(shuffle);
+  terms.push(...gameTerms);
   if (table.voice) {
     terms.push(
       <>

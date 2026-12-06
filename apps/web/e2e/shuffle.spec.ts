@@ -13,6 +13,8 @@ import { chooseTrump, cloth, handCards, playUntil, result } from "./table.ts";
  * A Hokm table with less shuffle, on the real server: the host chooses
  * it in the form, the others read it in the terms of the table before
  * they sit down, and the game deals and plays with it.
+ *
+ * Then a Shelem table with rules of its own: the terms name them too.
  */
 test.describe.configure({ mode: "serial" });
 
@@ -152,6 +154,56 @@ test("the game starts and a hand is played with the light shuffle", async () => 
 
   // Both leave, so the table closes.
   for (const page of players) {
+    await page.getByRole("button", { name: "Leave the table" }).first().click();
+    await page
+      .getByRole("dialog", { name: "Leave the table?" })
+      .getByRole("button", { name: "Leave the table" })
+      .click();
+    await expect(lobby(page)).toBeVisible();
+  }
+});
+
+test("a Shelem table with rules of its own names them, and its shuffle, to a person before they sit down", async () => {
+  test.setTimeout(60_000);
+  const TERMS = [
+    "Made bid: only the bid",
+    "Failed bid: double at most",
+    "Barely shuffled",
+  ];
+  // Mahnaz opens a Shelem table: a made bid scores only the bid, a
+  // failed bid costs double at most, and the cards are barely shuffled.
+  await mahnaz.getByRole("button", { name: "New table" }).click();
+  const form = mahnaz.getByRole("dialog", { name: "New table" });
+  await form
+    .getByRole("group", { name: "Game" })
+    .getByRole("button", { name: "Shelem", exact: true })
+    .click();
+  await form.getByRole("button", { name: "Only the bid" }).click();
+  await form.getByRole("button", { name: "Double at most" }).click();
+  // Shelem has the third level of shuffle. Hokm has not.
+  await form.getByRole("button", { name: "Barely shuffled" }).click();
+  await form.getByLabel("Table name").fill("Strict Shelem");
+  await form.getByRole("button", { name: "Open the table" }).click();
+  await expect(cloth(mahnaz).getByText("Before the game")).toBeVisible();
+  await expect(cloth(mahnaz).getByText(TERMS.join(" · "))).toBeVisible();
+
+  // Javad reads the three terms in the row of the lobby, after the stake.
+  const row = javad.locator("article", { hasText: "Strict Shelem" });
+  await expect(row.locator(".terms__in > span")).toContainText([
+    "Stake €10",
+    ...TERMS,
+  ]);
+  // He sits down: the table and its score sheet say the same.
+  await row.getByRole("button", { name: "Sit down" }).click();
+  await expect(cloth(javad).getByText(TERMS.join(" · "))).toBeVisible();
+  await expect(
+    javad.locator(".score-sheet__sub:visible").filter({
+      hasText: `Match to 1165 points · Stake €10 · ${TERMS.join(" · ")}`,
+    }),
+  ).toBeVisible();
+
+  // Both leave, so the table closes.
+  for (const page of [javad, mahnaz]) {
     await page.getByRole("button", { name: "Leave the table" }).first().click();
     await page
       .getByRole("dialog", { name: "Leave the table?" })

@@ -12,7 +12,7 @@ import { Button } from "../../ui/Button.tsx";
 import { ContextBox } from "../../ui/ContextBox.tsx";
 import { FormResult, TextField } from "../../ui/Field.tsx";
 import { Emblem } from "../../ui/Icon.tsx";
-import { useShuffleTerm } from "../lobby/TableRow.tsx";
+import { useGameTerms } from "../lobby/TableRow.tsx";
 import { AuthLayout, AuthLinks, HaveAccount } from "./AuthLayout.tsx";
 
 /** Come in as a guest of one table, from the link in a table invite. */
@@ -84,11 +84,12 @@ export function GuestJoinScreen(props: {
 
 /**
  * What is played for at the table, in short parts: the points that win
- * the match, the stake, a shuffle that is not full, and voice.
+ * the match, the stake, the settings of the game that are not the
+ * usual ones, and voice.
  */
 function useTerms(table: TablePublic): string[] {
   const { t, money } = useI18n();
-  const shuffle = useShuffleTerm()(table);
+  const gameTerms = useGameTerms()(table);
   const terms: string[] = [];
   // Only Hokm has a fixed number of points here.
   if (table.game === "hokm") terms.push(t("a_gMatch", HOKM_POINTS_TO_WIN));
@@ -99,7 +100,7 @@ function useTerms(table: TablePublic): string[] {
       table.stake > 0 ? t("a_gStake", money(table.stake)) : t("noStake"),
     );
   }
-  if (shuffle !== null) terms.push(shuffle);
+  terms.push(...gameTerms);
   if (table.voice) terms.push(t("a_gVoice"));
   return terms;
 }
