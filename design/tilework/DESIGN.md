@@ -136,7 +136,8 @@ The style is cut corners and flat. There are no soft shadows and no rounded butt
 - A button has two layers with the same shape: an edge and a face. The edge is 1.5 px wide (2 px on reaction buttons).
 - Kinds of buttons:
   - Main action: saffron face, dark saffron edge, dark lapis text. One per view.
-    A view where the screen must not push the person to one choice has no main button: insurance in 21, Hit or Stand in 21.
+    A view where the screen must not push the person to one choice has no main button: insurance in 21, Hit or Stand in 21, and Fold, Call and Raise in Poker.
+- **The page gives no advice.** It never marks out one card, one bid or one choice for the person whose turn it is: players would think that the game knows the cards and tells them the best move. It shows what the rules allow and what they do not (the tint on a card that may not be played). Nothing is lifted, lit or chosen before the person touches it. A number that needs a start (a bid, a bet) starts at the lowest the rules allow, whatever the cards are. (The mockup lifts the cards that may be played, starts the Spades bid at 4 and the 21 bet at 50, and makes "Raise" the main button. The site does not.)
   - Dark: lapis face, ivory text. For "Sit down", "New table", "Send".
   - Light: ivory face, lapis edge. For "Watch", "Cancel".
   - Quiet: page-colour face, hairline edge, grey text. For "Chat" under the cloth.
@@ -244,7 +245,7 @@ In the app: `TableShell.tsx` is the frame, `TableCloth.tsx` the cloth with up to
 **My hand**
 
 - A row of cards at the bottom of the cloth. On the phone they overlap. On desktop they do not.
-- Cards I may play are lifted by 9 px. Cards I may not play have a turquoise tint over them.
+- Cards I may not play have a turquoise tint over them. Cards I may play lie in the row as they are: no card is lifted before I touch it.
 - Above the hand is my own row: my star and name, and on the other side one bold line with one plain line under it. This is the "now" line. On my turn it says "Your turn" and the reason, such as "You must follow Clubs".
 - When a game needs a choice from me, the controls sit between my row and my cards. See "Shared parts on the cloth".
 
@@ -437,7 +438,7 @@ Four players in two teams, 13 cards each. Match to 500 points. In the app: `spad
 
 - **The corner mark** is a spade. While spades may not be led it is an empty dashed star with "Not broken". Once a spade was played it is the full ivory star with "Broken".
 - Each seat shows its bid, and then its tricks, under the name: "Bid 4", "Won 2 of 4".
-- **Bidding** (`s-bid`). An ivory pad, "Bids", lists the bid of each seat so far. The question is "How many tricks will you win?". A stepper from 1 to 13 with the main button "Bid 4", and the button "Nil" with one line that explains it.
+- **Bidding** (`s-bid`). An ivory pad, "Bids", lists the bid of each seat so far. The question is "How many tricks will you win?". A stepper from 1 to 13 with the main button "Bid 4", and the button "Nil" with one line that explains it. The stepper starts at the lowest bid.
 - **Blind Nil** (`s-blind`). A seat whose team is 100 points or more behind gets its cards face down. The now line says "Your cards are face down". The text: "Your team is 120 points behind. You may bid Blind Nil before you look at your cards." The main button is "Look at my cards", the safe choice. "Blind Nil" is a light button beside it, with one line that explains it.
 - **My lead while spades are not broken** (`s-lead`). My spades have the turquoise tint. The now line says "Not spades yet".
 - **End of a hand** (`s-end`, `s-endnil`). A small table on the layer: bid, tricks won, bags (with the bags the team has now), a Nil that was made or failed, the cost of 10 bags, and the points of the hand in large numbers.
@@ -451,7 +452,7 @@ No-Limit Hold'em, Pot-Limit Omaha and Five-Card Draw, with 2 to 9 seats. One gam
 - **A seat** is a 30 px star, the name and the chips. Before it: the button "D" (a round ivory mark), "SB" or "BB" (small boxes), and the chips it put in this round in a saffron outline. An all-in is a filled saffron box. A seat that folded is at half strength with "Folded". An empty seat is the dashed star with "Empty", or "Sit here" for a person who watches.
 - **The board** has five places. A card that is not dealt yet is a dashed outline. Under it: "Pot 186".
 - **My own row**: my name, my chips, the name of the hand I hold now ("Two pair"), and my cards beside it. The name of my hand shows from the flop on, and always in Draw.
-- **My turn** (`#table/g-poker/s-play`, `s-nine`). The now line says what it costs: "40 to call", or "Nobody has bet". Then quick amounts (Min, ½ pot, Pot, Max), a flat track with a saffron diamond to drag and a minus and a plus beside it, and the buttons: "Fold", "Call 40" or "Check", and the main button "Raise to 80" or "Bet 13".
+- **My turn** (`#table/g-poker/s-play`, `s-nine`). The now line says what it costs: "40 to call", or "Nobody has bet". Then quick amounts (Min, ½ pot, Pot, Max), a flat track with a saffron diamond to drag and a minus and a plus beside it, and the buttons: "Fold", "Call 40" or "Check", and "Raise to 80" or "Bet 13". The three are dark, with the same weight: none is the main button. The amount starts at the least.
 - **An all-in to call** (`s-allin`): only "Fold" and "Call 174, all-in".
 - **Showdown** (`s-show`). The shown hands lie beside their seats with the name of each hand. An ivory pad lists the pots: "Main pot 522 · Hamid · Three of a kind", "Side pot 64 · Dariush · Two pair". What a seat won is saffron. A hand that was not shown says "Not shown".
 - **Between hands**: "Next hand in 4 seconds" and "Leave the table". Out of chips (`s-rebuy`): "You are out of chips" with "Leave the table" and the main button "Buy in again · €100".
@@ -471,7 +472,7 @@ Five seats. Each player plays against the computer dealer. No stake and no bots.
 - **The dealer** has the bot diamond, the word "Dealer", the total in a small ivory box, and the cards as a fan. One card is face down until the players are done.
 - **Another seat** shows its star, name and chips, then its hands as small fans with their totals, or one line of words: "Bet 100", "Choosing a bet", "Sits out this round", "Insured". A seat that sits out is dim.
 - **My hands** are large. I can hold up to four after splits, side by side. The hand in play has an ivory outline. The hands that still wait are dim. A soft total is written "7 or 17".
-- **Betting** (`#table/g-21/s-bet`). Everyone bets at the same time. Quick amounts (10, 50, 100, 500), a stepper in steps of 10, "Sit out", and the main button "Bet 50". A bet is between 10 and 500.
+- **Betting** (`#table/g-21/s-bet`). Everyone bets at the same time. Quick amounts (10, 50, 100, 500), a stepper in steps of 10, "Sit out", and the main button "Bet 50". A bet is between 10 and 500. The stepper starts at the lowest bet.
 - **Insurance** (`s-ins`). When the dealer shows an ace: "Insurance?" and what it costs. Two buttons of the same weight: "No insurance" and "Insurance · 25". Neither is the main button.
 - **My turn** (`s-play`, `s-split`). "Hit" and "Stand" are both dark, with the same weight. "Double" and "Split" are light. There is no main button on this row: gold would point at one play.
 - **End of a round** (`s-end`). Each hand has a small tag with how it ended and what it won or lost: Blackjack, Win, Push, Lose, Bust. A win is a filled saffron tag. My row says "This round: +100". Then "Next round in 4 seconds" and "Leave the table".
@@ -487,7 +488,7 @@ Pasur, for 2, 3 or 4 players. Four players are two teams. Match to 62 points. In
 - **The table**: the cards that lie face up are in the middle, in rows of four. At a table for two they are in rows of five.
 - **My turn takes two taps**: I tap a card, and then I confirm. A card that can capture must capture, so a wrong tap would cost a card.
   - It captures in one way (`#table/g-charbarg/s-four`): the cards it takes get a saffron outline, and the main button says "Take 1 card" or "Take 2 cards".
-  - It captures in more than one way (`s-choose`): each way is one button that names its cards, such as "7♠" and "5♦ 2♣". The chosen way is a solid lapis fill.
+  - It captures in more than one way (`s-choose`): each way is one button that names its cards, such as "7♠" and "5♦ 2♣". The chosen way is a solid lapis fill. No way is chosen until I choose one: until then the main button is dim and says "Choose what to take".
   - It captures nothing (`s-stay`): "This card captures nothing. It stays on the table." and the main button "Put it on the table".
 - **A sur** (`s-sur`): the empty table carries the stamp "SUR", in the look of a shout, with "You cleared the table. A sur is 5 points at the end of the hand." A saffron diamond joins my side in the score line.
 - **The count** (`s-end`). The result layer has one row for each thing that counts: most clubs (with the number of clubs of each side), the ten of diamonds, the two of clubs, aces, jacks, surs. Then the points of the hand in large numbers, one line about who took the cards left on the table, and the match score.
