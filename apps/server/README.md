@@ -265,10 +265,22 @@ the start.
   admin reads the same for everyone in `listMembers`: the number that
   holds (`limit`), the own number (`own`), what is used and what is
   left.
+- The admin can renew the invites of a member (`renewMemberInvites`):
+  the count of what they used starts again from zero, from that moment.
+  Nothing else changes. The people they invited stay members, an invite
+  that waits still works, and all of them stay in the list of the
+  member. The number of the member stays as it is. `renewedAt` tells
+  when it was last done.
+- A renew begins a new round of invites for the member
+  (`users.invite_round`). An invite keeps the round it was sent in, and
+  a member keeps the round of the invite they joined from
+  (`users.invited_in_round`). Only the round a member is in counts. So
+  the count is exact, and it stays right when old invites are deleted.
+  Everything from before this rule is round 0.
 - A guest invite to a table has no number. It is not counted.
-- The server writes one line to its log for each change of a number:
-  the id of the admin, the id of the member, the old and the new
-  number. No name and no address.
+- The server writes one line to its log for each change of a number
+  and for each renew: the id of the admin, the id of the member, and
+  what changed. No name and no address.
 
 ## The invites I sent
 

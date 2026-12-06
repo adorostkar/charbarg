@@ -254,6 +254,19 @@ export const API = {
     request: UpdateMemberRequest,
     response: MemberResponse,
   }),
+  /**
+   * Renew the invites of one member: their count of used invites
+   * starts again from zero, from this moment. Nothing else changes: the
+   * people they invited stay members, the invites they sent keep
+   * working and stay in their list. The number of the member stays as
+   * it is. The same refusals as `updateMember`.
+   */
+  renewMemberInvites: endpoint({
+    method: "POST",
+    path: "/api/admin/members/:userId/invites/renew",
+    request: null,
+    response: MemberResponse,
+  }),
 
   // ---- Tables.
   /** The tables I may see. A guest sees only their one table. */

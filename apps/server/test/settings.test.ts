@@ -109,7 +109,13 @@ describe("site settings", () => {
         joinedAt: expect.any(Number),
         invitedBy: null,
         // The admin has no limit.
-        allowance: { limit: null, own: null, used: 1, left: null },
+        allowance: {
+          limit: null,
+          own: null,
+          used: 1,
+          left: null,
+          renewedAt: null,
+        },
         invitesUsed: 1,
       },
       {
@@ -119,7 +125,7 @@ describe("site settings", () => {
         role: "member",
         joinedAt: expect.any(Number),
         invitedBy: { id: adminId, name: "Ali" },
-        allowance: { limit: 5, own: null, used: 2, left: 3 },
+        allowance: { limit: 5, own: null, used: 2, left: 3, renewedAt: null },
         invitesUsed: 2,
       },
       {
@@ -129,7 +135,7 @@ describe("site settings", () => {
         role: "member",
         joinedAt: expect.any(Number),
         invitedBy: { id: saraUser.id, name: "Sara" },
-        allowance: { limit: 5, own: null, used: 0, left: 5 },
+        allowance: { limit: 5, own: null, used: 0, left: 5, renewedAt: null },
         invitesUsed: 0,
       },
     ]);

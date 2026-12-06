@@ -5,7 +5,7 @@ import {
   getSettings,
   updateSettings,
 } from "../accounts/settings.ts";
-import { setInviteLimit } from "../accounts/invite-allowance.ts";
+import { renewInvites, setInviteLimit } from "../accounts/invite-allowance.ts";
 import { listMembers, memberOf } from "../accounts/users.ts";
 import type { Context } from "../context.ts";
 import type { GameRegistry } from "../tables/registry.ts";
@@ -36,6 +36,11 @@ export function siteRoutes(
   route(app, API.listMembers, "admin", async () => ({
     members: await listMembers(ctx),
   }));
+
+  route(app, API.renewMemberInvites, "admin", async ({ user, params }) => {
+    await renewInvites(ctx, user, params.userId!);
+    return { member: await memberOf(ctx, params.userId!) };
+  });
 
   route(app, API.updateMember, "admin", async ({ body, user, params }) => {
     await setInviteLimit(ctx, user, params.userId!, body.inviteLimit);

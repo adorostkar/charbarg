@@ -439,6 +439,33 @@ const migrations: Record<string, Migration> = {
         .execute();
     },
   },
+
+  "014_invite_rounds": {
+    async up(db: Kysely<unknown>) {
+      // The admin can renew the invites of a member: the count starts
+      // again from zero. Each renew begins a new round, and only the
+      // invites of the round a member is in count. Everything from
+      // before is round 0.
+      await db.schema
+        .alterTable("users")
+        .addColumn("invite_round", "integer", (c) => c.notNull().defaultTo(0))
+        .execute();
+      await db.schema
+        .alterTable("users")
+        .addColumn("invites_renewed_at", "bigint")
+        .execute();
+      await db.schema
+        .alterTable("users")
+        .addColumn("invited_in_round", "integer", (c) =>
+          c.notNull().defaultTo(0),
+        )
+        .execute();
+      await db.schema
+        .alterTable("invites")
+        .addColumn("invite_round", "integer", (c) => c.notNull().defaultTo(0))
+        .execute();
+    },
+  },
 };
 
 /**

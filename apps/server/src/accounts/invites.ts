@@ -32,6 +32,8 @@ export async function createInvite(
     token_hash: hashToken(token),
     email,
     invited_by: inviter.id,
+    // It counts in the round of invites the sender is in now.
+    invite_round: inviter.invite_round,
     created_at: now,
     expires_at: now + ctx.config.inviteDays * DAY,
     accepted_at: null,
@@ -156,6 +158,10 @@ export async function signUp(
     guest_email: null,
     invited_by: invite.invited_by,
     invite_limit: null,
+    invite_round: 0,
+    invites_renewed_at: null,
+    // The round of the inviter in which this invite was sent.
+    invited_in_round: invite.invite_round,
     created_at: now,
   };
   let wasGuest: string | undefined;

@@ -81,6 +81,9 @@ export async function createAdmin(
       guest_email: null,
       invited_by: null,
       invite_limit: null,
+      invite_round: 0,
+      invites_renewed_at: null,
+      invited_in_round: 0,
       created_at: ctx.now(),
     };
     await trx.insertInto("users").values(user).execute();
@@ -132,22 +135,25 @@ export async function listMembers(ctx: Context): Promise<Member[]> {
     .orderBy("created_at")
     .orderBy("id")
     .execute();
-  // What counts against the limit: the invites that wait, and the
-  // members who joined from one. See `invitesUsed`.
+  // What counts against the number of a person: the invites that wait,
+  // and the members who joined from one, of the round of invites the
+  // person is in. See `invitesUsed`.
+  const roundOf = new Map(users.map((user) => [user.id, user.invite_round]));
+  const usedBy = new Map<string, number>();
+  const count = (inviter: string, round: number) => {
+    if (roundOf.get(inviter) !== round) return;
+    usedBy.set(inviter, (usedBy.get(inviter) ?? 0) + 1);
+  };
   const waiting = await ctx.db
     .selectFrom("invites")
-    .select((eb) => ["invited_by", eb.fn.countAll<number>().as("count")])
+    .select(["invited_by", "invite_round"])
     .where("accepted_at", "is", null)
     .where("revoked_at", "is", null)
     .where("expires_at", ">", now)
-    .groupBy("invited_by")
     .execute();
-  const usedBy = new Map(
-    waiting.map((row) => [row.invited_by, Number(row.count)]),
-  );
+  for (const invite of waiting) count(invite.invited_by, invite.invite_round);
   for (const user of users) {
-    if (user.invited_by === null) continue;
-    usedBy.set(user.invited_by, (usedBy.get(user.invited_by) ?? 0) + 1);
+    if (user.invited_by !== null) count(user.invited_by, user.invited_in_round);
   }
   const names = new Map(users.map((user) => [user.id, user.name]));
   const { inviteLimit } = await getSettings(ctx.db);

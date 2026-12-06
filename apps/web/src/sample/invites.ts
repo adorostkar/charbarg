@@ -38,7 +38,13 @@ export function sampleInvites(now: number): InvitesResponse {
     invites,
     total: invites.length,
     counts: { site, guest: invites.length - site },
-    allowance: { limit: null, own: null, used: site, left: null },
+    allowance: {
+      limit: null,
+      own: null,
+      used: site,
+      left: null,
+      renewedAt: null,
+    },
     limit: null,
     used: site,
   };
@@ -49,7 +55,7 @@ export const NO_INVITES: InvitesResponse = {
   invites: [],
   total: 0,
   counts: { site: 0, guest: 0 },
-  allowance: { limit: null, own: null, used: 0, left: null },
+  allowance: { limit: null, own: null, used: 0, left: null, renewedAt: null },
   limit: null,
   used: 0,
 };

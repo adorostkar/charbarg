@@ -42,6 +42,19 @@ export interface UserRow {
    * holds. It means nothing for the admin and for a guest.
    */
   invite_limit: number | null;
+  /**
+   * Which round of invites this person is in. It starts at 0. The admin
+   * renews the invites of a member by adding 1: only the invites of the
+   * round the member is in count against their number.
+   */
+  invite_round: number;
+  /** When the admin last renewed the invites of this person. */
+  invites_renewed_at: number | null;
+  /**
+   * The round of the inviter in which the invite was sent that this
+   * person joined from. It stays known when that invite is deleted.
+   */
+  invited_in_round: number;
   created_at: number;
 }
 
@@ -59,6 +72,8 @@ export interface InviteRow {
   token_hash: string;
   email: string;
   invited_by: string;
+  /** The round of invites the sender was in: see `UserRow.invite_round`. */
+  invite_round: number;
   created_at: number;
   expires_at: number;
   accepted_at: number | null;

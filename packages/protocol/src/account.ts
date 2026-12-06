@@ -210,7 +210,7 @@ export const InviteAllowance = z.object({
   /**
    * What counts against the number: the invites to the site that wait,
    * and the members who joined from one. Expired and revoked ones are
-   * free again.
+   * free again. Only what was sent since the last renew counts.
    */
   used: z.int().nonnegative(),
   /**
@@ -220,6 +220,11 @@ export const InviteAllowance = z.object({
    * more. `null`: no limit.
    */
   left: z.int().nonnegative().nullable(),
+  /**
+   * When the admin last renewed the invites of this person: `used`
+   * started again from zero then. `null`: never.
+   */
+  renewedAt: Timestamp.nullable(),
 });
 export type InviteAllowance = z.infer<typeof InviteAllowance>;
 
