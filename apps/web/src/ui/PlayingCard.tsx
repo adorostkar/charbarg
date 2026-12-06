@@ -123,9 +123,10 @@ export function CardBack(props: {
 /**
  * My hand: a row of cards I can play from.
  *
- * `playable` holds the cards I may play now. Those are lifted, and the
- * others get a turquoise tint. When it is not my turn, pass `null`: then
- * no card is marked and none can be played.
+ * `playable` holds the cards I may play now. The others get a
+ * turquoise tint. No card is lifted before I touch it: the page never
+ * points at a card. When it is not my turn, pass `null`: then no card
+ * is marked and none can be played.
  *
  * In a game where a card is first chosen and then played, `picked` is
  * the card I chose: it is lifted with a saffron outline. `onPlay` is

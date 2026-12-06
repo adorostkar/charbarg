@@ -57,6 +57,15 @@ export async function takeTurn(
   if ((await card.getAttribute("aria-pressed")) !== "true") await card.click();
   const main = page.locator(".cb-ctl__row .btn--main");
   await expect(main).toBeVisible();
+  // A card that captures in more ways than one: the page chooses none,
+  // and the main button waits. This person takes the first way.
+  const ways = page.locator(".cb-ctl__ways button");
+  if (
+    (await ways.count()) > 0 &&
+    (await page.locator('.cb-ctl__ways [aria-pressed="true"]').count()) === 0
+  ) {
+    await ways.first().click();
+  }
   const say = page.getByRole("button", {
     name: "Say per shodam",
     exact: true,

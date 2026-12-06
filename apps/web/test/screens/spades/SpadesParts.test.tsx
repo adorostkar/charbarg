@@ -62,32 +62,29 @@ describe("the pad with the bids", () => {
 });
 
 describe("my bid", () => {
-  const controls = (state: SpadesState, start: number, lang: Lang = "en") => {
+  const controls = (state: SpadesState, lang: Lang = "en") => {
     const onBid = vi.fn();
     show(
-      <BidControls
-        choices={bidChoices(spades.view(state, 0))}
-        start={start}
-        onBid={onBid}
-      />,
+      <BidControls choices={bidChoices(spades.view(state, 0))} onBid={onBid} />,
       lang,
     );
     return onBid;
   };
 
-  test("starts at the given number, goes up and down by one, and sends the bid", async () => {
-    const onBid = controls(sampleSpadesBidding(), 4);
-    expect(button("Bid 4")).toBeTruthy();
+  test("starts at the lowest bid, whatever my cards are: the page gives no advice", async () => {
+    // This hand counts to 4 by the careful count of the rules.
+    const onBid = controls(sampleSpadesBidding());
+    expect(button("Bid 1")).toBeTruthy();
     await userEvent.click(button("One more"));
     await userEvent.click(button("One more"));
     await userEvent.click(button("One less"));
-    await userEvent.click(button("Bid 5"));
+    await userEvent.click(button("Bid 2"));
     await userEvent.click(button("Nil"));
-    expect(onBid.mock.calls).toEqual([[5], ["nil"]]);
+    expect(onBid.mock.calls).toEqual([[2], ["nil"]]);
   });
 
   test("stops at 1 and at 13", async () => {
-    controls(sampleSpadesBidding(), 1);
+    controls(sampleSpadesBidding());
     expect(button("One less").getAttribute("aria-disabled")).toBe("true");
     await userEvent.click(button("One less"));
     expect(button("Bid 1")).toBeTruthy();
@@ -98,9 +95,10 @@ describe("my bid", () => {
     expect(button("One more").getAttribute("aria-disabled")).toBe("true");
   });
 
-  test("in Persian the numbers are Persian", () => {
-    controls(sampleSpadesBidding(), 4, "fa");
-    expect(button("۴ می‌خوانم")).toBeTruthy();
+  test("in Persian the numbers are Persian", async () => {
+    controls(sampleSpadesBidding(), "fa");
+    await userEvent.click(button("یکی بیشتر"));
+    expect(button("۲ می‌خوانم")).toBeTruthy();
     expect(button("نیل")).toBeTruthy();
   });
 

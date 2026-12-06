@@ -3,7 +3,6 @@ import {
   SPADES_BLIND_NIL_POINTS,
   SPADES_NIL_POINTS,
   SPADES_SEATS,
-  spadesSimpleBid,
   teamOf,
   type Card,
   type Seat,
@@ -74,15 +73,6 @@ export function bidChoices(view: SpadesView): BidChoices {
   }
   choices.numbers.sort((a, b) => a - b);
   return choices;
-}
-
-/**
- * The bid the controls start at: the careful count of the rules for my
- * hand, if I may bid it. It is only a start. The person decides.
- */
-export function firstBid(view: SpadesView, numbers: readonly number[]): number {
-  const simple = spadesSimpleBid(view.hand);
-  return numbers.includes(simple) ? simple : (numbers[0] ?? simple);
 }
 
 /** The cards the viewer may play now, from the legal actions of the view. */

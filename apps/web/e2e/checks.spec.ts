@@ -168,6 +168,26 @@ test.describe("the pages, with sample data", () => {
     }
   });
 
+  test("the page points at no card: none is lifted before I touch it, and the ones I may not play are tinted", async ({
+    page,
+  }) => {
+    await page.goto("/sample/tables/t1?lang=en");
+    await expect(turnLine(page)).toContainText("You must follow Clubs");
+    const cards = page.locator(".hand .playing-card");
+    await expect(cards).toHaveCount(8);
+    // Two clubs may be played. They lie in the row like the others.
+    await expect(page.locator('.hand [aria-disabled="false"]')).toHaveCount(2);
+    const looks = await cards.evaluateAll((all) =>
+      all.map((card) => ({
+        moved: getComputedStyle(card).transform !== "none",
+        tinted: getComputedStyle(card, "::after").content !== "none",
+        ok: card.getAttribute("aria-disabled") === "false",
+      })),
+    );
+    expect(looks.filter((card) => card.moved)).toEqual([]);
+    expect(looks.every((card) => card.tinted === !card.ok)).toBe(true);
+  });
+
   test("a card I play goes to the table, and the trick is held for a moment", async ({
     page,
   }) => {

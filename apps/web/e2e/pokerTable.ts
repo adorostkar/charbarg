@@ -170,7 +170,9 @@ export async function takeTurn(
     const most = cloth(page).locator(".pk-quick button").last();
     if (await most.isVisible()) {
       await most.click();
-      return send(cloth(page).locator(".pk-ctl__row .btn--main"));
+      // No button of the row is marked as the one to press: it is
+      // found by its words.
+      return press(/^(All-in|Bet|Raise to) /);
     }
     return (await press(/^(All-in|Bet|Raise to) /)) || press(/^Call /);
   }

@@ -133,12 +133,25 @@ describe("my turn", () => {
     expect(onAction).not.toHaveBeenCalled();
     expect(card("4 Clubs").getAttribute("aria-pressed")).toBe("true");
     expect(line()).toBe("Your turn4 can capture in 2 ways");
-    // The first way is chosen: the seven is marked on the table.
-    expect(taken()).toEqual(["7 Spades"]);
-
+    // No way is chosen for me: nothing is marked on the table, and the
+    // main button waits.
+    expect(taken()).toEqual([]);
     const ways = within(
       screen.getByRole("group", { name: "Choose what to take" }),
     );
+    expect(
+      ways
+        .getAllByRole("button")
+        .map((way) => way.getAttribute("aria-pressed")),
+    ).toEqual(["false", "false"]);
+    const waits = screen.getByRole("button", { name: "Choose what to take" });
+    expect(waits.getAttribute("aria-disabled")).toBe("true");
+    await userEvent.click(waits);
+    expect(onAction).not.toHaveBeenCalled();
+    await userEvent.click(ways.getByRole("button", { name: "7 Spades" }));
+    expect(taken()).toEqual(["7 Spades"]);
+    expect(card("Take 1 card")).toBeTruthy();
+
     await userEvent.click(
       ways.getByRole("button", { name: "5 Diamonds, 2 Clubs" }),
     );
@@ -784,6 +797,10 @@ describe("per shodam", () => {
     // No card is chosen yet: nothing to say it with.
     expect(screen.queryByRole("button", { name: "Say per shodam" })).toBeNull();
     await userEvent.click(card("4 Clubs"));
+    // The four captures in two ways. I choose one first: the switch
+    // belongs to a play, and no play is chosen for me.
+    expect(screen.queryByRole("button", { name: "Say per shodam" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "7 Spades" }));
     expect(say().getAttribute("aria-pressed")).toBe("false");
     // One tap on it stops nothing: it says what it does, and waits.
     await userEvent.click(say());
@@ -820,6 +837,7 @@ describe("per shodam", () => {
         .getAllByRole("button")
         .map((button) => button.getAttribute("aria-label")),
     ).toEqual(["7 Spades", "5 Diamonds, 2 Clubs"]);
+    await userEvent.click(screen.getByRole("button", { name: "7 Spades" }));
     await userEvent.click(say());
     await userEvent.click(say());
     await userEvent.click(screen.getByRole("button", { name: "Take 1 card" }));
@@ -1047,6 +1065,7 @@ describe("per shodam", () => {
     render(table({ game: sampleMessage(closeGame(), 20) }, "phone", "fa"));
     expect(line()).toBe("نوبت شماستمی‌توانید بگویید پُر شدم");
     await userEvent.click(screen.getByRole("button", { name: "4 گشنیز" }));
+    await userEvent.click(screen.getByRole("button", { name: "7 پیک" }));
     await userEvent.click(screen.getByRole("button", { name: "بگو پُر شدم" }));
     expect(
       screen.getByRole("button", { name: "۱ برگ را بردار و بگو پُر شدم" }),
@@ -1142,6 +1161,11 @@ describe("Persian", () => {
     expect(line()).toBe("نوبت شماستیک برگ انتخاب کنید");
     await userEvent.click(card("4 گشنیز"));
     expect(line()).toBe("نوبت شماست4 به ۲ شکل برمی‌دارد");
+    // No way is chosen for me: the main button waits.
+    expect(card("کدام را برمی‌دارید؟").getAttribute("aria-disabled")).toBe(
+      "true",
+    );
+    await userEvent.click(card("7 پیک"));
     expect(card("۱ برگ را بردار")).toBeTruthy();
     expect(
       screen.getByRole("img", { name: "۱۶ برگ در دسته مانده" }),

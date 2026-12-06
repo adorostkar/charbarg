@@ -42,6 +42,9 @@ export function Controls(props: { children: ReactNode }) {
  * with the slider, or one big blind at a time. It always stays inside
  * the limits that the server gave.
  *
+ * The three buttons of the row look the same: none is marked as the
+ * one to press.
+ *
  * Give it a new `key` for each turn, so it starts at the least amount.
  */
 export function BetControls(props: {
@@ -104,7 +107,7 @@ export function BetControls(props: {
         </>
       )}
       <div className="pk-ctl__row">
-        <Button onClick={() => props.onAction({ type: "fold" })}>
+        <Button kind="dark" onClick={() => props.onAction({ type: "fold" })}>
           {t("pk_fold")}
         </Button>
         {choice.canCheck ? (
@@ -114,7 +117,7 @@ export function BetControls(props: {
         ) : (
           choice.call !== null && (
             <Button
-              kind={raise ? "dark" : "main"}
+              kind="dark"
               onClick={() => props.onAction({ type: "call" })}
             >
               {t(choice.callAllIn ? "pk_callAll" : "pk_call", call)}
@@ -123,7 +126,7 @@ export function BetControls(props: {
         )}
         {raise && (
           <Button
-            kind="main"
+            kind="dark"
             onClick={() => props.onAction({ type: raise.kind, amount })}
           >
             {amount === raise.max && raise.allIn
@@ -150,7 +153,9 @@ export function DrawControls(props: {
   return (
     <Controls>
       <div className="pk-ctl__row">
-        <Button kind={count === 0 ? "main" : "light"} onClick={props.onKeep}>
+        {/* With nothing marked, "Keep all 5" is not gold: the page does
+            not say that keeping all is the thing to do. */}
+        <Button kind={count === 0 ? "dark" : "light"} onClick={props.onKeep}>
           {t("pk_keep")}
         </Button>
         {count > 0 && (

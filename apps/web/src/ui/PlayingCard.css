@@ -97,14 +97,20 @@
   --w: var(--hw);
   transition: transform 0.12s ease-out;
 }
-/* Cards I may play are lifted by 9 px. */
+/* Cards I may play lie in the row like the others: the page lifts no
+   card by itself, so it never looks as if it points at a card. A card
+   rises a little under a mouse or with the keyboard focus. (Not under a
+   finger: there "hover" stays after the tap.) */
 .hand .playing-card.is-ok {
   cursor: pointer;
-  transform: translateY(-9px);
 }
-.hand .playing-card.is-ok:hover,
 .hand .playing-card.is-ok:focus-visible {
-  transform: translateY(-17px);
+  transform: translateY(-8px);
+}
+@media (hover: hover) {
+  .hand .playing-card.is-ok:hover {
+    transform: translateY(-8px);
+  }
 }
 /* Cards I may not play have a turquoise tint over them. */
 .hand .playing-card.is-no::after {

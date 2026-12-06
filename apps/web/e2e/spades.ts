@@ -1,3 +1,4 @@
+import { spadesSimpleBid, type Card } from "@charbarg/engine";
 import { expect, type Page } from "@playwright/test";
 
 /*
@@ -19,8 +20,11 @@ const playable = (page: Page) =>
   page.locator('.hand button[aria-disabled="false"]');
 
 /**
- * How a person bids. With nothing set they bid the number the controls
- * start at.
+ * How a person bids. With nothing set they bid the careful count of
+ * their own hand, as the rules of the game count it. The page gives no
+ * such number: its controls start at the lowest bid. So the person of a
+ * story counts the cards they see, and the stories that know their
+ * cards before keep their results.
  * - `nil`: they bid Nil when they see their cards.
  * - `blindNil`: they bid Blind Nil when the table offers it.
  * - `tricks`: they bid this number of tricks.
@@ -29,6 +33,19 @@ export interface Bidding {
   nil?: boolean;
   blindNil?: boolean;
   tricks?: number;
+}
+
+/** The cards of my hand, as the page shows them: "10 Clubs" is `TC`. */
+async function myHand(page: Page): Promise<Card[]> {
+  const names = await page
+    .locator(".hand button")
+    .evaluateAll((cards) =>
+      cards.map((card) => card.getAttribute("aria-label")),
+    );
+  return names.map((name) => {
+    const [rank, suit] = (name ?? "").split(" ");
+    return `${rank === "10" ? "T" : rank}${suit![0]}` as Card;
+  });
 }
 
 /** Bring the number of my bid to `tricks` with the two step buttons. */
@@ -61,7 +78,9 @@ export async function takeSpadesTurn(
     return bidding.blindNil ? "blindNil" : "look";
   }
   if (await bidButton(page).isVisible()) {
-    if (bidding.tricks !== undefined) await stepTo(page, bidding.tricks);
+    if (!bidding.nil) {
+      await stepTo(page, bidding.tricks ?? spadesSimpleBid(await myHand(page)));
+    }
     await (bidding.nil ? nilButton(page) : bidButton(page)).click();
     await expect(bidButton(page)).toBeHidden();
     return bidding.nil ? "nil" : "bid";

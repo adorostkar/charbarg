@@ -113,12 +113,13 @@ export function SurStamp(props: {
  * - It takes nothing: a line that says so, and "Put it on the table".
  * - It takes cards in one way: "Take 2 cards".
  * - It takes cards in more ways: one button for each way, then the same.
+ *   No way is chosen until I choose one, and the main button waits.
  */
 export function PlayControls(props: {
   /** The groups of table cards the chosen card can take. */
   ways: readonly (readonly Card[])[];
-  /** The way that is chosen now. */
-  chosen: number;
+  /** The way that is chosen now. `null`: I did not choose one yet. */
+  chosen: number | null;
   onChoose: (way: number) => void;
   onPlay: () => void;
   /**
@@ -132,9 +133,11 @@ export function PlayControls(props: {
   const { t, dir } = useI18n();
   const label = useCardLabel();
   const { ways, stop } = props;
-  const take = ways[props.chosen] ?? [];
-  const what =
-    ways.length === 0
+  const waiting = props.chosen === null;
+  const take = props.chosen === null ? [] : (ways[props.chosen] ?? []);
+  const what = waiting
+    ? t("cb_pick")
+    : ways.length === 0
       ? t("cb_put")
       : take.length === 1
         ? t("cb_take1")
@@ -168,7 +171,7 @@ export function PlayControls(props: {
         </p>
       )}
       <div className="cb-ctl__row">
-        <Button kind="main" onClick={props.onPlay}>
+        <Button kind="main" busy={waiting} onClick={props.onPlay}>
           {stop?.on ? t("cb_psAnd", what) : what}
         </Button>
         {stop && (

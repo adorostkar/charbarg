@@ -139,8 +139,10 @@ describe("the bidding", () => {
     expect(screen.queryByRole("img", { name: /^Spades are/ })).toBeNull();
     expect(document.querySelector(".score-line .hand-points")).toBeNull();
 
-    // The controls start at the count of my hand: 4.
-    await userEvent.click(button("One less"));
+    // The controls start at the lowest bid, not at a count of my hand.
+    expect(button("Bid 1")).toBeTruthy();
+    await userEvent.click(button("One more"));
+    await userEvent.click(button("One more"));
     await userEvent.click(button("Bid 3"));
     await userEvent.click(button("Nil"));
     expect(onAction.mock.calls).toEqual([

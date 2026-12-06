@@ -415,7 +415,7 @@ test("in Persian: a person plays a hand against a bot and reads the count", asyn
   await golnar.locator(".hand button").first().click();
   await expect(turnLine(golnar)).toContainText(/برمی‌دارد|برنمی‌دارد/);
   await expect(golnar.locator(".cb-ctl__row button")).toHaveText(
-    /برگ را بردار|بگذار روی زمین/,
+    /برگ را بردار|بگذار روی زمین|کدام را برمی‌دارید/,
   );
 
   // She plays the hand against the bot, to the count.
@@ -476,8 +476,10 @@ test.describe("the sample pages", () => {
     await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
     // The cloth and the cards do not mirror in Persian.
     await expect(page.locator(".cloth")).toHaveAttribute("dir", "ltr");
+    // The four is chosen in this picture. It captures in two ways, and
+    // the page chooses none: the main button waits.
     await expect(
-      page.getByRole("button", { name: "۱ برگ را بردار" }),
-    ).toBeVisible();
+      page.getByRole("button", { name: "کدام را برمی‌دارید؟" }),
+    ).toHaveAttribute("aria-disabled", "true");
   });
 });

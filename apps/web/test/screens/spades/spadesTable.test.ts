@@ -22,7 +22,6 @@ import {
 import {
   bidChoices,
   biddingOrder,
-  firstBid,
   framesFor,
   madeBid,
   nilResult,
@@ -113,13 +112,6 @@ describe("the bidding", () => {
     });
     // A seat whose turn it is not has no choices.
     expect(bidChoices(view(sampleSpadesBidding(), 1)).numbers).toEqual([]);
-  });
-
-  test("the controls start at the careful count of the rules for my hand", () => {
-    const mine = view(sampleSpadesBidding());
-    // Two aces, the king of spades and a fourth spade.
-    expect(firstBid(mine, bidChoices(mine).numbers)).toBe(4);
-    expect(firstBid(mine, [1, 2])).toBe(1);
   });
 });
 

@@ -192,14 +192,15 @@ describe("my turn in a betting round", () => {
     expect(screen.queryByRole("button", { name: /^Call/ })).toBeNull();
   });
 
-  test("a call for all my chips is the main button, and there is no raise", async () => {
+  test("a call for all my chips has no raise beside it, and no button is marked as the one to press", async () => {
     const onAction = vi.fn();
     render(moment("allin", { onAction }));
     expect(cloth().getByText("All-in 300")).toBeTruthy();
     expect(screen.queryByRole("slider")).toBeNull();
     expect(screen.queryByRole("button", { name: "Min" })).toBeNull();
     const call = button("Call 174, all-in");
-    expect(call.classList.contains("btn--main")).toBe(true);
+    expect(document.querySelector(".pk-ctl__row .btn--main")).toBeNull();
+    expect(call.className).toBe(button("Fold").className);
     await userEvent.click(call);
     expect(onAction).toHaveBeenCalledExactlyOnceWith({ type: "call" });
   });
@@ -825,7 +826,9 @@ describe("Omaha and Five-Card Draw", () => {
     expect(cloth().getByText("Kept all 5")).toBeTruthy();
     const mine = within(cloth().getByRole("group", { name: "Your cards" }));
     expect(mine.getAllByRole("button")).toHaveLength(5);
-    expect(button("Keep all 5").classList.contains("btn--main")).toBe(true);
+    // With nothing marked the page does not say that keeping all is
+    // the thing to do: the button is not gold.
+    expect(button("Keep all 5").classList.contains("btn--main")).toBe(false);
 
     await userEvent.click(mine.getByRole("button", { name: "K Hearts" }));
     expect(button("Change 1 card")).toBeTruthy();

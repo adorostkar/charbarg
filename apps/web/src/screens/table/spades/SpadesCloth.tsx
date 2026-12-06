@@ -26,7 +26,6 @@ import {
 import { SpadesHandEnd } from "./SpadesHandEnd.tsx";
 import {
   bidChoices,
-  firstBid,
   ourTeam,
   playableCards,
   viewerSeat,
@@ -229,7 +228,6 @@ export function SpadesCloth(props: {
             // A new hand starts again from the count of its own cards.
             key={view.handNumber}
             choices={choices}
-            start={firstBid(view, choices.numbers)}
             onBid={bid}
           />
         )}

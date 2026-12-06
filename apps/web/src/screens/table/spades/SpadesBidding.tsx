@@ -51,17 +51,18 @@ export function BidsPad(props: {
 /**
  * My bid: a number of tricks with its two step buttons, and Nil beside
  * it. A bid the rules do not allow now is not offered.
+ *
+ * The number starts at the lowest bid the rules allow, whatever my
+ * cards are: the page gives no advice.
  */
 export function BidControls(props: {
   choices: BidChoices;
-  /** The number the controls start at. */
-  start: number;
   onBid: (bid: SpadesBid) => void;
 }) {
   const { t } = useI18n();
   const { numbers, nil } = props.choices;
-  const [picked, setPicked] = useState(props.start);
-  const at = Math.max(0, numbers.indexOf(picked));
+  const [picked, setPicked] = useState<number | null>(null);
+  const at = Math.max(0, picked === null ? 0 : numbers.indexOf(picked));
   const value = numbers[at];
   return (
     <ClothControls>

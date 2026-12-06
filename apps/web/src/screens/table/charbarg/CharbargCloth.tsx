@@ -81,18 +81,33 @@ export function CharbargCloth(props: {
   // The card I chose, the way it captures, and whether I say "per
   // shodam" with it. All are forgotten when the card is gone or the turn
   // is over. Another card or another way starts without "per shodam".
+  // A card that captures in more ways than one starts with no way
+  // chosen (`null`): the page does not choose for me.
   const [choice, setChoice] = useState<{
     card: Card;
-    way: number;
+    way: number | null;
     say?: boolean;
-  } | null>(props.pick ? { card: props.pick, way: 0, say: props.say } : null);
+  } | null>(
+    props.pick ? { card: props.pick, way: null, say: props.say } : null,
+  );
   const ways = myTurn && choice !== null ? capturesOf(view, choice.card) : null;
   const picked = ways !== null && choice !== null ? choice.card : null;
-  const way = Math.min(choice?.way ?? 0, Math.max(0, (ways?.length ?? 1) - 1));
+  // The way that is chosen. With one way or none there is nothing to
+  // choose.
+  const chosenWay = choice?.way ?? null;
+  const way =
+    ways === null
+      ? null
+      : ways.length <= 1
+        ? 0
+        : chosenWay !== null && chosenWay < ways.length
+          ? chosenWay
+          : null;
   // I may say "per shodam" with the play that is chosen now.
   const canStop =
     picked !== null &&
     ways !== null &&
+    way !== null &&
     stopsWith(view, picked, ways[way] ?? []);
   const saying = canStop && choice?.say === true;
 
@@ -192,7 +207,7 @@ export function CharbargCloth(props: {
             take={
               taking
                 ? [...taking.captured, taking.card]
-                : picked !== null
+                : picked !== null && way !== null
                   ? (ways?.[way] ?? [])
                   : []
             }
@@ -225,6 +240,7 @@ export function CharbargCloth(props: {
                 chosen={way}
                 onChoose={(index) => setChoice({ card: picked, way: index })}
                 onPlay={() => {
+                  if (way === null) return;
                   props.onPlay(picked, ways[way] ?? [], saying);
                   setChoice(null);
                 }}
@@ -247,7 +263,7 @@ export function CharbargCloth(props: {
               picked={myTurn ? picked : undefined}
               apart
               onPlay={(card) =>
-                setChoice(card === picked ? null : { card, way: 0 })
+                setChoice(card === picked ? null : { card, way: null })
               }
             />
           </div>

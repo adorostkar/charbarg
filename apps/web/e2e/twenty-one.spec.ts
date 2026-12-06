@@ -83,9 +83,11 @@ test("one person opens a 21 table and plays a round alone against the dealer", a
   // One person is enough: she starts, and is asked for her bet.
   await yasaman.getByRole("button", { name: "Start the game" }).click();
   await expect(nowLine(yasaman)).toContainText("Place your bet");
-  // The stepper moves the bet in steps of ten.
+  // The bet starts at the lowest of the table: the page picks no
+  // amount for her. The stepper moves it in steps of ten.
+  await expect(yasaman.getByRole("button", { name: "Bet 10" })).toBeVisible();
   await yasaman.getByRole("button", { name: "More" }).click();
-  await expect(yasaman.getByRole("button", { name: "Bet 60" })).toBeVisible();
+  await expect(yasaman.getByRole("button", { name: "Bet 20" })).toBeVisible();
   await yasaman.getByRole("button", { name: "Less" }).click();
   expect(await takeTurn(yasaman, 100)).toBe("bet");
   // The bet is on the table, and the cards are dealt.
@@ -285,7 +287,7 @@ test("the table in Persian, and leaving with the chips", async () => {
   await kian.getByRole("button", { name: "فارسی" }).click();
   await expect(kian.locator("html")).toHaveAttribute("dir", "rtl");
   await expect(nowLine(kian)).toContainText("شرطتان را بگذارید");
-  await expect(kian.getByRole("button", { name: "شرط ۵۰" })).toBeVisible();
+  await expect(kian.getByRole("button", { name: "شرط ۱۰" })).toBeVisible();
   await expect(kian.locator(".score-line")).toContainText("شرط از ۱۰ تا ۵۰۰");
   // The cloth does not mirror.
   await expect(cloth(kian)).toHaveAttribute("dir", "ltr");

@@ -152,8 +152,11 @@ describe("betting", () => {
   test("a quick amount or the stepper sets the bet, and the bet goes out", async () => {
     const onAction = vi.fn();
     render(page({ onAction }));
-    expect(button("Bet 50")).toBeTruthy();
-    expect(button("50").getAttribute("aria-pressed")).toBe("true");
+    // The bet starts at the lowest of the table, not at an amount the
+    // page picked.
+    expect(button("Bet 10")).toBeTruthy();
+    expect(button("10").getAttribute("aria-pressed")).toBe("true");
+    expect(button("50").getAttribute("aria-pressed")).toBe("false");
 
     await userEvent.click(button("100"));
     expect(button("Bet 100")).toBeTruthy();
@@ -178,7 +181,8 @@ describe("betting", () => {
     // 100 and 500 are more than my chips allow.
     expect(button("100").getAttribute("aria-disabled")).toBe("true");
     await userEvent.click(button("100"));
-    expect(button("Bet 50")).toBeTruthy();
+    expect(button("Bet 10")).toBeTruthy();
+    await userEvent.click(button("50"));
     await userEvent.click(button("More"));
     await userEvent.click(button("More"));
     await userEvent.click(button("More"));

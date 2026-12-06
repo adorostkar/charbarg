@@ -5,13 +5,12 @@ import { clampBet, type HandAction, type MyMove } from "./twentyOneTable.ts";
 
 /** The bets that one tap chooses. */
 const QUICK_BETS = [10, 50, 100, 500];
-/** The bet the controls start with. */
-const FIRST_BET = 50;
 
 /**
  * Choose a bet: four quick amounts, a number with less and more, then
  * "Sit out" and the bet itself. The amount stays inside the range the
- * server gives.
+ * server gives. It starts at the lowest bet of the table, not at an
+ * amount the page picked.
  */
 export function BetControls(props: {
   range: Extract<MyMove, { kind: "bet" }>;
@@ -20,7 +19,7 @@ export function BetControls(props: {
 }) {
   const { t, num, dir } = useI18n();
   const { range } = props;
-  const [chosen, setChosen] = useState(FIRST_BET);
+  const [chosen, setChosen] = useState(range.min);
   // The range can change from round to round, with my chips.
   const amount = clampBet(chosen, range);
   const set = (next: number) => setChosen(clampBet(next, range));
