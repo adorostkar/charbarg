@@ -217,12 +217,13 @@ In the app: `TableShell.tsx` is the frame, `TableCloth.tsx` the cloth with up to
 **Seats**
 
 - A seat is the star with the initial, the name, a speaker button, and the player's cards as small card backs.
-- One small line can stand under the name: "Partner", "Host", "Dealer", a bid, "Reconnecting", "Left the table".
+- One small line can stand under the name: "Partner", "Host", "Dealer", a bid, "Reconnecting".
 - **Gold marks one role, never "me".** In Hokm it is the Hakem. In Shelem it is the declarer. The star is saffron, and a small saffron tag sits under the name.
 - **Whose turn:** a thin ivory outline around the star that pulses slowly (2.8 s, between 30 % and 100 % strength). It is ivory, not gold. It is gentle on purpose, because the cards on the table already show the turn.
 - **An empty seat** is a dashed star with the words "Empty seat". For a member at the table it has a plus mark, and a tap opens the invite form. For a person who watches, a tap sits down.
 - **A bot** is a turquoise star with a small diamond, the same mark as a bot pip in the lobby. Its name is "Bot". Two or more bots are "Bot 1", "Bot 2". A bot that plays for a person who left has "for Mina" under the name.
 - A player who lost the connection has a dimmed star (45 %) and "Reconnecting" under the name.
+- **A player who left the table** has a stamp across the star: "LEFT" («ترک کرد»), in the look of a rubber stamp. It is an ivory plate with red ink and a double red line, very bold capitals, turned by 8 degrees, flat. The star under it is dimmed (45 %). The name stays as it is, and the seat does not also say it in words. A folded poker seat is dim, but its stamp is not. A seat that a bot took over has no stamp: the bot plays there. The score sheets say it with a small mark under the name. The stamp came after the mockup: the app is the picture for it.
 
 **The corner mark**
 
@@ -845,6 +846,7 @@ Use these. Do not guess them.
 - **Charbarg**: the cards on the table lie in rows of four. At a table for two they lie in rows of five.
 - **Getting-in pages**: the form column is at most 440 px wide. The band is at least 168 px high on the phone.
 - **Shout stamp**: `clamp(30px, 9.5vw, 58px)`, weight 900, 2 s.
+- **Stamp of a player who left**: letters 10 px (10.5 px in Persian, 11.5 px on desktop), weight 900. The star has 8 px of room on both sides, so the stamp does not lie on the name.
 - **Handle fade**: clear (95 %) for 1.6 s, then down to 30 % by 3.2 s.
 - **Card laid on the table**: fades in and slides 34 px from its player, in 0.28 s.
 
