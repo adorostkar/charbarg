@@ -819,6 +819,8 @@ The design size for the phone is **390 px wide**, held upright. Smaller phones, 
 | Cloth border | 14 px. | 22 px. The cloth is at most 1000 px wide. |
 | Seat star | 38 px. | 46 px. |
 
+**As an app on the home screen of a phone** ("Add to Home Screen"): the site has no browser bars, and the phone lays its status bar (the clock, the battery) over the top. Every page starts with a lapis band of 8 px, fixed at the top edge. The status bar takes the lapis of the band, with a white clock, so the top of the phone reads as part of the bars of the site, and no line of the page is hidden or faded. The page begins under the band. In a browser the band is not there. The mockup has no picture of it.
+
 What the phone gives up, so that everything fits with no scrolling:
 
 - Poker with nine seats: a seat is a 30 px star with the name and chips in small text. The small card backs of the other seats are not shown. Shown hands at a showdown are 28 px wide.
