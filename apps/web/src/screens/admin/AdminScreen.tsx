@@ -15,6 +15,8 @@ import { cx } from "../../ui/cx.ts";
 import { FieldGroup, TextField } from "../../ui/Field.tsx";
 import { Monogram } from "../../ui/Monogram.tsx";
 import { Panel } from "../../ui/Panel.tsx";
+import { Sheet } from "../../ui/Sheet.tsx";
+import { allowanceWith, MAX_INVITES, MemberInvites } from "./MemberInvites.tsx";
 
 /** The currencies with their own tile: code, sign, and the key of the name. */
 const CURRENCIES: readonly [code: string, sign: string, name: MessageKey][] = [
@@ -24,14 +26,14 @@ const CURRENCIES: readonly [code: string, sign: string, name: MessageKey][] = [
 ];
 const OTHER = "other";
 
-/** The server takes 0 to 1000 invites per member. */
-const MAX_INVITES = 1000;
 /** How many members show before "See all members". */
 const MEMBERS_SHOWN = 8;
 
 /**
  * The admin settings: the one currency of the site, how many people a
- * member may invite, and the list of members.
+ * member may invite, and the list of members. In the list, the invites
+ * of a member open a sheet where the admin gives that member a number
+ * of their own or renews their invites.
  * It goes inside a `SiteShell`.
  */
 export function AdminScreen(props: {
@@ -41,6 +43,13 @@ export function AdminScreen(props: {
   /** Set the currency: a code of three capital letters. */
   onSaveCurrency: (code: string) => Promise<void>;
   onSetInviteLimit: (limit: number) => Promise<void>;
+  /**
+   * Give one member a number of invites of their own. `null` takes it
+   * away again: the number of the site holds for them.
+   */
+  onSetMemberLimit: (memberId: string, limit: number | null) => Promise<void>;
+  /** The count of used invites of one member starts again from zero. */
+  onRenewInvites: (memberId: string) => Promise<void>;
 }) {
   const { t, num, lang } = useI18n();
   const { settings, members } = props;
@@ -101,6 +110,9 @@ export function AdminScreen(props: {
   // ---- members
   const [all, setAll] = useState(false);
   const shown = all ? members : members.slice(0, MEMBERS_SHOWN);
+  // The member whose invites are open in the sheet.
+  const [openId, setOpenId] = useState<string | null>(null);
+  const open = members.find((member) => member.id === openId) ?? null;
   const month = new Intl.DateTimeFormat(dateLocale(lang), {
     month: "short",
     year: "numeric",
@@ -189,6 +201,7 @@ export function AdminScreen(props: {
             </div>
           </FieldGroup>
           <p className="note">{t("ad_invText")}</p>
+          <p className="note">{t("ad_invOwn")}</p>
           {limitError && (
             <p className="form-result is-bad" role="alert">
               {t(limitError)}
@@ -201,6 +214,7 @@ export function AdminScreen(props: {
         <p className="panel__text">
           {t(members.length === 1 ? "ad_memN1" : "ad_memN", members.length)}
         </p>
+        {members.length > 1 && <p className="note">{t("ad_memHint")}</p>}
         <table className="stats-table stats-table--members">
           <thead>
             <tr>
@@ -214,13 +228,19 @@ export function AdminScreen(props: {
                 {t("c_by")}
               </th>
               <th className="label is-num" scope="col">
-                {t("c_inv")}
+                {t("c_left")}
               </th>
             </tr>
           </thead>
           <tbody>
             {shown.map((member) => {
               const admin = member.role === "admin";
+              const mine = allowanceWith(member, limit);
+              // "3 of 5": what is left of the number that holds.
+              const count =
+                mine.limit === 0
+                  ? t("ad_cannot")
+                  : t("ad_of", mine.left ?? 0, mine.limit ?? 0);
               return (
                 <tr key={member.id}>
                   <td>
@@ -247,9 +267,21 @@ export function AdminScreen(props: {
                     {member.invitedBy ? member.invitedBy.name : t("ad_first")}
                   </td>
                   <td className="is-num">
-                    {admin
-                      ? `${num(member.invitesUsed)} · ${t("ad_nolimit")}`
-                      : t("ad_of", member.invitesUsed, limit)}
+                    {admin ? (
+                      t("ad_nolimit")
+                    ) : (
+                      <span className="member-count">
+                        <LinkButton
+                          aria-label={t("ad_mOpen", member.name, count)}
+                          onClick={() => setOpenId(member.id)}
+                        >
+                          {count}
+                        </LinkButton>
+                        {mine.own !== null && mine.limit !== 0 && (
+                          <small>{t("ad_own")}</small>
+                        )}
+                      </span>
+                    )}
                   </td>
                 </tr>
               );
@@ -264,6 +296,22 @@ export function AdminScreen(props: {
           </p>
         )}
       </Panel>
+
+      <Sheet
+        open={open !== null}
+        onClose={() => setOpenId(null)}
+        title={open && t("ad_mT", open.name)}
+      >
+        {open && (
+          <MemberInvites
+            member={open}
+            allowance={allowanceWith(open, limit)}
+            siteLimit={limit}
+            onSetLimit={(own) => props.onSetMemberLimit(open.id, own)}
+            onRenew={() => props.onRenewInvites(open.id)}
+          />
+        )}
+      </Sheet>
     </main>
   );
 }

@@ -105,6 +105,58 @@
   color: var(--ink-2);
 }
 
+/* The invites of a member in the list: the count is a link that opens
+   the sheet. A small word under it says that the number is their own. */
+.member-count {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-end;
+  line-height: 1.35;
+}
+.member-count .linkbtn {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.member-count small {
+  font-size: 12px;
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+
+/* The sheet with the invites of one member. */
+.facts {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 6px 18px;
+  margin: 0 0 20px;
+  padding: 12px 0;
+  border-block: 1px solid var(--hair);
+  font-size: 14.5px;
+}
+.facts dt {
+  color: var(--ink-2);
+}
+.facts dd {
+  margin: 0;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.member-invites__stepper {
+  margin: 0 0 14px;
+}
+.member-invites .note {
+  margin: 0 0 12px;
+}
+.member-invites__renew {
+  margin-top: 22px;
+  padding-top: 18px;
+  border-top: 1px solid var(--hair);
+}
+.member-invites__renew .label {
+  display: block;
+  margin-bottom: 6px;
+}
+
 /* On desktop: the settings in a column of 400 px, the members beside it. */
 :where(.is-desktop) .admin {
   grid-template-columns: 400px minmax(0, 1fr);

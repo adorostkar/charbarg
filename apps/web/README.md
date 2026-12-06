@@ -74,6 +74,15 @@ list shows only after a tap. The frame of the main pages asks for the
 invites when a page opens and again after an invite was sent
 (`useShell` in `src/site/pages.tsx`, `screens/lobby/Invites.tsx`).
 
+The admin settings (`/admin`, `screens/admin/`): in the list of
+members, the invites of a member are a link ("3 of 5": what is left of
+the number that holds for them). It opens a sheet with what holds for
+that member (the number, used, left, the last renewal), a choice
+between the number of the site and a number of their own (0: cannot
+invite to the site), and "Renew invites": the count starts again from
+zero. The calls are `updateMember` and `renewMemberInvites`. On
+`/sample/admin` the page keeps these changes itself, with no server.
+
 My account (`/account`, `screens/account/AccountScreen.tsx`) is reached
 from the account sheet, the star with my name in the top bar. Each
 thing has its own box and its own button, so one change does not wait

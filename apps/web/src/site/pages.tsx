@@ -604,6 +604,14 @@ export function AdminPage() {
             await call(API.updateAdminSettings, { inviteLimit });
             await admin.reload();
           }}
+          onSetMemberLimit={async (userId, inviteLimit) => {
+            await call(API.updateMember, { inviteLimit }, { userId });
+            await admin.reload();
+          }}
+          onRenewInvites={async (userId) => {
+            await call(API.renewMemberInvites, null, { userId });
+            await admin.reload();
+          }}
         />
       )}
     </SiteShell>

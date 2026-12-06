@@ -50,7 +50,12 @@ import {
   sampleAccounts,
   sampleTableAccounts,
 } from "./accounts.ts";
-import { SAMPLE_SETTINGS, sampleMembers } from "./admin.ts";
+import {
+  SAMPLE_SETTINGS,
+  sampleMembers,
+  withSampleChange,
+  type SampleMemberChange,
+} from "./admin.ts";
 import {
   NO_INVITES,
   sampleInvites,
@@ -339,14 +344,25 @@ function KeyedTablePage() {
 export function SampleAdminPage() {
   const { lang } = useI18n();
   const shell = useSampleShell();
+  // What the admin did for single members on this page. There is no
+  // server here, so the page keeps it until it is loaded again.
+  const [changes, setChanges] = useState<Record<string, SampleMemberChange>>(
+    {},
+  );
+  const change = (id: string, more: SampleMemberChange) =>
+    setChanges((old) => ({ ...old, [id]: { ...old[id], ...more } }));
   return (
     <SiteShell {...shell}>
       <AdminScreen
         settings={SAMPLE_SETTINGS}
-        members={sampleMembers(lang)}
+        members={sampleMembers(lang).map((member) =>
+          withSampleChange(member, changes[member.id]),
+        )}
         // Only the server can save these.
         onSaveCurrency={async () => {}}
         onSetInviteLimit={async () => {}}
+        onSetMemberLimit={async (id, own) => change(id, { own })}
+        onRenewInvites={async (id) => change(id, { renewedAt: Date.now() })}
       />
     </SiteShell>
   );

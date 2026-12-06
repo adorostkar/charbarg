@@ -466,6 +466,89 @@ describe("the admin settings", () => {
   });
 });
 
+describe("the invites of one member, for the admin", () => {
+  const boss = person({ role: "admin" });
+  const member = (
+    own: number | null,
+    used: number,
+    renewedAt: number | null,
+  ) => {
+    const limit = own ?? 5;
+    return {
+      id: "u-mina",
+      name: "Mina",
+      email: "mina@example.com",
+      role: "member",
+      joinedAt: 1,
+      invitedBy: { id: boss.id, name: boss.name },
+      allowance: {
+        limit,
+        own,
+        used,
+        left: Math.max(0, limit - used),
+        renewedAt,
+      },
+      invitesUsed: used,
+    };
+  };
+
+  test("a number of their own and a renewal go to the server, and the list follows what it answers", async () => {
+    const server = fakeServer({
+      ...signedIn(boss),
+      "GET /api/admin/settings": { currency: "EUR", inviteLimit: 5 },
+      "GET /api/admin/members": { members: [member(null, 2, null)] },
+    });
+    open("/admin");
+    await heading("Admin settings");
+    await press("Invites of Mina: 3 of 5");
+    const sheet = within(
+      screen.getByRole("dialog", { name: "Invites of Mina" }),
+    );
+
+    // Her own number: 5, one less, saved.
+    server.set("PATCH /api/admin/members/u-mina", () => {
+      server.set("GET /api/admin/members", {
+        members: [member(4, 2, null)],
+      });
+      return { member: member(4, 2, null) };
+    });
+    await userEvent.click(
+      sheet.getByRole("button", { name: "Their own number" }),
+    );
+    await userEvent.click(sheet.getByRole("button", { name: "One less" }));
+    await userEvent.click(sheet.getByRole("button", { name: "Save" }));
+    await sheet.findByText("Saved.");
+    expect(server.sent("PATCH /api/admin/members/u-mina")).toEqual([
+      { inviteLimit: 4 },
+    ]);
+    expect(sheet.getByText("4 · their own number")).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: "Invites of Mina: 2 of 4" }),
+    ).toBeTruthy();
+
+    // Renew: the count starts again, the number stays.
+    server.set("POST /api/admin/members/u-mina/invites/renew", () => {
+      server.set("GET /api/admin/members", { members: [member(4, 0, 9)] });
+      return { member: member(4, 0, 9) };
+    });
+    await userEvent.click(sheet.getByRole("button", { name: "Renew invites" }));
+    expect(await sheet.findByText("Renewed. Mina has 4 left.")).toBeTruthy();
+    expect(
+      server.sent("POST /api/admin/members/u-mina/invites/renew"),
+    ).toHaveLength(1);
+
+    // The server says no: the reason stands in the sheet.
+    server.set("PATCH /api/admin/members/u-mina", {
+      refuse: "forbidden",
+      status: 403,
+    });
+    await userEvent.click(sheet.getByRole("button", { name: "Save" }));
+    expect(
+      await sheet.findByText("You are not allowed to do this."),
+    ).toBeTruthy();
+  });
+});
+
 describe("a live connection that does not come", () => {
   /** The sockets of the page hang: the browser waits and says nothing. */
   const hang = () => {

@@ -19,6 +19,8 @@ function admin(over: Partial<Props> = {}, lang: Lang = "en") {
         members={sampleMembers(lang)}
         onSaveCurrency={async () => {}}
         onSetInviteLimit={async () => {}}
+        onSetMemberLimit={async () => {}}
+        onRenewInvites={async () => {}}
         {...over}
       />
     </I18nProvider>,
@@ -98,8 +100,10 @@ describe("invites per member", () => {
     await press("One more");
     await press("One more");
     expect(panel("Invites").getByText("8")).toBeTruthy();
-    // The list of members shows the new limit at once.
-    expect(panel("Members").getByText("5 of 8")).toBeTruthy();
+    // The list of members shows the new number at once: Babak used 2.
+    expect(panel("Members").getByText("6 of 8")).toBeTruthy();
+    // A member with a number of their own keeps it.
+    expect(panel("Members").getByText("5 of 10")).toBeTruthy();
     expect(onSetInviteLimit.mock.calls).toEqual([[6]]);
 
     await act(async () => done[0]!());
@@ -130,7 +134,7 @@ describe("invites per member", () => {
 });
 
 describe("the members", () => {
-  test("the admin has no limit, a member shows used of the limit", () => {
+  test("the admin has no limit, a member shows what is left of their number", () => {
     admin();
     const members = panel("Members");
     expect(members.getByText("21 members")).toBeTruthy();
@@ -138,10 +142,16 @@ describe("the members", () => {
     expect(within(first).getByText("(admin)")).toBeTruthy();
     expect(within(first).getByText("ali@example.com")).toBeTruthy();
     expect(within(first).getByText("First account")).toBeTruthy();
-    expect(within(first).getByText("4 · no limit")).toBeTruthy();
+    expect(within(first).getByText("no limit")).toBeTruthy();
+    // Shirin has a number of her own, 10, and used 5.
     const second = members.getAllByRole("row")[2]!;
     expect(within(second).getByText("Mar 2026")).toBeTruthy();
-    expect(within(second).getByText("5 of 5")).toBeTruthy();
+    expect(within(second).getByText("5 of 10")).toBeTruthy();
+    expect(within(second).getByText("own number")).toBeTruthy();
+    // Babak follows the number of the site, 5, and used 2.
+    const third = members.getAllByRole("row")[3]!;
+    expect(within(third).getByText("3 of 5")).toBeTruthy();
+    expect(within(third).queryByText("own number")).toBeNull();
   });
 
   test("eight members show at first, and a link shows them all", async () => {
@@ -164,6 +174,158 @@ describe("the members", () => {
     admin({}, "fa");
     const second = panel("اعضا").getAllByRole("row")[2]!;
     expect(within(second).getByText("مارس ۲۰۲۶")).toBeTruthy();
-    expect(within(second).getByText("۵ از ۵")).toBeTruthy();
+    expect(within(second).getByText("۵ از ۱۰")).toBeTruthy();
+  });
+});
+
+describe("the invites of one member", () => {
+  /** Open the sheet of a member from their count in the list. */
+  const openSheet = async (name: string) => {
+    await userEvent.click(
+      screen.getByRole("button", { name: new RegExp(`^Invites of ${name}:`) }),
+    );
+    return within(screen.getByRole("dialog", { name: `Invites of ${name}` }));
+  };
+  const facts = () =>
+    [...document.querySelectorAll(".facts dt")].map(
+      (label) =>
+        `${label.textContent}: ${label.nextElementSibling!.textContent}`,
+    );
+  const idOf = (name: string) =>
+    sampleMembers("en").find((member) => member.name === name)!.id;
+
+  test("the list never reads wrong: a number made smaller than what was used, and a number of 0", async () => {
+    admin();
+    await press("See all 21 members");
+    const row = (name: string) =>
+      within(screen.getByText(name, { selector: "b" }).closest("tr")!);
+    // Dariush used 4 and has 2 now: nothing left, not "4 of 2".
+    expect(row("Dariush").getByText("0 of 2")).toBeTruthy();
+    expect(row("Dariush").getByText("own number")).toBeTruthy();
+    // Leila has 0.
+    expect(row("Leila").getByText("Cannot invite")).toBeTruthy();
+    // The admin has no number to change.
+    expect(row("Ali").queryByRole("button")).toBeNull();
+  });
+
+  test("the sheet says what holds: the number, used, left, and the last renewal", async () => {
+    admin();
+    await openSheet("Kaveh");
+    expect(facts()).toEqual([
+      "Number of invites: 5 · the site number",
+      "Used: 1",
+      "Left: 4",
+      "Last renewed: Nov 20, 2026",
+    ]);
+    await userEvent.keyboard("{Escape}");
+    await openSheet("Shirin");
+    expect(facts()).toEqual([
+      "Number of invites: 10 · their own number",
+      "Used: 5",
+      "Left: 5",
+      "Last renewed: Never",
+    ]);
+  });
+
+  test("a number of their own is set with the stepper and Save", async () => {
+    const onSetMemberLimit = vi.fn(async () => {});
+    admin({ onSetMemberLimit });
+    const sheet = await openSheet("Babak");
+    // He follows the number of the site: that choice is pressed.
+    expect(
+      sheet
+        .getByRole("button", { name: "The site number (5)" })
+        .getAttribute("aria-pressed"),
+    ).toBe("true");
+    expect(sheet.queryByRole("button", { name: "One more" })).toBeNull();
+    await userEvent.click(
+      sheet.getByRole("button", { name: "Their own number" }),
+    );
+    // The stepper starts at the number that holds now.
+    await userEvent.click(sheet.getByRole("button", { name: "One more" }));
+    await userEvent.click(sheet.getByRole("button", { name: "One more" }));
+    expect(onSetMemberLimit).not.toHaveBeenCalled();
+    await userEvent.click(sheet.getByRole("button", { name: "Save" }));
+    expect(onSetMemberLimit).toHaveBeenCalledExactlyOnceWith(idOf("Babak"), 7);
+    expect(await sheet.findByText("Saved.")).toBeTruthy();
+  });
+
+  test("the number of their own is cleared: the number of the site holds again", async () => {
+    const onSetMemberLimit = vi.fn(async () => {});
+    admin({ onSetMemberLimit });
+    const sheet = await openSheet("Shirin");
+    await userEvent.click(
+      sheet.getByRole("button", { name: "The site number (5)" }),
+    );
+    await userEvent.click(sheet.getByRole("button", { name: "Save" }));
+    expect(onSetMemberLimit).toHaveBeenCalledExactlyOnceWith(
+      idOf("Shirin"),
+      null,
+    );
+  });
+
+  test("a smaller number and 0 say what they mean before they are saved", async () => {
+    const onSetMemberLimit = vi.fn(async () => {});
+    admin({ onSetMemberLimit });
+    // Shirin used 5 and has 10. Down to 4: less than she used.
+    const sheet = await openSheet("Shirin");
+    const less = sheet.getByRole("button", { name: "One less" });
+    for (let i = 0; i < 5; i++) await userEvent.click(less);
+    expect(sheet.queryByText(/Nothing is taken back/)).toBeNull();
+    await userEvent.click(less);
+    expect(
+      sheet.getByText(
+        "Shirin has used 5. Nothing is taken back. They cannot send more.",
+      ),
+    ).toBeTruthy();
+    // Down to 0, and not below.
+    for (let i = 0; i < 6; i++) await userEvent.click(less);
+    expect(
+      sheet.getByText(
+        "With 0, Shirin cannot invite to the site. A guest to a table stays possible.",
+      ),
+    ).toBeTruthy();
+    await userEvent.click(sheet.getByRole("button", { name: "Save" }));
+    expect(onSetMemberLimit).toHaveBeenCalledExactlyOnceWith(idOf("Shirin"), 0);
+  });
+
+  test("Renew invites says what it does, asks the server, and says what is left", async () => {
+    const onRenewInvites = vi.fn(async () => {});
+    admin({ onRenewInvites });
+    const sheet = await openSheet("Babak");
+    expect(
+      sheet.getByText(
+        "The count starts again from zero. The people they invited stay.",
+      ),
+    ).toBeTruthy();
+    await userEvent.click(sheet.getByRole("button", { name: "Renew invites" }));
+    expect(onRenewInvites).toHaveBeenCalledExactlyOnceWith(idOf("Babak"));
+    expect(
+      await sheet.findByText(/^Renewed\. Babak has \d left\.$/),
+    ).toBeTruthy();
+  });
+
+  test("a refusal of the server stands beside what was asked", async () => {
+    admin({
+      onSetMemberLimit: async () => {
+        throw new ApiRefusal("bad_request");
+      },
+      onRenewInvites: async () => {
+        throw new ApiRefusal("not_found");
+      },
+    });
+    const sheet = await openSheet("Babak");
+    await userEvent.click(sheet.getByRole("button", { name: "Save" }));
+    expect(
+      await sheet.findByText(
+        "Something in this form is not right. Check it and try again.",
+      ),
+    ).toBeTruthy();
+    expect(sheet.queryByText("Saved.")).toBeNull();
+    await userEvent.click(sheet.getByRole("button", { name: "Renew invites" }));
+    expect(
+      await sheet.findByText("We could not find this. It may be gone."),
+    ).toBeTruthy();
+    expect(sheet.queryByText(/^Renewed/)).toBeNull();
   });
 });

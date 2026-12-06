@@ -386,12 +386,12 @@ test("only the admin reaches the admin settings, and can change them", async ({
   ).toBeVisible();
   await expect(admin.getByText("2 members")).toBeVisible();
   await expect(admin.getByText(SARA.email)).toBeVisible();
-  // Sara used none of her 2 invites. The admin has no limit.
-  await expect(admin.getByText("0 of 2")).toBeVisible();
-  await expect(admin.getByText("1 · no limit")).toBeVisible();
+  // Sara used none of her 2 invites: 2 are left. The admin has no limit.
+  await expect(admin.getByText("2 of 2")).toBeVisible();
+  await expect(admin.getByText("no limit", { exact: true })).toBeVisible();
 
   await admin.getByRole("button", { name: "One more" }).click();
-  await expect(admin.getByText("0 of 3")).toBeVisible();
+  await expect(admin.getByText("3 of 3")).toBeVisible();
 
   await admin.getByRole("button", { name: "Dollar" }).click();
   await admin.getByRole("button", { name: "Save" }).click();
@@ -399,7 +399,7 @@ test("only the admin reaches the admin settings, and can change them", async ({
 
   // Both settings are kept, and the lobby shows money in dollars.
   await admin.reload();
-  await expect(admin.getByText("0 of 3")).toBeVisible();
+  await expect(admin.getByText("3 of 3")).toBeVisible();
   await expect(admin.getByRole("button", { name: "Dollar" })).toHaveAttribute(
     "aria-pressed",
     "true",
