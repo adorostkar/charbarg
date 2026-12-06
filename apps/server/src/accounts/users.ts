@@ -4,8 +4,10 @@ import type { Db, UserRow } from "../db/schema.ts";
 import { checkThenWrite } from "../db/transaction.ts";
 import { ApiFailure } from "../errors.ts";
 import { newId } from "../util/secrets.ts";
+import { allowanceOf } from "./invite-allowance.ts";
 import { nameKey, refuseTakenName } from "./names.ts";
 import { hashPassword, verifyDecoy, verifyPassword } from "./passwords.ts";
+import { getSettings } from "./settings.ts";
 
 /** A user as they see themselves. It holds no password. */
 export function toMe(user: UserRow): Me {
@@ -78,6 +80,7 @@ export async function createAdmin(
       guest_table_id: null,
       guest_email: null,
       invited_by: null,
+      invite_limit: null,
       created_at: ctx.now(),
     };
     await trx.insertInto("users").values(user).execute();
@@ -147,6 +150,7 @@ export async function listMembers(ctx: Context): Promise<Member[]> {
     usedBy.set(user.invited_by, (usedBy.get(user.invited_by) ?? 0) + 1);
   }
   const names = new Map(users.map((user) => [user.id, user.name]));
+  const { inviteLimit } = await getSettings(ctx.db);
   return users.map((user) => ({
     id: user.id,
     name: user.name,
@@ -157,6 +161,14 @@ export async function listMembers(ctx: Context): Promise<Member[]> {
       user.invited_by === null
         ? null
         : { id: user.invited_by, name: names.get(user.invited_by) ?? "" },
+    allowance: allowanceOf(user, inviteLimit, usedBy.get(user.id) ?? 0),
     invitesUsed: usedBy.get(user.id) ?? 0,
   }));
+}
+
+/** One member as the admin sees them. Throws if there is none. */
+export async function memberOf(ctx: Context, userId: string): Promise<Member> {
+  const member = (await listMembers(ctx)).find((one) => one.id === userId);
+  if (!member) throw new ApiFailure("not_found", "No such member");
+  return member;
 }

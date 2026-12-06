@@ -186,6 +186,43 @@ export const SentInvite = z.object({
 });
 export type SentInvite = z.infer<typeof SentInvite>;
 
+/** The most that the number of invites of the site or of a member can be. */
+export const INVITE_LIMIT_MAX = 1000;
+
+/**
+ * The invites to the site of one person: how many they may send, how
+ * many they used, and how many are left. Guest invites to a table are
+ * not counted here: they have no number.
+ */
+export const InviteAllowance = z.object({
+  /**
+   * The number that holds for this person now: their own number if the
+   * admin gave them one, else the number of the site. `null`: no limit.
+   * Only the admin has no limit.
+   */
+  limit: z.int().nonnegative().nullable(),
+  /**
+   * The number the admin gave this person alone. `null`: none, and the
+   * number of the site holds for them. 0: this person cannot invite to
+   * the site. Always `null` for the admin.
+   */
+  own: z.int().min(0).max(INVITE_LIMIT_MAX).nullable(),
+  /**
+   * What counts against the number: the invites to the site that wait,
+   * and the members who joined from one. Expired and revoked ones are
+   * free again.
+   */
+  used: z.int().nonnegative(),
+  /**
+   * How many more the person can send: `limit` minus `used`, and never
+   * below 0. It is 0 when the admin made the number smaller than what
+   * the person used: nothing is taken back, they only cannot send
+   * more. `null`: no limit.
+   */
+  left: z.int().nonnegative().nullable(),
+});
+export type InviteAllowance = z.infer<typeof InviteAllowance>;
+
 /**
  * The invites I sent, and how many I have left.
  *
@@ -205,13 +242,11 @@ export const InvitesResponse = z.object({
     site: z.int().nonnegative(),
     guest: z.int().nonnegative(),
   }),
-  /** How many invites to the site this person may have. `null`: no limit. */
+  /** My invites to the site: my number, what I used, what is left. */
+  allowance: InviteAllowance,
+  /** The same as `allowance.limit`. */
   limit: z.int().nonnegative().nullable(),
-  /**
-   * What counts against the limit: the site invites that wait, and the
-   * members who joined from one, however long ago. Expired and revoked
-   * ones are free again.
-   */
+  /** The same as `allowance.used`. */
   used: z.int().nonnegative(),
 });
 export type InvitesResponse = z.infer<typeof InvitesResponse>;
@@ -265,8 +300,11 @@ export type SiteInfo = z.infer<typeof SiteInfo>;
 /** The settings only the admin may read and change. */
 export const AdminSettings = z.object({
   currency: CurrencyCode,
-  /** How many invites one member may have. The admin has no limit. */
-  inviteLimit: z.int().min(0).max(1000),
+  /**
+   * How many invites to the site one member may have, if the admin gave
+   * that member no number of their own. The admin has no limit.
+   */
+  inviteLimit: z.int().min(0).max(INVITE_LIMIT_MAX),
 });
 export type AdminSettings = z.infer<typeof AdminSettings>;
 
@@ -279,10 +317,27 @@ export const Member = z.object({
   joinedAt: Timestamp,
   /** `null` for the admin, who was not invited. */
   invitedBy: PublicUser.nullable(),
-  /** Pending and accepted invites, as in `InvitesResponse.used`. */
+  /** The invites to the site of this person. */
+  allowance: InviteAllowance,
+  /** The same as `allowance.used`. */
   invitesUsed: z.int().nonnegative(),
 });
 export type Member = z.infer<typeof Member>;
+
+/** One member, after the admin changed something about them. */
+export const MemberResponse = z.object({ member: Member });
+export type MemberResponse = z.infer<typeof MemberResponse>;
+
+/** What the admin may change about one member. */
+export const UpdateMemberRequest = z.object({
+  /**
+   * The number of invites to the site of this member alone. `null`
+   * takes it away again: the number of the site holds for them. 0: the
+   * member cannot invite to the site.
+   */
+  inviteLimit: z.int().min(0).max(INVITE_LIMIT_MAX).nullable(),
+});
+export type UpdateMemberRequest = z.infer<typeof UpdateMemberRequest>;
 
 export const MembersResponse = z.object({
   /** In the order they joined. Guests are not in the list. */

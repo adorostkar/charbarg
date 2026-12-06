@@ -754,6 +754,20 @@ describe("the invites I sent", () => {
         site: sent.filter((one) => one.kind === "site").length,
         guest: sent.filter((one) => one.kind === "guest").length,
       },
+      allowance: {
+        limit: 5,
+        own: null,
+        used: sent.filter(
+          (one) => one.kind === "site" && one.status !== "expired",
+        ).length,
+        left: Math.max(
+          0,
+          5 -
+            sent.filter(
+              (one) => one.kind === "site" && one.status !== "expired",
+            ).length,
+        ),
+      },
       limit: 5,
       used: sent.filter(
         (one) => one.kind === "site" && one.status !== "expired",
@@ -823,6 +837,7 @@ describe("the invites I sent", () => {
         invites: [],
         total: 0,
         counts: { site: 0, guest: 0 },
+        allowance: { limit: null, own: null, used: 0, left: null },
         limit: null,
         used: 0,
       },
@@ -856,6 +871,7 @@ describe("the invites I sent", () => {
         invites: [invite("parisa@example.com", "site", "waiting", 1)],
         total: 23,
         counts: { site: 20, guest: 3 },
+        allowance: { limit: null, own: null, used: 20, left: null },
         limit: null,
         used: 20,
       },
@@ -885,6 +901,7 @@ describe("the invites I sent", () => {
       invites: [],
       total: 0,
       counts: { site: 0, guest: 0 },
+      allowance: { limit: 5, own: null, used: 0, left: 5 },
       limit: 5,
       used: 0,
     });

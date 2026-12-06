@@ -36,6 +36,12 @@ export interface UserRow {
   guest_email: string | null;
   /** The user who invited this one. */
   invited_by: string | null;
+  /**
+   * How many invites to the site this member may have, if the admin
+   * gave them a number of their own. `null`: the number of the site
+   * holds. It means nothing for the admin and for a guest.
+   */
+  invite_limit: number | null;
   created_at: number;
 }
 

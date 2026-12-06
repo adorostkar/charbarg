@@ -176,6 +176,7 @@ export function signedIn(me: Me, tables: TableInfo[] = []) {
       invites: [],
       total: 0,
       counts: { site: 0, guest: 0 },
+      allowance: { limit: 5, own: null, used: 0, left: 5 },
       limit: 5,
       used: 0,
     },

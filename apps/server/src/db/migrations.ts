@@ -428,6 +428,17 @@ const migrations: Record<string, Migration> = {
         .execute();
     },
   },
+
+  "013_invite_limit": {
+    async up(db: Kysely<unknown>) {
+      // The number of invites of one member alone. Empty for everyone
+      // at first: the number of the site holds.
+      await db.schema
+        .alterTable("users")
+        .addColumn("invite_limit", "integer")
+        .execute();
+    },
+  },
 };
 
 /**

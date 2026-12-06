@@ -251,6 +251,24 @@ the start.
   one. The members are counted from `users.invited_by`, which is also
   where the admin reads who invited whom. So that stays known when the
   invite itself is deleted.
+- Each member can have a number of their own. The admin sets it with
+  `updateMember` (`inviteLimit`), up or down, at any time. `null` takes
+  it away again, and the number of the site holds for that member. 0
+  means that the member cannot invite to the site. There is no other
+  switch. The admin has no limit and cannot be given a number.
+- A number below what the member used takes nothing back. Their
+  invites wait as before and the people who joined stay. They have
+  none left, so they cannot send more.
+- A change of the number of the site moves only the members with no
+  number of their own.
+- The member reads their invites in `listInvites` (`allowance`), the
+  admin reads the same for everyone in `listMembers`: the number that
+  holds (`limit`), the own number (`own`), what is used and what is
+  left.
+- A guest invite to a table has no number. It is not counted.
+- The server writes one line to its log for each change of a number:
+  the id of the admin, the id of the member, the old and the new
+  number. No name and no address.
 
 ## The invites I sent
 

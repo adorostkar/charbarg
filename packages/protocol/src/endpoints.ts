@@ -11,6 +11,7 @@ import {
   InviteResponse,
   InvitesResponse,
   LoginRequest,
+  MemberResponse,
   MembersResponse,
   OtherLoginsResponse,
   ResetCheckResponse,
@@ -20,6 +21,7 @@ import {
   SiteInfo,
   TokenRequest,
   UpdateAdminSettingsRequest,
+  UpdateMemberRequest,
   UpdateMeRequest,
   UserResponse,
 } from "./account.ts";
@@ -240,6 +242,17 @@ export const API = {
     path: "/api/admin/members",
     request: null,
     response: MembersResponse,
+  }),
+  /**
+   * Give one member a number of invites of their own, or take it away
+   * again. Not for the admin's own account, which has no limit
+   * (`bad_request`), and not for a guest (`not_found`).
+   */
+  updateMember: endpoint({
+    method: "PATCH",
+    path: "/api/admin/members/:userId",
+    request: UpdateMemberRequest,
+    response: MemberResponse,
   }),
 
   // ---- Tables.

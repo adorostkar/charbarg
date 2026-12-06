@@ -42,6 +42,15 @@ export function sampleMembers(lang: Lang): Member[] {
     role: by === null ? "admin" : "member",
     joinedAt: new Date(2026, month - 1, 10).getTime(),
     invitedBy: by === null ? null : p[by],
+    allowance:
+      by === null
+        ? { limit: null, own: null, used: invitesUsed, left: null }
+        : {
+            limit: SAMPLE_SETTINGS.inviteLimit,
+            own: null,
+            used: invitesUsed,
+            left: Math.max(0, SAMPLE_SETTINGS.inviteLimit - invitesUsed),
+          },
     invitesUsed,
   }));
 }

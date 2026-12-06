@@ -157,6 +157,7 @@ export async function joinAsGuest(
       guest_table_id: table.id,
       guest_email: invite.email,
       invited_by: invite.invited_by,
+      invite_limit: null,
       created_at: before?.created_at ?? now,
     };
     // Take the link first. If two requests use one link at the same

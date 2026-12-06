@@ -6,43 +6,12 @@ import {
 } from "@charbarg/protocol";
 import type { Context } from "../context.ts";
 import type { Db, InviteRow, UserRow } from "../db/schema.ts";
-import { getSettings } from "./settings.ts";
+import { inviteAllowance } from "./invite-allowance.ts";
 
 const DAY = 24 * 60 * 60 * 1000;
 
 /** An invite that ended is kept this long, in the list and in the database. */
 export const INVITE_KEPT_MS = INVITE_KEPT_DAYS * DAY;
-
-/**
- * How many invites of a person count against their limit: the invites
- * that wait, and the members who joined from one. An invite that ran
- * out or was taken back is free again.
- *
- * The members are counted from `users.invited_by`, not from the invites
- * they used: the row of a used invite is deleted after a while.
- */
-export async function invitesUsed(
-  db: Db,
-  userId: string,
-  now: number,
-): Promise<number> {
-  const waiting = await db
-    .selectFrom("invites")
-    .select((eb) => eb.fn.countAll<number>().as("count"))
-    .where("invited_by", "=", userId)
-    .where("accepted_at", "is", null)
-    .where("revoked_at", "is", null)
-    .where("expires_at", ">", now)
-    .executeTakeFirstOrThrow();
-  const joined = await db
-    .selectFrom("users")
-    .select((eb) => eb.fn.countAll<number>().as("count"))
-    .where("invited_by", "=", userId)
-    .where("role", "!=", "guest")
-    .executeTakeFirstOrThrow();
-  // PostgreSQL gives a count as text.
-  return Number(waiting.count) + Number(joined.count);
-}
 
 /** A site invite as its sender sees it. */
 export function sentSiteInvite(
@@ -198,14 +167,14 @@ export async function listSentInvites(
       expiresAt,
     };
   });
-  const { inviteLimit } = await getSettings(ctx.db);
+  const allowance = await inviteAllowance(ctx.db, user, now);
   return {
     invites,
     total: all.length,
     counts: { site: site.length, guest: guest.length },
-    // The admin has no limit.
-    limit: user.role === "admin" ? null : inviteLimit,
-    used: await invitesUsed(ctx.db, user.id, now),
+    allowance,
+    limit: allowance.limit,
+    used: allowance.used,
   };
 }
 

@@ -12,8 +12,8 @@ import { renderMail } from "../mail/templates.ts";
 import { hashToken, newId, newToken } from "../util/secrets.ts";
 import { refuseTakenName } from "./names.ts";
 import { hashPassword } from "./passwords.ts";
-import { invitesUsed, sentSiteInvite } from "./sent-invites.ts";
-import { getSettings } from "./settings.ts";
+import { inviteAllowance } from "./invite-allowance.ts";
+import { sentSiteInvite } from "./sent-invites.ts";
 import { findUserByEmail } from "./users.ts";
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -55,8 +55,8 @@ export async function createInvite(
       throw new ApiFailure("already_invited", "This email has an open invite");
     }
     if (inviter.role !== "admin") {
-      const { inviteLimit } = await getSettings(trx);
-      if ((await invitesUsed(trx, inviter.id, now)) >= inviteLimit) {
+      const { left } = await inviteAllowance(trx, inviter, now);
+      if (left === 0) {
         throw new ApiFailure("invite_limit_reached", "No invites left");
       }
     }
@@ -155,6 +155,7 @@ export async function signUp(
     guest_table_id: null,
     guest_email: null,
     invited_by: invite.invited_by,
+    invite_limit: null,
     created_at: now,
   };
   let wasGuest: string | undefined;

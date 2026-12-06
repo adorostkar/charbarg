@@ -15,6 +15,7 @@ const user: UserRow = {
   guest_table_id: null,
   guest_email: null,
   invited_by: null,
+  invite_limit: null,
   // Larger than 32 bits, as every real time is.
   created_at: 1_800_000_000_123,
 };
@@ -110,7 +111,7 @@ describe("database", () => {
     // A database as it was before the step that added the column.
     const before = await createTestDatabase();
     const old = openDatabase(before.url) as unknown as Kysely<{
-      users: Omit<UserRow, "guest_email">;
+      users: Omit<UserRow, "guest_email" | "invite_limit">;
       tables: Record<string, unknown>;
       table_invites: Record<string, unknown>;
     }>;
@@ -141,13 +142,14 @@ describe("database", () => {
   /** Guests and their invites, in the shape of before the address was kept. */
   async function fillOldGuests(
     old: Kysely<{
-      users: Omit<UserRow, "guest_email">;
+      users: Omit<UserRow, "guest_email" | "invite_limit">;
       tables: Record<string, unknown>;
       table_invites: Record<string, unknown>;
     }>,
   ): Promise<void> {
-    const { guest_email: _, ...admin } = user;
-    void _;
+    // The columns that came later are not there yet.
+    const { guest_email: _, invite_limit: __, ...admin } = user;
+    void [_, __];
     const guest = (id: string) => ({
       ...admin,
       id,

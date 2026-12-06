@@ -31,6 +31,7 @@ export async function addUser(
     guest_table_id: null,
     guest_email: role === "guest" ? email : null,
     invited_by: null,
+    invite_limit: null,
     created_at: 1,
   };
   await db.insertInto("users").values(user).execute();
