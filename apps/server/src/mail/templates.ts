@@ -32,6 +32,11 @@ export type MailContent =
       game: GameId;
       /** Did the guest play at the table, or only watch? */
       played: boolean;
+      /**
+       * Has the host an invite to the site left? If not, the mail says
+       * that they can invite the guest to a table only.
+       */
+      canInviteToSite: boolean;
       /** Opens the invite form with the address of the guest. */
       link: string;
     };
@@ -136,10 +141,15 @@ function english(mail: MailContent): Parts {
           mail.played
             ? `${who} played as a guest at your ${game} table "${mail.table}" and asks for an invite.`
             : `${who} was a guest at your ${game} table "${mail.table}" and asks for an invite.`,
-          "Open this link to invite them, to the site or to a table:",
+          mail.canInviteToSite
+            ? "Open this link to invite them, to the site or to a table:"
+            : "You have no invites to the site left, so you can invite them to a table only. Open this link to do that:",
         ],
         action: "Send an invite",
         after: [
+          ...(mail.canInviteToSite
+            ? []
+            : ["The admin of the site can give you more invites."]),
           "If you do not want to invite them, you can ignore this email. Nobody else was told.",
         ],
       };
@@ -212,10 +222,15 @@ function persian(mail: MailContent): Parts {
           mail.played
             ? `${who} به‌عنوان مهمان سر میز ${game} شما، «${mail.table}»، بازی کرد و از شما دعوت‌نامه می‌خواهد.`
             : `${who} مهمان میز ${game} شما، «${mail.table}»، بود و از شما دعوت‌نامه می‌خواهد.`,
-          "برای دعوت کردن به سایت یا به یک میز، این پیوند را باز کنید:",
+          mail.canInviteToSite
+            ? "برای دعوت کردن به سایت یا به یک میز، این پیوند را باز کنید:"
+            : "دعوت‌نامه‌ای برای سایت ندارید، پس فقط می‌توانید او را به یک میز دعوت کنید. برای این کار، این پیوند را باز کنید:",
         ],
         action: "فرستادن دعوت‌نامه",
         after: [
+          ...(mail.canInviteToSite
+            ? []
+            : ["مدیر سایت می‌تواند به شما دعوت‌نامهٔ بیشتری بدهد."]),
           "اگر نمی‌خواهید دعوت کنید، این ایمیل را نادیده بگیرید. به کس دیگری چیزی گفته نشده است.",
         ],
       };

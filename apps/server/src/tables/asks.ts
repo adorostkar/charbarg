@@ -1,5 +1,6 @@
 import { inviteFormPath } from "@charbarg/protocol";
 import type { FastifyRequest } from "fastify";
+import { inviteAllowance } from "../accounts/invite-allowance.ts";
 import { SESSION_COOKIE } from "../accounts/sessions.ts";
 import type { Context } from "../context.ts";
 import type { Db, UserRow } from "../db/schema.ts";
@@ -65,6 +66,9 @@ export async function guestWhoAsks(
  * and a link that opens the invite form with that address. Nobody else
  * is told anything.
  *
+ * A host who has no invites to the site left gets the mail too: they
+ * can still invite the guest to a table. The mail then says so.
+ *
  * A guest can ask the same host once in 24 hours. `sent` is `false` if
  * they asked before in that time: no second mail goes out.
  */
@@ -82,6 +86,10 @@ export async function askHostForInvite(
       "users.name as host_name",
       "users.email as host_email",
       "users.locale as host_locale",
+      "users.role as host_role",
+      "users.invite_limit as host_invite_limit",
+      "users.invite_round as host_invite_round",
+      "users.invites_renewed_at as host_invites_renewed_at",
     ])
     .where("tables.id", "=", tableId)
     .executeTakeFirst();
@@ -131,6 +139,21 @@ export async function askHostForInvite(
     .where("games.table_id", "=", tableId)
     .where("game_seats.user_id", "=", guest.id)
     .executeTakeFirst();
+  // Can the host invite to the site now? A host with no invites left,
+  // or with the number 0, can still invite the guest to a table. The
+  // mail goes out either way, and says which it is. The guest is told
+  // nothing about it.
+  const { left } = await inviteAllowance(
+    ctx.db,
+    {
+      id: table.host_id,
+      role: table.host_role,
+      invite_limit: table.host_invite_limit,
+      invite_round: table.host_invite_round,
+      invites_renewed_at: table.host_invites_renewed_at,
+    },
+    now,
+  );
   const mail = renderMail(table.host_locale, table.host_email, {
     kind: "inviteAsk",
     name: table.host_name,
@@ -139,6 +162,7 @@ export async function askHostForInvite(
     table: table.name,
     game: table.game,
     played: played !== undefined,
+    canInviteToSite: left !== 0,
     link: ctx.config.publicUrl + inviteFormPath(guest.guest_email),
   });
   try {

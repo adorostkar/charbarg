@@ -155,6 +155,63 @@ describe("a guest asks the host for an invite", () => {
     expect(guest.cookie).toBeNull();
   });
 
+  it("still tells a host with no invites to the site left, who can invite to a table only", async () => {
+    const saraId = (await sara.ok(API.getSession)).user!.id;
+    const mailTo = async (email: string) => {
+      const { tableId, guest } = await guestOf(
+        sara,
+        email,
+        email.split("@")[0],
+      );
+      const before = server.mailer.outbox.length;
+      // The guest gets the same answer whatever the host has left.
+      expect(await guest.ok(API.askHostForInvite)).toEqual({ sent: true });
+      await sara.ok(API.leaveTable, undefined, { tableId });
+      const [mail] = mailsFrom(before);
+      expect(mail!.to).toBe("sara@example.com");
+      return mail!.text;
+    };
+    const TO_BOTH = "Open this link to invite them, to the site or to a table:";
+    const TABLE_ONLY =
+      "You have no invites to the site left, so you can invite them to a table only.";
+    const ADMIN = "The admin of the site can give you more invites.";
+
+    // She has invites left: the mail as it always was.
+    await ali.ok(API.updateAdminSettings, { inviteLimit: 1 });
+    const first = await mailTo("one@example.com");
+    expect(first).toContain(TO_BOTH);
+    expect(first).not.toContain(ADMIN);
+    // She uses her one invite. A guest invite to a table does not count,
+    // so she can still do what the mail says.
+    await sara.ok(API.createInvite, { email: "friend@example.com" });
+    const second = await mailTo("two@example.com");
+    expect(second).toContain(TABLE_ONLY);
+    expect(second).toContain(ADMIN);
+    expect(second).not.toContain(TO_BOTH);
+    expect(second).toContain("/?invite=two%40example.com");
+    // The admin renews her invites: she can invite to the site again.
+    await ali.ok(API.renewMemberInvites, undefined, { userId: saraId });
+    expect(await mailTo("three@example.com")).toContain(TO_BOTH);
+    // With the number 0 she cannot, whatever she used.
+    await ali.ok(API.updateMember, { inviteLimit: 0 }, { userId: saraId });
+    expect(await mailTo("four@example.com")).toContain(TABLE_ONLY);
+    // In Persian too.
+    await sara.ok(API.updateMe, { locale: "fa" });
+    const persian = await mailTo("five@example.com");
+    expect(persian).toContain("دعوت‌نامه‌ای برای سایت ندارید");
+    expect(persian).toContain("مدیر سایت می‌تواند");
+  });
+
+  it("always tells the admin, who has no limit, that both ways are open", async () => {
+    await ali.ok(API.updateAdminSettings, { inviteLimit: 0 });
+    const { guest } = await guestOf(ali);
+    const before = server.mailer.outbox.length;
+    expect(await guest.ok(API.askHostForInvite)).toEqual({ sent: true });
+    expect(mailsFrom(before)[0]!.text).toContain(
+      "Open this link to invite them, to the site or to a table:",
+    );
+  });
+
   it("is for guests only, and for nobody who is not known", async () => {
     await guestOf(ali);
     const before = server.mailer.outbox.length;

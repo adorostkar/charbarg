@@ -339,6 +339,11 @@ the start.
   the lobby with the invite form open and that address filled in
   (`inviteFormPath`: `/?invite=<address>`). Nobody else is told, and
   the answer says only if a mail went out (`sent`).
+- A host who has no invites to the site left, or whose number is 0,
+  gets the mail too: a guest invite to a table has no number, so they
+  can still invite the guest to a table. The mail then says that, and
+  that the admin can give them more invites. The guest gets the same
+  answer either way and learns nothing about the host.
 - A guest is known by the login cookie. When the table closes and the
   guest is logged out, the server notes the hash of that cookie for 24
   hours (`guest_goodbyes`). Such a cookie is no login: it opens nothing

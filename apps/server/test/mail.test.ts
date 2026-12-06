@@ -198,6 +198,7 @@ describe("mail texts", () => {
       table: "Friday",
       game: "hokm",
       played: true,
+      canInviteToSite: true,
       link,
     },
   ];
