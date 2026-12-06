@@ -43,12 +43,13 @@ describe("Hokm: start of the match", () => {
     );
   });
 
-  it("takes no options", () => {
-    for (const options of [{ points: 5 }, { trump: undefined }, null, "none"]) {
-      expect(() =>
-        hokm.create({ seatCount: 4, options: options as never, seed: "s" }),
-      ).toThrow("no options");
-    }
+  it("refuses options it does not know", () => {
+    const create = (options: unknown) => () =>
+      hokm.create({ seatCount: 4, options: options as never, seed: "s" });
+    expect(create({ points: 5 })).toThrow("unknown Hokm option: points");
+    expect(create({ trump: undefined })).toThrow("unknown Hokm option: trump");
+    expect(create(null)).toThrow("must be an object");
+    expect(create("none")).toThrow("must be an object");
   });
 
   it("makes the seat with the first ace the Hakem", () => {

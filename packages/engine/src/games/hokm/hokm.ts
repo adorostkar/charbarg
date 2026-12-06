@@ -16,6 +16,12 @@ import {
 } from "../../core/game.ts";
 import { createRng, seedRng, type Rng } from "../../core/rng.ts";
 import { shuffle } from "../../core/shuffle.ts";
+import {
+  readShuffleLevel,
+  sortedCards,
+  tablePack,
+  type ShuffleLevel,
+} from "../../trick/pack.ts";
 import { otherTeam, teamOf, type Team } from "../../trick/teams.ts";
 import { followSuitCards, nextSeat, winningPlay } from "../../trick/trick.ts";
 import {
@@ -33,6 +39,20 @@ import {
 } from "./types.ts";
 
 const KOT_POINTS: Record<HokmKot, number> = { none: 1, kot: 2, hakemKot: 3 };
+
+/** Every seat gets 5 cards, then 4, then 4 more. */
+const HOKM_PACKETS = [5, 4, 4];
+
+/** Check the table settings and read the shuffle level from them. */
+function shuffleOf(options: unknown): ShuffleLevel {
+  if (typeof options !== "object" || options === null) {
+    throw new Error("Hokm options must be an object");
+  }
+  for (const key of Object.keys(options)) {
+    if (key !== "shuffle") throw new Error(`unknown Hokm option: ${key}`);
+  }
+  return readShuffleLevel((options as { shuffle?: unknown }).shuffle);
+}
 
 /**
  * Choose the first Hakem. Cards are dealt face up, one at a time, in play
@@ -65,6 +85,9 @@ function deal(state: HokmState, count: number, events: HokmEvent[]): void {
     handOf(state, seat).push(...state.stock.splice(0, count));
     seat = nextSeat(seat, HOKM_SEATS);
   }
+  // After a light shuffle, the order in which the cards came says
+  // something about the pack. So every hand is put in a fixed order.
+  if (state.shuffle) state.hands = state.hands.map(sortedCards);
   events.push({ type: "dealt", firstSeat: state.hakem, count });
 }
 
@@ -81,7 +104,11 @@ function startHand(
   state.trump = null;
   state.turn = hakem;
   state.hands = [[], [], [], []];
-  state.stock = shuffle(standardDeck(), rng);
+  // The stock is dealt from the front: 5 cards to every seat now, and 4
+  // and 4 more once the Hakem has chosen trump.
+  state.stock = state.shuffle
+    ? tablePack(rng, state.shuffle, HOKM_PACKETS)
+    : shuffle(standardDeck(), rng);
   state.trick = [];
   state.completedTricks = [];
   state.tricksWon = [0, 0];
@@ -234,13 +261,11 @@ export const hokm: Game<HokmTypes> = {
     if (seatCount !== HOKM_SEATS) {
       throw new Error(`Hokm needs ${HOKM_SEATS} seats, got ${seatCount}`);
     }
-    const isEmpty =
-      typeof options === "object" &&
-      options !== null &&
-      Object.keys(options).length === 0;
-    if (!isEmpty) throw new Error("Hokm has no options");
+    const level = shuffleOf(options);
     const rng = createRng(seedRng(seed));
     const events: HokmEvent[] = [];
+    // The search for the first Hakem is not a deal of hands. Its pack gets
+    // a full shuffle at every level, so every seat has the same chance.
     const firstSeat = rng.int(HOKM_SEATS);
     const { hakem, draws } = drawForHakem(
       shuffle(standardDeck(), rng),
@@ -250,6 +275,7 @@ export const hokm: Game<HokmTypes> = {
 
     const state: HokmState = {
       rng: seedRng(seed),
+      ...(level === "full" ? {} : { shuffle: level }),
       phase: "chooseTrump",
       handNumber: 0,
       hakem,
@@ -311,6 +337,7 @@ export const hokm: Game<HokmTypes> = {
     const hand = viewer === "spectator" ? [] : handOf(state, viewer);
     return cloneData({
       viewer,
+      ...(state.shuffle ? { shuffle: state.shuffle } : {}),
       phase: state.phase,
       handNumber: state.handNumber,
       hakem: state.hakem,

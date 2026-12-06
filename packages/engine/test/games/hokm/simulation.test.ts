@@ -12,6 +12,7 @@ import {
   type Card,
   type HokmAction,
   type HokmEvent,
+  type HokmOptions,
   type HokmResult,
   type HokmState,
   type HokmView,
@@ -24,6 +25,8 @@ import { allCards } from "./support.ts";
 // How many full matches each kind of player plays.
 const BOT_MATCHES = 150;
 const RANDOM_MATCHES = 50;
+// Bots play this many matches at each level of a lighter shuffle.
+const LIGHT_MATCHES = 20;
 // In the first matches of each kind, every action that is not legal is
 // tried on every step, to see that it is refused.
 const PROBED_MATCHES = 5;
@@ -226,6 +229,7 @@ function checkTurn(state: HokmState, probe: boolean) {
 
 interface MatchRecord {
   seed: string;
+  options: HokmOptions;
   actions: { seat: Seat; action: HokmAction }[];
   events: HokmEvent[];
   state: HokmState;
@@ -233,11 +237,17 @@ interface MatchRecord {
 }
 
 /** Play one match to the end and check everything on every step. */
-function playChecked(seed: string, player: Player, probe: boolean) {
+function playChecked(
+  seed: string,
+  player: Player,
+  probe: boolean,
+  options: HokmOptions = {},
+) {
   const rng = createRng(seedRng(`players-${seed}`));
-  const start = hokm.create({ seatCount: 4, options: {}, seed });
+  const start = hokm.create({ seatCount: 4, options, seed });
   const record: Omit<MatchRecord, "result"> = {
     seed,
+    options,
     actions: [],
     events: [...start.events],
     state: deepFreeze(start.state),
@@ -307,7 +317,7 @@ function playChecked(seed: string, player: Player, probe: boolean) {
 function replay(record: MatchRecord) {
   let { state, events } = hokm.create({
     seatCount: 4,
-    options: {},
+    options: record.options,
     seed: record.seed,
   });
   for (const { seat, action } of record.actions) {
@@ -318,15 +328,21 @@ function replay(record: MatchRecord) {
   return { state, events };
 }
 
-function playMany(name: string, count: number, player: Player) {
+function playMany(
+  name: string,
+  count: number,
+  player: Player,
+  options: HokmOptions = {},
+) {
   return Array.from({ length: count }, (_, i) =>
-    playChecked(`${name}-${i}`, player, i < PROBED_MATCHES),
+    playChecked(`${name}-${i}`, player, i < PROBED_MATCHES, options),
   );
 }
 
 describe("Hokm simulation", () => {
   let botMatches: MatchRecord[];
   let matches: MatchRecord[];
+  let lightMatches: MatchRecord[];
 
   beforeAll(() => {
     botMatches = playMany("bots", BOT_MATCHES, hokmBot);
@@ -334,6 +350,9 @@ describe("Hokm simulation", () => {
       ...botMatches,
       ...playMany("random", RANDOM_MATCHES, randomPlayer),
     ];
+    lightMatches = (["light", "barely"] as const).flatMap((shuffle) =>
+      playMany(shuffle, LIGHT_MATCHES, hokmBot, { shuffle }),
+    );
   }, 120_000);
 
   it("plays every match to a valid end, with all checks on every step", () => {
@@ -354,6 +373,19 @@ describe("Hokm simulation", () => {
       expect(again.state).toEqual(match.state);
       expect(again.events).toEqual(match.events);
     }
+  });
+
+  it("plays matches with a lighter shuffle, with all checks on every step", () => {
+    expect(lightMatches).toHaveLength(2 * LIGHT_MATCHES);
+    lightMatches.forEach((match, i) => {
+      const level = i < LIGHT_MATCHES ? "light" : "barely";
+      expect(match.state.shuffle).toBe(level);
+      expect(hokm.view(match.state, "spectator").shuffle).toBe(level);
+      expect(match.state.phase).toBe("finished");
+      const again = replay(match);
+      expect(again.state).toEqual(match.state);
+      expect(again.events).toEqual(match.events);
+    });
   });
 
   it("gives a different deal for a different seed", () => {
