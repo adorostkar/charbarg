@@ -1,5 +1,5 @@
 import { hokm, type HokmEvent, type HokmState } from "@charbarg/engine";
-import { HAKEM_SEARCH } from "@charbarg/protocol";
+import { HAKEM_SEARCH, TRUMP_SCENE, trumpSceneMs } from "@charbarg/protocol";
 import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
@@ -592,6 +592,89 @@ describe("the trump choice", () => {
     render(table({ game: firstHand(1, "spectator") }));
     expect(cloth().getByText("Babak is choosing the trump")).toBeTruthy();
     expect(cloth().queryByText(/first 5 cards/)).toBeNull();
+  });
+});
+
+describe("the trump that was just chosen", () => {
+  /** The message after the Hakem named hearts, for a viewer. */
+  const chosen = (hakem: number, viewer: number | "spectator" = 0) => {
+    const before = sampleFirstHand(hakem, ["AS", "KS", "9S", "QH", "7D"]);
+    const step = hokm.apply(before, hakem, { type: "chooseTrump", suit: "H" });
+    const message = (
+      state: typeof before,
+      events: typeof step.events,
+      seq: number,
+    ) => ({
+      ...sampleMessage({ id: "g", state, seq, events, now: 0 }, null),
+      view: hokm.view(state, viewer),
+    });
+    return {
+      before: message(before, [], 0),
+      after: message(step.state, step.events, 1),
+    };
+  };
+  const scene = () => document.querySelector<HTMLElement>(".trump-scene");
+  const corner = () => screen.queryByRole("img", { name: "Trump: Hearts" });
+  const played = (step: ReturnType<typeof chosen>, over = {}) => {
+    const page = render(table({ game: step.before, ...over }));
+    page.rerender(table({ game: step.after, ...over }));
+    return page;
+  };
+
+  test("a bot or another person chose: everyone sees the suit large in the middle, then on its way to the corner, and nobody plays meanwhile", () => {
+    vi.useFakeTimers();
+    // Babak is the Hakem, and I lead after him... the game says who.
+    played(chosen(1));
+    expect(scene()!.classList.contains("is-shown")).toBe(true);
+    expect(scene()!.textContent).toBe("Hearts is trumpBabak chose it");
+    // The mark of the corner is not there yet, and my 13 cards are.
+    expect(corner()).toBeNull();
+    expect(document.querySelectorAll(".hand .playing-card")).toHaveLength(13);
+    expect(document.querySelector(".hand .is-ok")).toBeNull();
+
+    act(() => vi.advanceTimersByTime(TRUMP_SCENE.shownMs));
+    expect(scene()!.classList.contains("is-move")).toBe(true);
+    // The label of the corner is there, for the star to land on.
+    expect(document.querySelector(".trump-landing .trump")).not.toBeNull();
+
+    act(() => vi.advanceTimersByTime(TRUMP_SCENE.moveMs));
+    expect(scene()).toBeNull();
+    expect(corner()).not.toBeNull();
+    expect(document.querySelector(".trump-landing")).toBeNull();
+  });
+
+  test("the scene is as long as the server waits, and then the Hakem may lead", () => {
+    vi.useFakeTimers();
+    played(chosen(0));
+    expect(scene()!.textContent).toBe("Hearts is trumpYou chose it");
+    act(() => vi.advanceTimersByTime(trumpSceneMs() - 1));
+    expect(scene()).not.toBeNull();
+    expect(document.querySelector(".hand .is-ok")).toBeNull();
+    act(() => vi.advanceTimersByTime(1));
+    expect(scene()).toBeNull();
+    expect(document.querySelectorAll(".hand .is-ok")).toHaveLength(13);
+  });
+
+  test("a person who watches sees it too, with the name of the Hakem", () => {
+    vi.useFakeTimers();
+    played(chosen(1, "spectator"));
+    expect(scene()!.textContent).toBe("Hearts is trumpBabak chose it");
+  });
+
+  test("a person who opens the table after it gets no scene: the trump stands in its corner", () => {
+    const { after } = chosen(1);
+    // The server sends no events to a page that connects.
+    render(table({ game: { ...after, events: [] } }));
+    expect(scene()).toBeNull();
+    expect(corner()).not.toBeNull();
+  });
+
+  test("in Persian the words are Persian", () => {
+    vi.useFakeTimers();
+    const step = chosen(1);
+    const page = render(table({ game: step.before }, "phone", "fa"));
+    page.rerender(table({ game: step.after }, "phone", "fa"));
+    expect(scene()!.textContent).toBe("حکم: دلانتخابِ بابک");
   });
 });
 

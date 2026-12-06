@@ -1,7 +1,11 @@
 import { hokm, type HokmState } from "@charbarg/engine";
-import { HAKEM_SEARCH, hakemSearchMs } from "@charbarg/protocol";
+import { HAKEM_SEARCH, hakemSearchMs, TRUMP_SCENE } from "@charbarg/protocol";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { sampleHokmState, sampleMessage } from "../../src/sample/hokm.ts";
+import {
+  sampleFirstHand,
+  sampleHokmState,
+  sampleMessage,
+} from "../../src/sample/hokm.ts";
 import {
   secondsLeft,
   seatAt,
@@ -180,6 +184,28 @@ describe("the pictures for a new message", () => {
     const frames = framesFor(won!.view, led!);
     expect(frames).toHaveLength(1);
     expect(frames[0]).toMatchObject({ fresh: true, live: true, wonBy: null });
+  });
+
+  test("a trump that is chosen is held large in the middle, then on its way to the corner", () => {
+    const before = sampleFirstHand(1, ["KS", "9S", "QH", "5H", "AC"]);
+    const step = hokm.apply(before, 1, { type: "chooseTrump", suit: "S" });
+    const message = sampleMessage({ id: "g", ...step, seq: 1, now: 0 }, 20);
+    const frames = framesFor(hokm.view(before, 0), message);
+    expect(
+      frames.map((frame) => [frame.holdMs, frame.live, frame.trumpScene]),
+    ).toEqual([
+      [TRUMP_SCENE.shownMs, false, { seat: 1, suit: "S", stage: "shown" }],
+      [TRUMP_SCENE.moveMs, false, { seat: 1, suit: "S", stage: "move" }],
+      [0, true, undefined],
+    ]);
+    // The 13 cards are there from the first picture. Nobody can act on a
+    // held picture.
+    expect(frames[0]!.view.hand).toHaveLength(13);
+    expect(frames[0]!.view.legalActions).toEqual([]);
+    expect(frames[0]!.view.turn).toBeNull();
+    expect(frames[2]!.view.turn).toBe(1);
+    // A page that connects gets no events, and no scene.
+    expect(framesFor(null, { ...message, events: [] })).toHaveLength(1);
   });
 
   test("the end of a hand holds the result before the next hand shows", () => {

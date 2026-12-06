@@ -77,6 +77,13 @@ function framesOf(state: HokmState, events: HokmEvent[] = []): TableFrame[] {
   );
 }
 
+/** Babak, the Hakem, names hearts: the pictures of that step. */
+function trumpSceneFrames(): TableFrame[] {
+  const before = sampleFirstHand(1, ["KS", "9S", "QH", "5H", "AC"]);
+  const step = hokm.apply(before, 1, { type: "chooseTrump", suit: "H" });
+  return framesOf(step.state, step.events);
+}
+
 /** The cards that find the first Hakem in the design: Babak gets the ace. */
 const FIRST_DRAWS: HokmDraw[] = (
   ["9D", "4C", "KS", "7H", "JC", "TD", "3S", "6H", "QD", "AS"] as const
@@ -328,6 +335,16 @@ const MOMENTS: Record<string, (lang: Lang) => Moment> = {
   trump: (lang) => ({
     table: sampleTableInPlay(lang),
     frame: framesOf(sampleFirstHand(0, ["AS", "KS", "9S", "QH", "7D"]))[0]!,
+  }),
+  /** Babak chose the trump: the suit stands large in the middle. */
+  "trump-scene": (lang) => ({
+    table: sampleTableInPlay(lang),
+    frame: trumpSceneFrames()[0]!,
+  }),
+  /** The same, a moment later: the suit goes to its corner. */
+  "trump-scene-move": (lang) => ({
+    table: sampleTableInPlay(lang),
+    frame: trumpSceneFrames()[1]!,
   }),
   /** Babak is the Hakem. I wait with my first five cards. */
   "trump-wait": (lang) => ({

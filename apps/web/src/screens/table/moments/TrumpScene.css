@@ -1,0 +1,157 @@
+/* The trump was just chosen: the suit stands large in the middle of the
+   cloth, in an ivory star, with a lapis plate under it that says what
+   it is and who chose it. Then the star goes to the corner where the
+   trump stands, with a slap. */
+.trump-scene {
+  /* Where the star ends: the place and the size of the trump mark. */
+  --to-top: 9px;
+  --to-left: 9px;
+  --to-size: 50px;
+  --big: clamp(112px, calc(var(--vw) * 36), 176px);
+  position: absolute;
+  z-index: 4;
+  inset: 0;
+  pointer-events: none;
+}
+.trump-scene__star {
+  position: absolute;
+  top: 40%;
+  left: 50%;
+  width: var(--big);
+  height: var(--big);
+  display: grid;
+  place-items: center;
+  background: var(--gach);
+  color: var(--lajvard);
+  clip-path: var(--star);
+  transform: translate(-50%, -50%);
+  animation: trump-in 0.26s ease-out both;
+}
+.trump-scene--red .trump-scene__star {
+  color: var(--lak);
+}
+.trump-scene__star svg {
+  width: 48%;
+  height: 48%;
+}
+/* The words: a lapis plate with a saffron line, as the stamp of a shout. */
+.trump-scene__words {
+  position: absolute;
+  top: calc(40% + var(--big) / 2 + 8px);
+  left: 50%;
+  display: grid;
+  justify-items: center;
+  gap: 1px;
+  width: max-content;
+  max-width: calc(100% - 28px);
+  padding: 7px 16px 8px;
+  border: 1px solid var(--zaferan);
+  background: var(--lajvard-d);
+  color: var(--gach);
+  text-align: center;
+  white-space: nowrap;
+  transform: translateX(-50%);
+  animation: trump-in-words 0.26s ease-out both;
+}
+.trump-scene__words b {
+  font-size: 19px;
+  line-height: 1.3;
+  color: var(--zaferan);
+}
+.trump-scene__words span {
+  font-size: 13.5px;
+  white-space: normal;
+}
+@keyframes trump-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.6);
+  }
+  70% {
+    transform: translate(-50%, -50%) scale(1.06);
+  }
+}
+@keyframes trump-in-words {
+  from {
+    opacity: 0;
+  }
+}
+
+/* The move. Without motion the star stands in its corner at once, and
+   the words are gone: the rules below are the end of the move. */
+.trump-scene.is-move .trump-scene__star {
+  top: var(--to-top);
+  left: var(--to-left);
+  width: var(--to-size);
+  height: var(--to-size);
+  transform: none;
+  animation: trump-slap var(--move-ms, 800ms) both;
+}
+.trump-scene.is-move .trump-scene__words {
+  opacity: 0;
+  animation: trump-out-words calc(var(--move-ms, 800ms) * 0.3) ease-in both;
+}
+/* It leans back, flies fast, hits its place a little too large, and
+   settles. */
+@keyframes trump-slap {
+  0% {
+    top: 40%;
+    left: 50%;
+    width: var(--big);
+    height: var(--big);
+    transform: translate(-50%, -50%);
+    animation-timing-function: ease-out;
+  }
+  22% {
+    top: 41%;
+    left: 51%;
+    width: var(--big);
+    height: var(--big);
+    transform: translate(-50%, -50%) scale(1.1) rotate(7deg);
+    animation-timing-function: cubic-bezier(0.7, 0, 1, 0.5);
+  }
+  68% {
+    top: var(--to-top);
+    left: var(--to-left);
+    width: var(--to-size);
+    height: var(--to-size);
+    transform: scale(1.45) rotate(-5deg);
+    animation-timing-function: ease-out;
+  }
+  82% {
+    transform: scale(0.9);
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes trump-out-words {
+  from {
+    opacity: 1;
+  }
+}
+
+/* The mark of the corner while the star is on its way: only its label.
+   The wrapper takes no place of its own on the cloth. */
+.trump-landing {
+  display: contents;
+}
+.trump-landing .trump__star {
+  visibility: hidden;
+}
+.trump-landing .trump .label {
+  animation: trump-in-words 0.2s calc(var(--move-ms, 800ms) * 0.68) both;
+}
+
+:where(.is-desktop) .trump-scene {
+  --to-top: 16px;
+  --to-left: 18px;
+  --to-size: 70px;
+  --big: 190px;
+}
+:where(.is-desktop) .trump-scene__words b {
+  font-size: 22px;
+}
+:where(.is-desktop) .trump-scene__words span {
+  font-size: 15px;
+}

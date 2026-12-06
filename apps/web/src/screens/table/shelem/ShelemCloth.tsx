@@ -12,6 +12,7 @@ import { useI18n } from "../../../i18n/I18n.tsx";
 import { cx } from "../../../ui/cx.ts";
 import { Hand, PlayingCard } from "../../../ui/PlayingCard.tsx";
 import { TrumpMark } from "../../../ui/SeatMark.tsx";
+import { TrumpScene } from "../moments/TrumpScene.tsx";
 import { seatAt, sideOf, sortHand } from "../common.ts";
 import { MySeat, Seat } from "../Seat.tsx";
 import type { SeatFace } from "../seats.ts";
@@ -76,6 +77,8 @@ export function ShelemCloth(props: {
   const bidText = useBidText();
   const { frame, faceOf } = props;
   const { view } = frame;
+  // The trump was just made: the scene that shows it to everyone.
+  const scene = frame.trumpScene ?? null;
   const watching = view.viewer === "spectator";
   const standIn = watching ? (props.standIn ?? null) : null;
   const me = viewerSeat(view, standIn ?? 0);
@@ -297,7 +300,21 @@ export function ShelemCloth(props: {
   return (
     <TableCloth
       game="shelem"
-      corner={view.trump && <TrumpMark suit={view.trump} />}
+      corner={
+        scene ? (
+          <TrumpScene
+            step={{
+              suit: scene.suit,
+              stage: scene.stage,
+              by: mine(scene.seat)
+                ? t("ts_firstYou")
+                : t("ts_first", nameOf(scene.seat)),
+            }}
+          />
+        ) : (
+          view.trump && <TrumpMark suit={view.trump} />
+        )
+      }
       top={seat("n")}
       west={seat("w")}
       east={seat("e")}

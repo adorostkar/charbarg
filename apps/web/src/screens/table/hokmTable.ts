@@ -12,7 +12,11 @@ import {
   type Team,
   type TrickPlay,
 } from "@charbarg/engine";
-import { HAKEM_SEARCH, type GameMessage } from "@charbarg/protocol";
+import {
+  HAKEM_SEARCH,
+  TRUMP_SCENE,
+  type GameMessage,
+} from "@charbarg/protocol";
 import type { MessageKey } from "../../i18n/messages.ts";
 import type { SheetHand } from "../../ui/Score.tsx";
 import { seatAt, sideOf, weFirst, type Side } from "./common.ts";
@@ -81,6 +85,8 @@ export interface DealStep {
  *   more in each picture.
  * - When a trick ends, the full trick, with the winning card marked.
  * - When a hand ends, the result of the hand, before the next hand.
+ * - When the trump is chosen, the suit large in the middle, and then
+ *   on its way to the corner.
  */
 export interface TableFrame {
   view: HokmView;
@@ -94,6 +100,11 @@ export interface TableFrame {
   handEnded: HokmHandSummary | null;
   /** With `handEnded`: the Hakem of the hand that comes next. */
   nextHakem: Seat | null;
+  /**
+   * The trump was just chosen: the step of the scene that shows it, and
+   * the seat that chose. Left out at any other time.
+   */
+  trumpScene?: { seat: Seat; suit: Suit; stage: "shown" | "move" };
   /**
    * How long this picture stays before the next one may show, in
    * milliseconds. 0 for the picture of the game as it is now.
@@ -230,6 +241,26 @@ export function framesFor(
       holdMs: HAND_RESULT_MS,
       live: false,
     });
+  }
+  // The Hakem, a person or a bot, named the trump. Everyone sees the
+  // suit large in the middle, and then on its way to the corner. The
+  // cards of the hand are there already. Nobody plays in that time: the
+  // server holds the next turn, its timer and the bots as long.
+  const chose = message.events.find((event) => event.type === "trumpChosen");
+  if (chose) {
+    for (const stage of ["shown", "move"] as const) {
+      frames.push({
+        view: still(view),
+        deal: null,
+        wonBy: null,
+        fresh: false,
+        handEnded: null,
+        nextHakem: null,
+        trumpScene: { seat: chose.seat, suit: chose.suit, stage },
+        holdMs: stage === "shown" ? TRUMP_SCENE.shownMs : TRUMP_SCENE.moveMs,
+        live: false,
+      });
+    }
   }
   frames.push({
     view,

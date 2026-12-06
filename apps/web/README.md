@@ -236,6 +236,9 @@ are for review and for the comparison with the mockup. Their names:
 - `deal`: the first Hakem is found.
 - `trump`: I am the Hakem and choose the trump.
 - `trump-wait`: another player is the Hakem and chooses.
+- `trump-scene`: the trump was just named. The suit stands large in the
+  middle, with who chose it.
+- `trump-scene-move`: the second step. The suit goes to its corner.
 - `hand-end`, `hand-end-kot`, `hand-end-hakem-koti`: the end of a hand.
 - `match-end`, `match-end-no-stake`: the end of the match.
 - `timeout-you`, `timeout-other`: the time of a player ran out, and the

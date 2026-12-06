@@ -137,6 +137,26 @@ test("they play a hand, with chat, a reaction, a new connection, and a watcher w
   test.setTimeout(150_000);
   const players = [omid, leila];
 
+  // The Hakem names the trump: a person with the controls, a bot by
+  // itself. Everyone at the table, and the person who watches, sees the
+  // suit large in the middle of the cloth, with who chose it.
+  const scene = (page: Page) => cloth(page).locator(".trump-scene");
+  await playUntil(players, () => scene(omid).isVisible(), chooseTrump);
+  for (const page of [omid, leila, admin]) {
+    await expect(scene(page)).toContainText(/ is trump.+ chose it$/);
+  }
+  console.log(`TRUMP SCENE: ${await scene(leila).textContent()}`);
+  // The cards of the hand are there, and nobody can play one yet.
+  await expect(handCards(leila)).toHaveCount(13);
+  await expect(leila.locator('.hand [aria-disabled="false"]')).toHaveCount(0);
+  // Then the suit goes to its corner, and the scene is over.
+  for (const page of [omid, leila, admin]) {
+    await expect(scene(page)).toBeHidden();
+    await expect(
+      cloth(page).getByRole("img", { name: /^Trump:/ }),
+    ).toBeVisible();
+  }
+
   // Up to the first trick: the Hakem chooses the trump. Nobody plays a
   // card yet, so each player ends the deal with a whole hand.
   await playUntil(

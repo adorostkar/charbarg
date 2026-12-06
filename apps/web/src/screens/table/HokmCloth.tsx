@@ -10,6 +10,7 @@ import { useI18n } from "../../i18n/I18n.tsx";
 import { cx } from "../../ui/cx.ts";
 import { Hand, PlayingCard } from "../../ui/PlayingCard.tsx";
 import { TrumpMark } from "../../ui/SeatMark.tsx";
+import { TrumpScene } from "./moments/TrumpScene.tsx";
 import { sortHand, weFirst } from "./common.ts";
 import {
   hokmSeat,
@@ -74,6 +75,8 @@ export function HokmCloth(props: {
     myTurn && props.secondsLeft !== null && props.secondsLeft <= countFrom;
   const line = turnLine(frame, (seat) => faceOf(seat).name);
   const { deal } = frame;
+  // The trump was just chosen: the scene that shows it to everyone.
+  const scene = frame.trumpScene ?? null;
   // The Hakem must choose the trump now.
   const choosing = view.phase === "chooseTrump" && view.turn !== null;
   // While the first Hakem is searched, nobody has the mark yet.
@@ -100,7 +103,22 @@ export function HokmCloth(props: {
   return (
     <TableCloth
       game="hokm"
-      corner={view.trump && <TrumpMark suit={view.trump} />}
+      corner={
+        scene ? (
+          <TrumpScene
+            step={{
+              suit: scene.suit,
+              stage: scene.stage,
+              by:
+                !watching && scene.seat === me
+                  ? t("ts_byYou")
+                  : t("ts_by", faceOf(scene.seat).name),
+            }}
+          />
+        ) : (
+          view.trump && <TrumpMark suit={view.trump} />
+        )
+      }
       top={seat("n")}
       west={seat("w")}
       east={seat("e")}

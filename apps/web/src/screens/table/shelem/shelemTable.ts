@@ -10,10 +10,15 @@ import {
   type ShelemEvent,
   type ShelemHandSummary,
   type ShelemView,
+  type Suit,
   type Team,
   type TrickPlay,
 } from "@charbarg/engine";
-import { SHELEM_ALL_PASSED, type GameMessage } from "@charbarg/protocol";
+import {
+  SHELEM_ALL_PASSED,
+  TRUMP_SCENE,
+  type GameMessage,
+} from "@charbarg/protocol";
 import { weFirst } from "../common.ts";
 import { HAND_RESULT_MS, TRICK_HOLD_MS } from "../hokmTable.ts";
 
@@ -182,6 +187,12 @@ export interface ShelemFrame {
    */
   allPassed: "calls" | "note" | null;
   /**
+   * The first card of the hand was just played, and its suit is the
+   * trump: the step of the scene that shows it, and the seat that led.
+   * Left out at any other time.
+   */
+  trumpScene?: { seat: Seat; suit: Suit; stage: "shown" | "move" };
+  /**
    * How long this picture stays before the next one may show, in
    * milliseconds. 0 for the picture of the game as it is now.
    */
@@ -189,6 +200,14 @@ export interface ShelemFrame {
   /** The person may act on this picture. A held picture is not live. */
   live: boolean;
 }
+
+/**
+ * How long the first card of a hand lies on the table before the scene
+ * of the trump covers it, in milliseconds. It is taken from the time
+ * the suit stands in the middle, so the whole scene is as long as the
+ * server waits.
+ */
+export const TRUMP_CARD_MS = 500;
 
 /** A view that nobody can act on. */
 function still(view: ShelemView): ShelemView {
@@ -316,10 +335,38 @@ export function framesFor(
       holdMs: SHELEM_ALL_PASSED.noteMs,
     });
   }
+  // The declarer, a person or a bot, led the first card: its suit is
+  // the trump. First the card lands on the table. Then everyone sees
+  // the suit large in the middle, and then on its way to the corner.
+  // Nobody plays in that time: the server holds the next turn, its
+  // timer and the bots for the three together (`TRUMP_SCENE`).
+  const chose = message.events.find((event) => event.type === "trumpChosen");
+  if (chose) {
+    const held = { wonBy: null, handEnded: null, allPassed: null, live: false };
+    frames.push({
+      ...held,
+      view: still(view),
+      fresh: played.length > 0,
+      holdMs: TRUMP_CARD_MS,
+    });
+    for (const stage of ["shown", "move"] as const) {
+      frames.push({
+        ...held,
+        view: still(view),
+        fresh: false,
+        trumpScene: { seat: chose.seat, suit: chose.suit, stage },
+        holdMs:
+          stage === "shown"
+            ? TRUMP_SCENE.shownMs - TRUMP_CARD_MS
+            : TRUMP_SCENE.moveMs,
+      });
+    }
+  }
   frames.push({
     view,
     wonBy: null,
-    fresh: played.length > 0 && !won,
+    // The first card of the hand slid in before its scene.
+    fresh: played.length > 0 && !won && !chose,
     handEnded: null,
     allPassed: null,
     holdMs: 0,

@@ -301,6 +301,20 @@ function matchEndFrame(more: readonly PastShelemHand[]): ShelemFrame {
   );
 }
 
+/** I lead the ace of hearts, the first card of the hand: its pictures. */
+function trumpSceneFrames(): ShelemFrame[] {
+  const before = sampleShelemLead();
+  const step = shelem.apply(before, 0, { type: "playCard", card: "AH" });
+  return framesFor(
+    sampleMessageOf(shelem, sampleShelemStep(before), null),
+    sampleMessageOf(
+      shelem,
+      { ...sampleShelemStep(step.state), events: step.events },
+      null,
+    ),
+  );
+}
+
 /** Every moment by name. The name is the last part of the address. */
 const MOMENTS: Record<string, (lang: Lang) => Moment> = {
   /** Before the game: two seats are empty. */
@@ -347,6 +361,16 @@ const MOMENTS: Record<string, (lang: Lang) => Moment> = {
   lead: (lang) => ({
     table: sampleShelemTable(lang),
     frame: liveFrame(viewOf(sampleShelemLead())),
+  }),
+  /** I led the ace of hearts: hearts stands large in the middle. */
+  "trump-scene": (lang) => ({
+    table: sampleShelemTable(lang),
+    frame: trumpSceneFrames()[1]!,
+  }),
+  /** The same, a moment later: the suit goes to its corner. */
+  "trump-scene-move": (lang) => ({
+    table: sampleShelemTable(lang),
+    frame: trumpSceneFrames()[2]!,
   }),
   /** The middle of a hand: I must follow clubs. */
   play: (lang) => ({

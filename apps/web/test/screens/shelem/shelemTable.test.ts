@@ -8,7 +8,7 @@ import {
   type ShelemHandSummary,
   type ShelemState,
 } from "@charbarg/engine";
-import { SHELEM_ALL_PASSED } from "@charbarg/protocol";
+import { SHELEM_ALL_PASSED, trumpSceneMs } from "@charbarg/protocol";
 import { describe, expect, test } from "vitest";
 import { sampleMessageOf } from "../../../src/sample/sampleGame.ts";
 import {
@@ -207,13 +207,49 @@ describe("the pictures of a game", () => {
   });
 
   test("a card that does not end a trick slides in on the live picture", () => {
+    // I led the ace of hearts. The next seat plays the second card.
+    const led = shelem.apply(sampleShelemLead(), 0, {
+      type: "playCard",
+      card: "AH",
+    }).state;
+    const next = led.turn!;
+    const card = shelem
+      .view(led, next)
+      .legalActions.find((action) => action.type === "playCard")!;
+    const step = shelem.apply(led, next, card);
+    const frames = framesFor(message(led), message(step.state, step.events));
+    expect(frames).toHaveLength(1);
+    expect(frames[0]).toMatchObject({ fresh: true, live: true, wonBy: null });
+  });
+
+  test("the first card of a hand makes the trump: the card lands, the suit is held large, then it goes to the corner", () => {
     const before = sampleShelemLead();
     const step = shelem.apply(before, 0, { type: "playCard", card: "AH" });
     const frames = framesFor(message(before), message(step.state, step.events));
-    expect(frames).toHaveLength(1);
-    expect(frames[0]).toMatchObject({ fresh: true, live: true, wonBy: null });
-    // My first card made the trump.
-    expect(frames[0]!.view.trump).toBe("H");
+    expect(
+      frames.map((frame) => [frame.live, frame.fresh, frame.trumpScene?.stage]),
+    ).toEqual([
+      [false, true, undefined],
+      [false, false, "shown"],
+      [false, false, "move"],
+      [true, false, undefined],
+    ]);
+    expect(frames[1]!.trumpScene).toEqual({
+      seat: 0,
+      suit: "H",
+      stage: "shown",
+    });
+    // The three held pictures take as long as the server waits.
+    expect(frames.reduce((sum, frame) => sum + frame.holdMs, 0)).toBe(
+      trumpSceneMs(),
+    );
+    // My first card made the trump, and lies on the table in every picture.
+    for (const frame of frames) {
+      expect(frame.view.trump).toBe("H");
+      expect(frame.view.trick).toHaveLength(1);
+    }
+    // A page that connects gets no events, and no scene.
+    expect(framesFor(null, message(step.state))).toHaveLength(1);
   });
 
   test("the end of a hand shows the last trick, then the result, then the next hand", () => {
