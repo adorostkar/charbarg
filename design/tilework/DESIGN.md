@@ -697,8 +697,9 @@ Who owes whom has its own page, "Debts" (`#debts`; in the app `/debts`, `DebtsSc
 
 ## Invites
 
-- Any member can invite new people to the site, up to the limit the admin sets. A guest invited to one table does not count. The admin has no limit.
-- Under the invite form, in the lobby panel and in the sheet, stands one line: "4 site invites sent · no limit for the admin", with the link "Your invites". For a member it reads "2 of 5 site invites used".
+- Any member can invite new people to the site, up to a number. It is the number of the site, or a number the admin gave that member alone. A guest invited to one table does not count. The admin has no limit.
+- Under the invite form, in the lobby panel and in the sheet, stands one line: "4 site invites sent · no limit for the admin", with the link "Your invites". For a member it counts what is left: "3 of 5 site invites left". (The mockup says "2 of 5 site invites used". Counting what is left never reads wrong when the admin makes a number smaller.)
+- **A member with none left** reads, in place of the form to the site: "You have no invites to the site left." in bold, and under it "You can still invite a guest to a table." **A member whose number is 0** reads "You cannot invite to the site." With a table of their own, the form stays for that table only: the choice shows "My Hokm table" alone. With no table there is no form, only the words and the link "Your invites". The invite sheet at a table follows the same rule. The mockup has no picture of these.
 - The link opens a sheet with the list (`#lobby/inv`). Each row: a star with the first letter, the address, "To the site" or "To a table, as a guest", when, and the state at the end: "Waiting" (grey), "Joined" or "Played" (turquoise).
 - The host and the members who sit at a table may invite to it. A guest may not.
 
@@ -740,8 +741,12 @@ Everyone who is not signed in lands on the sign-in page. In the app: `screens/au
 Only the admin sees this page (`#admin`; `AdminScreen.tsx`). The first account on the site is the admin. The way in is the account sheet: a tap on my name in the top bar opens "Your account", with my name, my address and role, "Admin settings" and "Sign out".
 
 - **Currency**: one for the whole site. Four tiles: Euro, Dollar, Pound, Other. "Other" asks for the currency code. A note: changing the currency does not convert old amounts. Then "Save".
-- **Invites per member**: a stepper with a minus and a plus, and the number between them. A note says what counts.
-- **Members**: a table with the star, name and address, when the member joined, who invited them, and the invites used ("2 of 5"). The admin's row says "no limit". On the phone the two middle columns are hidden. A link shows all members.
+- **Invites per member**: a stepper with a minus and a plus, and the number between them. A note says what counts. A second note says that a member with a number of their own keeps it.
+- **Members**: a table with the star, name and address, when the member joined, who invited them, and the invites left ("3 of 5": what is left of the number that holds for that member). The admin's row says "no limit". On the phone the two middle columns are hidden. A link shows all members.
+- **The invites of one member**: the count in the list is a link. Under it stands "own number" in small grey when the admin gave that member a number. A number of 0 reads "Cannot invite". The link opens a sheet, "Invites of Mina", with three parts divided by thin lines. The mockup has no picture of it.
+  - What holds now, as a short list: "Number of invites" ("5 · the site number" or "3 · their own number"), "Used", "Left", "Last renewed" (a date, or "Never").
+  - "The number for Mina": a choice between "The site number (5)" and "Their own number". Their own number has the same stepper. Before it is saved, one line says what the number means: for 0, "With 0, Mina cannot invite to the site. A guest to a table stays possible."; for a number below what was used, "Mina has used 4. Nothing is taken back. They cannot send more." Then "Save" (dark).
+  - "Renew invites": "The count starts again from zero. The people they invited stay.", and the button "Renew invites". After it: "Renewed. Mina has 5 left."
 
 ## Empty states
 
