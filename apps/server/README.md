@@ -392,11 +392,14 @@ the start.
   long as it takes: the search for the first Hakem of a Hokm match
   (`HAKEM_SEARCH`, `hakemSearchMs`), the moment in Shelem when the
   three seats after the dealer all passed and the cards are dealt again
-  (`SHELEM_ALL_PASSED`, `shelemAllPassedMs`), and the count that the page shows
+  (`SHELEM_ALL_PASSED`, `shelemAllPassedMs`), the trump of Hokm and of
+  Shelem that is shown when it is chosen, by a person or by a bot
+  (`TRUMP_SCENE`, `trumpSceneMs`), and the count that the page shows
   after a "per shodam" in Charbarg that left the best sides level
   (`CHARBARG_PER_SHODAM_LEVEL_MS`, on top of the wait of that play).
   These numbers are in the protocol package, so the page and the server
-  use the same. With a turn timer, the message of each step says when the time of the seat
+  use the same. A bot waits as long as a person before it plays. With
+  a turn timer, the message of each step says when the time of the seat
   that must act is up.
 - A turn has one clock, from its start. A person who leaves the seat to
   a bot and takes it back gets the time that is left of the turn, not a

@@ -3,6 +3,7 @@ import {
   HAKEM_SEARCH,
   POKER_HAND_END,
   SHELEM_ALL_PASSED,
+  TRUMP_SCENE,
 } from "@charbarg/protocol";
 
 /**
@@ -28,6 +29,12 @@ export const TIMING = {
    * in the protocol package, for both sides.
    */
   shelemAllPassed: SHELEM_ALL_PASSED,
+  /**
+   * Hokm and Shelem: the trump is chosen. The page shows the suit in
+   * the middle of the cloth, then moves it to its corner. Also in the
+   * protocol package, for both sides.
+   */
+  trumpScene: TRUMP_SCENE,
   /**
    * Hokm, Shelem, Spades: after a trick is won, before the next turn
    * counts.

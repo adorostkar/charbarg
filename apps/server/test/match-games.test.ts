@@ -29,6 +29,7 @@ const SHORT: GameWaits = {
   afterCountMs: 4,
   perShodamLevelMs: 5,
   shelemAllPassed: { callsMs: 0, noteMs: 0 },
+  trumpScene: { shownMs: 0, moveMs: 0 },
   hakemSearch: { startMs: 0, cardMs: 0, doneMs: 0 },
   pokerHandEnd: { boardCardMs: 0, showdownMs: 0 },
 };

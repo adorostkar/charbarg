@@ -12,6 +12,7 @@ import {
   seatRange,
   SHELEM_ALL_PASSED,
   shelemAllPassedMs,
+  trumpSceneMs,
 } from "@charbarg/protocol";
 import { describe, expect, it } from "vitest";
 import { defaultGames, tableSeats } from "../src/tables/registry.ts";
@@ -75,6 +76,7 @@ describe("the games of the server", () => {
         events.some((event) => event.type === type);
       let tricks = 0;
       let hands = 0;
+      let trumps = 0;
       for (const [index, events] of steps.entries()) {
         const wait = pauseAfter(events);
         if (has(events, "hakemChosen")) {
@@ -89,6 +91,13 @@ describe("the games of the server", () => {
         } else if (has(events, "allPassed")) {
           // Shelem only: nobody bid. It has a test of its own below.
           expect(wait).toBe(shelemAllPassedMs());
+        } else if (has(events, "trumpChosen")) {
+          // Hokm and Shelem: the page shows the trump, whoever chose it.
+          // No trick and no hand ends in such a step.
+          trumps += 1;
+          expect(has(events, "trickWon")).toBe(false);
+          expect(wait).toBe(trumpSceneMs());
+          expect(wait).toBe(2500);
         } else if (has(events, "handEnded")) {
           hands += 1;
           expect(wait).toBe(TIMING.afterHandMs);
@@ -103,6 +112,9 @@ describe("the games of the server", () => {
       // many tricks and more than one hand.
       expect(tricks).toBeGreaterThan(10);
       expect(hands).toBeGreaterThanOrEqual(2);
+      // The trump is chosen once in every hand that is played. Spades
+      // has no such step: its trump is always the same suit.
+      expect(trumps).toBe(id === "spades" ? 0 : hands);
     },
   );
 

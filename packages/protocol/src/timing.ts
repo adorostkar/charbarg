@@ -47,6 +47,32 @@ export function shelemAllPassedMs(
 }
 
 /**
+ * Hokm and Shelem: the trump is chosen, by a person or by a bot. The
+ * page shows the suit large in the middle of the cloth, then moves it
+ * to its corner. Nobody plays in that time: the next turn and its timer
+ * start after both, and a bot waits as long.
+ *
+ * The step has a `trumpChosen` event with the suit and the seat that
+ * chose it. In Hokm it is the step in which the Hakem names the suit,
+ * and the last 8 cards of each seat are dealt in the same step. In
+ * Shelem it is the step in which the declarer plays the first card of
+ * the hand: the suit of that card is the trump.
+ */
+export const TRUMP_SCENE = {
+  /** The suit stays in the middle of the cloth this long. */
+  shownMs: 1700,
+  /** Then it moves to its corner in this time. */
+  moveMs: 800,
+} as const;
+
+/** How long the scene of a trump that is chosen takes. */
+export function trumpSceneMs(
+  scene: { shownMs: number; moveMs: number } = TRUMP_SCENE,
+): number {
+  return scene.shownMs + scene.moveMs;
+}
+
+/**
  * Charbarg: a player says "per shodam" and the best sides are level, so
  * the hand goes on. The page shows the count that was made. The next
  * turn waits this much longer than after the same play with nothing

@@ -17,6 +17,7 @@ import {
   type GameOptions,
   hakemSearchMs,
   shelemAllPassedMs,
+  trumpSceneMs,
   type SeatRange,
 } from "@charbarg/protocol";
 import { TIMING } from "../timing.ts";
@@ -236,6 +237,7 @@ export interface GameWaits {
   afterCountMs: number;
   perShodamLevelMs: number;
   shelemAllPassed: { callsMs: number; noteMs: number };
+  trumpScene: { shownMs: number; moveMs: number };
   hakemSearch: { startMs: number; cardMs: number; doneMs: number };
   pokerHandEnd: { boardCardMs: number; showdownMs: number };
 }
@@ -251,6 +253,18 @@ function trickWaits(waits: GameWaits) {
       : events.some((event) => event.type === "trickWon")
         ? waits.afterTrickMs
         : 0;
+}
+
+/**
+ * Hokm and Shelem: the wait of a step in which the trump is chosen. The
+ * page shows the suit before anyone plays on. It makes no difference
+ * who chose it, a person or a bot.
+ */
+function trumpWait(waits: GameWaits) {
+  return (events: { type: string }[]): number =>
+    events.some((event) => event.type === "trumpChosen")
+      ? trumpSceneMs(waits.trumpScene)
+      : 0;
 }
 
 /**
@@ -274,7 +288,8 @@ export function defaultGames(shorter: Partial<GameWaits> = {}): GameRegistry {
             return hakemSearchMs(event.draws.length, waits.hakemSearch);
           }
         }
-        return trickWaits(waits)(events);
+        // The Hakem named the trump: the Hakem leads after the scene.
+        return trumpWait(waits)(events) + trickWaits(waits)(events);
       },
     })
     .register({
@@ -291,7 +306,9 @@ export function defaultGames(shorter: Partial<GameWaits> = {}): GameRegistry {
         if (events.some((event) => event.type === "allPassed")) {
           return shelemAllPassedMs(waits.shelemAllPassed);
         }
-        return trickWaits(waits)(events);
+        // The first card of the declarer made the trump: the next seat
+        // plays after the scene.
+        return trumpWait(waits)(events) + trickWaits(waits)(events);
       },
     })
     .register({

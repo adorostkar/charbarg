@@ -39,11 +39,17 @@ describe("Hokm at a table", () => {
 
   /** No wait for the search for the first Hakem, unless a test asks. */
   const NO_SEARCH = { startMs: 0, cardMs: 0, doneMs: 0 };
+  /** The same for the scene of the trump. */
+  const NO_SCENE = { shownMs: 0, moveMs: 0 };
   const start = async (
     waits: Partial<GameWaits> = { afterTrickMs: 3, afterHandMs: 8 },
   ) => {
     server = await startTestServer({
-      games: defaultGames({ hakemSearch: NO_SEARCH, ...waits }),
+      games: defaultGames({
+        hakemSearch: NO_SEARCH,
+        trumpScene: NO_SCENE,
+        ...waits,
+      }),
       env,
       listen: true,
     });
@@ -379,6 +385,7 @@ describe("Hokm at a table", () => {
         afterTrickMs: 3,
         afterHandMs: 8,
         hakemSearch: NO_SEARCH,
+        trumpScene: NO_SCENE,
       }),
       env,
       listen: true,
