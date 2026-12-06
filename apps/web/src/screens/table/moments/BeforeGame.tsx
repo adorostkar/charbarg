@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { useI18n } from "../../../i18n/I18n.tsx";
 import { Button } from "../../../ui/Button.tsx";
 import { freeSeats } from "../../lobby/lobby.ts";
-import { useGameTerms } from "../../lobby/TableRow.tsx";
+import { termsLine, useGameTerms } from "../../lobby/TableRow.tsx";
 import { seatAt } from "../common.ts";
 import { MySeat, Seat } from "../Seat.tsx";
 import { viewerTableSeat, type SeatFace } from "../seats.ts";
@@ -123,7 +123,7 @@ export function BeforeGameCloth(props: {
           <b>{title}</b>
           {terms && <span>{terms}</span>}
           <span>{`${t(table.botsAllowed ? "botsOk" : "botsNo")} · ${timer}`}</span>
-          {gameTerms.length > 0 && <span>{gameTerms.join(" · ")}</span>}
+          {gameTerms.length > 0 && <span>{termsLine(gameTerms)}</span>}
         </div>
       }
       slip={props.slip}

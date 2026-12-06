@@ -108,7 +108,7 @@ test("a table opened with a light shuffle says so to everyone who may sit down",
     guest.getByText(`${MAHNAZ.name} invited you to a game of Hokm`),
   ).toBeVisible();
   await expect(
-    guest.getByText(/^Match to 7 points · Stake €10 a player · Light shuffle/),
+    guest.getByText("Match to 7 points · Stake €10 a player · Light shuffle"),
   ).toBeVisible();
   await guest.context().close();
 

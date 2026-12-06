@@ -559,9 +559,11 @@ npm run shots -w @charbarg/web
     two bots and a person who watches play a hand of Hokm. It has the
     first Hakem, the trump choice, the chat, a reaction, a page that is
     lost and comes back, the end of the hand, and leaving the table.
-    One more story (`shuffle.spec.ts`): a Hokm table opened with "Light
+    More stories (`shuffle.spec.ts`): a Hokm table opened with "Light
     shuffle" names it in the lobby row, on the page of a guest and at
-    the table, and a hand is played with it.
+    the table, and a hand is played with it. A Shelem table with rules
+    of its own ("Only the bid", "Double at most") names them in its
+    terms too.
   - `shelem` is live play of Shelem on the real server: two people, two
     bots and a person who watches. One person bids and wins the bidding,
     puts 4 cards down and leads. It has a page that is lost and comes

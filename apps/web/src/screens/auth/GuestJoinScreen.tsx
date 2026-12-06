@@ -12,7 +12,7 @@ import { Button } from "../../ui/Button.tsx";
 import { ContextBox } from "../../ui/ContextBox.tsx";
 import { FormResult, TextField } from "../../ui/Field.tsx";
 import { Emblem } from "../../ui/Icon.tsx";
-import { useGameTerms } from "../lobby/TableRow.tsx";
+import { termsLine, useGameTerms } from "../lobby/TableRow.tsx";
 import { AuthLayout, AuthLinks, HaveAccount } from "./AuthLayout.tsx";
 
 /** Come in as a guest of one table, from the link in a table invite. */
@@ -47,7 +47,7 @@ export function GuestJoinScreen(props: {
         <span>
           {table.name} · {t("host", table.host.name)}
         </span>
-        {terms.length > 0 && <span>{terms.join(" · ")}</span>}
+        {terms.length > 0 && <span>{termsLine(terms)}</span>}
       </ContextBox>
       <form onSubmit={submit} noValidate>
         <TextField

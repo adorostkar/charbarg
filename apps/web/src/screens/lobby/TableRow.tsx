@@ -58,6 +58,14 @@ export function useGameTerms(): (
 }
 
 /**
+ * Terms in one line of text, with a dot between them. A line that is
+ * too long breaks at a dot, never inside a term.
+ */
+export function termsLine(terms: readonly string[]): string {
+  return terms.map((term) => term.replaceAll(" ", "\u00a0")).join(" · ");
+}
+
+/**
  * The facts of a table: who sits at it, and its terms divided by thin
  * lines (the state, open or private, bots, the stake, the settings of
  * the game that are not the usual ones, voice, watchers).

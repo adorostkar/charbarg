@@ -231,7 +231,10 @@ test("a guest joins from a guest link and cannot reach the lobby", async ({
   await expect(
     guest.getByText(`Sara’s Hokm · Host: ${SARA.name}`),
   ).toBeVisible();
-  await expect(guest.getByText(/^Match to 7 points · /)).toBeVisible();
+  // (Text, not a pattern: the line keeps the words of a term together
+  // with spaces that do not break, and only text matching reads those
+  // as spaces.)
+  await expect(guest.getByText("Match to 7 points · ")).toBeVisible();
   await expect(guest.getByLabel("Email address")).toHaveValue(GUEST.email);
   // The name of the host is taken, for a guest too.
   await guest.getByLabel("Your name").fill(SARA.name);

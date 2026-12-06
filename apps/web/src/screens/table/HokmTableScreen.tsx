@@ -33,7 +33,7 @@ import {
   type SeatFace,
 } from "./seats.ts";
 import type { TableScreenProps } from "./tableScreen.ts";
-import { useGameTerms } from "../lobby/TableRow.tsx";
+import { termsLine, useGameTerms } from "../lobby/TableRow.tsx";
 import { TableShell } from "./TableShell.tsx";
 import { useTeamWords } from "./teams.ts";
 
@@ -131,7 +131,7 @@ export function HokmTableView(
   const { table, notice, end } = props;
   // The settings of the game that are not the usual ones. They are
   // settings of the table, fixed for the match.
-  const gameTerms = useGameTerms()(table).join(" · ");
+  const gameTerms = termsLine(useGameTerms()(table));
   const faceAt = useSeatFaces(table);
   // The match ended early because a player left: its last picture stays
   // under the layer that says so. With no connection nobody can act.
