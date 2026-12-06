@@ -30,6 +30,10 @@ export const CAST = {
   Homa: "members.spec.ts",
   Jalal: "members.spec.ts",
   Tahereh: "members.spec.ts",
+  // The host arranges the seats.
+  Kambiz: "seats.spec.ts",
+  Vida: "seats.spec.ts",
+  Siavash: "seats.spec.ts",
   // A live connection that hangs.
   Jaleh: "waiting.spec.ts",
   // My account. Zari changes her name to Zarin.

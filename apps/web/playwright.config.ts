@@ -43,6 +43,8 @@ export default defineConfig({
     { name: "invites", testMatch: "invites.spec.ts", dependencies: ["site"] },
     // Members invited from a list: the note, the mail, the mark.
     { name: "members", testMatch: "members.spec.ts", dependencies: ["site"] },
+    // The host arranges the seats before a match: a swap, a mix.
+    { name: "seats", testMatch: "seats.spec.ts", dependencies: ["site"] },
     // Live play. It runs after `site`: both use the one server of the run.
     // Then a Hokm table with a light shuffle.
     {
