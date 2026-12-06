@@ -297,6 +297,7 @@ test("a guest comes in by a table invite, sits down, and plays a hand", async ({
   // Nahid invites a person with no account, from the table.
   await button(nahid, "Invite someone").click();
   const invite = nahid.getByRole("dialog", { name: "Invite a friend" });
+  await invite.getByRole("button", { name: "By email" }).click();
   await invite.getByLabel("Email address").fill(GUEST.email);
   await invite.getByRole("button", { name: "Send invite" }).click();
   await expect(invite.getByText(`Invite sent to ${GUEST.email}`)).toBeVisible();

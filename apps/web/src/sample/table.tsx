@@ -16,6 +16,7 @@ import {
   useSampleHokm,
 } from "./hokm.ts";
 import { MY_TABLE_ID, sampleTables } from "./lobby.ts";
+import { useSampleMembers } from "./members.ts";
 import { sampleMe, samplePeople } from "./people.ts";
 
 /*
@@ -176,10 +177,12 @@ export function useSampleTable(
   | "onFillBots"
   | "onSit"
   | "onSendInvite"
+  | "members"
   | "end"
   | "onPlayAgain"
 > & { game: ReturnType<typeof useSampleHokm>["message"] } {
   const waiting = tableId === NEW_TABLE_ID;
+  const members = useSampleMembers();
   const [bots, setBots] = useState(false);
   const base = waiting ? sampleTableWaiting(lang) : sampleTableInPlay(lang);
   const game = useSampleHokm(base.turnSeconds, () =>
@@ -210,5 +213,6 @@ export function useSampleTable(
     onSit: null,
     // Only the server can send an email. The form then says "sent".
     onSendInvite: () => {},
+    members,
   };
 }

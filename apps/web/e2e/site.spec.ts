@@ -202,6 +202,9 @@ test("a guest joins from a guest link and cannot reach the lobby", async ({
   // Sara invites a person with no account to her table.
   const panel = invitePanel(sara);
   await panel.getByRole("button", { name: "My Hokm table" }).click();
+  // To a table the members come first. A person with no account is
+  // invited by email.
+  await panel.getByRole("button", { name: "By email" }).click();
   await panel.getByLabel("Email address").fill(GUEST.email);
   await panel.getByRole("button", { name: "Send invite" }).click();
   await expect(panel.getByText(`Invite sent to ${GUEST.email}`)).toBeVisible();

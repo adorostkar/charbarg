@@ -7,6 +7,7 @@ import { Button, LangButton } from "../../ui/Button.tsx";
 import { Emblem, Icon } from "../../ui/Icon.tsx";
 import { Sheet } from "../../ui/Sheet.tsx";
 import { InviteForm, type InviteDraft } from "../lobby/InviteForm.tsx";
+import type { TableMembers } from "../lobby/MemberPicker.tsx";
 import { freeSeats } from "../lobby/lobby.ts";
 import { TableFacts, useGameName } from "../lobby/TableRow.tsx";
 
@@ -26,6 +27,8 @@ export function TableRoomScreen(props: {
   onSendInvite: (invite: InviteDraft) => Promise<void>;
   /** My invites to the site: see `TableScreenProps.invites`. */
   invites?: InvitesResponse | null;
+  /** The members to choose from: see `TableShellProps.members`. */
+  members?: TableMembers | null;
 }) {
   const { t } = useI18n();
   const gameName = useGameName();
@@ -116,6 +119,7 @@ export function TableRoomScreen(props: {
           startTo="table"
           onSend={props.onSendInvite}
           invites={props.invites}
+          members={props.members}
         />
       </Sheet>
     </div>

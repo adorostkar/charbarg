@@ -208,6 +208,8 @@ test("the admin sets her number to 0: the form is replaced by the line, and a gu
     sheet.getByRole("group", { name: "Invite to" }).getByRole("button"),
   ).toHaveText(["My Hokm table"]);
   const guest = "a-guest-of-parvin@e2e.test";
+  // To a table the members come first. A guest is invited by email.
+  await sheet.getByRole("button", { name: "By email" }).click();
   await sheet.getByLabel("Email address").fill(guest);
   await sheet.getByRole("button", { name: "Send invite" }).click();
   await expect(sheet.getByText(`Invite sent to ${guest}`)).toBeVisible();

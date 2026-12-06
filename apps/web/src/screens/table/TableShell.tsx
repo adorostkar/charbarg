@@ -594,6 +594,7 @@ export function TableShell(
             startTo="table"
             onSend={props.onSendInvite}
             invites={props.invites}
+            members={props.members}
           />
         </Sheet>
         {props.onRename && (

@@ -11,6 +11,7 @@ import { Button } from "../../ui/Button.tsx";
 import { FieldGroup, FormResult, TextField } from "../../ui/Field.tsx";
 import { Segmented } from "../../ui/Pickers.tsx";
 import { InvitesLine, useNoSiteInvites } from "./Invites.tsx";
+import { MemberPicker, type TableMembers } from "./MemberPicker.tsx";
 
 /** An invite as the form sends it. */
 export interface InviteDraft {
@@ -34,6 +35,10 @@ export interface InviteDraft {
  * A person with no invite to the site left, or with none at all, reads
  * that in place of the form. They can still invite to their table, so
  * with a table the form stays, for the table only.
+ *
+ * With `members`, an invite to my table has two ways: choose from the
+ * members of the site by name, or type an email address. The list of
+ * members comes first: most people I play with are members.
  */
 export function InviteForm(props: {
   table: TableInfo | null;
@@ -45,6 +50,11 @@ export function InviteForm(props: {
   invites?: InvitesResponse | null;
   /** Open the list of my invites. */
   onSeeInvites?: () => void;
+  /**
+   * The members of the site, to choose from for my table. Left out or
+   * `null`: only the email way. A guest has no such list.
+   */
+  members?: TableMembers | null;
 }) {
   const { t } = useI18n();
   const { table } = props;
@@ -55,12 +65,21 @@ export function InviteForm(props: {
     table && props.startTo === "table" ? "table" : "site",
   );
   const to = blocked ? "table" : chosen;
+  // To my table: from the list of members, or by email. An address that
+  // came with the form asks for the email way.
+  const [how, setHow] = useState<"members" | "email">(
+    props.startEmail ? "email" : "members",
+  );
+  const members = to === "table" && table ? (props.members ?? null) : null;
+  const byList = members !== null && how === "members";
   const [email, setEmail] = useState(props.startEmail ?? "");
   const [sentTo, setSentTo] = useState<string | null>(null);
   const { busy, error, setError, run } = useSubmit();
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
+    // The list of members has its own button.
+    if (byList) return;
     setSentTo(null);
     const address = Email.safeParse(email);
     if (!address.success) return setError("badEmail");
@@ -100,7 +119,7 @@ export function InviteForm(props: {
       {blocked ? (
         <NoSiteInvites {...blocked} />
       ) : (
-        <p className="panel__text">{t("inviteText")}</p>
+        !byList && <p className="panel__text">{t("inviteText")}</p>
       )}
       <form onSubmit={submit} noValidate>
         {tableChoice && (
@@ -116,22 +135,40 @@ export function InviteForm(props: {
             />
           </FieldGroup>
         )}
-        <TextField
-          label={t("email")}
-          type="email"
-          name="email"
-          dir="ltr"
-          placeholder="name@example.com"
-          autoComplete="off"
-          value={email}
-          onChange={(event) => setEmail(event.target.value)}
-        />
-        <Button kind="main" type="submit" busy={busy}>
-          {t("send")}
-        </Button>
-        <FormResult bad={error !== null}>
-          {error ? t(error) : sentTo !== null && t("sent", sentTo)}
-        </FormResult>
+        {members && (
+          <FieldGroup label={t("im_who")}>
+            <Segmented
+              value={how}
+              onChange={setHow}
+              options={[
+                { value: "members", label: t("im_members") },
+                { value: "email", label: t("im_email") },
+              ]}
+            />
+          </FieldGroup>
+        )}
+        {byList && table ? (
+          <MemberPicker tableId={table.id} members={members} />
+        ) : (
+          <>
+            <TextField
+              label={t("email")}
+              type="email"
+              name="email"
+              dir="ltr"
+              placeholder="name@example.com"
+              autoComplete="off"
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+            />
+            <Button kind="main" type="submit" busy={busy}>
+              {t("send")}
+            </Button>
+            <FormResult bad={error !== null}>
+              {error ? t(error) : sentTo !== null && t("sent", sentTo)}
+            </FormResult>
+          </>
+        )}
       </form>
       {line}
     </>

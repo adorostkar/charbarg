@@ -1607,6 +1607,8 @@ describe("the lobby", () => {
         .closest("section")!,
     );
     await userEvent.click(panel.getByRole("button", { name: "My Hokm table" }));
+    // To a table the members come first. The email way is beside them.
+    await userEvent.click(panel.getByRole("button", { name: "By email" }));
     await userEvent.type(
       panel.getByLabelText("Email address"),
       "kian@example.com",
@@ -1618,6 +1620,69 @@ describe("the lobby", () => {
     expect(server.sent("POST /api/tables/t9/invites")).toEqual([
       { email: "kian@example.com", locale: "en" },
     ]);
+  });
+
+  test("members are invited to my table from the list of the server, by their ids", async () => {
+    const mine = table({
+      you: {
+        ...table().you,
+        seat: 0,
+        isHost: true,
+        canSit: false,
+        canInvite: true,
+      },
+    });
+    const one = (id: string, name: string, online: boolean) => ({
+      user: { id, name },
+      online,
+      seated: false,
+      busy: false,
+      invitedAt: null,
+      canInvite: true,
+    });
+    const people = [one("u7", "Sara", true), one("u8", "Kian", false)];
+    const server = fakeServer({
+      ...signedIn(person(), [mine]),
+      "GET /api/tables/t9/people": { people },
+      "POST /api/tables/t9/invites/members": {
+        results: [
+          { user: people[0]!.user, outcome: "told" },
+          { user: people[1]!.user, outcome: "mailed" },
+        ],
+        people: people.map((each) => ({
+          ...each,
+          invitedAt: 5,
+          canInvite: false,
+        })),
+      },
+    });
+    open("/");
+    await heading("Tables");
+    const panel = within(
+      screen
+        .getByRole("heading", { name: "Invite a friend" })
+        .closest("section")!,
+    );
+    // The list is asked only when I invite to my table.
+    expect(server.sent("GET /api/tables/t9/people")).toEqual([]);
+    await userEvent.click(panel.getByRole("button", { name: "My Hokm table" }));
+    await userEvent.click(await panel.findByRole("button", { name: /^Sara/ }));
+    await userEvent.click(panel.getByRole("button", { name: /^Kian/ }));
+    await userEvent.click(
+      panel.getByRole("button", { name: "Invite 2 people" }),
+    );
+    expect(await panel.findByText("Sara was told.")).toBeTruthy();
+    expect(panel.getByText("Kian got an email.")).toBeTruthy();
+    expect(server.sent("POST /api/tables/t9/invites/members")).toEqual([
+      { userIds: ["u7", "u8"] },
+    ]);
+    // No address was asked for or shown, and no email call was made.
+    expect(server.sent("POST /api/tables/t9/invites")).toEqual([]);
+    expect(
+      panel
+        .getByRole("button", { name: /^Sara/ })
+        .getAttribute("aria-disabled"),
+    ).toBe("true");
   });
 });
 

@@ -7,6 +7,7 @@ import type {
   TableInfo,
 } from "@charbarg/protocol";
 import type { InviteDraft } from "../lobby/InviteForm.tsx";
+import type { TableMembers } from "../lobby/MemberPicker.tsx";
 import type { Debt } from "../lobby/lobby.ts";
 import type { AwayEnd } from "./moments/AwayEnd.tsx";
 import type { ChatLine } from "./Chat.tsx";
@@ -87,6 +88,11 @@ export interface TableShellProps {
    * offers both, and the server refuses what I may not send.
    */
   invites?: InvitesResponse | null;
+  /**
+   * The members of the site, to choose from in the invite sheet. Left
+   * out or `null`: the sheet invites by email only, as for a guest.
+   */
+  members?: TableMembers | null;
   /** Start the game. The button is dimmed until the server says I may. */
   onStart: () => void;
   /** Put bots in the empty seats, before the game. `null` hides the button. */

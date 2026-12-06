@@ -29,6 +29,7 @@ import {
   type PastHand,
 } from "./hokm.ts";
 import { sampleTables } from "./lobby.ts";
+import { useSampleMembers } from "./members.ts";
 import { sampleMe, samplePeople } from "./people.ts";
 import {
   sampleMatchDebts,
@@ -560,6 +561,7 @@ function MomentView(props: { moment: Moment }) {
   const { lang } = useI18n();
   const { table, frame, end, timedOut } = props.moment;
   const talk = useSampleTalk(lang, table);
+  const members = useSampleMembers();
   const { guest } = props.moment;
   const me: Me = guest
     ? { ...sampleMe(lang), name: guest, role: "guest", email: null }
@@ -577,6 +579,7 @@ function MomentView(props: { moment: Moment }) {
       {...talk}
       onAction={() => {}}
       onSendInvite={() => {}}
+      members={guest ? null : members}
       onStart={() => {}}
       onFillBots={() => {}}
       onSit={props.moment.canSit ? () => {} : null}

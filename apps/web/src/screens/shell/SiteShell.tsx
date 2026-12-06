@@ -17,6 +17,7 @@ import { DEBTS_PATH } from "../debts/DebtsScreen.tsx";
 import { ACCOUNT_PATH } from "../account/AccountScreen.tsx";
 import { InviteForm, type InviteDraft } from "../lobby/InviteForm.tsx";
 import { InvitesList, type MyInvites } from "../lobby/Invites.tsx";
+import type { TableMembers } from "../lobby/MemberPicker.tsx";
 
 /** What the pages inside the shell can open. */
 interface SiteSheets {
@@ -26,6 +27,8 @@ interface SiteSheets {
   openInvites: () => void;
   /** The invites I sent, for the line under an invite form. */
   invites: MyInvites;
+  /** The members to choose from for my table, in an invite form. */
+  members: TableMembers | null;
 }
 
 const SheetsContext = createContext<SiteSheets | null>(null);
@@ -44,6 +47,11 @@ export interface SiteShellData {
   onSendInvite: (invite: InviteDraft) => void | Promise<void>;
   /** The invites I sent. `null`: not known yet. Left out: not shown. */
   invites?: MyInvites;
+  /**
+   * The members of the site, to choose from when I invite to my table.
+   * Left out: the invite form has the email way only.
+   */
+  members?: TableMembers | null;
   onSignOut: () => void;
   /**
    * An address from a link: a guest asked me for an invite, and the
@@ -75,13 +83,15 @@ export function SiteShell(props: SiteShellData & { children: ReactNode }) {
       : null,
   );
   const invites = props.invites ?? null;
+  const members = props.members ?? null;
   const sheets = useMemo<SiteSheets>(
     () => ({
       openInvite: (to = "site") => setSheet({ kind: "invite", to }),
       openInvites: () => setSheet({ kind: "invites" }),
       invites,
+      members,
     }),
-    [invites],
+    [invites, members],
   );
   const knownInvites = typeof invites === "object" ? invites : null;
   const { onInviteEmailUsed } = props;
@@ -126,6 +136,7 @@ export function SiteShell(props: SiteShellData & { children: ReactNode }) {
           onSend={props.onSendInvite}
           invites={knownInvites}
           onSeeInvites={sheets.openInvites}
+          members={members}
         />
       </Sheet>
       <Sheet open={sheet?.kind === "invites"} onClose={close} title={t("iv_h")}>

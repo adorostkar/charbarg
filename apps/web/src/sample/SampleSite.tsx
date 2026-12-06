@@ -67,6 +67,7 @@ import { SampleCharbargRoutes } from "./charbarg/pages.tsx";
 import { SampleTwentyOneRoutes } from "./twenty-one/pages.tsx";
 import { SampleLeftStampPage } from "./leftStamp.tsx";
 import { SampleMomentPage } from "./moments.tsx";
+import { useSampleMembers } from "./members.ts";
 import { sampleMe, samplePeople } from "./people.ts";
 import { SampleShelemRoutes } from "./shelem/pages.tsx";
 import { SamplePokerRoutes } from "./poker/pages.tsx";
@@ -134,6 +135,7 @@ export function useSampleShell(
   const { lang } = useI18n();
   const tables = useSampleTables();
   const [now] = useState(() => Date.now());
+  const members = useSampleMembers();
   const me = sampleMe(lang);
   return {
     me: allowance ? { ...me, role: "member" } : me,
@@ -144,6 +146,7 @@ export function useSampleShell(
         : (tables.find((table) => table.you.canInvite) ?? null),
     // Only the server can send an email. The form then says "sent".
     onSendInvite: () => {},
+    members,
     invites: allowance
       ? sampleMemberInvites(now, allowance)
       : empty

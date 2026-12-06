@@ -188,6 +188,7 @@ export function LobbyScreen(props: {
             onSend={props.onSendInvite}
             invites={typeof sheets.invites === "object" ? sheets.invites : null}
             onSeeInvites={sheets.openInvites}
+            members={sheets.members}
           />
         </Panel>
       </aside>

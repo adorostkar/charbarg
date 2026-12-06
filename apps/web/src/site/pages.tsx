@@ -25,6 +25,7 @@ import { ServerDownScreen } from "../screens/auth/ServerDownScreen.tsx";
 import { AccountScreen } from "../screens/account/AccountScreen.tsx";
 import { DEBTS_PATH, DebtsScreen } from "../screens/debts/DebtsScreen.tsx";
 import type { InviteDraft } from "../screens/lobby/InviteForm.tsx";
+import type { TableMembers } from "../screens/lobby/MemberPicker.tsx";
 import { LobbyScreen, tablePath } from "../screens/lobby/LobbyScreen.tsx";
 import { SiteShell } from "../screens/shell/SiteShell.tsx";
 import { StatsScreen } from "../screens/stats/StatsScreen.tsx";
@@ -62,6 +63,18 @@ function useSendInvite(): (invite: InviteDraft) => Promise<void> {
 }
 
 /**
+ * The members of the site, for the invite form of a table: the list by
+ * name, and the call that invites the chosen ones. A guest has no such
+ * list.
+ */
+const TABLE_MEMBERS: TableMembers = {
+  load: async (tableId) =>
+    (await call(API.listTablePeople, null, { tableId })).people,
+  invite: (tableId, userIds) =>
+    call(API.inviteMembers, { userIds }, { tableId }),
+};
+
+/**
  * Who owes whom, as the server says it. The server counts the games
  * that ended before each read, so a page asks when it opens. `null`
  * until the answer is here.
@@ -97,6 +110,7 @@ function useShell(tables: readonly TableInfo[]) {
         : invites.state.status === "loading"
           ? null
           : ("failed" as const),
+    members: me.role === "guest" ? null : TABLE_MEMBERS,
     onSignOut: () => void signOut(),
   };
 }
@@ -533,6 +547,7 @@ export function TablePage() {
         onLeave={leave}
         onSendInvite={sendInvite}
         invites={invites}
+        members={guest ? null : TABLE_MEMBERS}
       />
     );
   }
@@ -561,6 +576,7 @@ export function TablePage() {
       onReact={(reaction) => sent(react(reaction))}
       onSendInvite={sendInvite}
       invites={invites}
+      members={guest ? null : TABLE_MEMBERS}
       onStart={() => void run(() => call(API.startGame, null, { tableId }))}
       // The server puts bots in the empty seats when the game starts.
       onFillBots={null}

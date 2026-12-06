@@ -281,6 +281,149 @@ html[lang="fa"] .table-row__game {
   color: var(--firuze);
 }
 
+/* The members of the site, to invite some of them to a table: a box of
+   rows that scrolls by itself, so a long list keeps the button in
+   reach. A chosen row is a solid lapis fill, like every chosen option. */
+.members__list {
+  max-height: min(calc(var(--dvh) * 42), 308px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--khat);
+  background: var(--card);
+}
+.member {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 7px 11px;
+  border: 0;
+  border-bottom: 1px solid var(--hair);
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 15px;
+  line-height: 1.3;
+  text-align: start;
+  cursor: pointer;
+}
+.member:last-child {
+  border-bottom: 0;
+}
+.member:focus-visible {
+  outline-offset: -3px;
+}
+.member__box {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border: 1px solid var(--lajvard);
+  background: var(--gach);
+  color: var(--lajvard-d);
+}
+.member__box .icon {
+  width: 14px;
+  height: 14px;
+  stroke-width: 2.6;
+}
+.member__name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+/* What the person does now: a few words, divided by thin lines. */
+.member__marks {
+  flex: none;
+  display: flex;
+  font-size: 12.5px;
+  color: var(--ink-2);
+}
+.member__marks > span + span {
+  margin-inline-start: 7px;
+  padding-inline-start: 7px;
+  border-inline-start: 1px solid var(--khat);
+}
+/* On the site now: turquoise, with a small diamond before the words. */
+.member__on {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+  color: var(--firuze);
+}
+.member__on::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  background: currentColor;
+  transform: rotate(45deg);
+}
+.member[aria-pressed="true"] {
+  background: var(--lajvard);
+  color: var(--gach);
+}
+.member[aria-pressed="true"] .member__box {
+  border-color: var(--zaferan);
+  background: var(--zaferan);
+}
+.member[aria-pressed="true"] .member__marks {
+  color: inherit;
+  opacity: 0.85;
+}
+.member[aria-pressed="true"] .member__on {
+  color: var(--firuze-l);
+}
+/* A person who cannot be invited now: at this table, or invited a
+   moment ago. */
+.member[aria-disabled="true"] {
+  cursor: default;
+}
+.member[aria-disabled="true"] .member__box {
+  visibility: hidden;
+}
+.member[aria-disabled="true"] .member__name {
+  font-weight: 500;
+  color: var(--ink-2);
+}
+.members__nomatch {
+  padding: 12px 11px;
+  font-size: 13.5px;
+  color: var(--ink-2);
+}
+.members__hint {
+  margin: 8px 0 14px;
+}
+.members__none {
+  padding-top: 0;
+}
+/* What happened with each person, under the button. */
+.members__results {
+  min-height: 1.5em;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--firuze);
+}
+.members__results li + li {
+  margin-top: 3px;
+}
+.members__results .is-bad {
+  color: var(--lak);
+}
+@media (hover: hover) {
+  .member:not([aria-pressed="true"], [aria-disabled="true"]):hover {
+    background: #fff;
+  }
+}
+
 /* On desktop: two columns, the side column is 320 px. */
 :where(.is-desktop) .lobby {
   grid-template-columns: minmax(0, 1fr) 320px;

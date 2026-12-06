@@ -98,6 +98,7 @@ test("a table opened with a light shuffle says so to everyone who may sit down",
   // A guest reads it on the page of the guest link, before joining.
   await mahnaz.getByRole("button", { name: "Invite someone" }).first().click();
   const invite = mahnaz.getByRole("dialog", { name: "Invite a friend" });
+  await invite.getByRole("button", { name: "By email" }).click();
   await invite.getByLabel("Email address").fill(GUEST);
   await invite.getByRole("button", { name: "Send invite" }).click();
   await expect(invite.getByText(`Invite sent to ${GUEST}`)).toBeVisible();
