@@ -87,6 +87,8 @@ export function InviteForm(props: {
   if (blocked && !tableChoice) {
     return (
       <>
+        {/* The invite that used up the last one: it was sent. */}
+        {sentTo !== null && <FormResult>{t("sent", sentTo)}</FormResult>}
         <NoSiteInvites {...blocked} />
         {line}
       </>

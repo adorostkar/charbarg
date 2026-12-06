@@ -108,6 +108,33 @@ test("with no table of their own there is no form at all, only the words and the
   expect(screen.getByRole("button", { name: "Your invites" })).toBeTruthy();
 });
 
+test("the last invite is sent, and the page still says so when the form goes", async () => {
+  const page = (mine: InviteAllowance) => (
+    <I18nProvider currency={euro} lang="en">
+      <InviteForm
+        table={null}
+        onSend={async () => {}}
+        invites={invites(mine)}
+        onSeeInvites={() => {}}
+      />
+    </I18nProvider>
+  );
+  const shown = render(page(allowance(1, 0, 1)));
+  await userEvent.type(
+    screen.getByLabelText("Email address"),
+    "sina@example.com",
+  );
+  await userEvent.click(screen.getByRole("button", { name: "Send invite" }));
+  await screen.findByText("Invite sent to sina@example.com");
+  // The server counted it: none is left.
+  shown.rerender(page(allowance(1, 1, 1)));
+  expect(screen.queryByLabelText("Email address")).toBeNull();
+  expect(screen.getByText("Invite sent to sina@example.com")).toBeTruthy();
+  expect(
+    screen.getByText("You have no invites to the site left."),
+  ).toBeTruthy();
+});
+
 test("the list of my invites says the same, and counts one person as one", () => {
   const list = (mine: InviteAllowance) =>
     render(
