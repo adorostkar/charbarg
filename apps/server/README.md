@@ -245,7 +245,7 @@ the start.
   the sockets of that device, a new password closes every socket of the
   account, and a guest who is logged out loses theirs. The close code is
   4401, the same as for a socket with no login.
-- Members can invite up to the limit the admin sets (5 at the start).
+- Members can invite up to the limit the admin sets (2 at the start).
   An invite that ran out or was taken back does not count.
   What counts: the invites that wait, and the members who joined from
   one. The members are counted from `users.invited_by`, which is also

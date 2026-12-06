@@ -21,11 +21,11 @@ describe("site settings", () => {
     return browser;
   };
 
-  it("starts with the euro and 5 invites per member", async () => {
+  it("starts with the euro and 2 invites per member", async () => {
     const browser = await admin();
     expect(await browser.ok(API.getAdminSettings)).toEqual({
       currency: "EUR",
-      inviteLimit: 5,
+      inviteLimit: 2,
     });
     expect((await browser.ok(API.getSite)).currency).toEqual({
       code: "EUR",
@@ -33,11 +33,32 @@ describe("site settings", () => {
     });
   });
 
+  it("keeps a number that the admin chose, and follows the default where none was chosen", async () => {
+    const browser = await admin();
+    const stored = () =>
+      server.db.selectFrom("settings").selectAll().orderBy("key").execute();
+    // Nothing is stored until the admin saves it.
+    expect(await stored()).toEqual([]);
+    // A change of the currency alone stores no number: the number of
+    // such a site is the default, also when the default changes.
+    await browser.ok(API.updateAdminSettings, { currency: "USD" });
+    expect(await stored()).toEqual([{ key: "currency", value: '"USD"' }]);
+    expect((await browser.ok(API.getAdminSettings)).inviteLimit).toBe(2);
+    // A number that the admin chose is stored and holds, whatever the
+    // default is. Here it is the old default.
+    await browser.ok(API.updateAdminSettings, { inviteLimit: 5 });
+    expect(await stored()).toEqual([
+      { key: "currency", value: '"USD"' },
+      { key: "inviteLimit", value: "5" },
+    ]);
+    expect((await browser.ok(API.getAdminSettings)).inviteLimit).toBe(5);
+  });
+
   it("lets the admin set the one currency and the invite limit", async () => {
     const browser = await admin();
     expect(
       await browser.ok(API.updateAdminSettings, { currency: "JPY" }),
-    ).toEqual({ currency: "JPY", inviteLimit: 5 });
+    ).toEqual({ currency: "JPY", inviteLimit: 2 });
     expect(
       await browser.ok(API.updateAdminSettings, { inviteLimit: 0 }),
     ).toEqual({ currency: "JPY", inviteLimit: 0 });
@@ -62,7 +83,7 @@ describe("site settings", () => {
     }
     expect(await browser.ok(API.getAdminSettings)).toEqual({
       currency: "EUR",
-      inviteLimit: 5,
+      inviteLimit: 2,
     });
   });
 
@@ -77,7 +98,7 @@ describe("site settings", () => {
       await browser.fail(API.updateAdminSettings, { inviteLimit: 99 }),
     ).toEqual({ status: 403, code: "forbidden" });
     expect((await (await admin()).ok(API.getAdminSettings)).inviteLimit).toBe(
-      5,
+      2,
     );
   });
 
@@ -92,11 +113,12 @@ describe("site settings", () => {
       password: "omid password",
       locale: "fa",
     });
-    await sara.ok(API.createInvite, { email: "open@example.com" });
+    // (With 2 invites, the one she takes back makes room for the next.)
     const { invite } = await sara.ok(API.createInvite, {
       email: "typo@example.com",
     });
     await sara.ok(API.revokeInvite, undefined, { inviteId: invite.id });
+    await sara.ok(API.createInvite, { email: "open@example.com" });
 
     const { members } = await browser.ok(API.listMembers);
     const adminId = members[0]!.id;
@@ -125,7 +147,7 @@ describe("site settings", () => {
         role: "member",
         joinedAt: expect.any(Number),
         invitedBy: { id: adminId, name: "Ali" },
-        allowance: { limit: 5, own: null, used: 2, left: 3, renewedAt: null },
+        allowance: { limit: 2, own: null, used: 2, left: 0, renewedAt: null },
         invitesUsed: 2,
       },
       {
@@ -135,7 +157,7 @@ describe("site settings", () => {
         role: "member",
         joinedAt: expect.any(Number),
         invitedBy: { id: saraUser.id, name: "Sara" },
-        allowance: { limit: 5, own: null, used: 0, left: 5, renewedAt: null },
+        allowance: { limit: 2, own: null, used: 0, left: 2, renewedAt: null },
         invitesUsed: 0,
       },
     ]);

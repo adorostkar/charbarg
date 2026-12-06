@@ -1,10 +1,16 @@
 import type { AdminSettings } from "@charbarg/protocol";
 import type { Db } from "../db/schema.ts";
 
-/** The settings of the site before the admin changes them. */
+/**
+ * The settings of the site before the admin changes them.
+ *
+ * A setting is stored only when the admin saves it. Until then the
+ * value here holds, also on a site that runs already: a change of a
+ * default reaches every site whose admin never set that value.
+ */
 export const DEFAULT_SETTINGS: AdminSettings = {
   currency: "EUR",
-  inviteLimit: 5,
+  inviteLimit: 2,
 };
 
 /** The settings of the site. Each one is a row with a JSON value. */
