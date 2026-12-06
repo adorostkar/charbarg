@@ -1721,7 +1721,8 @@ describe("a game at the table", () => {
   test("a card I play goes out as an action that answers the newest step", async () => {
     const server = await openTable();
     act(() => server.tell(SOCKET, step(4)));
-    await userEvent.click(screen.getByRole("button", { name: "A Clubs" }));
+    // The first tap lifts the card, the second plays it.
+    await userEvent.dblClick(screen.getByRole("button", { name: "A Clubs" }));
     expect(FakeSocket.to(SOCKET)!.sent).toEqual([
       {
         type: "action",

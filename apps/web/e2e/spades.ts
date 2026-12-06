@@ -1,5 +1,6 @@
 import { spadesSimpleBid, type Card } from "@charbarg/engine";
 import { expect, type Page } from "@playwright/test";
+import { playCard } from "./table.ts";
 
 /*
  * How a person plays at the Spades table: with the controls of the page,
@@ -88,7 +89,7 @@ export async function takeSpadesTurn(
   const card = playable(page).first();
   if (await card.isVisible()) {
     const name = await card.getAttribute("aria-label");
-    await card.click();
+    await playCard(card);
     // The card leaves my hand when the server has played it.
     await expect(
       page.locator(`.hand button[aria-label="${name}"]`),

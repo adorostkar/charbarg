@@ -261,6 +261,13 @@ in words. A seat that a bot took over has no stamp: it says "Bot" and
 and 21 are at `/sample/poker/moments/left` and
 `/sample/twenty-one/moments/left`.
 
+A card of my hand is played with two taps (`Hand` in
+`src/ui/PlayingCard.tsx`): the first tap lifts it, the second plays it.
+The hand keeps the lifted card itself and tells the game with `onLift`,
+for the line "Tap the card again to play it". Charbarg, the 4 cards of
+Shelem and the draw of poker choose first and play with a button, as
+before: there the game holds what is chosen (`picked`).
+
 In the code, `src/screens/table/` has the table. Each moment has its
 parts and its look in its own files in `src/screens/table/moments/`.
 

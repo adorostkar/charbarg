@@ -233,6 +233,11 @@ describe("play", () => {
     expect(button("A Spades").classList.contains("is-no")).toBe(true);
     await userEvent.click(button("A Spades"));
     await userEvent.click(button("Q Diamonds"));
+    expect(onAction).not.toHaveBeenCalled();
+    expect(document.querySelector(".my-seat__now")!.textContent).toBe(
+      "Your leadTap the card again to play it",
+    );
+    await userEvent.click(button("Q Diamonds"));
     expect(onAction).toHaveBeenCalledExactlyOnceWith({
       type: "playCard",
       card: "QD",

@@ -1,5 +1,11 @@
 import type { Card, Suit } from "@charbarg/engine";
-import type { CSSProperties, ReactNode } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
 import { useI18n } from "../i18n/I18n.tsx";
 import { cx } from "./cx.ts";
 import { isRedSuit, SuitIcon } from "./Icon.tsx";
@@ -128,9 +134,18 @@ export function CardBack(props: {
  * points at a card. When it is not my turn, pass `null`: then no card
  * is marked and none can be played.
  *
- * In a game where a card is first chosen and then played, `picked` is
- * the card I chose: it is lifted with a saffron outline. `onPlay` is
- * then a tap on a card, and the game decides what it means.
+ * A card is played with two taps, so a slip of the finger plays
+ * nothing. The first tap lifts the card, with a saffron outline. A tap
+ * on the lifted card plays it: `onPlay`. A tap on another card lifts
+ * that one. A tap beside the cards, or Escape, puts the card back. Two
+ * quick taps on one card play it at once. The keyboard works the same:
+ * Enter lifts the card, Enter again plays it. The hand keeps the lifted
+ * card itself, and forgets it when the hand changes or the turn is
+ * over. `onLift` tells the game which card is lifted, for its words.
+ *
+ * In a game where a card is chosen and then played with a button,
+ * `picked` is the card I chose: it looks the same. `onPlay` is then
+ * every tap on a card, and the game decides what it means.
  *
  * To choose several cards, `picked` is a list: the cards to put down, or
  * the cards to change. Then a card I can tap is not lifted: only the
@@ -159,14 +174,70 @@ export function Hand(props: {
   /** One more class for a card, for a mark of the game. */
   cardClass?: (card: Card) => string | false | undefined;
   onPlay: (card: Card) => void;
+  /** The card that is lifted now, or `null`: see above. */
+  onLift?: (card: Card | null) => void;
 }) {
-  const { cards, playable, picked, onPlay } = props;
+  const { cards, playable, picked, onPlay, onLift } = props;
   const name = useCardName();
   const several = typeof picked === "object" && picked !== null;
+  // The game does not choose first: the hand asks for the second tap.
+  const twoTaps = picked === undefined;
+  const root = useRef<HTMLDivElement>(null);
+  // The card that the first tap lifted, with the hand it was lifted
+  // from. It counts only while that hand is the same and the card may
+  // still be played: after my play, or a play the game made for me, the
+  // hand is another one.
+  const hand = cards.join(" ");
+  const [lift, setLift] = useState<{ card: Card; hand: string } | null>(null);
+  const lifted =
+    twoTaps &&
+    lift !== null &&
+    lift.hand === hand &&
+    playable !== null &&
+    playable.includes(lift.card)
+      ? lift.card
+      : null;
   const isPicked = (card: Card) =>
-    several ? picked.includes(card) : card === picked;
+    twoTaps
+      ? card === lifted
+      : several
+        ? picked.includes(card)
+        : card === picked;
+
+  useEffect(() => {
+    onLift?.(lifted);
+  }, [lifted, onLift]);
+  // A tap beside the cards I may play, or Escape, puts the card back.
+  useEffect(() => {
+    if (lifted === null) return;
+    const back = () => setLift(null);
+    const onDown = (event: PointerEvent) => {
+      const card =
+        event.target instanceof Element
+          ? event.target.closest('.playing-card[aria-disabled="false"]')
+          : null;
+      if (card === null || !root.current?.contains(card)) back();
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") back();
+    };
+    document.addEventListener("pointerdown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [lifted]);
+
+  const tap = (card: Card) => {
+    if (!twoTaps) return onPlay(card);
+    if (card !== lifted) return setLift({ card, hand });
+    setLift(null);
+    onPlay(card);
+  };
   return (
     <div
+      ref={root}
       className={cx(
         "hand",
         props.apart && "hand--apart",
@@ -190,9 +261,11 @@ export function Hand(props: {
               )}
               aria-label={name(card)}
               aria-disabled={!ok}
-              aria-pressed={picked === undefined ? undefined : isPicked(card)}
+              aria-pressed={
+                twoTaps && playable === null ? undefined : isPicked(card)
+              }
               onClick={() => {
-                if (ok) onPlay(card);
+                if (ok) tap(card);
               }}
             >
               <CardFace card={card} />

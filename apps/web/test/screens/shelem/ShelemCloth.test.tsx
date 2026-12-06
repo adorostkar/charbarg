@@ -170,6 +170,10 @@ describe("play", () => {
     expect(screen.getByText("Your lead")).toBeTruthy();
     expect(screen.getByText("Your first card makes the trump")).toBeTruthy();
     expect(document.querySelectorAll(".hand .is-ok")).toHaveLength(12);
+    // One tap lifts the card and plays nothing. The second plays it.
+    await userEvent.click(button("A Hearts"));
+    expect(onAction).not.toHaveBeenCalled();
+    expect(screen.getByText("Tap the card again to play it")).toBeTruthy();
     await userEvent.click(button("A Hearts"));
     expect(onAction).toHaveBeenCalledExactlyOnceWith({
       type: "playCard",
@@ -193,7 +197,7 @@ describe("play", () => {
     expect(button("K Clubs").classList.contains("is-ok")).toBe(true);
     expect(button("Q Hearts").classList.contains("is-no")).toBe(true);
     await userEvent.click(button("Q Hearts"));
-    await userEvent.click(button("K Clubs"));
+    await userEvent.dblClick(button("K Clubs"));
     expect(onAction).toHaveBeenCalledExactlyOnceWith({
       type: "playCard",
       card: "KC",

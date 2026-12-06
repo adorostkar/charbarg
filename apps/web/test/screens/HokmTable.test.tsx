@@ -95,6 +95,12 @@ describe("my hand follows the legal actions", () => {
 
     await userEvent.click(card("K Spades"));
     expect(onAction).not.toHaveBeenCalled();
+    // The first tap lifts the card, and the line says what comes next.
+    await userEvent.click(card("7 Clubs"));
+    expect(onAction).not.toHaveBeenCalled();
+    expect(card("7 Clubs").classList.contains("is-picked")).toBe(true);
+    expect(cloth().getByText("Tap the card again to play it")).toBeTruthy();
+    // The second tap plays it.
     await userEvent.click(card("7 Clubs"));
     expect(onAction).toHaveBeenCalledExactlyOnceWith({
       type: "playCard",

@@ -1,4 +1,5 @@
 import { expect, type Page } from "@playwright/test";
+import { playCard } from "./table.ts";
 
 /*
  * How a person plays at the Shelem table: with the controls of the page,
@@ -6,11 +7,11 @@ import { expect, type Page } from "@playwright/test";
  */
 
 /**
- * The cards I can choose while I put 4 down. Only then a card of my
- * hand says if it is chosen.
+ * The cards I can choose while I put 4 down. Only then the hand is a
+ * row to choose several cards from.
  */
 export const pickCards = (page: Page) =>
-  page.locator(".hand .playing-card[aria-pressed]");
+  page.locator(".hand--choose .playing-card");
 /** The button that sends my bid in points: "Bid 120". */
 const bidButton = (page: Page) =>
   page.getByRole("button", { name: /^Bid \d+$/ });
@@ -73,7 +74,7 @@ export async function takeShelemTurn(
   const card = playable(page).first();
   if (await card.isVisible()) {
     const name = await card.getAttribute("aria-label");
-    await card.click();
+    await playCard(card);
     // The card leaves my hand when the server has played it.
     await expect(
       page.locator(`.hand button[aria-label="${name}"]`),

@@ -114,9 +114,19 @@ test.describe("keyboard", () => {
     await expect(opener).toBeFocused();
   });
 
-  test("Enter plays a card I may play", async ({ page }) => {
+  test("Enter lifts a card I may play, and Enter again plays it", async ({
+    page,
+  }) => {
     await openGallery(page);
-    await page.getByRole("button", { name: "7 Clubs" }).first().focus();
+    const card = page.getByRole("button", { name: "7 Clubs" }).first();
+    await card.focus();
+    await page.keyboard.press("Enter");
+    await expect(card).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByText("onPlay: 7C")).toHaveCount(0);
+    // Escape puts it back.
+    await page.keyboard.press("Escape");
+    await expect(card).toHaveAttribute("aria-pressed", "false");
+    await page.keyboard.press("Enter");
     await page.keyboard.press("Enter");
     await expect(page.getByText("onPlay: 7C")).toBeVisible();
   });
@@ -192,7 +202,30 @@ test.describe("the pages, with sample data", () => {
     page,
   }) => {
     await page.goto("/sample/tables/t1?lang=en");
-    await page.getByRole("button", { name: "A Clubs" }).click();
+    const ace = page.getByRole("button", { name: "A Clubs" });
+    const hand = page.locator(".hand button");
+    // One tap does not play the card. It lifts it, and the line says
+    // what the next tap does.
+    await ace.click();
+    await expect(ace).toHaveAttribute("aria-pressed", "true");
+    await expect(ace).toHaveClass(/is-picked/);
+    await expect(turnLine(page)).toContainText("Tap the card again to play it");
+    await expect(hand).toHaveCount(8);
+    await expect(page.locator(".trick__card")).toHaveCount(3);
+    // A tap on another card moves the lift. A tap on the cloth puts the
+    // card back.
+    const seven = page.getByRole("button", { name: "7 Clubs" });
+    await seven.click();
+    await expect(ace).toHaveAttribute("aria-pressed", "false");
+    await expect(seven).toHaveAttribute("aria-pressed", "true");
+    await page.locator(".cloth").click({ position: { x: 40, y: 300 } });
+    await expect(seven).toHaveAttribute("aria-pressed", "false");
+    await expect(turnLine(page)).toContainText("You must follow Clubs");
+    await expect(hand).toHaveCount(8);
+    // The second tap on the lifted card plays it.
+    await ace.click();
+    await ace.click();
+    await expect(hand).toHaveCount(7);
     // The ace wins the trick: its card on the table gets the outline.
     await expect(page.locator(".trick__card.is-won")).toHaveAccessibleName(
       "A Clubs",

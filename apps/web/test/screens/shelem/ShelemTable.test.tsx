@@ -190,7 +190,7 @@ describe("the Shelem table in a hand", () => {
     const onAction = vi.fn();
     const before = sampleShelemPlay();
     const { rerender } = render(table({ game: message(before), onAction }));
-    await userEvent.click(card("K Clubs"));
+    await userEvent.dblClick(card("K Clubs"));
     expect(onAction).toHaveBeenCalledExactlyOnceWith({
       type: "playCard",
       card: "KC",

@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 
 /*
  * What the stories know about the table screen, and how a person plays
@@ -16,6 +16,17 @@ export const handCards = (page: Page) => page.locator(".hand button");
 /** The cards I may play now. */
 const playable = (page: Page) =>
   page.locator('.hand button[aria-disabled="false"]');
+
+/**
+ * Play a card of my hand, as a person does: the first tap lifts the
+ * card and plays nothing, the second tap on it plays it.
+ */
+export async function playCard(card: Locator): Promise<void> {
+  await card.click();
+  // It is lifted, and still in my hand.
+  await expect(card).toHaveAttribute("aria-pressed", "true");
+  await card.click();
+}
 
 /**
  * Choose the trump, if the table asks this person for it. It waits until
@@ -40,7 +51,7 @@ export async function takeTurn(page: Page): Promise<boolean> {
   const card = playable(page).first();
   if (await card.isVisible()) {
     const name = await card.getAttribute("aria-label");
-    await card.click();
+    await playCard(card);
     // The card leaves my hand when the server has played it.
     await expect(
       page.locator(`.hand button[aria-label="${name}"]`),

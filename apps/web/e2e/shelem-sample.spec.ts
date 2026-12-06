@@ -22,7 +22,8 @@ test("the sample table plays on from the middle of a hand to the next bidding", 
   ).toHaveText("We60/120");
   await expect(turnLine(page)).toContainText("You must follow Clubs");
   await expect(cloth(page).getByText("This trick: 25 points")).toBeVisible();
-  await page.getByRole("button", { name: "K Clubs" }).click();
+  // Two taps: the first lifts the card, the second plays it.
+  await page.getByRole("button", { name: "K Clubs" }).dblclick();
   await expect(turnLine(page)).toContainText("Kaveh takes the trick");
   await expect(
     page.getByRole("img", { name: "We: 85 points in this hand" }),

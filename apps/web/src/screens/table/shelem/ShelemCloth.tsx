@@ -69,6 +69,8 @@ export function ShelemCloth(props: {
   layer?: ReactNode;
 }) {
   const { t, dir } = useI18n();
+  // The card I lifted with a first tap: the hand tells it.
+  const [lifted, setLifted] = useState<Card | null>(null);
   // With no turn timer the countdown starts later: see `tableTimes.tsx`.
   const countFrom = useCountdownFrom();
   const bidText = useBidText();
@@ -285,6 +287,7 @@ export function ShelemCloth(props: {
             myTurn && view.phase === "play" ? playableCards(view) : null
           }
           onPlay={(card) => props.onAction({ type: "playCard", card })}
+          onLift={setLifted}
         />
       </>
     );
@@ -316,7 +319,7 @@ export function ShelemCloth(props: {
           turn={watching ? frame.live && view.turn === me : myTurn}
           countdown={counting ? props.secondsLeft : null}
           now={now}
-          hint={hint}
+          hint={lifted !== null ? t("tapAgain") : hint}
         />
       }
       bottom={bottom()}

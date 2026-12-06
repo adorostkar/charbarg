@@ -13,10 +13,12 @@ function hand(
   playable: readonly Card[] | null,
   onPlay: (card: Card) => void = () => {},
   lang: Lang = "en",
+  onLift?: (card: Card | null) => void,
+  held: readonly Card[] = cards,
 ) {
   return (
     <I18nProvider currency={euro} lang={lang}>
-      <Hand cards={cards} playable={playable} onPlay={onPlay} />
+      <Hand cards={held} playable={playable} onPlay={onPlay} onLift={onLift} />
     </I18nProvider>
   );
 }
@@ -35,20 +37,104 @@ test("cards I may play are marked and the others are blocked", () => {
   }
 });
 
-test("only a card I may play is played, by click or by keyboard", async () => {
-  const onPlay = vi.fn();
-  render(hand(["AC", "7C"], onPlay));
+const lifted = () =>
+  [...document.querySelectorAll(".hand .is-picked")].map((one) =>
+    one.getAttribute("aria-label"),
+  );
 
+test("the first tap lifts a card and plays nothing, the second tap on it plays it", async () => {
+  const onPlay = vi.fn();
+  const onLift = vi.fn();
+  render(hand(["AC", "7C"], onPlay, "en", onLift));
+  // Nothing is lifted before I touch a card.
+  expect(lifted()).toEqual([]);
+  expect(card("7 Clubs").getAttribute("aria-pressed")).toBe("false");
+
+  // A card I may not play is not lifted.
   await userEvent.click(card("K Spades"));
-  expect(onPlay).not.toHaveBeenCalled();
+  expect(lifted()).toEqual([]);
 
   await userEvent.click(card("7 Clubs"));
-  expect(onPlay).toHaveBeenLastCalledWith("7C");
+  expect(onPlay).not.toHaveBeenCalled();
+  expect(lifted()).toEqual(["7 Clubs"]);
+  expect(card("7 Clubs").getAttribute("aria-pressed")).toBe("true");
+  expect(onLift).toHaveBeenLastCalledWith("7C");
 
+  await userEvent.click(card("7 Clubs"));
+  expect(onPlay).toHaveBeenCalledExactlyOnceWith("7C");
+  expect(lifted()).toEqual([]);
+  expect(onLift).toHaveBeenLastCalledWith(null);
+});
+
+test("a tap on another card moves the lift, and only the lifted card is played", async () => {
+  const onPlay = vi.fn();
+  render(hand(["AC", "7C"], onPlay));
+  await userEvent.click(card("7 Clubs"));
+  await userEvent.click(card("A Clubs"));
+  expect(lifted()).toEqual(["A Clubs"]);
+  expect(onPlay).not.toHaveBeenCalled();
+  await userEvent.click(card("A Clubs"));
+  expect(onPlay).toHaveBeenCalledExactlyOnceWith("AC");
+});
+
+test("two quick taps on one card play it at once", async () => {
+  const onPlay = vi.fn();
+  render(hand(["AC", "7C"], onPlay));
+  await userEvent.dblClick(card("7 Clubs"));
+  expect(onPlay).toHaveBeenCalledExactlyOnceWith("7C");
+});
+
+test("a tap beside the cards I may play, or Escape, puts the card back", async () => {
+  const onPlay = vi.fn();
+  render(
+    <>
+      <p>the cloth</p>
+      {hand(["AC", "7C"], onPlay)}
+    </>,
+  );
+  await userEvent.click(card("7 Clubs"));
+  await userEvent.click(screen.getByText("the cloth"));
+  expect(lifted()).toEqual([]);
+  // A card I may not play is beside them too.
+  await userEvent.click(card("7 Clubs"));
+  await userEvent.click(card("K Spades"));
+  expect(lifted()).toEqual([]);
+  await userEvent.click(card("7 Clubs"));
+  await userEvent.keyboard("{Escape}");
+  expect(lifted()).toEqual([]);
+  // After it the card needs two taps again.
+  await userEvent.click(card("7 Clubs"));
+  expect(onPlay).not.toHaveBeenCalled();
+});
+
+test("the keyboard works the same: Enter lifts the card, Enter again plays it", async () => {
+  const onPlay = vi.fn();
+  render(hand(["AC", "7C"], onPlay));
   card("A Clubs").focus();
   await userEvent.keyboard("{Enter}");
-  expect(onPlay).toHaveBeenLastCalledWith("AC");
-  expect(onPlay).toHaveBeenCalledTimes(2);
+  expect(onPlay).not.toHaveBeenCalled();
+  expect(lifted()).toEqual(["A Clubs"]);
+  await userEvent.keyboard("{Enter}");
+  expect(onPlay).toHaveBeenCalledExactlyOnceWith("AC");
+});
+
+test("a lifted card is forgotten when the turn is over or the hand is another one", async () => {
+  const onPlay = vi.fn();
+  const page = render(hand(["AC", "7C"], onPlay));
+  await userEvent.click(card("7 Clubs"));
+  // The turn ends, and comes again with the same cards.
+  page.rerender(hand(null, onPlay));
+  expect(lifted()).toEqual([]);
+  page.rerender(hand(["AC", "7C"], onPlay));
+  expect(lifted()).toEqual(["7 Clubs"]);
+  // The game played another card for me: the hand is another one, and
+  // the card I lifted before lies in the row again.
+  page.rerender(
+    hand(["7C"], onPlay, "en", undefined, ["KS", "QH", "7C", "TD"]),
+  );
+  expect(lifted()).toEqual([]);
+  await userEvent.click(card("7 Clubs"));
+  expect(onPlay).not.toHaveBeenCalled();
 });
 
 test("when it is not my turn no card is marked and none can be played", async () => {
@@ -121,8 +207,8 @@ test("a game that asks to choose several marks each card I chose", async () => {
   expect(onPlay).toHaveBeenCalledWith("KS");
 });
 
-test("a hand with no choosing has no pressed state", () => {
-  render(hand(["AC"]));
+test("when it is not my turn the cards have no pressed state", () => {
+  render(hand(null));
   expect(card("A Clubs").hasAttribute("aria-pressed")).toBe(false);
 });
 

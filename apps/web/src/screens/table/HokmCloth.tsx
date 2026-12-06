@@ -5,7 +5,7 @@ import {
   type Suit,
 } from "@charbarg/engine";
 import { useCountdownFrom } from "./tableTimes.tsx";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { useI18n } from "../../i18n/I18n.tsx";
 import { cx } from "../../ui/cx.ts";
 import { Hand, PlayingCard } from "../../ui/PlayingCard.tsx";
@@ -60,6 +60,8 @@ export function HokmCloth(props: {
   layer?: ReactNode;
 }) {
   const { t } = useI18n();
+  // The card I lifted with a first tap: the hand tells it.
+  const [lifted, setLifted] = useState<Card | null>(null);
   // With no turn timer the countdown starts later: see `tableTimes.tsx`.
   const countFrom = useCountdownFrom();
   const { frame, faceOf } = props;
@@ -143,11 +145,14 @@ export function HokmCloth(props: {
           countdown={counting ? props.secondsLeft : null}
           now={line.main ? t(...line.main) : ""}
           hint={
-            line.hint
-              ? line.hint.length === 2
-                ? t(line.hint[0], t(`s_${line.hint[1]}`))
-                : t(line.hint[0])
-              : ""
+            // A card is lifted: the line says what the second tap does.
+            lifted !== null
+              ? t("tapAgain")
+              : line.hint
+                ? line.hint.length === 2
+                  ? t(line.hint[0], t(`s_${line.hint[1]}`))
+                  : t(line.hint[0])
+                : ""
           }
         />
       }
@@ -167,6 +172,7 @@ export function HokmCloth(props: {
               myTurn && view.phase === "play" ? playableCards(view) : null
             }
             onPlay={props.onPlay}
+            onLift={setLifted}
           />
         )
       }

@@ -2,11 +2,12 @@ import {
   SPADES_SEATS,
   suitOf,
   teamOf,
+  type Card,
   type Seat as GameSeat,
   type SpadesAction,
 } from "@charbarg/engine";
 import { useCountdownFrom } from "../tableTimes.tsx";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { useI18n } from "../../../i18n/I18n.tsx";
 import { cx } from "../../../ui/cx.ts";
 import { Hand, PlayingCard } from "../../../ui/PlayingCard.tsx";
@@ -69,6 +70,8 @@ export function SpadesCloth(props: {
   layer?: ReactNode;
 }) {
   const { t, dir } = useI18n();
+  // The card I lifted with a first tap: the hand tells it.
+  const [lifted, setLifted] = useState<Card | null>(null);
   // With no turn timer the countdown starts later: see `tableTimes.tsx`.
   const countFrom = useCountdownFrom();
   const bidText = useBidText();
@@ -238,6 +241,7 @@ export function SpadesCloth(props: {
             cards={sortHand(view.hand)}
             playable={myTurn && playing ? playableCards(view) : null}
             onPlay={(card) => props.onAction({ type: "playCard", card })}
+            onLift={setLifted}
           />
         )}
       </>
@@ -267,7 +271,7 @@ export function SpadesCloth(props: {
           turn={watching ? frame.live && view.turn === me : myTurn}
           countdown={counting ? props.secondsLeft : null}
           now={now}
-          hint={hint}
+          hint={lifted !== null ? t("tapAgain") : hint}
         />
       }
       bottom={bottom()}

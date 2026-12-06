@@ -121,7 +121,8 @@
   background: rgba(10, 85, 87, 0.42);
 }
 
-/* The card I chose, in a game that asks to choose first. */
+/* The card I chose: the one I lifted with a first tap, or the card I
+   chose in a game that plays it with a button. */
 .hand .playing-card.is-picked,
 .hand .playing-card.is-picked:hover,
 .hand .playing-card.is-picked:focus-visible {

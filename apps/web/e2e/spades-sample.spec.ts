@@ -24,7 +24,8 @@ test("the sample table plays on from the middle of a hand to the next bidding", 
   await expect(
     cloth(page).getByRole("img", { name: "Spades are broken" }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "K Hearts" }).click();
+  // Two taps: the first lifts the card, the second plays it.
+  await page.getByRole("button", { name: "K Hearts" }).dblclick();
   await expect(page.locator('.hand button[aria-label="K Hearts"]')).toHaveCount(
     0,
   );
