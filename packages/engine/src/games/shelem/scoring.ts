@@ -1,4 +1,9 @@
 import { rankOf, type Card } from "../../core/cards.ts";
+import {
+  readShuffleLevel,
+  type LightShuffle,
+  type ShuffleLevel,
+} from "../../trick/pack.ts";
 import { otherTeam, type Team } from "../../trick/teams.ts";
 
 /** All points in one hand: 100 in cards, 12 tricks and the cards put down. */
@@ -31,10 +36,21 @@ export interface ShelemOptions {
   strictMode?: boolean;
   /** A failed bid can cost triple. On by default. */
   triplePenalty?: boolean;
+  /**
+   * How much the cards are shuffled before every deal of the match:
+   * `full` (the default), `light` or `barely`. With less shuffling, hands
+   * have longer suits.
+   */
+  shuffle?: ShuffleLevel;
 }
 
 /** The table settings with every default filled in. */
-export type ShelemRules = Required<ShelemOptions>;
+export interface ShelemRules {
+  strictMode: boolean;
+  triplePenalty: boolean;
+  /** `light` or `barely`. Left out when the cards get a full shuffle. */
+  shuffle?: LightShuffle;
+}
 
 /** Check the table settings and fill in the defaults. */
 export function shelemRules(options: unknown): ShelemRules {
@@ -43,6 +59,11 @@ export function shelemRules(options: unknown): ShelemRules {
   }
   const rules: ShelemRules = { strictMode: false, triplePenalty: true };
   for (const [key, value] of Object.entries(options)) {
+    if (key === "shuffle") {
+      const level = readShuffleLevel(value);
+      if (level !== "full") rules.shuffle = level;
+      continue;
+    }
     if (key !== "strictMode" && key !== "triplePenalty") {
       throw new Error(`unknown Shelem option: ${key}`);
     }

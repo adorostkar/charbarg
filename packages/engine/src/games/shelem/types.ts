@@ -78,8 +78,9 @@ export interface ShelemState {
   /** The seat that must act, or `null` when the match is over. */
   turn: Seat | null;
   /**
-   * The cards of each seat, in the order they were dealt. When the declarer
-   * takes up the widow, its cards go to the end of the declarer's hand.
+   * The cards of each seat, in the order they were dealt. After a light
+   * shuffle they are sorted by suit and rank. When the declarer takes up
+   * the widow, its cards go to the end of the declarer's hand.
    */
   hands: Card[][];
   /**
@@ -178,8 +179,9 @@ export interface ShelemView extends BaseView<ShelemLegal> {
   redeals: number;
   turn: Seat | null;
   /**
-   * The viewer's own cards, in the order dealt. Empty for a spectator. In
-   * the `discard` phase the last 4 cards of the declarer are the widow.
+   * The viewer's own cards, in the order dealt, or sorted by suit and rank
+   * after a light shuffle. Empty for a spectator. In the `discard` phase
+   * the last 4 cards of the declarer are the widow.
    */
   hand: Card[];
   /** How many cards each seat holds. */

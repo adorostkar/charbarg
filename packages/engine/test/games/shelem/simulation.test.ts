@@ -35,6 +35,8 @@ import { allCards } from "./support.ts";
 // How many full matches each kind of player plays.
 const BOT_MATCHES = 30;
 const SHY_MATCHES = 6;
+// Bots play this many matches at each level of a lighter shuffle.
+const LIGHT_MATCHES = 3;
 const RANDOM_MATCHES = 60;
 // In the first matches of each kind, every action that is not legal is
 // tried on every step, to see that it is refused.
@@ -482,11 +484,16 @@ function replay(record: MatchRecord) {
   return { state, events };
 }
 
-function playMany(name: string, count: number, player: Player) {
+function playMany(
+  name: string,
+  count: number,
+  player: Player,
+  more: ShelemOptions = {},
+) {
   return Array.from({ length: count }, (_, i) =>
     playChecked(
       `${name}-${i}`,
-      OPTIONS[i % OPTIONS.length]!,
+      { ...OPTIONS[i % OPTIONS.length]!, ...more },
       player,
       i < PROBED_MATCHES,
     ),
@@ -497,6 +504,7 @@ describe("Shelem simulation", () => {
   let botMatches: MatchRecord[];
   let shyMatches: MatchRecord[];
   let matches: MatchRecord[];
+  let lightMatches: MatchRecord[];
 
   beforeAll(() => {
     botMatches = playMany("bots", BOT_MATCHES, shelemBot);
@@ -506,6 +514,9 @@ describe("Shelem simulation", () => {
       ...shyMatches,
       ...playMany("random", RANDOM_MATCHES, randomPlayer),
     ];
+    lightMatches = (["light", "barely"] as const).flatMap((shuffle) =>
+      playMany(shuffle, LIGHT_MATCHES, shelemBot, { shuffle }),
+    );
   }, 120_000);
 
   it("plays every match to a valid end, with all checks on every step", () => {
@@ -534,6 +545,21 @@ describe("Shelem simulation", () => {
       JSON.stringify(replay({ ...match, actions: [] }).state.hands),
     );
     expect(new Set(deals).size).toBe(BOT_MATCHES);
+  });
+
+  it("plays matches with a lighter shuffle, with all checks on every step", () => {
+    expect(lightMatches).toHaveLength(2 * LIGHT_MATCHES);
+    const levels = lightMatches.map((match) => match.state.options.shuffle);
+    expect(levels).toEqual([
+      ...["light", "light", "light"],
+      ...["barely", "barely", "barely"],
+    ]);
+    for (const match of lightMatches) {
+      expect(match.state.phase).toBe("finished");
+      const again = replay(match);
+      expect(again.state).toEqual(match.state);
+      expect(again.events).toEqual(match.events);
+    }
   });
 
   it("deals again when the three seats after the dealer pass", () => {

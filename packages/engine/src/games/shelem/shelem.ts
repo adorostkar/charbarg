@@ -17,6 +17,7 @@ import {
 import { createRng, seedRng, type Rng } from "../../core/rng.ts";
 import { shuffle } from "../../core/shuffle.ts";
 import { lowestCard, pickCard } from "../../trick/choose.ts";
+import { sortedCards, tablePack } from "../../trick/pack.ts";
 import { otherTeam, teamOf } from "../../trick/teams.ts";
 import { followSuitCards, nextSeat, winningPlay } from "../../trick/trick.ts";
 import {
@@ -96,22 +97,42 @@ function redealsOf(state: ShelemState): number {
 }
 
 /**
+ * With a light shuffle the cards are dealt 4 at a time, three times round
+ * the table. The last 4 cards of the pack are the widow. The pack is cut
+ * at a random place, so it makes no difference when the widow is dealt.
+ */
+const SHELEM_PACKETS = [4, 4, 4];
+
+/**
  * Shuffle, deal 12 cards to every seat and 4 to the widow. The dealer
  * deals, and the bidding starts with the seat after the dealer.
  */
 function deal(state: ShelemState, rng: Rng, events: ShelemEvent[]): void {
   const firstSeat = nextSeat(state.dealer, SHELEM_SEATS);
-  const deck = shuffle(standardDeck(), rng);
+  const level = state.options.shuffle;
+  // After a full shuffle it makes no difference how the cards are dealt:
+  // every seat gets its 12 cards at once.
+  const deck = level
+    ? tablePack(rng, level, SHELEM_PACKETS)
+    : shuffle(standardDeck(), rng);
+  const packets = level ? SHELEM_PACKETS : [SHELEM_HAND_SIZE];
   state.phase = "bidding";
   // The seat after the dealer gets the first cards and makes the first call.
   state.turn = firstSeat;
   state.hands = [[], [], [], []];
-  let seat = firstSeat;
-  for (let i = 0; i < SHELEM_SEATS; i++) {
-    handOf(state, seat).push(...deck.splice(0, SHELEM_HAND_SIZE));
-    seat = nextSeat(seat, SHELEM_SEATS);
+  for (const size of packets) {
+    let seat = firstSeat;
+    for (let i = 0; i < SHELEM_SEATS; i++) {
+      handOf(state, seat).push(...deck.splice(0, size));
+      seat = nextSeat(seat, SHELEM_SEATS);
+    }
   }
   state.widow = deck;
+  if (level) {
+    // The order in which the cards came says something about the pack.
+    state.hands = state.hands.map(sortedCards);
+    state.widow = sortedCards(state.widow);
+  }
   state.discard = [];
   state.bidding = [];
   state.declarer = null;
