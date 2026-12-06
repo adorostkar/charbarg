@@ -119,27 +119,38 @@ export function openTablesKey(
       : "helloSubFree";
 }
 
-/** The games whose table has a choice of how much the cards are shuffled. */
-const SHUFFLE_GAMES: readonly GameId[] = ["hokm", "shelem"];
+/**
+ * The levels of shuffle a person may choose for a new table of each
+ * game. Shelem has all three. Hokm has no "barely": with it the side
+ * of the Hakem wins too many hands. A game that is not here always
+ * shuffles in full.
+ */
+const SHUFFLE_CHOICES: Partial<Record<GameId, readonly ShuffleLevel[]>> = {
+  hokm: ["full", "light"],
+  shelem: SHUFFLE_LEVELS,
+};
 
 /**
  * The levels of shuffle to choose from at a table of this game. Empty:
  * the game always shuffles in full, and the form has no such field.
  */
 export function shuffleChoices(game: GameId): readonly ShuffleLevel[] {
-  return SHUFFLE_GAMES.includes(game) ? SHUFFLE_LEVELS : [];
+  return SHUFFLE_CHOICES[game] ?? [];
 }
 
 /**
  * How much the cards are shuffled at a table, from its settings. A
  * table that says nothing, or a game with no such setting, shuffles in
  * full.
+ *
+ * It reads what the table has, not what the form offers today: a Hokm
+ * table that was opened with "barely" before that choice went away
+ * still says so.
  */
 export function shuffleOf(
   table: Pick<TableInfo, "game" | "options">,
 ): ShuffleLevel {
-  const level = shuffleChoices(table.game).find(
-    (one) => one === table.options.shuffle,
-  );
+  if (shuffleChoices(table.game).length === 0) return "full";
+  const level = SHUFFLE_LEVELS.find((one) => one === table.options.shuffle);
   return level ?? "full";
 }

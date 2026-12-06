@@ -17,6 +17,7 @@ import {
   fieldsFor,
   seatChoices,
   seatsOf,
+  shuffleLevelOf,
   startDraft,
   toRequest,
   withGame,
@@ -144,7 +145,8 @@ export function NewTableForm(props: {
           </FieldGroup>
         </>
       )}
-      {/* Hokm and Shelem: how much the cards are shuffled before a deal. */}
+      {/* Hokm and Shelem: how much the cards are shuffled before a deal.
+          Hokm has two levels, Shelem three. */}
       {shuffles.length > 0 && (
         <FieldGroup
           label={t("nt_shuffle")}
@@ -153,7 +155,7 @@ export function NewTableForm(props: {
           )}
         >
           <Segmented
-            value={draft.shuffle}
+            value={shuffleLevelOf(draft)}
             onChange={(shuffle) => set({ shuffle })}
             options={shuffles.map((level) => ({
               value: level,

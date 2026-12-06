@@ -214,18 +214,18 @@ describe("what the form sends", () => {
 
   test("Hokm and Shelem ask how much the cards are shuffled, and send it only when it is not the full shuffle", async () => {
     const onCreate = open();
-    // Hokm: the full shuffle is chosen, and nothing is sent for it.
-    expect(
+    const levels = () =>
       within(group("Shuffle")!)
         .getAllByRole("button")
         .map((button) => [
           button.textContent,
           button.getAttribute("aria-pressed"),
-        ]),
-    ).toEqual([
+        ]);
+    // Hokm has two levels. The full shuffle is chosen, and nothing is
+    // sent for it.
+    expect(levels()).toEqual([
       ["Full shuffle", "true"],
       ["Light shuffle", "false"],
-      ["Barely shuffled", "false"],
     ]);
     expect(
       screen.getByText(/the Hakem’s side wins a hand more often/),
@@ -236,8 +236,14 @@ describe("what the form sends", () => {
     await choose("Open the table");
     expect(sent(onCreate).options).toEqual({ shuffle: "light" });
 
-    // Shelem keeps the choice and sends it beside its two rules.
+    // Shelem has three. It keeps the choice and sends it beside its
+    // two rules.
     await choose("Shelem");
+    expect(levels()).toEqual([
+      ["Full shuffle", "false"],
+      ["Light shuffle", "true"],
+      ["Barely shuffled", "false"],
+    ]);
     expect(screen.getByText(/longer suits and higher bids/)).toBeTruthy();
     await choose("Barely shuffled");
     await choose("Open the table");
@@ -254,9 +260,31 @@ describe("what the form sends", () => {
     });
   });
 
+  test("Hokm has no barely shuffled: the choice of Shelem is not taken along", async () => {
+    const onCreate = open();
+    await choose("Shelem");
+    await choose("Barely shuffled");
+    // At Hokm the full shuffle is chosen again, and nothing is sent.
+    await choose("Hokm");
+    expect(
+      screen.queryByRole("button", { name: "Barely shuffled" }),
+    ).toBeNull();
+    expect(
+      screen
+        .getByRole("button", { name: "Full shuffle" })
+        .getAttribute("aria-pressed"),
+    ).toBe("true");
+    await choose("Open the table");
+    expect(sent(onCreate).options).toEqual({});
+    // Shelem still has what was chosen for it.
+    await choose("Shelem");
+    await choose("Open the table");
+    expect(sent(onCreate).options).toMatchObject({ shuffle: "barely" });
+  });
+
   test("the other games have no choice of shuffle and send none, whatever was chosen before", async () => {
     const onCreate = open();
-    await choose("Barely shuffled");
+    await choose("Light shuffle");
     for (const name of ["Spades", "Charbarg", "Poker", "21"]) {
       await choose(name);
       expect(group("Shuffle"), name).toBeNull();
@@ -266,21 +294,20 @@ describe("what the form sends", () => {
     // Back at Hokm the choice is still there.
     await choose("Hokm");
     await choose("Open the table");
-    expect(sent(onCreate).options).toEqual({ shuffle: "barely" });
+    expect(sent(onCreate).options).toEqual({ shuffle: "light" });
   });
 
-  test("the games take every level of shuffle that the form sends", async () => {
+  test("the games take every level of shuffle that the form offers for them", async () => {
     const onCreate = open();
     for (const [name, game] of [
       ["Hokm", hokm],
       ["Shelem", shelem],
     ] as const) {
       await choose(name);
-      for (const level of [
-        "Full shuffle",
-        "Light shuffle",
-        "Barely shuffled",
-      ]) {
+      const levels = within(group("Shuffle")!)
+        .getAllByRole("button")
+        .map((button) => button.textContent!);
+      for (const level of levels) {
         await choose(level);
         await choose("Open the table");
         const { options } = sent(onCreate);

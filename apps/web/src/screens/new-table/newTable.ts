@@ -69,6 +69,17 @@ export function seatsOf(draft: NewTableDraft): number {
     : choices.at(-1)!;
 }
 
+/**
+ * The level of shuffle of a draft: what was chosen if the game offers
+ * it, else the full shuffle, as the game does when nothing is sent.
+ * So "barely", chosen for Shelem, is not taken along to Hokm.
+ */
+export function shuffleLevelOf(draft: NewTableDraft): ShuffleLevel {
+  return shuffleChoices(draft.game).includes(draft.shuffle)
+    ? draft.shuffle
+    : "full";
+}
+
 /** The form as it opens: the first game, open to all, bots, voice, no timer. */
 export function startDraft(games: readonly GameId[]): NewTableDraft {
   const game = games[0] ?? "hokm";
@@ -151,10 +162,9 @@ export function blindsOf(
  */
 export function optionsOf(draft: NewTableDraft): CreateTableRequest["options"] {
   if (draft.game === "poker") return blindsOf(draft) ?? {};
+  const level = shuffleLevelOf(draft);
   const shuffle: CreateTableRequest["options"] =
-    shuffleChoices(draft.game).length > 0 && draft.shuffle !== "full"
-      ? { shuffle: draft.shuffle }
-      : {};
+    level !== "full" ? { shuffle: level } : {};
   if (draft.game === "shelem") {
     return {
       strictMode: draft.shelemStrict,

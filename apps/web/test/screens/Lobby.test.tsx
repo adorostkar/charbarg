@@ -156,6 +156,8 @@ describe("a table row", () => {
     expect(of("shelem", { strictMode: true, shuffle: "barely" })).toBe(
       "barely",
     );
+    // A Hokm table from before "barely" went away for Hokm still says it.
+    expect(of("hokm", { shuffle: "barely" })).toBe("barely");
     // A value that is no level, and a game with no such setting.
     expect(of("shelem", { shuffle: "none" })).toBe("full");
     expect(of("spades", { shuffle: "light" })).toBe("full");
