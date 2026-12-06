@@ -350,6 +350,20 @@ In the app: `HokmTableScreen.tsx`, `HokmCloth.tsx`, `hokmTable.ts`, and the file
 - A player who is not the host has no start and no bots button. One line says who starts: "Omid is the host and starts the game. Bots can take the empty seats." "Invite someone" stays, because a seated member may invite.
 - If the host is not at the table, anyone seated may start.
 
+**Who plays with whom, and the host arranges the seats** (the mockup has no picture of it; sample page `/sample/tables/new?people=4`)
+
+- The people who sit across from each other play together: Hokm, Shelem, Spades, and Charbarg for four. Before, who played with whom was decided by who sat down first.
+- **Everyone reads the two sides**, in the middle of the cloth, under the terms, as one bold ivory line: "You & Shirin against Babak & Mina". My side comes first and I am "You". A person who watches reads the names: "Ali & Shirin against Babak & Mina". A free seat is named: "You & Shirin against two free seats", "You & a free seat against Shirin & a free seat". With one person alone at the table the line is not there. The line is narrower than the words over it and breaks into even lines, so it stays clear of the names of the seats beside it, also at 320 px. The word "Partner" under the player across stays.
+- **A free seat that a bot will take** says so: under "Empty seat" stands "or a bot", where bots are allowed. At a table of a match the bots come when the match starts, into the seats that are free then. So the host places a bot by leaving its seat free.
+- **Only the host** has one more button, under that line: "Arrange seats", small, with a soft ivory edge on the dark turquoise of the cloth. It stands in the middle, with the line it belongs to, and not in the row of "Invite someone" and "Start the game": that row stays as it is.
+- **The sheet "Arrange seats"**: the seats as large buttons (70 px high, the whole width of a column), one column for each side with the small heading "Team 1" and "Team 2". So the picture of the sheet is the answer to "who plays with whom". Each button has "Seat 1" in small grey, the name in bold, and under it "You", "Host" or, for a free seat where bots are allowed, "or a bot". A finger never has to hit a small seat on the cloth.
+  - A tap chooses a seat: a solid lapis fill, like every chosen option. A tap on the same seat takes the choice back. A tap on a second seat makes the two change places at once. With a free seat as one of them, the person moves there. Two free seats do nothing.
+  - "Mix seats" (dark) mixes all seats at random.
+  - One turquoise line says what was done: "Shirin and Babak changed places.", "Shirin moved to the free seat.", "The seats are mixed." After a mix that left the same people together it says what is true: "The seats are mixed. The same people play together as before. You can mix again." A refusal is red, in the same place: "Only the host can change the seats." / "The seats are fixed while a match is in play."
+  - A table with no sides (Charbarg for two or three) has one list of seats and no headings.
+- **The others** see the new seats at once, and a short note says who did it: "Ali changed the seats." A player who has another partner now reads "Ali changed the seats. You play with Sara now." The line of the two sides on their cloth is the new one. The host gets no such note: the sheet said it.
+- **When the match starts** the seats are fixed: the button and the sheet go, and the line of the two sides goes with the table before the game. After the match the host can arrange again.
+
 **Finding the first Hakem** (`s-deal`)
 
 - Cards are dealt face up, one at a time around the table, until the first ace. Each card lands in front of its seat. One card comes every 0.6 s.

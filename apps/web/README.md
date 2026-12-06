@@ -94,6 +94,16 @@ with this list. The sample pages play a small server for it
 (`sample/members.ts`): a person on the site is told, the others get an
 email, and the email to Hamid fails.
 
+Before a match, the cloth says who plays with whom (`tableSides` of
+the protocol: the people across from each other), and the host can
+arrange the seats (`screens/table/moments/ArrangeSeats.tsx`,
+`screens/table/arrange.ts`, `swapSeats` and `shuffleSeats`): a sheet
+with the seats as large buttons, one column for each side. A tap on
+two seats makes them change places, and "Mix seats" mixes them all.
+The server sends no message of its own for a change: the frame of the
+table reads it from the table before and the table after, and tells
+the others that the host did it.
+
 A person who is invited while they have the site open gets a note
 (`invited` on their sockets). The lobby socket and the socket of a
 table both give it to `api/invited.ts`, and `site/InvitedNotes.tsx`
@@ -229,15 +239,16 @@ to the Hokm table screen. Sit down, leave, start and invite are calls.
 
 The Hokm table with sample data:
 
-| Address                  | What it shows                                       |
-| ------------------------ | --------------------------------------------------- |
-| `/sample/tables/t1`      | The table in the middle of a hand.                  |
-| `/sample/tables/new`     | My own table before the game. The game starts here. |
-| `/sample/moments/<name>` | One moment of the table as a fixed picture.         |
-| `/sample/bot-seat`       | The lobby when a bot plays in my seat at a table.   |
-| `/sample/bot-busy`       | The same, while I sit at another table.             |
-| `/sample/invited`        | The lobby with the note of an invite, and its mark. |
-| `/sample/invited-two`    | Two invites at once, while I sit at my table.       |
+| Address                       | What it shows                                       |
+| ----------------------------- | --------------------------------------------------- |
+| `/sample/tables/t1`           | The table in the middle of a hand.                  |
+| `/sample/tables/new`          | My own table before the game. The game starts here. |
+| `/sample/tables/new?people=4` | The same with four people: arrange the seats.       |
+| `/sample/moments/<name>`      | One moment of the table as a fixed picture.         |
+| `/sample/bot-seat`            | The lobby when a bot plays in my seat at a table.   |
+| `/sample/bot-busy`            | The same, while I sit at another table.             |
+| `/sample/invited`             | The lobby with the note of an invite, and its mark. |
+| `/sample/invited-two`         | Two invites at once, while I sit at my table.       |
 
 `/sample/tables/new?seed=abc` deals the same cards each time. The moments
 are for review and for the comparison with the mockup. Their names:
@@ -585,6 +596,11 @@ npm run shots -w @charbarg/web
     from the note, with no reload. The one who does not have the site
     open gets the email and comes by its link. A member who sits at a
     table is invited to another one and reads the note over the table.
+  - `seats` is the host who arranges the seats, on the real server: a
+    host and two more people at a Hokm table. A swap makes two people
+    partners, and the others read it with no reload. A mix changes the
+    seats. A person who is not the host has no button and their call
+    is refused. After the start the button is gone.
   - `waiting` is a page whose live connection hangs: the sockets of the
     site stay in "connecting" for ever. The lobby shows its tables from
     the plain call. With the plain call held too, it says that it
