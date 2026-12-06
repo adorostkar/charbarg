@@ -1,4 +1,8 @@
-import { SHUFFLE_LEVELS, type ShuffleLevel } from "@charbarg/engine";
+import {
+  HOKM_SHUFFLE_LEVELS,
+  SHUFFLE_LEVELS,
+  type ShuffleLevel,
+} from "@charbarg/engine";
 import {
   GAME_RULES,
   type GameId,
@@ -121,12 +125,12 @@ export function openTablesKey(
 
 /**
  * The levels of shuffle a person may choose for a new table of each
- * game. Shelem has all three. Hokm has no "barely": with it the side
- * of the Hakem wins too many hands. A game that is not here always
- * shuffles in full.
+ * game, as the game takes them. Shelem has all three. Hokm has no
+ * "barely": with it the side of the Hakem wins too many hands. A game
+ * that is not here always shuffles in full.
  */
 const SHUFFLE_CHOICES: Partial<Record<GameId, readonly ShuffleLevel[]>> = {
-  hokm: ["full", "light"],
+  hokm: HOKM_SHUFFLE_LEVELS,
   shelem: SHUFFLE_LEVELS,
 };
 
