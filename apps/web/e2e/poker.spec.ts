@@ -359,6 +359,12 @@ test.describe("No-Limit Hold'em", () => {
     await question.getByRole("button", { name: "Leave the table" }).click();
     await expect(lobby(arash)).toBeVisible();
 
+    // His cards play on to the end of the hand. The stamp on his star
+    // says that he left; the seat does not also say it in words.
+    const hisSeat = pari.getByRole("group", { name: ARASH.name });
+    await expect(hisSeat.locator(".left-stamp")).toHaveText("Left");
+    await expect(hisSeat).not.toContainText("(left)");
+
     // The game folds for him. The admin folds the small blind, and Pari
     // wins the hand with no showdown.
     const inHand5 = (hand: number) => (hand === 5 ? "fold" : null);
