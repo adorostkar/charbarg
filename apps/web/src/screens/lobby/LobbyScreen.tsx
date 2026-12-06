@@ -56,7 +56,14 @@ export function LobbyScreen(props: {
   now?: Date;
   onSit: (table: TableInfo) => void;
   onWatch: (table: TableInfo) => void;
-  onCreateTable: (request: CreateTableRequest) => void | Promise<void>;
+  /**
+   * Open a new table. `invite`: the person wants to choose who to
+   * invite as the next step.
+   */
+  onCreateTable: (
+    request: CreateTableRequest,
+    invite: boolean,
+  ) => void | Promise<void>;
   onSendInvite: (invite: InviteDraft) => void | Promise<void>;
 }) {
   const { t, num } = useI18n();
@@ -204,8 +211,8 @@ export function LobbyScreen(props: {
           voice={props.site.voice}
           idleTurnSeconds={props.site.idleTurnSeconds}
           onCancel={() => setFormOpen(false)}
-          onCreate={async (request) => {
-            await props.onCreateTable(request);
+          onCreate={async (request, invite) => {
+            await props.onCreateTable(request, invite);
             setFormOpen(false);
             setFilter("all");
           }}

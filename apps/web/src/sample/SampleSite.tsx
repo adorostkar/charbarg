@@ -10,6 +10,7 @@ import {
   Navigate,
   Route,
   Routes,
+  useLocation,
   useNavigate,
   useParams,
   useSearchParams,
@@ -74,7 +75,7 @@ import { SamplePokerRoutes } from "./poker/pages.tsx";
 import { SampleSpadesRoutes } from "./spades/pages.tsx";
 import { sampleStats, type SampleStatsKind } from "./stats.ts";
 import { SAMPLE_SITE } from "./site.ts";
-import { useSampleTable, useSampleTalk } from "./table.tsx";
+import { NEW_TABLE_ID, useSampleTable, useSampleTalk } from "./table.tsx";
 
 /*
  * The pages of the site, fed with sample data, under the address /sample.
@@ -201,6 +202,7 @@ export function SampleLobbyPage(props: {
   const { t, lang } = useI18n();
   const [now] = useState(() => Date.now());
   const toast = useToast();
+  const navigate = useNavigate();
   const { added, addTable } = useSampleSite();
   const shell = useSampleShell(props.empty, props.allowance);
   const all = useSampleTables();
@@ -220,11 +222,17 @@ export function SampleLobbyPage(props: {
         // Only the server can seat a person or let them watch.
         onSit={() => {}}
         onWatch={() => {}}
-        onCreateTable={(request) => {
+        onCreateTable={(request, invite) => {
           addTable(
             sampleNewTable(request, shell.me, `new-${added.length + 1}`),
           );
           toast(t("created"));
+          // "Open and invite": my sample table, with its invite sheet.
+          if (invite) {
+            void navigate(`/tables/${NEW_TABLE_ID}`, {
+              state: { invite: true },
+            });
+          }
         }}
         onSendInvite={shell.onSendInvite}
       />
@@ -323,10 +331,14 @@ export function SampleTablePage() {
   const talk = useSampleTalk(lang, table.table);
   const toast = useToast();
   const navigate = useNavigate();
+  const location = useLocation();
   return (
     <HokmTableScreen
       me={sampleMe(lang)}
       {...table}
+      inviteAtStart={
+        (location.state as { invite?: boolean } | null)?.invite === true
+      }
       {...talk}
       connected
       // The page of who owes whom is not built yet.

@@ -230,6 +230,7 @@ export const en = {
   nt_stake: "Stake per match ({0})",
   nt_buyin: "Buy-in ({0})",
   nt_go: "Open the table",
+  nt_goInvite: "Open and invite",
   cancel: "Cancel",
   nt_fun:
     "21 is played for fun. It has no stake and is never added to who owes whom.",
@@ -943,6 +944,7 @@ export const fa: Record<MessageKey, string> = {
   nt_stake: "شرط هر بازی ({0})",
   nt_buyin: "ورودی ({0})",
   nt_go: "باز کردن میز",
+  nt_goInvite: "باز کردن و دعوت",
   cancel: "انصراف",
   nt_fun:
     "۲۱ فقط برای سرگرمی است. شرط ندارد و هیچ‌وقت به حساب‌ها اضافه نمی‌شود.",

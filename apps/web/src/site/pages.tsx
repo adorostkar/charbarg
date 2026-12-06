@@ -7,7 +7,12 @@ import {
   type TableInfo,
 } from "@charbarg/protocol";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useNavigate, useParams, useSearchParams } from "react-router";
+import {
+  useLocation,
+  useNavigate,
+  useParams,
+  useSearchParams,
+} from "react-router";
 import { call, failureCode, holdLoggedOut } from "../api/client.ts";
 import { errorKey, errorKeyOf } from "../api/errorText.ts";
 import { useLobbyTables } from "../api/useLive.ts";
@@ -61,6 +66,12 @@ function useSendInvite(): (invite: InviteDraft) => Promise<void> {
     }
   };
 }
+
+/**
+ * What the lobby tells the page of a table it just opened with "Open
+ * and invite": show the invite sheet first.
+ */
+const INVITE_FIRST = { invite: true };
 
 /**
  * The members of the site, for the invite form of a table: the list by
@@ -179,10 +190,13 @@ export function LobbyPage() {
             }
           }}
           onWatch={(table) => navigate(tablePath(table))}
-          onCreateTable={async (request) => {
+          onCreateTable={async (request, invite) => {
             const { table } = await call(API.createTable, request);
             toast(t("created"));
-            navigate(tablePath(table));
+            // "Open and invite": the table opens with its invite sheet.
+            navigate(tablePath(table), {
+              state: invite ? INVITE_FIRST : null,
+            });
           }}
           onSendInvite={shell.onSendInvite}
         />
@@ -343,6 +357,17 @@ export function TablePage() {
   const { t } = useI18n();
   const navigate = useNavigate();
   const toast = useToast();
+  // I came from "Open and invite": the invite sheet opens by itself,
+  // once. The address forgets it, so a page that is loaded again, or
+  // the Back button, does not open the sheet a second time.
+  const location = useLocation();
+  const cameToInvite =
+    (location.state as { invite?: boolean } | null)?.invite === true;
+  const [inviteFirst] = useState(cameToInvite);
+  const address = location.pathname + location.search;
+  useEffect(() => {
+    if (cameToInvite) void navigate(address, { replace: true, state: null });
+  }, [cameToInvite, navigate, address]);
   const sendInviteNow = useSendInvite();
   // My invites to the site, for the invite sheet of the table: a member
   // with none left reads that there. A guest cannot invite at all.
@@ -548,6 +573,7 @@ export function TablePage() {
         onSendInvite={sendInvite}
         invites={invites}
         members={guest ? null : TABLE_MEMBERS}
+        inviteAtStart={inviteFirst}
       />
     );
   }
@@ -577,6 +603,7 @@ export function TablePage() {
       onSendInvite={sendInvite}
       invites={invites}
       members={guest ? null : TABLE_MEMBERS}
+      inviteAtStart={inviteFirst}
       onStart={() => void run(() => call(API.startGame, null, { tableId }))}
       // The server puts bots in the empty seats when the game starts.
       onFillBots={null}

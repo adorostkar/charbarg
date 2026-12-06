@@ -29,11 +29,15 @@ export function TableRoomScreen(props: {
   invites?: InvitesResponse | null;
   /** The members to choose from: see `TableShellProps.members`. */
   members?: TableMembers | null;
+  /** The invite sheet is open at the start: see `TableShellProps`. */
+  inviteAtStart?: boolean;
 }) {
   const { t } = useI18n();
   const gameName = useGameName();
   const { me, table } = props;
-  const [inviteOpen, setInviteOpen] = useState(false);
+  const [inviteOpen, setInviteOpen] = useState(
+    props.inviteAtStart === true && props.table.you.canInvite,
+  );
   const { busy, error, run } = useSubmit();
 
   const free = freeSeats(table);

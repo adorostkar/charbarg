@@ -93,6 +93,11 @@ export interface TableShellProps {
    * out or `null`: the sheet invites by email only, as for a guest.
    */
   members?: TableMembers | null;
+  /**
+   * I opened this table with "Open and invite": the invite sheet is
+   * open when the table shows, if I may invite here.
+   */
+  inviteAtStart?: boolean;
   /** Start the game. The button is dimmed until the server says I may. */
   onStart: () => void;
   /** Put bots in the empty seats, before the game. `null` hides the button. */

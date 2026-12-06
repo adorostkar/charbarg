@@ -178,7 +178,9 @@ export function TableShell(
   const aboutMe =
     standIn && notice?.kind === "left" && notice.name === props.me.name;
   const stamp = useFor(props.reaction, STAMP_MS);
-  const [inviteOpen, setInviteOpen] = useState(false);
+  const [inviteOpen, setInviteOpen] = useState(
+    props.inviteAtStart === true && table.you.canInvite,
+  );
   const [leaveOpen, setLeaveOpen] = useState(false);
   const [renameOpen, setRenameOpen] = useState(false);
 

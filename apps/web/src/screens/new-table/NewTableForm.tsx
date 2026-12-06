@@ -31,6 +31,9 @@ import {
  * for no bots and no stake, and Hokm and Shelem ask how much the cards
  * are shuffled. `onCreate` gets the request in the shape
  * the server takes.
+ *
+ * The form ends in two ways: "Open the table", and "Open and invite",
+ * which opens the table with its invite sheet.
  */
 export function NewTableForm(props: {
   /** The games to choose from, in the order to show them. */
@@ -48,8 +51,15 @@ export function NewTableForm(props: {
    * Left out means 300.
    */
   idleTurnSeconds?: number;
-  /** Open the table. If it throws, the form shows the text of the refusal. */
-  onCreate: (request: CreateTableRequest) => void | Promise<void>;
+  /**
+   * Open the table. If it throws, the form shows the text of the refusal.
+   * `invite`: the person pressed "Open and invite". They want to choose
+   * who to invite as the next step.
+   */
+  onCreate: (
+    request: CreateTableRequest,
+    invite: boolean,
+  ) => void | Promise<void>;
   onCancel: () => void;
 }) {
   const { t, num, lang, currency } = useI18n();
@@ -67,15 +77,21 @@ export function NewTableForm(props: {
 
   const { busy, error, setError, run } = useSubmit();
 
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
+  const create = (invite: boolean) => {
     if (draft.game === "poker" && blindsOf(draft) === null) {
       return setError("nt_blindsBad");
     }
     const request = toRequest(draft, currency, defaultName);
     void run(() =>
-      props.onCreate(siteVoice ? request : { ...request, voice: false }),
+      props.onCreate(
+        siteVoice ? request : { ...request, voice: false },
+        invite,
+      ),
     );
+  };
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    create(false);
   };
 
   return (
@@ -294,6 +310,11 @@ export function NewTableForm(props: {
       )}
       <div className="form-actions">
         <Button onClick={props.onCancel}>{t("cancel")}</Button>
+        {/* The short way to the list of members: the table opens with
+          its invite sheet. */}
+        <Button kind="dark" busy={busy} onClick={() => create(true)}>
+          {t("nt_goInvite")}
+        </Button>
         <Button kind="main" type="submit" busy={busy}>
           {t("nt_go")}
         </Button>

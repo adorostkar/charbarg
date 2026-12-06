@@ -46,6 +46,9 @@
 /* The buttons at the end of a form. */
 .form-actions {
   display: flex;
+  /* Three buttons do not fit one row of a phone: the main one then
+     stands alone in the last row, at the end side. */
+  flex-wrap: wrap;
   justify-content: flex-end;
   align-items: center;
   gap: 10px;

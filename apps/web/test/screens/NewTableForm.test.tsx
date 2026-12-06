@@ -1,6 +1,6 @@
 import { hokm, shelem } from "@charbarg/engine";
 import { CreateTableRequest, GAME_IDS, type GameId } from "@charbarg/protocol";
-import { render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, test, vi } from "vitest";
 import { ApiRefusal } from "../../src/api/client.ts";
@@ -376,6 +376,33 @@ describe("what the form sends", () => {
     const onCreate = open();
     await userEvent.type(screen.getByLabelText("Table name"), "{Enter}");
     expect(onCreate).toHaveBeenCalledTimes(1);
+    // Only "Open and invite" asks for the invite sheet.
+    expect(onCreate.mock.lastCall![1]).toBe(false);
+  });
+
+  test('"Open and invite" sends the same table, and says that the invite comes next', async () => {
+    const plain = open();
+    await choose("Open the table");
+    expect(plain.mock.lastCall![1]).toBe(false);
+    cleanup();
+
+    const onCreate = open();
+    await choose("Open and invite");
+    expect(onCreate).toHaveBeenCalledTimes(1);
+    expect(sent(onCreate)).toEqual(sent(plain));
+    expect(onCreate.mock.lastCall![1]).toBe(true);
+  });
+
+  test('"Open and invite" checks the form like the other button', async () => {
+    const onCreate = open();
+    await choose("Poker");
+    await userEvent.clear(screen.getByLabelText("Small blind"));
+    await userEvent.type(screen.getByLabelText("Small blind"), "5");
+    await choose("Open and invite");
+    expect(onCreate).not.toHaveBeenCalled();
+    expect(screen.getByRole("alert").textContent).toMatch(
+      /the small blind cannot be more than the big blind/,
+    );
   });
 });
 

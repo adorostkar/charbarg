@@ -1553,6 +1553,89 @@ describe("the lobby", () => {
     });
   });
 
+  test('"Open and invite" opens the table with the list of members, once', async () => {
+    const mine = table({
+      id: "t10",
+      name: "Sara’s table",
+      you: {
+        ...table().you,
+        seat: 0,
+        isHost: true,
+        canSit: false,
+        canInvite: true,
+      },
+    });
+    const kian = {
+      user: { id: "u8", name: "Kian" },
+      online: true,
+      seated: false,
+      busy: false,
+      invitedAt: null,
+      canInvite: true,
+    };
+    const server = fakeServer({
+      ...signedIn(person(), []),
+      "POST /api/tables": { table: mine },
+      "GET /api/tables/t10": { table: mine },
+      "GET /api/tables/t10/people": { people: [kian] },
+    });
+    open("/");
+    await heading("Tables");
+    await press("New table");
+    const form = within(screen.getByRole("dialog", { name: "New table" }));
+    await userEvent.click(
+      form.getByRole("button", { name: "Open and invite" }),
+    );
+    await heading("Sara’s table");
+    // The invite sheet is open, on the members.
+    const sheet = within(
+      await screen.findByRole("dialog", { name: "Invite a friend" }),
+    );
+    expect(await sheet.findByRole("button", { name: /^Kian/ })).toBeTruthy();
+    expect(server.sent("GET /api/tables/t10/people")).toHaveLength(1);
+    // The address does not keep it: the same page, opened again, has
+    // no sheet.
+    expect(window.history.state?.usr ?? null).toBeNull();
+    await userEvent.click(sheet.getByRole("button", { name: "Close" }));
+    cleanup();
+    open("/tables/t10");
+    await heading("Sara’s table");
+    expect(
+      screen.queryByRole("dialog", { name: "Invite a friend" }),
+    ).toBeNull();
+  });
+
+  test('"Open the table" opens the table with no sheet', async () => {
+    const mine = table({
+      id: "t10",
+      name: "Sara’s table",
+      you: {
+        ...table().you,
+        seat: 0,
+        isHost: true,
+        canSit: false,
+        canInvite: true,
+      },
+    });
+    const server = fakeServer({
+      ...signedIn(person(), []),
+      "POST /api/tables": { table: mine },
+      "GET /api/tables/t10": { table: mine },
+    });
+    open("/");
+    await heading("Tables");
+    await press("New table");
+    const form = within(screen.getByRole("dialog", { name: "New table" }));
+    await userEvent.click(form.getByRole("button", { name: "Open the table" }));
+    await heading("Sara’s table");
+    expect(
+      screen.queryByRole("dialog", { name: "Invite a friend" }),
+    ).toBeNull();
+    expect(server.calls.map((one) => one.route)).not.toContain(
+      "GET /api/tables/t10/people",
+    );
+  });
+
   test("an invite to the site goes out in my language, and a refusal says why", async () => {
     const server = fakeServer({
       ...signedIn(person(), []),
