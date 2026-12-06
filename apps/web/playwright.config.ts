@@ -40,9 +40,10 @@ export default defineConfig({
     // My account: a new name, a new password, the other devices.
     { name: "account", testMatch: "account.spec.ts", dependencies: ["site"] },
     // Live play. It runs after `site`: both use the one server of the run.
+    // Then a Hokm table with a light shuffle.
     {
       name: "play",
-      testMatch: "play.spec.ts",
+      testMatch: ["play.spec.ts", "shuffle.spec.ts"],
       fullyParallel: false,
       dependencies: ["site"],
     },

@@ -37,6 +37,8 @@ export const CAST = {
   Mina: "match.spec.ts",
   Nader: "idle.spec.ts",
   Tara: "idle.spec.ts",
+  Mahnaz: "shuffle.spec.ts",
+  Javad: "shuffle.spec.ts",
   // Shelem.
   Roya: "shelem.spec.ts",
   Farhad: "shelem.spec.ts",
