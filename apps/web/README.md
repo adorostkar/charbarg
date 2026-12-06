@@ -550,6 +550,11 @@ npm run shots -w @charbarg/web
     the person joined), leave, join as a guest, ask the host for an invite
     and open the link of that mail, set a new password, the admin
     settings, the language of the account.
+  - `invites` is invites per person: the admin gives a member one
+    invite, the member sends it and cannot send a second (the form goes,
+    and the server refuses too); the admin renews, and the member sends
+    again; the admin sets 0, and the form is replaced by "You cannot
+    invite to the site.", while a guest to her own table stays possible.
   - `play` is live play on the real server: two people in two browsers,
     two bots and a person who watches play a hand of Hokm. It has the
     first Hakem, the trump choice, the chat, a reaction, a page that is
