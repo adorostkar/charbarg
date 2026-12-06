@@ -250,6 +250,93 @@ describe("the invites of one member", () => {
     expect(await sheet.findByText("Saved.")).toBeTruthy();
   });
 
+  test("the number can be typed, in Latin or Persian digits, and Enter saves it", async () => {
+    const onSetMemberLimit = vi.fn(async () => {});
+    admin({ onSetMemberLimit });
+    const sheet = await openSheet("Babak");
+    await userEvent.click(
+      sheet.getByRole("button", { name: "Their own number" }),
+    );
+    const box = sheet.getByRole("textbox", {
+      name: "Their own number",
+    }) as HTMLInputElement;
+    // The box starts at the number that holds now.
+    expect(box.value).toBe("5");
+    await userEvent.clear(box);
+    await userEvent.type(box, "50");
+    await userEvent.click(sheet.getByRole("button", { name: "Save" }));
+    expect(onSetMemberLimit).toHaveBeenLastCalledWith(idOf("Babak"), 50);
+    // A step goes on from the number that was typed.
+    await userEvent.click(sheet.getByRole("button", { name: "One more" }));
+    expect(box.value).toBe("51");
+    await userEvent.clear(box);
+    await userEvent.type(box, "۱۲{Enter}");
+    expect(onSetMemberLimit).toHaveBeenLastCalledWith(idOf("Babak"), 12);
+    expect(onSetMemberLimit).toHaveBeenCalledTimes(2);
+  });
+
+  test("a typed number says what it means like a stepped one: 0, and below what was used", async () => {
+    admin();
+    // Shirin used 5.
+    const sheet = await openSheet("Shirin");
+    const box = sheet.getByRole("textbox", { name: "Their own number" });
+    await userEvent.clear(box);
+    await userEvent.type(box, "4");
+    expect(
+      sheet.getByText(
+        "Shirin has used 5. Nothing is taken back. They cannot send more.",
+      ),
+    ).toBeTruthy();
+    expect(sheet.queryByText(/^With 0/)).toBeNull();
+    await userEvent.clear(box);
+    await userEvent.type(box, "0");
+    expect(sheet.getByText(/^With 0, Shirin cannot invite/)).toBeTruthy();
+    await userEvent.clear(box);
+    await userEvent.type(box, "5");
+    expect(sheet.queryByText(/Nothing is taken back/)).toBeNull();
+  });
+
+  test("what is not a whole number from 0 to 1000 is not sent, and the box says so", async () => {
+    const onSetMemberLimit = vi.fn(async () => {});
+    admin({ onSetMemberLimit });
+    const sheet = await openSheet("Shirin");
+    const box = sheet.getByRole("textbox", {
+      name: "Their own number",
+    }) as HTMLInputElement;
+    for (const text of ["", "1001", "-3", "2.5", "ten"]) {
+      await userEvent.clear(box);
+      if (text) await userEvent.type(box, text);
+      await userEvent.click(sheet.getByRole("button", { name: "Save" }));
+      expect(
+        sheet.getByText("Enter a whole number from 0 to 1000."),
+        text,
+      ).toBeTruthy();
+      expect(box.getAttribute("aria-invalid"), text).toBe("true");
+      expect(document.activeElement, text).toBe(box);
+    }
+    expect(onSetMemberLimit).not.toHaveBeenCalled();
+    // Typing takes the words away. The most is 1000, and a step from a
+    // number that is too large lands there.
+    await userEvent.clear(box);
+    await userEvent.type(box, "5000");
+    expect(sheet.queryByText(/^Enter a whole number/)).toBeNull();
+    await userEvent.click(sheet.getByRole("button", { name: "One less" }));
+    expect(box.value).toBe("999");
+    await userEvent.clear(box);
+    await userEvent.type(box, "1000{Enter}");
+    expect(onSetMemberLimit).toHaveBeenCalledExactlyOnceWith(
+      idOf("Shirin"),
+      1000,
+    );
+    // The number of the site needs no number in the box.
+    await userEvent.clear(box);
+    await userEvent.click(
+      sheet.getByRole("button", { name: "The site number (5)" }),
+    );
+    await userEvent.click(sheet.getByRole("button", { name: "Save" }));
+    expect(onSetMemberLimit).toHaveBeenLastCalledWith(idOf("Shirin"), null);
+  });
+
   test("the number of their own is cleared: the number of the site holds again", async () => {
     const onSetMemberLimit = vi.fn(async () => {});
     admin({ onSetMemberLimit });

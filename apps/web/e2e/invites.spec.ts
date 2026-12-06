@@ -54,18 +54,9 @@ async function withInvitesOfParvin(
   await admin.goto("/gallery?lang=en");
 }
 
-/** Set the stepper of the sheet to a number, one step at a time. */
-async function stepTo(sheet: Locator, wanted: number): Promise<void> {
-  const shown = sheet.locator(".stepper output");
-  for (let step = 0; step < 20; step++) {
-    const now = Number(await shown.textContent());
-    if (now === wanted) return;
-    await sheet
-      .getByRole("button", { name: now > wanted ? "One less" : "One more" })
-      .click();
-  }
-  throw new Error(`the stepper did not reach ${wanted}`);
-}
+/** The box with the number of the member, in the sheet. */
+const numberBox = (sheet: Locator) =>
+  sheet.getByRole("textbox", { name: "Their own number" });
 
 /** Send an invite to the site from the form of the lobby. */
 async function invite(panel: Locator, email: string): Promise<void> {
@@ -101,7 +92,8 @@ test("the admin gives a member one invite: she sends it, and cannot send a secon
   await withInvitesOfParvin(async (sheet) => {
     await expect(sheet.getByText(/· the site number$/)).toBeVisible();
     await sheet.getByRole("button", { name: "Their own number" }).click();
-    await stepTo(sheet, 1);
+    // The admin types the number.
+    await numberBox(sheet).fill("1");
     await sheet.getByRole("button", { name: "Save" }).click();
     await expect(sheet.getByText("Saved.", { exact: true })).toBeVisible();
     await expect(sheet.getByText("1 · their own number")).toBeVisible();
@@ -172,7 +164,10 @@ test("the admin renews her invites: she can send again", async () => {
 
 test("the admin sets her number to 0: the form is replaced by the line, and a guest to her table stays possible", async () => {
   await withInvitesOfParvin(async (sheet) => {
-    await stepTo(sheet, 0);
+    // One step down from 1.
+    await expect(numberBox(sheet)).toHaveValue("1");
+    await sheet.getByRole("button", { name: "One less" }).click();
+    await expect(numberBox(sheet)).toHaveValue("0");
     await expect(
       sheet.getByText(
         `With 0, ${PARVIN.name} cannot invite to the site. A guest to a table stays possible.`,

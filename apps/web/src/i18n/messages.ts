@@ -679,6 +679,7 @@ export const en = {
   ad_mSet: "The number for {0}",
   ad_mUseSite: "The site number ({0})",
   ad_mUseOwn: "Their own number",
+  ad_mBad: "Enter a whole number from 0 to {0}.",
   ad_mZero:
     "With 0, {0} cannot invite to the site. A guest to a table stays possible.",
   ad_mLower: "{0} has used {1}. Nothing is taken back. They cannot send more.",
@@ -1363,6 +1364,7 @@ export const fa: Record<MessageKey, string> = {
   ad_mSet: "سهم {0}",
   ad_mUseSite: "سهم سایت ({0})",
   ad_mUseOwn: "سهم جدا",
+  ad_mBad: "عددی از ۰ تا {0} وارد کنید.",
   ad_mZero:
     "با صفر، {0} نمی‌تواند کسی را به سایت دعوت کند. دعوت مهمان به میز همچنان ممکن است.",
   ad_mLower:

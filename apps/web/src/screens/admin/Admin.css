@@ -144,6 +144,16 @@
 .member-invites__stepper {
   margin: 0 0 14px;
 }
+/* The number between the two steps is a box to type in. */
+.stepper__box {
+  width: 4.4em;
+  padding: 5px 4px;
+  text-align: center;
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
 .member-invites .note {
   margin: 0 0 12px;
 }
