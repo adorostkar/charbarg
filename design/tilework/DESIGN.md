@@ -624,6 +624,7 @@ A guest comes in by a table invite, needs no account, and can play at that one t
   - The emblem, the game name in small turquoise capitals, the table name, the host.
   - Seat pips (small diamonds): filled lapis is a person, turquoise is a bot, empty is free. Then "2 of 4 seats" and the names.
   - Terms, divided by thin lines: the state ("Waiting for 2 more" or "In play"), "Open to all" or "Private", "Bots allowed" or "No bots", the stake or buy-in, "Voice", and "1 watching".
+  - A Hokm or Shelem table with less shuffle has one more term after the stake: "Light shuffle" or "Barely shuffled". The full shuffle is not named. The same term stands at the table before the game, on the page of a guest and on the score sheet. The mockup has no picture of it.
   - One button: "Sit down" (dark) when a seat is free, "Ask to join" when the table is private, "Watch" when it is in play, "Invite" on my own table.
 - **Who owes whom**: my total in large turquoise numbers, the lines that involve me (owed to me in turquoise, owed by me in red), a note that no real money moves, and a link to all accounts.
 - **Invite a friend**: a choice between "Join Charbarg" and "My Hokm table", an email box, and "Send invite". Under it the line with the link "Your invites": see "Invites".
@@ -649,6 +650,7 @@ Some games add fields, after the variant. They show only when that game is chose
 
 - Poker and Charbarg: **Players**. 2 to 9 for Poker. 2, 3 or 4 for Charbarg. The mockup has no picture of this field.
 - Shelem: "A bid that is made scores" and "A bid that fails costs". See "Shelem".
+- Hokm and Shelem: **Shuffle**. "Full shuffle" (chosen at the start), "Light shuffle" or "Barely shuffled". A hint says what it does: less shuffle gives longer suits; in Shelem the bids go higher, in Hokm the Hakem's side wins a hand more often; every seat gets the same chance. The mockup has no picture of this field.
 - Poker: **Small blind** and **Big blind**.
 
 Then Cancel and the main button "Open the table".
