@@ -188,20 +188,96 @@ describe("my turn", () => {
     );
   });
 
-  test("a tap on the chosen card puts it back, and another card takes its place", async () => {
-    render(table());
+  test("a second tap on the chosen card plays it, when it takes cards in one way", async () => {
+    const onAction = vi.fn();
+    render(table({ onAction }));
+    await userEvent.click(card("J Hearts"));
+    expect(onAction).not.toHaveBeenCalled();
+    // The button is there as before. The second tap does the same.
+    expect(card("Take 4 cards")).toBeTruthy();
+    await userEvent.click(card("J Hearts"));
+    expect(onAction).toHaveBeenCalledExactlyOnceWith(
+      play("JH", "7S", "5D", "2C", "4H"),
+    );
+    expect(screen.queryByRole("button", { name: /^Take/ })).toBeNull();
+  });
+
+  test("a second tap lays down a card that takes nothing, and two quick taps play at once", async () => {
+    const onAction = vi.fn();
+    render(table({ onAction }));
+    await userEvent.dblClick(card("Q Diamonds"));
+    expect(onAction).toHaveBeenCalledExactlyOnceWith(play("QD"));
+  });
+
+  test("with more ways than one a second tap plays nothing and picks no way", async () => {
+    const onAction = vi.fn();
+    render(table({ onAction }));
+    await userEvent.dblClick(card("4 Clubs"));
     await userEvent.click(card("4 Clubs"));
+    expect(onAction).not.toHaveBeenCalled();
+    // The card stays chosen, and I still choose what it takes.
+    expect(card("4 Clubs").getAttribute("aria-pressed")).toBe("true");
+    expect(taken()).toEqual([]);
+    expect(
+      within(screen.getByRole("group", { name: "Choose what to take" }))
+        .getAllByRole("button")
+        .map((way) => way.getAttribute("aria-pressed")),
+    ).toEqual(["false", "false"]);
+    expect(
+      screen
+        .getByRole("button", { name: "Choose what to take" })
+        .getAttribute("aria-disabled"),
+    ).toBe("true");
+    // With a way chosen the button plays it, as before. A tap on the
+    // card still plays nothing.
+    await userEvent.click(screen.getByRole("button", { name: "7 Spades" }));
     await userEvent.click(card("4 Clubs"));
+    expect(onAction).not.toHaveBeenCalled();
+    await userEvent.click(card("Take 1 card"));
+    expect(onAction).toHaveBeenCalledExactlyOnceWith(play("4C", "7S"));
+  });
+
+  test("a tap beside the cards, or Escape, puts the chosen card back, and another card takes its place", async () => {
+    const onAction = vi.fn();
+    render(table({ onAction }));
+    await userEvent.click(card("4 Clubs"));
+    await userEvent.click(document.querySelector(".my-seat__now")!);
     expect(card("4 Clubs").getAttribute("aria-pressed")).toBe("false");
     expect(screen.queryByRole("button", { name: /^Take/ })).toBeNull();
     expect(line()).toBe("Your turnTap a card");
 
-    await userEvent.click(card("4 Clubs"));
+    await userEvent.click(card("Q Diamonds"));
+    await userEvent.keyboard("{Escape}");
+    expect(card("Q Diamonds").getAttribute("aria-pressed")).toBe("false");
+    // A card that was put back is chosen again by the next tap, not
+    // played.
+    await userEvent.click(card("Q Diamonds"));
+    expect(onAction).not.toHaveBeenCalled();
+
     await userEvent.click(card("9 Spades"));
     expect(card("9 Spades").getAttribute("aria-pressed")).toBe("true");
-    expect(card("4 Clubs").getAttribute("aria-pressed")).toBe("false");
+    expect(card("Q Diamonds").getAttribute("aria-pressed")).toBe("false");
     // The nine takes the two.
     expect(taken()).toEqual(["2 Clubs"]);
+    // A tap on the controls puts nothing back.
+    await userEvent.click(document.querySelector(".cb-ctl")!);
+    expect(card("9 Spades").getAttribute("aria-pressed")).toBe("true");
+    expect(onAction).not.toHaveBeenCalled();
+  });
+
+  test("a card I chose is not chosen any more when the game played another card for me", async () => {
+    const onAction = vi.fn();
+    const { rerender } = render(table({ onAction }));
+    await userEvent.click(card("Q Diamonds"));
+    // My time ran out, the game played the nine, and it is my turn again.
+    const later = sampleFourState();
+    later.hands[0] = later.hands[0]!.filter((one) => one !== "9S");
+    rerender(table({ onAction, game: { ...messageOf(later), seq: 9 } }));
+    expect(line()).toBe("Your turnTap a card");
+    expect(card("Q Diamonds").getAttribute("aria-pressed")).toBe("false");
+    // So one tap on it now is a first tap: it plays nothing.
+    await userEvent.click(card("Q Diamonds"));
+    expect(onAction).not.toHaveBeenCalled();
   });
 
   test("the countdown shows only in the last seconds of my turn", () => {
@@ -842,6 +918,37 @@ describe("per shodam", () => {
     await userEvent.click(say());
     await userEvent.click(screen.getByRole("button", { name: "Take 1 card" }));
     expect(onAction).toHaveBeenCalledExactlyOnceWith(play("4C", "7S"));
+  });
+
+  test("where I may say it, a second tap on the card plays nothing: only the button beside the switch does", async () => {
+    const onAction = vi.fn();
+    render(table({ game: sampleMessage(closeGame(), 20), onAction }));
+    // The queen takes nothing, and I may say "per shodam" with it.
+    await userEvent.dblClick(card("Q Diamonds"));
+    await userEvent.click(card("Q Diamonds"));
+    expect(onAction).not.toHaveBeenCalled();
+    expect(card("Q Diamonds").getAttribute("aria-pressed")).toBe("true");
+    expect(say().getAttribute("aria-pressed")).toBe("false");
+    // Nor with the switch on: a tap on a card never says it.
+    await userEvent.click(say());
+    await userEvent.click(card("Q Diamonds"));
+    expect(onAction).not.toHaveBeenCalled();
+    expect(say().getAttribute("aria-pressed")).toBe("true");
+    await userEvent.click(say());
+    await userEvent.click(card("Put it on the table"));
+    expect(onAction).toHaveBeenCalledExactlyOnceWith(play("QD"));
+  });
+
+  test("a play that does not allow it is played by the second tap, also close to 62", async () => {
+    // Only the two of clubs takes my team to 62. The queen takes
+    // nothing, so there is nothing to say with it.
+    const state = samplePerShodamState();
+    state.score = [53, 40];
+    const onAction = vi.fn();
+    render(table({ game: sampleMessage(sampleGame(state), 20), onAction }));
+    expect(line()).toBe("Your turnYou may say per shodam");
+    await userEvent.dblClick(card("Q Diamonds"));
+    expect(onAction).toHaveBeenCalledExactlyOnceWith(play("QD"));
   });
 
   test("the switch is there only for a play that allows it", async () => {

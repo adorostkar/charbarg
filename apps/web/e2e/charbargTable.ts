@@ -53,7 +53,8 @@ export async function takeTurn(
   const card = how.last ? cards.last() : cards.first();
   if (!(await card.isVisible())) return false;
   const name = await card.getAttribute("aria-label");
-  // A tap on a card that is chosen already would put it back.
+  // A second tap on a chosen card may play it: this person uses the
+  // button.
   if ((await card.getAttribute("aria-pressed")) !== "true") await card.click();
   const main = page.locator(".cb-ctl__row .btn--main");
   await expect(main).toBeVisible();
@@ -87,6 +88,36 @@ export async function takeTurn(
     0,
   );
   return true;
+}
+
+/**
+ * Play a card with two taps on it, and no button: the first card of the
+ * hand that leaves nothing to choose (it takes cards in one way, or
+ * none, and "per shodam" cannot be said with it). Returns the name of
+ * the card, or `null` when the hand has no such card.
+ */
+export async function playBySecondTap(page: Page): Promise<string | null> {
+  const cards = choosable(page);
+  const main = page.locator(".cb-ctl__row .btn--main");
+  for (let i = 0; i < (await cards.count()); i++) {
+    const card = cards.nth(i);
+    const name = await card.getAttribute("aria-label");
+    await card.click();
+    await expect(card).toHaveAttribute("aria-pressed", "true");
+    await expect(main).toBeVisible();
+    const choices = page.locator(".cb-ctl__ways button, .cb-ctl__say");
+    if ((await choices.count()) > 0) continue;
+    // The first tap played nothing: the card is still in my hand.
+    await expect(
+      page.locator(`.hand button[aria-label="${name}"]`),
+    ).toHaveCount(1);
+    await card.click();
+    await expect(
+      page.locator(`.hand button[aria-label="${name}"]`),
+    ).toHaveCount(0);
+    return name;
+  }
+  return null;
 }
 
 /**

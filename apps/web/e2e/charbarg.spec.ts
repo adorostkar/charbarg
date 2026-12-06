@@ -6,6 +6,7 @@ import {
   handNames,
   leaveTable,
   openCharbargTable,
+  playBySecondTap,
   playUntil,
   sitDownAt,
   tableCards,
@@ -128,8 +129,8 @@ test("they play a whole hand, with chat, a reaction, a page that comes back, and
   test.setTimeout(6 * 60_000);
   const players = [golnar, kaveh];
 
-  // A card is chosen first. The page says what it does, and only the
-  // button plays it.
+  // A card is chosen first. The page says what it does, and one tap
+  // plays nothing. A tap beside the cards puts the card back.
   const first = (await turnLine(golnar).innerText()).startsWith("Your turn")
     ? golnar
     : kaveh;
@@ -138,9 +139,13 @@ test("they play a whole hand, with chat, a reaction, a page that comes back, and
   await expect(card).toHaveAttribute("aria-pressed", "true");
   await expect(turnLine(first)).toContainText(/captures|can capture/);
   await expect(handCards(first)).toHaveCount(4);
-  await card.click();
+  await turnLine(first).click();
   await expect(card).toHaveAttribute("aria-pressed", "false");
-  expect(await takeTurn(first)).toBe(true);
+  // A second tap on a chosen card plays it, when the card leaves
+  // nothing to choose: it takes cards in one way, or none.
+  const tapped = await playBySecondTap(first);
+  console.log(`SECOND TAP: ${tapped}`);
+  expect(tapped).not.toBeNull();
   await expect(handCards(first)).toHaveCount(3);
 
   // The first round: both play their four cards. Then four new cards

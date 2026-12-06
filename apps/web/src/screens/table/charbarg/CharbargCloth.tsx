@@ -1,6 +1,6 @@
 import type { Card, Seat as GameSeat } from "@charbarg/engine";
 import { useCountdownFrom } from "../tableTimes.tsx";
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useI18n } from "../../../i18n/I18n.tsx";
 import { Filled } from "../../../i18n/Filled.tsx";
 import { CardName, Hand } from "../../../ui/PlayingCard.tsx";
@@ -79,17 +79,25 @@ export function CharbargCloth(props: {
   const labels = words.short;
 
   // The card I chose, the way it captures, and whether I say "per
-  // shodam" with it. All are forgotten when the card is gone or the turn
-  // is over. Another card or another way starts without "per shodam".
+  // shodam" with it. All are forgotten when the turn is over: the choice
+  // counts only for the hand it was made from, and after my play, or a
+  // play the game made for me, the hand is another one. Another card or
+  // another way starts without "per shodam".
   // A card that captures in more ways than one starts with no way
   // chosen (`null`): the page does not choose for me.
-  const [choice, setChoice] = useState<{
+  const hand = view.hand.join(" ");
+  const [chosen, setChosen] = useState<{
     card: Card;
     way: number | null;
     say?: boolean;
+    hand: string;
   } | null>(
-    props.pick ? { card: props.pick, way: null, say: props.say } : null,
+    props.pick ? { card: props.pick, way: null, say: props.say, hand } : null,
   );
+  const choice = chosen !== null && chosen.hand === hand ? chosen : null;
+  const setChoice = (
+    next: { card: Card; way: number | null; say?: boolean } | null,
+  ) => setChosen(next && { ...next, hand });
   const ways = myTurn && choice !== null ? capturesOf(view, choice.card) : null;
   const picked = ways !== null && choice !== null ? choice.card : null;
   // The way that is chosen. With one way or none there is nothing to
@@ -110,6 +118,44 @@ export function CharbargCloth(props: {
     way !== null &&
     stopsWith(view, picked, ways[way] ?? []);
   const saying = canStop && choice?.say === true;
+  const playChosen = () => {
+    if (picked === null || ways === null || way === null) return;
+    props.onPlay(picked, ways[way] ?? [], saying);
+    setChosen(null);
+  };
+  // A second tap on the chosen card plays it, when there is nothing
+  // more to choose: the card takes cards in one way, or it takes none.
+  // With more ways I choose one first, and the tap picks none for me.
+  // Where I may say "per shodam" with the play, only the button plays
+  // it: the switch stands beside that button, and two quick taps would
+  // pass the chance before I saw it.
+  const tapPlays = ways !== null && ways.length <= 1 && !canStop;
+
+  // A tap beside my cards and the controls, or Escape, puts the chosen
+  // card back.
+  const bottom = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (picked === null) return;
+    const back = () => setChosen(null);
+    const onDown = (event: PointerEvent) => {
+      const kept =
+        event.target instanceof Element
+          ? event.target.closest(
+              '.cb-ctl, .playing-card[aria-disabled="false"]',
+            )
+          : null;
+      if (kept === null || !bottom.current?.contains(kept)) back();
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") back();
+    };
+    document.addEventListener("pointerdown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [picked]);
 
   const counting =
     myTurn && props.secondsLeft !== null && props.secondsLeft <= countFrom;
@@ -233,17 +279,13 @@ export function CharbargCloth(props: {
       }
       bottom={
         props.watchBrief ?? (
-          <div className="cb-bottom">
+          <div className="cb-bottom" ref={bottom}>
             {picked !== null && ways !== null && (
               <PlayControls
                 ways={ways}
                 chosen={way}
                 onChoose={(index) => setChoice({ card: picked, way: index })}
-                onPlay={() => {
-                  if (way === null) return;
-                  props.onPlay(picked, ways[way] ?? [], saying);
-                  setChoice(null);
-                }}
+                onPlay={playChosen}
                 stop={
                   canStop
                     ? {
@@ -255,16 +297,17 @@ export function CharbargCloth(props: {
                 }
               />
             )}
-            {/* A card is not played with one tap. I choose it first, and
-              a tap on the chosen card puts it back. */}
+            {/* A card is not played with one tap. I choose it first. A
+              second tap on it plays it, if nothing is left to choose. */}
             <Hand
               cards={view.hand}
               playable={myTurn ? view.hand : null}
               picked={myTurn ? picked : undefined}
               apart
-              onPlay={(card) =>
-                setChoice(card === picked ? null : { card, way: null })
-              }
+              onPlay={(card) => {
+                if (card !== picked) setChoice({ card, way: null });
+                else if (tapPlays) playChosen();
+              }}
             />
           </div>
         )
