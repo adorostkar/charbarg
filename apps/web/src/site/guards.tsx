@@ -7,6 +7,7 @@ import { BadLinkScreen } from "../screens/auth/BadLinkScreen.tsx";
 import { ServerDownScreen } from "../screens/auth/ServerDownScreen.tsx";
 import { tablePath } from "../screens/lobby/LobbyScreen.tsx";
 import { useSession } from "../session/Session.tsx";
+import { InvitedNotes } from "./InvitedNotes.tsx";
 
 /** Where a person lands after getting in. A guest has only one table. */
 export function homeOf(me: Me): string {
@@ -53,6 +54,9 @@ export function SignedIn() {
   return (
     <CurrencyScope currency={site.currency}>
       <Outlet />
+      {/* An invite to a table shows over whatever page is open. Only a
+        member can be invited. */}
+      {me.role !== "guest" && <InvitedNotes />}
     </CurrencyScope>
   );
 }

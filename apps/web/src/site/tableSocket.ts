@@ -13,6 +13,7 @@ import {
 } from "@charbarg/protocol";
 import { useCallback, useEffect, useReducer, useRef } from "react";
 import { tellLoggedOut } from "../api/client.ts";
+import { sawTable, takeInvited } from "../api/invited.ts";
 import {
   LiveSocket,
   type EndReason,
@@ -158,7 +159,13 @@ export function useTableSocket(
     const made = new LiveSocket<TableServerMessage, TableClientMessage>({
       path: fillPath(SOCKETS.table, { tableId }),
       parse: (json) => TableServerMessage.safeParse(json).data ?? null,
-      onMessage: (message) => change({ kind: "message", message }),
+      onMessage: (message) => {
+        // What the socket says about me goes to the notes of the site:
+        // an invite that came in just now, and whether I sit here.
+        if (message.type === "invited") takeInvited(message);
+        else if (message.type === "table") sawTable(message.table);
+        change({ kind: "message", message });
+      },
       onStatus: (status, reason) => {
         if (reason === "unauthorized") tellLoggedOut();
         change({ kind: "status", status, reason });

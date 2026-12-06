@@ -16,6 +16,7 @@ import {
   useSearchParams,
 } from "react-router";
 import { ApiRefusal } from "../api/client.ts";
+import type { InviteNote } from "../api/invited.ts";
 import { useI18n } from "../i18n/I18n.tsx";
 import {
   FORGOT_PASSWORD_PATH,
@@ -41,6 +42,7 @@ import { SignUpScreen } from "../screens/auth/SignUpScreen.tsx";
 import { AdminScreen } from "../screens/admin/AdminScreen.tsx";
 import { LobbyScreen } from "../screens/lobby/LobbyScreen.tsx";
 import { StatsScreen } from "../screens/stats/StatsScreen.tsx";
+import { InviteNotes } from "../screens/shell/InviteNotes.tsx";
 import type { SiteShellData } from "../screens/shell/SiteShell.tsx";
 import { ADMIN_PATH, SiteShell } from "../screens/shell/SiteShell.tsx";
 import { HokmTableScreen } from "../screens/table/HokmTableScreen.tsx";
@@ -68,6 +70,11 @@ import { SampleCharbargRoutes } from "./charbarg/pages.tsx";
 import { SampleTwentyOneRoutes } from "./twenty-one/pages.tsx";
 import { SampleLeftStampPage } from "./leftStamp.tsx";
 import { SampleMomentPage } from "./moments.tsx";
+import {
+  sampleInvitedTable,
+  sampleInviteNote,
+  withInvited,
+} from "./invited.ts";
 import { useSampleMembers } from "./members.ts";
 import { sampleMe, samplePeople } from "./people.ts";
 import { SampleShelemRoutes } from "./shelem/pages.tsx";
@@ -198,6 +205,12 @@ export function SampleLobbyPage(props: {
   empty?: boolean;
   /** I am a member with this many invites to the site, not the admin. */
   allowance?: SampleAllowance;
+  /**
+   * Someone invited me to a table just now. `one`: I sit nowhere, and
+   * can sit down there. `two`: I sit at my table, and two people
+   * invited me to two tables.
+   */
+  invited?: "one" | "two";
 }) {
   const { t, lang } = useI18n();
   const [now] = useState(() => Date.now());
@@ -206,13 +219,43 @@ export function SampleLobbyPage(props: {
   const { added, addTable } = useSampleSite();
   const shell = useSampleShell(props.empty, props.allowance);
   const all = useSampleTables();
+  // The tables I am invited to, and the notes about them that are
+  // still open. Only the server can seat a person: a note just closes.
+  const invitedTables =
+    props.invited === "one"
+      ? [sampleInvitedTable(lang, now, "t2", "omid", true)]
+      : props.invited === "two"
+        ? [
+            sampleInvitedTable(lang, now, "t2", "omid", false),
+            sampleInvitedTable(lang, now - 20_000, "t4", "nasrin", false),
+          ]
+        : [];
+  const [closed, setClosed] = useState<readonly string[]>([]);
+  const close = (note: InviteNote) =>
+    setClosed((old) => [...old, note.table.id]);
   const tables = props.empty
     ? []
     : props.bot
       ? withMyBot(all, shell.me, props.bot === "busy")
-      : all;
+      : withInvited(all, invitedTables).filter(
+          // With one invite I sit nowhere.
+          (table) => props.invited !== "one" || table.you.seat === null,
+        );
   return (
-    <SiteShell {...shell}>
+    <SiteShell
+      {...shell}
+      inviteTable={props.invited === "one" ? null : shell.inviteTable}
+    >
+      <InviteNotes
+        notes={invitedTables
+          .filter((table) => !closed.includes(table.id))
+          .map(sampleInviteNote)}
+        seatedAt={tables.find((table) => table.you.seat !== null)?.id ?? null}
+        hereId={null}
+        onSit={close}
+        onSee={close}
+        onClose={close}
+      />
       <LobbyScreen
         me={shell.me}
         site={SAMPLE_SITE}
@@ -489,6 +532,13 @@ export function SampleRoutes() {
         <Route path="/bot-seat" element={<SampleLobbyPage bot="seat" />} />
         <Route path="/bot-busy" element={<SampleLobbyPage bot="busy" />} />
         <Route path="/empty" element={<SampleLobbyPage empty />} />
+        {/* Someone invited me to a table: the note, and the table that
+            stands first in the list with its mark. */}
+        <Route path="/invited" element={<SampleLobbyPage invited="one" />} />
+        <Route
+          path="/invited-two"
+          element={<SampleLobbyPage invited="two" />}
+        />
         {/* A member and their invites to the site: some left, none left
             (with a table to invite to), and a number of 0 (with none). */}
         <Route

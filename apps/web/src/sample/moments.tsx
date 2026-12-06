@@ -9,6 +9,9 @@ import {
   type Seat,
 } from "@charbarg/engine";
 import type { Me, SeatInfo, TableInfo } from "@charbarg/protocol";
+import { useState } from "react";
+import type { InviteNote } from "../api/invited.ts";
+import { InviteNotes } from "../screens/shell/InviteNotes.tsx";
 import { Navigate, useParams } from "react-router";
 import { useI18n } from "../i18n/I18n.tsx";
 import type { Lang } from "../i18n/format.ts";
@@ -29,6 +32,7 @@ import {
   type PastHand,
 } from "./hokm.ts";
 import { sampleTables } from "./lobby.ts";
+import { sampleInvitedTable, sampleInviteNote } from "./invited.ts";
 import { useSampleMembers } from "./members.ts";
 import { sampleMe, samplePeople } from "./people.ts";
 import {
@@ -68,6 +72,8 @@ interface Moment {
   canSit?: boolean;
   /** The table where I sit now, when a bot holds my seat at this one. */
   otherTable?: { id: string; name: string };
+  /** Someone invited me to another table just now: the note about it. */
+  invite?: InviteNote;
 }
 
 /** The pictures a step of the game gives, as the table screen makes them. */
@@ -278,6 +284,35 @@ const MOMENTS: Record<string, (lang: Lang) => Moment> = {
     table: quickHokm(lang, [null, "leila", "omid", null], null),
     frame: null,
     canSit: true,
+  }),
+  /**
+   * Before the game at the table of Omid: he invited me, I came to
+   * look, and I can sit down.
+   */
+  "wait-invited": (lang) => {
+    const table = quickHokm(lang, [null, "leila", "omid", null], null);
+    return {
+      table: {
+        ...table,
+        you: {
+          ...table.you,
+          invited: { by: samplePeople(lang).omid, at: Date.now() - 60_000 },
+        },
+      },
+      frame: null,
+      canSit: true,
+    };
+  },
+  /**
+   * In the middle of a hand, Omid invites me to his table. I sit here:
+   * the note says so, and it has no way to the other table.
+   */
+  invited: (lang) => ({
+    table: sampleTableInPlay(lang),
+    frame: framesOf(sampleHokmState())[0]!,
+    invite: sampleInviteNote(
+      sampleInvitedTable(lang, Date.now(), "t2", "omid", false),
+    ),
   }),
   /** The same table in play: I watch, and all seats are taken. */
   watch: (lang) => {
@@ -566,46 +601,60 @@ function MomentView(props: { moment: Moment }) {
   const me: Me = guest
     ? { ...sampleMe(lang), name: guest, role: "guest", email: null }
     : sampleMe(lang);
+  const [noteOpen, setNoteOpen] = useState(true);
+  const { invite } = props.moment;
   return (
-    <HokmTableView
-      me={me}
-      guestEmail={guest ? "sina@example.com" : null}
-      // Only the server can change a name. The sheet then closes.
-      onRename={guest ? async () => {} : undefined}
-      table={table}
-      frame={frame}
-      seatMap={null}
-      secondsLeft={props.moment.seconds ?? null}
-      {...talk}
-      onAction={() => {}}
-      onSendInvite={() => {}}
-      members={guest ? null : members}
-      onStart={() => {}}
-      onFillBots={() => {}}
-      onSit={props.moment.canSit ? () => {} : null}
-      otherTable={props.moment.otherTable}
-      end={end ?? null}
-      onPlayAgain={() => {}}
-      onSeeAccounts={() => {}}
-      notice={props.moment.notice ?? null}
-      timedOut={
-        timedOut && {
-          seat: timedOut.seat,
-          events: [{ type: "cardPlayed", ...timedOut }],
+    <>
+      {invite && (
+        <InviteNotes
+          notes={noteOpen ? [invite] : []}
+          seatedAt={table.you.seat === null ? null : table.id}
+          hereId={table.id}
+          onSit={() => setNoteOpen(false)}
+          onSee={() => setNoteOpen(false)}
+          onClose={() => setNoteOpen(false)}
+        />
+      )}
+      <HokmTableView
+        me={me}
+        guestEmail={guest ? "sina@example.com" : null}
+        // Only the server can change a name. The sheet then closes.
+        onRename={guest ? async () => {} : undefined}
+        table={table}
+        frame={frame}
+        seatMap={null}
+        secondsLeft={props.moment.seconds ?? null}
+        {...talk}
+        onAction={() => {}}
+        onSendInvite={() => {}}
+        members={guest ? null : members}
+        onStart={() => {}}
+        onFillBots={() => {}}
+        onSit={props.moment.canSit ? () => {} : null}
+        otherTable={props.moment.otherTable}
+        end={end ?? null}
+        onPlayAgain={() => {}}
+        onSeeAccounts={() => {}}
+        notice={props.moment.notice ?? null}
+        timedOut={
+          timedOut && {
+            seat: timedOut.seat,
+            events: [{ type: "cardPlayed", ...timedOut }],
+          }
         }
-      }
-      onLeave={() => {}}
-      onRetry={() => {}}
-      elsewhere={props.moment.elsewhere ? () => {} : null}
-      awayEnd={
-        props.moment.awayEnd && {
-          stake: table.stake,
-          debts: props.moment.awayEnd,
-          onClose: () => {},
-          onSeeAccounts: () => {},
+        onLeave={() => {}}
+        onRetry={() => {}}
+        elsewhere={props.moment.elsewhere ? () => {} : null}
+        awayEnd={
+          props.moment.awayEnd && {
+            stake: table.stake,
+            debts: props.moment.awayEnd,
+            onClose: () => {},
+            onSeeAccounts: () => {},
+          }
         }
-      }
-    />
+      />
+    </>
   );
 }
 

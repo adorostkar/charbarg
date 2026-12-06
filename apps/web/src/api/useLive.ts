@@ -5,6 +5,7 @@ import {
   type TableInfo,
 } from "@charbarg/protocol";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { sawTables, takeInvited } from "./invited.ts";
 import { call, tellLoggedOut } from "./client.ts";
 import { LiveSocket, type EndReason, type SocketStatus } from "./socket.ts";
 import type { Loaded } from "./useLoad.ts";
@@ -43,6 +44,8 @@ function useLive<In, T>(
   parse: (json: unknown) => In | null,
   take: (data: T | null, message: In) => T | null,
   first?: () => Promise<T>,
+  /** Hears every message as it comes in, once, before `take`. */
+  hear?: (message: In) => void,
 ): {
   state: Loaded<T>;
   live: boolean;
@@ -58,9 +61,9 @@ function useLive<In, T>(
   });
   const socket = useRef<LiveSocket<In> | null>(null);
   // The newest functions, without making the connection again.
-  const latest = useRef({ parse, take, first });
+  const latest = useRef({ parse, take, first, hear });
   useEffect(() => {
-    latest.current = { parse, take, first };
+    latest.current = { parse, take, first, hear };
   });
 
   /** Ask for the data with the plain call. The socket may be faster. */
@@ -89,11 +92,13 @@ function useLive<In, T>(
     const live = new LiveSocket<In>({
       path,
       parse: (json) => latest.current.parse(json),
-      onMessage: (message) =>
+      onMessage: (message) => {
+        latest.current.hear?.(message);
         change((old) => ({
           ...old,
           data: latest.current.take(old.data, message),
-        })),
+        }));
+      },
       onStatus: (status, reason) => {
         // The login ran out, or it was ended on another device.
         if (reason === "unauthorized") tellLoggedOut();
@@ -140,6 +145,15 @@ function useLive<In, T>(
   };
 }
 
+/**
+ * What the lobby socket says about me: an invite that came in just
+ * now, and with each list the table where I sit.
+ */
+function hearLobby(message: LobbyServerMessage): void {
+  if (message.type === "invited") takeInvited(message);
+  else sawTables(message.tables);
+}
+
 const listTables = async () => (await call(API.listTables, null)).tables;
 
 /**
@@ -149,6 +163,10 @@ const listTables = async () => (await call(API.listTables, null)).tables;
  *
  * The first list also comes by a plain call, so a page shows the tables
  * even when its socket hangs.
+ *
+ * The socket also carries the notes for me (an invite to a table).
+ * They go to `site/invited.ts`, which shows them on whatever page is
+ * open.
  */
 export function useLobbyTables() {
   return useLive<LobbyServerMessage, TableInfo[]>(
@@ -157,5 +175,6 @@ export function useLobbyTables() {
     // A note for the person (`invited`) is not a list of tables.
     (old, message) => (message.type === "tables" ? message.tables : old),
     listTables,
+    hearLobby,
   );
 }

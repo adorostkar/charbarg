@@ -1769,6 +1769,157 @@ describe("the lobby", () => {
   });
 });
 
+describe("an invite to a table that comes in while the site is open", () => {
+  /** The private table "Late Hokm" of Kian, as I see it once invited. */
+  const late = (canSit = true) =>
+    table({
+      id: "t11",
+      name: "Late Hokm",
+      host: { id: "u-kian", name: "Kian" },
+      visibility: "private",
+      you: {
+        ...table().you,
+        canSit,
+        invited: { by: { id: "u-kian", name: "Kian" }, at: 500 },
+      },
+    });
+  const invited = (canSit = true) => ({
+    type: "invited",
+    table: late(canSit),
+    by: { id: "u-kian", name: "Kian" },
+    at: 500,
+  });
+  const note = () => document.querySelector(".invite-note")?.textContent;
+
+  test('in the lobby: the note shows with no reload, the table stands first with its mark, and "Sit down" takes the seat', async () => {
+    const seated = late(false);
+    const server = fakeServer({
+      ...signedIn(person(), [table()]),
+      "POST /api/tables/t11/sit": {
+        table: { ...seated, you: { ...seated.you, seat: 1, invited: null } },
+      },
+      "GET /api/tables/t11": {
+        table: { ...seated, you: { ...seated.you, seat: 1, invited: null } },
+      },
+    });
+    open("/");
+    await heading("Tables");
+    expect(note()).toBeUndefined();
+
+    // The server tells the lobby socket: first the list, then the note.
+    act(() => {
+      server.tell("/api/lobby/ws", {
+        type: "tables",
+        tables: [table(), late()],
+      });
+      server.tell("/api/lobby/ws", invited());
+    });
+    expect(note()).toBe(
+      "Kian invites you to the Hokm table “Late Hokm”.Sit downNot now",
+    );
+    // The same note on a second socket is not a second note.
+    act(() => server.tell("/api/lobby/ws", invited()));
+    expect(document.querySelectorAll(".invite-note")).toHaveLength(1);
+    // The invited table is the first row, with its mark.
+    const rows = [...document.querySelectorAll(".table-row")];
+    expect(rows.map((row) => row.querySelector("h3")!.textContent)).toEqual([
+      "Late Hokm",
+      "Evening Hokm",
+    ]);
+    expect(
+      within(rows[0] as HTMLElement).getByText("You are invited · by Kian"),
+    ).toBeTruthy();
+
+    await userEvent.click(
+      within(document.querySelector<HTMLElement>(".invite-note")!).getByRole(
+        "button",
+        { name: "Sit down" },
+      ),
+    );
+    await heading("Late Hokm");
+    expect(path()).toBe("/tables/t11");
+    expect(server.sent("POST /api/tables/t11/sit")).toEqual([{}]);
+    expect(note()).toBeUndefined();
+  });
+
+  test("on another page of the site the note shows too, and it stays when I go to the lobby", async () => {
+    const server = fakeServer(signedIn(person(), []));
+    open("/stats");
+    await heading("Your numbers");
+    act(() => server.tell("/api/lobby/ws", invited()));
+    expect(note()).toContain("Kian invites you to the Hokm table “Late Hokm”.");
+    await userEvent.click(screen.getAllByRole("link", { name: "Tables" })[0]!);
+    await heading("Tables");
+    expect(note()).toContain("Kian invites you");
+    // "Not now" puts it away. The table keeps its mark in the lobby.
+    act(() =>
+      server.tell("/api/lobby/ws", { type: "tables", tables: [late()] }),
+    );
+    await press("Not now");
+    expect(note()).toBeUndefined();
+    expect(screen.getByText("You are invited · by Kian")).toBeTruthy();
+  });
+
+  test("at the table where I sit: the note comes over the socket of the table, and has no way to the other table", async () => {
+    const mine = table({ you: { ...table().you, seat: 1, canSit: false } });
+    const server = fakeServer({
+      ...signedIn(person(), []),
+      "GET /api/tables/t9": { table: mine },
+    });
+    open("/tables/t9");
+    await heading("Evening Hokm");
+    act(() => server.tell("/api/tables/t9/ws", invited(false)));
+    expect(note()).toBe(
+      "Kian invites you to the Hokm table “Late Hokm”.Leave your table first. The invite waits for you in the lobby.Close",
+    );
+    await press("Close");
+    expect(note()).toBeUndefined();
+    expect(path()).toBe("/tables/t9");
+  });
+
+  test("at a table I only watch, the note leads to the other table", async () => {
+    const server = fakeServer({
+      ...signedIn(person(), []),
+      "GET /api/tables/t9": {
+        table: table({ you: { ...table().you, canSit: false } }),
+      },
+      "POST /api/tables/t11/sit": { refuse: "table_full" },
+    });
+    open("/tables/t9");
+    await heading("Evening Hokm");
+    act(() => server.tell("/api/tables/t9/ws", invited()));
+    // The seat was taken a moment before: the page says why, and stays.
+    await press("Sit down");
+    expect(
+      await screen.findByText("No seat is free at this table."),
+    ).toBeTruthy();
+    expect(path()).toBe("/tables/t9");
+    expect(note()).toContain("Kian invites you");
+  });
+
+  test("the notes are forgotten when I sign out", async () => {
+    const server = fakeServer({
+      ...signedIn(person(), []),
+      "POST /api/auth/logout": {},
+    });
+    open("/");
+    await heading("Tables");
+    act(() => server.tell("/api/lobby/ws", invited()));
+    expect(note()).toContain("Kian invites you");
+    await userEvent.click(
+      within(screen.getByRole("banner")).getByRole("button", { name: /Sara/ }),
+    );
+    await userEvent.click(
+      within(screen.getByRole("dialog", { name: "Your account" })).getByRole(
+        "button",
+        { name: "Sign out" },
+      ),
+    );
+    await heading("Sign in");
+    expect(note()).toBeUndefined();
+  });
+});
+
 describe("a table", () => {
   const seated = table({ you: { ...table().you, seat: 1, canSit: false } });
 
