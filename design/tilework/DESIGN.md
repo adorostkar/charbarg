@@ -246,6 +246,7 @@ In the app: `TableShell.tsx` is the frame, `TableCloth.tsx` the cloth with up to
 
 - A row of cards at the bottom of the cloth. On the phone they overlap. On desktop they do not.
 - Cards I may not play have a turquoise tint over them. Cards I may play lie in the row as they are: no card is lifted before I touch it.
+- **A card is played with two taps**, in every game where a tap on a card plays it (Hokm, Shelem, Spades). The first tap lifts the card by 10 px, with the 2 px saffron outline of a chosen card, and plays nothing. The line beside my name then says "Tap the card again to play it". A tap on the lifted card plays it. A tap on another card lifts that one. A tap beside the cards, or Escape, puts the card back. Two quick taps play the card at once, so a person who is sure loses no time. The keyboard works the same: Enter lifts, Enter again plays. A lifted card goes back by itself when the turn is over or the game played for me. The same on phone and desktop. (The mockup plays a card with one tap.)
 - Above the hand is my own row: my star and name, and on the other side one bold line with one plain line under it. This is the "now" line. On my turn it says "Your turn" and the reason, such as "You must follow Clubs".
 - When a game needs a choice from me, the controls sit between my row and my cards. See "Shared parts on the cloth".
 
