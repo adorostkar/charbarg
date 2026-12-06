@@ -1,3 +1,4 @@
+import { SHUFFLE_LEVELS, type ShuffleLevel } from "@charbarg/engine";
 import {
   DEFAULT_TURN_SECONDS,
   GAME_RULES,
@@ -31,6 +32,34 @@ export interface NewTableDraft {
   shelemStrict: boolean;
   /** Shelem: a bid that fails can cost up to triple. */
   shelemTriple: boolean;
+  /** Hokm and Shelem: how much the cards are shuffled before a deal. */
+  shuffle: ShuffleLevel;
+}
+
+/** The games whose table has a choice of how much the cards are shuffled. */
+const SHUFFLE_GAMES: readonly GameId[] = ["hokm", "shelem"];
+
+/**
+ * The levels of shuffle to choose from at a table of this game. Empty:
+ * the game always shuffles in full, and the form has no such field.
+ */
+export function shuffleChoices(game: GameId): readonly ShuffleLevel[] {
+  return SHUFFLE_GAMES.includes(game) ? SHUFFLE_LEVELS : [];
+}
+
+/**
+ * How much the cards are shuffled at a table, from its settings. A
+ * table that says nothing, or a game with no such setting, shuffles in
+ * full.
+ */
+export function shuffleOf(table: {
+  game: GameId;
+  options: CreateTableRequest["options"];
+}): ShuffleLevel {
+  const level = shuffleChoices(table.game).find(
+    (one) => one === table.options.shuffle,
+  );
+  return level ?? "full";
 }
 
 /**
@@ -83,6 +112,7 @@ export function startDraft(games: readonly GameId[]): NewTableDraft {
     // The settings of Shelem start as the rules of the game have them.
     shelemStrict: false,
     shelemTriple: true,
+    shuffle: "full",
   };
 }
 
@@ -140,17 +170,24 @@ export function blindsOf(
 
 /**
  * The settings of the game, as the server takes them for that game:
- * the blinds of poker, the two rules of Shelem, nothing for the others.
+ * the blinds of poker, the two rules of Shelem, the shuffle of Hokm and
+ * Shelem, nothing for the others. A full shuffle is what a game does
+ * when nothing is said, so it is not sent.
  */
 export function optionsOf(draft: NewTableDraft): CreateTableRequest["options"] {
   if (draft.game === "poker") return blindsOf(draft) ?? {};
+  const shuffle: CreateTableRequest["options"] =
+    shuffleChoices(draft.game).length > 0 && draft.shuffle !== "full"
+      ? { shuffle: draft.shuffle }
+      : {};
   if (draft.game === "shelem") {
     return {
       strictMode: draft.shelemStrict,
       triplePenalty: draft.shelemTriple,
+      ...shuffle,
     };
   }
-  return {};
+  return shuffle;
 }
 
 /**

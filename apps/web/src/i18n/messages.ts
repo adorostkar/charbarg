@@ -182,6 +182,14 @@ export const en = {
   nt_shTriple0: "Double at most",
   nt_shHint:
     "A failed bid costs the bid. It costs double if the other team made 85 or more, and triple at 125 or more.",
+  nt_shuffle: "Shuffle",
+  shuffle_full: "Full shuffle",
+  shuffle_light: "Light shuffle",
+  shuffle_barely: "Barely shuffled",
+  nt_shuffleShelem:
+    "Less shuffle gives longer suits and higher bids. Every seat gets the same chance.",
+  nt_shuffleHokm:
+    "Less shuffle gives longer suits, so the Hakem’s side wins a hand more often. Every seat gets the same chance.",
   nt_who: "Who can sit down",
   nt_any: "Any member",
   nt_inv: "Only people I invite",
@@ -826,6 +834,14 @@ export const fa: Record<MessageKey, string> = {
   nt_shTriple0: "حداکثر دو برابر",
   nt_shHint:
     "تیمی که خوانده‌اش را نگیرد، به اندازهٔ خوانده منفی می‌شود. اگر تیم مقابل ۸۵ یا بیشتر گرفته باشد دو برابر، و با ۱۲۵ یا بیشتر سه برابر.",
+  nt_shuffle: "بُر زدن برگ‌ها",
+  shuffle_full: "بُر کامل",
+  shuffle_light: "بُر سبک",
+  shuffle_barely: "تقریباً بُر نخورده",
+  nt_shuffleShelem:
+    "با بُر کمتر، از یک خال برگ‌های بیشتری به هر دست می‌رسد و خواندن‌ها بالاتر می‌رود. شانس همهٔ صندلی‌ها یکسان است.",
+  nt_shuffleHokm:
+    "با بُر کمتر، از یک خال برگ‌های بیشتری به هر دست می‌رسد و تیم حاکم بیشتر دست را می‌برد. شانس همهٔ صندلی‌ها یکسان است.",
   nt_who: "چه کسی می‌تواند بنشیند؟",
   nt_any: "همهٔ اعضا",
   nt_inv: "فقط کسانی که دعوت می‌کنم",

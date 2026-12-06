@@ -1,3 +1,4 @@
+import { hokm, shelem } from "@charbarg/engine";
 import { CreateTableRequest, GAME_IDS, type GameId } from "@charbarg/protocol";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -209,6 +210,86 @@ describe("what the form sends", () => {
     expect(group("A bid that is made scores")).toBeNull();
     await choose("Open the table");
     expect(sent(onCreate).options).toEqual({});
+  });
+
+  test("Hokm and Shelem ask how much the cards are shuffled, and send it only when it is not the full shuffle", async () => {
+    const onCreate = open();
+    // Hokm: the full shuffle is chosen, and nothing is sent for it.
+    expect(
+      within(group("Shuffle")!)
+        .getAllByRole("button")
+        .map((button) => [
+          button.textContent,
+          button.getAttribute("aria-pressed"),
+        ]),
+    ).toEqual([
+      ["Full shuffle", "true"],
+      ["Light shuffle", "false"],
+      ["Barely shuffled", "false"],
+    ]);
+    expect(
+      screen.getByText(/the Hakem’s side wins a hand more often/),
+    ).toBeTruthy();
+    await choose("Open the table");
+    expect(sent(onCreate).options).toEqual({});
+    await choose("Light shuffle");
+    await choose("Open the table");
+    expect(sent(onCreate).options).toEqual({ shuffle: "light" });
+
+    // Shelem keeps the choice and sends it beside its two rules.
+    await choose("Shelem");
+    expect(screen.getByText(/longer suits and higher bids/)).toBeTruthy();
+    await choose("Barely shuffled");
+    await choose("Open the table");
+    expect(sent(onCreate).options).toEqual({
+      strictMode: false,
+      triplePenalty: true,
+      shuffle: "barely",
+    });
+    await choose("Full shuffle");
+    await choose("Open the table");
+    expect(sent(onCreate).options).toEqual({
+      strictMode: false,
+      triplePenalty: true,
+    });
+  });
+
+  test("the other games have no choice of shuffle and send none, whatever was chosen before", async () => {
+    const onCreate = open();
+    await choose("Barely shuffled");
+    for (const name of ["Spades", "Charbarg", "Poker", "21"]) {
+      await choose(name);
+      expect(group("Shuffle"), name).toBeNull();
+      await choose("Open the table");
+      expect(sent(onCreate).options, name).not.toHaveProperty("shuffle");
+    }
+    // Back at Hokm the choice is still there.
+    await choose("Hokm");
+    await choose("Open the table");
+    expect(sent(onCreate).options).toEqual({ shuffle: "barely" });
+  });
+
+  test("the games take every level of shuffle that the form sends", async () => {
+    const onCreate = open();
+    for (const [name, game] of [
+      ["Hokm", hokm],
+      ["Shelem", shelem],
+    ] as const) {
+      await choose(name);
+      for (const level of [
+        "Full shuffle",
+        "Light shuffle",
+        "Barely shuffled",
+      ]) {
+        await choose(level);
+        await choose("Open the table");
+        const { options } = sent(onCreate);
+        expect(
+          () => game.create({ seatCount: 4, options, seed: "a" }),
+          `${name}, ${level}`,
+        ).not.toThrow();
+      }
+    }
   });
 
   test("poker sends its variant and the buy-in", async () => {

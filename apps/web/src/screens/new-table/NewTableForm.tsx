@@ -16,6 +16,7 @@ import {
   fieldsFor,
   seatChoices,
   seatsOf,
+  shuffleChoices,
   startDraft,
   toRequest,
   withGame,
@@ -25,8 +26,9 @@ import {
 /**
  * The form that opens a new table. It goes inside a sheet.
  *
- * The fields follow the game: only poker has variants, and a 21 table
- * asks for no bots and no stake. `onCreate` gets the request in the shape
+ * The fields follow the game: only poker has variants, a 21 table asks
+ * for no bots and no stake, and Hokm and Shelem ask how much the cards
+ * are shuffled. `onCreate` gets the request in the shape
  * the server takes.
  */
 export function NewTableForm(props: {
@@ -59,6 +61,7 @@ export function NewTableForm(props: {
     setDraft((old) => ({ ...old, ...change }));
   const fields = fieldsFor(draft.game);
   const seats = seatChoices(draft);
+  const shuffles = shuffleChoices(draft.game);
   const siteVoice = props.voice !== false;
 
   const { busy, error, setError, run } = useSubmit();
@@ -140,6 +143,24 @@ export function NewTableForm(props: {
             />
           </FieldGroup>
         </>
+      )}
+      {/* Hokm and Shelem: how much the cards are shuffled before a deal. */}
+      {shuffles.length > 0 && (
+        <FieldGroup
+          label={t("nt_shuffle")}
+          hint={t(
+            draft.game === "hokm" ? "nt_shuffleHokm" : "nt_shuffleShelem",
+          )}
+        >
+          <Segmented
+            value={draft.shuffle}
+            onChange={(shuffle) => set({ shuffle })}
+            options={shuffles.map((level) => ({
+              value: level,
+              label: t(`shuffle_${level}`),
+            }))}
+          />
+        </FieldGroup>
       )}
       {draft.game === "poker" && (
         <div className="field-pair">
