@@ -370,7 +370,12 @@ export function SampleTablePage() {
   const { t, lang } = useI18n();
   const { tableId = MY_TABLE_ID } = useParams();
   const [search] = useSearchParams();
-  const table = useSampleTable(lang, tableId, search.get("seed"));
+  const table = useSampleTable(
+    lang,
+    tableId,
+    search.get("seed"),
+    search.get("people") === "4",
+  );
   const talk = useSampleTalk(lang, table.table);
   const toast = useToast();
   const navigate = useNavigate();

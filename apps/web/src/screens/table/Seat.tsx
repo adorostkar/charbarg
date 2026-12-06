@@ -45,6 +45,11 @@ export function Seat(props: {
           <span className="seat__name">
             <b>{face.name}</b>
           </span>
+          {props.note && (
+            <span className="seat__sub">
+              <i>{props.note}</i>
+            </span>
+          )}
         </span>
       </div>
     );

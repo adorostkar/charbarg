@@ -72,6 +72,47 @@ export function sampleTableWaiting(lang: Lang): TableInfo {
   };
 }
 
+/**
+ * My own table before the game with four people at it: Babak and Mina
+ * sit in the two seats that were empty. For the sheet that arranges
+ * the seats.
+ */
+export function sampleTableFull(lang: Lang): TableInfo {
+  const p = samplePeople(lang);
+  const table = sampleTableWaiting(lang);
+  const more = [p.babak, p.mina];
+  return {
+    ...table,
+    seats: table.seats.map((seat) =>
+      seat.kind === "empty"
+        ? {
+            kind: "person",
+            user: more.shift()!,
+            guest: false,
+            connected: true,
+            keptUntil: null,
+            chips: null,
+          }
+        : seat,
+    ),
+    you: { ...table.you, canStart: true },
+  };
+}
+
+/**
+ * The seats of a sample table after the host arranged them. The sample
+ * game deals to me in seat 0, so the seats are turned until I sit
+ * there again: the people across from each other stay across.
+ */
+function arrangedSeats(seats: readonly SeatInfo[], meId: string): SeatInfo[] {
+  const mine = seats.findIndex(
+    (seat) => seat.kind === "person" && seat.user.id === meId,
+  );
+  return mine <= 0
+    ? [...seats]
+    : [...seats.slice(mine), ...seats.slice(0, mine)];
+}
+
 /** The same table with a bot in every empty seat. Now I can start. */
 export function withBots(table: TableInfo): TableInfo {
   return {
@@ -169,6 +210,8 @@ export function useSampleTable(
   lang: Lang,
   tableId: string,
   seed: string | null,
+  /** Four people sit at my own table, not two. */
+  full = false,
 ): Pick<
   HokmTableProps,
   | "table"
@@ -178,20 +221,35 @@ export function useSampleTable(
   | "onSit"
   | "onSendInvite"
   | "members"
+  | "arrange"
   | "end"
   | "onPlayAgain"
 > & { game: ReturnType<typeof useSampleHokm>["message"] } {
   const waiting = tableId === NEW_TABLE_ID;
   const members = useSampleMembers();
   const [bots, setBots] = useState(false);
-  const base = waiting ? sampleTableWaiting(lang) : sampleTableInPlay(lang);
+  const first = !waiting
+    ? sampleTableInPlay(lang)
+    : full
+      ? sampleTableFull(lang)
+      : sampleTableWaiting(lang);
+  // The seats as the host arranged them in this visit.
+  const [seats, setSeats] = useState<SeatInfo[] | null>(null);
+  const base: TableInfo = seats ? { ...first, seats } : first;
+  const meId = sampleMe(lang).id;
+  const arrangeTo = (next: SeatInfo[]): TableInfo => {
+    const turned = arrangedSeats(next, meId);
+    setSeats(turned);
+    return { ...base, seats: turned };
+  };
   const game = useSampleHokm(base.turnSeconds, () =>
     waiting ? null : sampleGameInPlay(),
   );
   const seated = bots ? withBots(base) : base;
   const table: TableInfo = game.message
     ? { ...seated, status: "playing", you: { ...seated.you, canStart: false } }
-    : seated;
+    : // At my own table I am the host: I can arrange the seats.
+      { ...seated, you: { ...seated.you, canArrange: waiting } };
   const result = game.message?.view.result;
   const begin = () => game.begin(seed ?? `sample ${Date.now()}`);
   return {
@@ -214,5 +272,26 @@ export function useSampleTable(
     // Only the server can send an email. The form then says "sent".
     onSendInvite: () => {},
     members,
+    // There is no server: the sample moves the seats itself.
+    arrange: {
+      swap: async (a, b) =>
+        arrangeTo(
+          base.seats.map((seat, at) =>
+            at === a ? base.seats[b]! : at === b ? base.seats[a]! : seat,
+          ),
+        ),
+      mix: async () => {
+        // Another order than the one that is there, like the server.
+        const text = (seats: readonly SeatInfo[]) =>
+          seats.map((seat) => JSON.stringify(seat)).join();
+        for (;;) {
+          const mixed = arrangedSeats(
+            [...base.seats].sort(() => Math.random() - 0.5),
+            meId,
+          );
+          if (text(mixed) !== text(base.seats)) return arrangeTo(mixed);
+        }
+      },
+    },
   };
 }

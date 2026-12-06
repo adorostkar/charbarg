@@ -604,6 +604,14 @@ export function TablePage() {
       invites={invites}
       members={guest ? null : TABLE_MEMBERS}
       inviteAtStart={inviteFirst}
+      // The host arranges the seats before a match. A refusal shows
+      // in the sheet.
+      arrange={{
+        swap: async (a, b) =>
+          (await call(API.swapSeats, { a, b }, { tableId })).table,
+        mix: async () =>
+          (await call(API.shuffleSeats, null, { tableId })).table,
+      }}
       onStart={() => void run(() => call(API.startGame, null, { tableId }))}
       // The server puts bots in the empty seats when the game starts.
       onFillBots={null}

@@ -9,6 +9,7 @@ import type {
 import type { InviteDraft } from "../lobby/InviteForm.tsx";
 import type { TableMembers } from "../lobby/MemberPicker.tsx";
 import type { Debt } from "../lobby/lobby.ts";
+import type { ArrangeSeats } from "./arrange.ts";
 import type { AwayEnd } from "./moments/AwayEnd.tsx";
 import type { ChatLine } from "./Chat.tsx";
 
@@ -98,6 +99,12 @@ export interface TableShellProps {
    * open when the table shows, if I may invite here.
    */
   inviteAtStart?: boolean;
+  /**
+   * The host arranges the seats: two seats change places, or all are
+   * mixed. The frame offers it only while the server says I may
+   * (`you.canArrange`). Left out or `null`: this page cannot.
+   */
+  arrange?: ArrangeSeats | null;
   /** Start the game. The button is dimmed until the server says I may. */
   onStart: () => void;
   /** Put bots in the empty seats, before the game. `null` hides the button. */

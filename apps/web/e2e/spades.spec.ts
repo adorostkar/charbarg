@@ -60,10 +60,14 @@ test("two people sit at a Spades table, bots take the other seats, and the biddi
     .locator("article", { hasText: TABLE })
     .getByRole("button", { name: "Sit down" })
     .click();
-  await expect(cloth(nasrin).getByText(SAMAN.name)).toBeVisible();
+  await expect(
+    cloth(nasrin).getByText(SAMAN.name, { exact: true }),
+  ).toBeVisible();
   // The admin comes to watch, by the address of the table.
   await admin.goto(nasrin.url());
-  await expect(cloth(admin).getByText(NASRIN.name)).toBeVisible();
+  await expect(
+    cloth(admin).getByText(NASRIN.name, { exact: true }),
+  ).toBeVisible();
 
   await nasrin.getByRole("button", { name: "Start the game" }).click();
   for (const page of [nasrin, saman, admin]) {

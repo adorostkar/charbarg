@@ -1946,6 +1946,70 @@ describe("a table", () => {
     expect(screen.getByText("You left the table.")).toBeTruthy();
   });
 
+  test("the host arranges the seats with the two calls of the server, and a refusal shows in the sheet", async () => {
+    const sara = { id: "u-sara", name: "Sara" };
+    const seat = (user: { id: string; name: string }) =>
+      ({
+        kind: "person",
+        user,
+        guest: false,
+        connected: true,
+        keptUntil: null,
+        chips: null,
+      }) as const;
+    const mine = table({
+      host: sara,
+      seats: [
+        seat(sara),
+        seat({ id: "u-omid", name: "Omid" }),
+        { kind: "empty" },
+        { kind: "empty" },
+      ],
+      you: {
+        ...table().you,
+        seat: 0,
+        isHost: true,
+        canSit: false,
+        canArrange: true,
+      },
+    });
+    const moved = {
+      ...mine,
+      seats: [mine.seats[0]!, mine.seats[2]!, mine.seats[1]!, mine.seats[3]!],
+    };
+    const server = fakeServer({
+      ...signedIn(person(), []),
+      "GET /api/tables/t9": { table: mine },
+      "POST /api/tables/t9/seats/swap": { table: moved },
+      "POST /api/tables/t9/seats/shuffle": { refuse: "game_in_progress" },
+    });
+    open("/tables/t9");
+    await heading("Evening Hokm");
+    await press("Arrange seats");
+    const sheet = within(screen.getByRole("dialog", { name: "Arrange seats" }));
+    await userEvent.click(sheet.getByRole("button", { name: /Omid/ }));
+    await userEvent.click(
+      sheet.getAllByRole("button", { name: /Empty seat/ })[0]!,
+    );
+    expect(await sheet.findByText("Omid moved to the free seat.")).toBeTruthy();
+    expect(server.sent("POST /api/tables/t9/seats/swap")).toEqual([
+      { a: 1, b: 2 },
+    ]);
+    // The new seats come over the socket, as for everyone.
+    act(() =>
+      server.tell("/api/tables/t9/ws", { type: "table", table: moved }),
+    );
+    expect(document.querySelector(".table-stage__sides")!.textContent).toBe(
+      "You & Omid against two free seats",
+    );
+
+    await userEvent.click(sheet.getByRole("button", { name: "Mix seats" }));
+    expect(
+      await sheet.findByText("The seats are fixed while a match is in play."),
+    ).toBeTruthy();
+    expect(server.sent("POST /api/tables/t9/seats/shuffle")).toHaveLength(1);
+  });
+
   test("the table page keeps a socket open and follows the table", async () => {
     const server = fakeServer({
       ...signedIn(person(), []),

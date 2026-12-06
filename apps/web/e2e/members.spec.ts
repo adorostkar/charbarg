@@ -141,7 +141,9 @@ test("the one on the site sees the note in the lobby with no reload, and sits do
   await expect(cloth(jalal).getByText("Before the game")).toBeVisible();
   await expect(note(jalal)).toHaveCount(0);
   // Homa sees him at her table, and the list says where he is.
-  await expect(cloth(homa).getByText(JALAL.name)).toBeVisible();
+  await expect(
+    cloth(homa).getByText(JALAL.name, { exact: true }),
+  ).toBeVisible();
   await homa.getByRole("button", { name: "Invite someone" }).first().click();
   const sheet = homa.getByRole("dialog", { name: "Invite a friend" });
   await expect(member(sheet, JALAL.name)).toHaveText(
@@ -200,7 +202,9 @@ test("a member who sits at a table is invited to another: the note comes at the 
     row.getByText(`You are invited · by ${TAHEREH.name}`),
   ).toBeVisible();
   await row.getByRole("button", { name: "Sit down" }).click();
-  await expect(cloth(tahereh).getByText(JALAL.name)).toBeVisible();
+  await expect(
+    cloth(tahereh).getByText(JALAL.name, { exact: true }),
+  ).toBeVisible();
 
   // The end: everyone gives up their seat.
   await leaveTable(jalal);

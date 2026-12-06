@@ -5,7 +5,8 @@ import { useI18n } from "../../../i18n/I18n.tsx";
 import { Button } from "../../../ui/Button.tsx";
 import { freeSeats } from "../../lobby/lobby.ts";
 import { termsLine, useGameTerms } from "../../lobby/TableRow.tsx";
-import { seatAt } from "../common.ts";
+import { isHandsTable, seatAt } from "../common.ts";
+import { useSidesLine } from "./ArrangeSeats.tsx";
 import { MySeat, Seat } from "../Seat.tsx";
 import { viewerTableSeat, type SeatFace } from "../seats.ts";
 import { TableCloth } from "../TableCloth.tsx";
@@ -35,6 +36,11 @@ export function BeforeGameCloth(props: {
   onStart: () => void;
   /** Take a seat. `null`: I sit already, or I may not. */
   onSit: (() => void) | null;
+  /**
+   * Open the sheet that arranges the seats. Only the host has it, and
+   * only while no match is in play.
+   */
+  onArrange?: (() => void) | null;
 }) {
   const { t, money, dir } = useI18n();
   const { table } = props;
@@ -46,6 +52,10 @@ export function BeforeGameCloth(props: {
   const starts = you.isHost || you.canStart;
 
   const seats = table.seats.length;
+  // At a table of a match the bots come when the match starts: they
+  // take the seats that are free then.
+  const botsLater = table.botsAllowed && !isHandsTable(table);
+  const sidesLine = useSidesLine()(table, props.faceOf);
   const seat = (side: "n" | "e" | "w") => {
     const tableSeat = seatAt(side, viewer, seats);
     // A table with two or three seats has no seat at some sides.
@@ -54,6 +64,8 @@ export function BeforeGameCloth(props: {
     const partner = seated && seats === 4 && side === "n";
     const info = table.seats[tableSeat];
     const hosts = info?.kind === "person" && info.user.id === table.host.id;
+    // A seat that stays free gets a bot when the match starts.
+    const orBot = info?.kind === "empty" && botsLater;
     return (
       <Seat
         side={side}
@@ -62,7 +74,13 @@ export function BeforeGameCloth(props: {
         turn={false}
         hakem={false}
         partner={partner}
-        note={hosts ? `${partner ? "· " : ""}${t("hostTag")}` : undefined}
+        note={
+          hosts
+            ? `${partner ? "· " : ""}${t("hostTag")}`
+            : orBot
+              ? t("sd_orBot")
+              : undefined
+        }
         voice={props.voiceOf?.(tableSeat)}
         onInvite={you.canInvite ? props.onInvite : undefined}
         onSit={props.onSit ?? undefined}
@@ -124,6 +142,17 @@ export function BeforeGameCloth(props: {
           {terms && <span>{terms}</span>}
           <span>{`${t(table.botsAllowed ? "botsOk" : "botsNo")} · ${timer}`}</span>
           {gameTerms.length > 0 && <span>{termsLine(gameTerms)}</span>}
+          {/* Who plays with whom: the people across from each other. */}
+          {sidesLine && <span className="table-stage__sides">{sidesLine}</span>}
+          {props.onArrange && (
+            <button
+              type="button"
+              className="cut barbtn table-stage__arrange"
+              onClick={props.onArrange}
+            >
+              {t("sd_btn")}
+            </button>
+          )}
         </div>
       }
       slip={props.slip}

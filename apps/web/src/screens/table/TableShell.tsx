@@ -27,8 +27,10 @@ import { MicButton, SoundButton, VoiceButton } from "../../ui/Voice.tsx";
 import { InviteForm } from "../lobby/InviteForm.tsx";
 import { freeSeats } from "../lobby/lobby.ts";
 import { useGameName } from "../lobby/TableRow.tsx";
+import { partnerOf, seatsArranged } from "./arrange.ts";
 import { Chat } from "./Chat.tsx";
 import { isHandsTable, turnsAreTimed, type Side } from "./common.ts";
+import { ArrangeSeatsSheet } from "./moments/ArrangeSeats.tsx";
 import { AwayEndLayer } from "./moments/AwayEnd.tsx";
 import { BeforeGameCloth } from "./moments/BeforeGame.tsx";
 import { GuestRenameForm, TableGuestProvider } from "./moments/Guest.tsx";
@@ -182,6 +184,29 @@ export function TableShell(
     props.inviteAtStart === true && table.you.canInvite,
   );
   const [leaveOpen, setLeaveOpen] = useState(false);
+  // The host arranges the seats, while the server says they may. When
+  // a match starts the sheet goes, and it does not come back by itself.
+  const arrange = table.you.canArrange ? (props.arrange ?? null) : null;
+  const [arrangeOpen, setArrangeOpen] = useState(false);
+  if (arrangeOpen && arrange === null) setArrangeOpen(false);
+  // The host changed the seats: the others read that it was the host,
+  // and a player whose partner is another person now reads who it is.
+  const seenTable = useRef(table);
+  useEffect(() => {
+    const before = seenTable.current;
+    seenTable.current = table;
+    if (before.id !== table.id || table.you.isHost) return;
+    if (isHandsTable(table) || !seatsArranged(before, table)) return;
+    const mine = table.you.seat;
+    const partner = mine === null ? null : partnerOf(table, mine);
+    const was =
+      before.you.seat === null ? null : partnerOf(before, before.you.seat);
+    toast(
+      partner && partner.id !== was?.id
+        ? t("sd_changedWith", table.host.name, partner.name)
+        : t("sd_changed", table.host.name),
+    );
+  }, [table, toast, t]);
   const [renameOpen, setRenameOpen] = useState(false);
 
   // The panel with the top bar: open at the start on desktop, closed on
@@ -451,6 +476,7 @@ export function TableShell(
                     onFillBots={props.onFillBots}
                     onStart={props.onStart}
                     onSit={props.onSit}
+                    onArrange={arrange && (() => setArrangeOpen(true))}
                   />
                 ))}
           </TableGuestProvider>
@@ -600,6 +626,19 @@ export function TableShell(
             members={props.members}
           />
         </Sheet>
+        {arrange && (
+          <Sheet
+            open={arrangeOpen}
+            onClose={() => setArrangeOpen(false)}
+            title={t("sd_btn")}
+          >
+            <ArrangeSeatsSheet
+              table={table}
+              faceOf={faceOf}
+              arrange={arrange}
+            />
+          </Sheet>
+        )}
         {props.onRename && (
           <Sheet
             open={renameOpen}
