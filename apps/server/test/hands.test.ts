@@ -623,7 +623,14 @@ describe("a table of hands", () => {
       expect(Date.now() - before).toBeGreaterThanOrEqual(ACT_TOGETHER_MS);
 
       // Now they show one after the other. One seat at a time has the
-      // long time of a table with no timer: Sara waits for Ali.
+      // long time of a table with no timer: Sara waits for Ali. The
+      // clock of the new turn starts when the step is saved, a moment
+      // after the bet shows.
+      await vi.waitFor(() =>
+        expect(table.game!.turn()).toEqual([
+          { seat: 0, deadline: expect.any(Number) },
+        ]),
+      );
       const [turn] = table.game!.turn();
       expect(turn!.seat).toBe(0);
       expect(turn!.deadline).toBeGreaterThan(Date.now() + 250_000);
