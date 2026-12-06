@@ -1,4 +1,4 @@
-/* Score line: each team with its tricks as tally marks, the match points
+/* Score line: each team with its tricks as small diamonds, the match points
    in the middle. It is a quiet panel. */
 .score-line {
   display: flex;
@@ -30,24 +30,67 @@
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-.tally {
+/* The tricks of a side: seven small diamonds, in the look of the seat
+   marks of the lobby. The first one is beside the team name. */
+.trick-pips {
   flex: none;
-  fill: none;
-  stroke: var(--lajvard);
-  stroke-width: 1.8;
-  stroke-linecap: round;
+  display: inline-flex;
+  gap: 4px;
+  padding: 0 2px;
 }
-/* The tally mirrors on the "They" side, and both sides swap in Persian.
-   The same holds for the two teams of the score sheet. */
-.score-line__team--they .tally,
-.score-sheet__team--end .tally,
-html[dir="rtl"] .score-line__team--we .tally,
-html[dir="rtl"] .score-sheet__team--start .tally {
-  transform: scaleX(-1);
+.trick-pip {
+  width: 6px;
+  height: 6px;
+  border: 1px solid var(--lajvard);
+  transform: rotate(45deg);
 }
-html[dir="rtl"] .score-line__team--they .tally,
-html[dir="rtl"] .score-sheet__team--end .tally {
-  transform: none;
+.trick-pip.is-on {
+  background: var(--lajvard);
+}
+/* The trick that was just won. */
+.trick-pip.is-new {
+  animation: trick-pip-in 0.36s ease-out;
+}
+@keyframes trick-pip-in {
+  from {
+    transform: rotate(45deg) scale(2.2);
+    background: var(--zaferan);
+    border-color: var(--zaferan);
+  }
+}
+/* On the "They" side the name is at the far end, so the row runs the
+   other way. Persian turns both sides by itself. The same holds for the
+   two teams of the score sheet. */
+.score-line__team--they .trick-pips,
+.score-sheet__team--end .trick-pips {
+  flex-direction: row-reverse;
+}
+/* The narrowest phones: 7 and 7 must fit beside the two short words
+   and the points. */
+@media (max-width: 345px) {
+  .score-line:not(.score-line--names) .trick-pips {
+    gap: 3px;
+  }
+  .score-line:not(.score-line--names) .trick-pip {
+    width: 5px;
+    height: 5px;
+  }
+}
+/* A person who watches reads the names of the players, and they are
+   long. On a phone the diamonds then stand under the names, so the
+   names are not cut short. */
+.score-line--names .score-line__team {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+}
+.score-line--names .score-line__team--they {
+  align-items: flex-end;
+}
+.score-line--names .score-line__name {
+  max-width: 100%;
+  font-size: 13px;
+  line-height: 1.2;
 }
 .score-line__points {
   flex: none;
@@ -104,10 +147,9 @@ html[dir="rtl"] .score-sheet__team--end .tally {
   align-items: flex-end;
   text-align: end;
 }
-.score-sheet__tally {
+.score-sheet__tricks {
   display: flex;
-  min-height: 19px;
-  margin-top: 4px;
+  margin: 6px 0 3px;
 }
 .score-sheet__team b {
   font-size: 14.5px;
@@ -192,16 +234,26 @@ html[dir="rtl"] .score-sheet__hands tr.is-current td:first-child {
   gap: 44px;
   padding: 5px 18px 6px;
 }
-:where(.is-desktop) .score-line__team {
+:where(.is-desktop) .score-line .score-line__team {
   flex: 0 1 auto;
+  flex-direction: row;
+  align-items: center;
   gap: 11px;
 }
-:where(.is-desktop) .score-line__name {
-  font-size: 16px;
+:where(.is-desktop) .score-line .score-line__team--they {
+  flex-direction: row-reverse;
 }
-:where(.is-desktop) .tally {
-  height: 23px;
-  width: auto;
+:where(.is-desktop) .score-line .score-line__name {
+  font-size: 16px;
+  line-height: inherit;
+}
+:where(.is-desktop) .score-line .trick-pips {
+  gap: 6px;
+  padding: 0 3px;
+}
+:where(.is-desktop) .score-line .trick-pip {
+  width: 8px;
+  height: 8px;
 }
 :where(.is-desktop) .match-points {
   font-size: 24px;

@@ -142,7 +142,7 @@ describe("my hand follows the legal actions", () => {
     expect(cloth().queryByText("Partner")).toBeNull();
     expect(screen.queryByText("We")).toBeNull();
     expect(
-      screen.getByRole("img", { name: "Ali & Shirin: 3 tricks" }),
+      screen.getByRole("img", { name: "Ali & Shirin: 3 of 7 tricks" }),
     ).toBeTruthy();
     expect(screen.getAllByText("Babak & Mina").length).toBeGreaterThan(0);
     expect(screen.getAllByText("Team 2").length).toBeGreaterThan(0);
@@ -821,7 +821,7 @@ describe("the cloth", () => {
 
   test("the score line and the top bar come from the view and the table", () => {
     render(table());
-    expect(screen.getByRole("img", { name: "We: 3 tricks" })).toBeTruthy();
+    expect(screen.getByRole("img", { name: "We: 3 of 7 tricks" })).toBeTruthy();
     expect(
       screen.getAllByRole("img", { name: "Points: We 4, They 5" }).length,
     ).toBeGreaterThan(0);

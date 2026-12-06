@@ -2,12 +2,7 @@ import { render, screen } from "@testing-library/react";
 import { describe, expect, test } from "vitest";
 import { I18nProvider } from "../../src/i18n/I18n.tsx";
 import type { Lang } from "../../src/i18n/format.ts";
-import {
-  ScoreLine,
-  ScoreSheet,
-  tallyMarks,
-  type SheetHand,
-} from "../../src/ui/Score.tsx";
+import { ScoreLine, ScoreSheet, type SheetHand } from "../../src/ui/Score.tsx";
 
 const euro = { code: "EUR", decimals: 2 };
 const within = (lang: Lang, ui: React.ReactNode) => (
@@ -16,36 +11,50 @@ const within = (lang: Lang, ui: React.ReactNode) => (
   </I18nProvider>
 );
 
-describe("tally marks", () => {
-  test("no tricks, no marks", () => {
-    expect(tallyMarks(0)).toEqual({ width: 0, paths: [] });
+/** The diamonds of each row on the page: "on" or "off", first to last. */
+const pips = () =>
+  [...document.querySelectorAll(".trick-pips")].map((row) =>
+    [...row.children]
+      .map((pip) => (pip.classList.contains("is-on") ? "◆" : "◇"))
+      .join(""),
+  );
+
+describe("the tricks of a side as diamonds", () => {
+  test("seven diamonds for each side, one filled for each trick", () => {
+    render(within("en", <ScoreLine tricks={[3, 0]} points={[4, 5]} />));
+    expect(pips()).toEqual(["◆◆◆◇◇◇◇", "◇◇◇◇◇◇◇"]);
   });
 
-  test("up to four tricks are upright marks", () => {
-    const { width, paths } = tallyMarks(3);
-    expect(paths).toEqual(["M4 2.5v14", "M10 2.5v14", "M16 2.5v14"]);
-    expect(width).toBe(19);
+  test("seven filled diamonds: the hand is won", () => {
+    render(within("en", <ScoreLine tricks={[7, 6]} points={[4, 5]} />));
+    expect(pips()).toEqual(["◆◆◆◆◆◆◆", "◆◆◆◆◆◆◇"]);
   });
 
-  test("the fifth mark is struck across the four", () => {
-    const { width, paths } = tallyMarks(5);
-    expect(paths).toHaveLength(5);
-    expect(paths[4]).toBe("M0.5 14 25.5 5");
-    expect(width).toBe(27);
-  });
-
-  test("after five a new group starts beside the first", () => {
-    const { width, paths } = tallyMarks(7);
-    expect(paths.slice(5)).toEqual(["M35 2.5v14", "M41 2.5v14"]);
-    expect(width).toBe(31 + 13);
+  test("only the diamond of a trick that was just won moves", () => {
+    const line = (we: number) =>
+      within("en", <ScoreLine tricks={[we, 2]} points={[0, 0]} />);
+    const moving = () =>
+      [...document.querySelectorAll(".trick-pips")].map((row) =>
+        [...row.children].findIndex((pip) => pip.classList.contains("is-new")),
+      );
+    // A page that opens in the middle of a hand: nothing moves.
+    const { rerender } = render(line(3));
+    expect(moving()).toEqual([-1, -1]);
+    rerender(line(4));
+    expect(moving()).toEqual([3, -1]);
+    // A new hand starts from nothing: nothing moves.
+    rerender(line(0));
+    expect(moving()).toEqual([-1, -1]);
   });
 });
 
 describe("score line", () => {
   test("screen readers get the tricks and the points in words", () => {
     render(within("en", <ScoreLine tricks={[3, 1]} points={[4, 5]} />));
-    expect(screen.getByRole("img", { name: "We: 3 tricks" })).toBeTruthy();
-    expect(screen.getByRole("img", { name: "They: 1 trick" })).toBeTruthy();
+    expect(screen.getByRole("img", { name: "We: 3 of 7 tricks" })).toBeTruthy();
+    expect(
+      screen.getByRole("img", { name: "They: 1 of 7 tricks" }),
+    ).toBeTruthy();
     expect(
       screen.getByRole("img", { name: "Points: We 4, They 5" }),
     ).toBeTruthy();
@@ -55,6 +64,7 @@ describe("score line", () => {
     render(within("fa", <ScoreLine tricks={[3, 2]} points={[4, 5]} />));
     const points = screen.getByRole("img", { name: "امتیاز: ما ۴، حریف ۵" });
     expect(points.textContent).toBe("۴–۵");
+    expect(screen.getByRole("img", { name: "ما: ۳ دست از ۷" })).toBeTruthy();
   });
 });
 
@@ -110,7 +120,9 @@ describe("score sheet", () => {
       ),
     );
     expect(
-      screen.getByRole("img", { name: "Ali & Shirin, We: 3 tricks" }),
+      screen.getByRole("img", { name: "Ali & Shirin, We: 3 of 7 tricks" }),
     ).toBeTruthy();
+    // The strip is not on this page: the two rows are those of the sheet.
+    expect(pips()).toEqual(["◆◆◆◇◇◇◇", "◆◆◇◇◇◇◇"]);
   });
 });

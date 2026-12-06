@@ -50,7 +50,7 @@ export function Score(props: { names: SampleNames }) {
             <ScoreLine tricks={[0, 0]} points={[0, 0]} />
           </div>
         </Specimen>
-        <Specimen name="ScoreLine: the fifth mark is struck across four (7 and 6 tricks)">
+        <Specimen name="ScoreLine: seven filled diamonds, the hand is won (7 and 6 tricks)">
           <div className="grow">
             <ScoreLine tricks={[7, 6]} points={[6, 6]} />
           </div>

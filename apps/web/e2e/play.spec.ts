@@ -196,9 +196,20 @@ test("they play a hand, with chat, a reaction, a new connection, and a watcher w
   await expect(omid.locator(".stamp")).toHaveText(`${LEILA.name}Wow`);
 
   // They play until two tricks are over.
+  // The score line counts them: a filled diamond for each trick.
   const tricks = (page: Page) =>
-    page.locator(".score-line .tally path").count();
+    page.locator(".score-line .trick-pip.is-on").count();
   await playUntil(players, async () => (await tricks(omid)) >= 2);
+  // Each side has seven diamonds, and a screen reader hears the count.
+  await expect(omid.locator(".score-line .trick-pip")).toHaveCount(14);
+  const said = await omid
+    .locator(".score-line__team")
+    .evaluateAll((sides) => sides.map((side) => side.ariaLabel ?? ""));
+  console.log(`TRICKS: ${said.join(" | ")}`);
+  expect(said[0]).toMatch(/^We: [0-6] of 7 tricks$/);
+  expect(said[1]).toMatch(/^They: [0-6] of 7 tricks$/);
+  const count = (label: string) => Number(/: (\d)/.exec(label)![1]);
+  expect(count(said[0]!) + count(said[1]!)).toBe(await tricks(omid));
 
   // Leila loses her page in the middle of the hand. Omid sees that she is
   // away. She comes back to the same hand and plays on.

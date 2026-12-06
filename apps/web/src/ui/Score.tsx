@@ -1,4 +1,5 @@
-import type { Suit } from "@charbarg/engine";
+import { HOKM_TRICKS_TO_WIN, type Suit } from "@charbarg/engine";
+import { useState } from "react";
 import { useI18n } from "../i18n/I18n.tsx";
 import { cx } from "./cx.ts";
 import { isRedSuit, SuitIcon } from "./Icon.tsx";
@@ -10,48 +11,42 @@ export type Pair = readonly [we: number, they: number];
 export type Labels = readonly [string, string];
 
 /**
- * The strokes of a tally for `count` tricks: four upright marks, and the
- * fifth mark is struck across them. The drawing is only as wide as its
- * marks, so it sits right beside the team name.
+ * The tricks of one side in the hand in play: a row of small diamonds,
+ * one for each trick that wins the hand, in the look of the seat marks
+ * of the lobby. One fills for each trick won, from the team name
+ * outward. A full row means the hand is won.
+ *
+ * The diamond of a trick that was just won comes in with a small move.
  */
-export function tallyMarks(count: number): { width: number; paths: string[] } {
-  if (count <= 0) return { width: 0, paths: [] };
-  const groups = Math.floor((count - 1) / 5);
-  const last = (count - 1) % 5;
-  const width = groups * 31 + (last === 4 ? 27 : 7 + last * 6);
-  const paths = Array.from({ length: count }, (_, i) => {
-    const x = Math.floor(i / 5) * 31;
-    const mark = i % 5;
-    return mark < 4
-      ? `M${x + 4 + mark * 6} 2.5v14`
-      : `M${x + 0.5} 14 ${x + 25.5} 5`;
-  });
-  return { width, paths };
-}
-
-/** Tricks as tally marks. It shows nothing for zero. */
-export function Tally(props: { count: number }) {
-  const { width, paths } = tallyMarks(props.count);
-  if (width === 0) return null;
+export function TrickPips(props: { count: number; of?: number }) {
+  const of = props.of ?? HOKM_TRICKS_TO_WIN;
+  const count = Math.max(0, Math.min(props.count, of));
+  // What this row showed last, to know the trick that was just won.
+  const [last, setLast] = useState({ count, fresh: false });
+  if (last.count !== count) {
+    setLast({ count, fresh: count === last.count + 1 });
+  }
+  const fresh = last.count === count && last.fresh;
   return (
-    <svg
-      className="tally"
-      viewBox={`0 0 ${width} 19`}
-      width={width}
-      height={19}
-      aria-hidden="true"
-    >
-      {paths.map((d) => (
-        <path key={d} d={d} />
+    <span className="trick-pips" aria-hidden="true">
+      {Array.from({ length: of }, (_, i) => (
+        <i
+          key={i}
+          className={cx(
+            "trick-pip",
+            i < count && "is-on",
+            fresh && i === count - 1 && "is-new",
+          )}
+        />
       ))}
-    </svg>
+    </span>
   );
 }
 
+/** The tricks of a side in words: "We: 3 of 7 tricks". */
 function useTricksLabel(): (team: string, tricks: number) => string {
   const { t } = useI18n();
-  return (team, tricks) =>
-    t(tricks === 1 ? "tricksA1" : "tricksA", team, tricks);
+  return (team, tricks) => t("tricksOf", team, tricks, HOKM_TRICKS_TO_WIN);
 }
 
 /**
@@ -84,7 +79,7 @@ export function MatchPoints(props: {
 /**
  * The slim score line above the cloth: "We" with its tricks, the match
  * points, the tricks of "They" with "They".
- * In Persian "We" is on the right, and the tally marks mirror with it.
+ * In Persian "We" is on the right, and the diamonds mirror with it.
  */
 export function ScoreLine(props: {
   tricks: Pair;
@@ -100,6 +95,10 @@ export function ScoreLine(props: {
   const { t } = useI18n();
   const tricksLabel = useTricksLabel();
   const names = props.names ?? [t("we"), t("they")];
+  // The names of the players, not the short words: they need more room.
+  const people =
+    props.labels !== undefined &&
+    names.some((name, i) => name !== props.labels![i]);
   const side = (kind: "we" | "they", name: string, tricks: number) => (
     <div
       className={`score-line__team score-line__team--${kind}`}
@@ -107,11 +106,11 @@ export function ScoreLine(props: {
       aria-label={tricksLabel(name, tricks)}
     >
       <b className="score-line__name">{name}</b>
-      <Tally count={tricks} />
+      <TrickPips count={tricks} />
     </div>
   );
   return (
-    <div className="panel score-line">
+    <div className={cx("panel score-line", people && "score-line--names")}>
       {side("we", names[0], props.tricks[0])}
       <div className="score-line__points">
         <MatchPoints points={props.points} labels={props.labels ?? names} />
@@ -137,7 +136,7 @@ export interface SheetHand {
  * The score sheet: the title, one line with the terms of the match, and
  * the list of hands as given (newest first). The winner's number is bold.
  *
- * With `teams` it also shows both teams by name, with their tally and the
+ * With `teams` it also shows both teams by name, with their tricks and the
  * match points in large numbers. The phone panel uses that.
  *
  * Before the first hand it only says that no hand has been played.
@@ -185,8 +184,8 @@ export function ScoreSheet(props: {
       >
         <span className="label">{label}</span>
         <b>{pair}</b>
-        <span className="score-sheet__tally">
-          <Tally count={tricks} />
+        <span className="score-sheet__tricks">
+          <TrickPips count={tricks} />
         </span>
       </div>
     );

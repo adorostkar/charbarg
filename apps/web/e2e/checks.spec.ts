@@ -233,7 +233,9 @@ test.describe("the pages, with sample data", () => {
     await expect(turnLine(page)).toContainText("You take the trick");
     // Then the trick is taken away, and I lead the next one.
     await expect(turnLine(page)).toContainText("Lead any card");
-    await expect(page.getByRole("img", { name: "We: 4 tricks" })).toBeVisible();
+    await expect(
+      page.getByRole("img", { name: "We: 4 of 7 tricks" }),
+    ).toBeVisible();
   });
 
   test("the new-table form shows what a 21 table asks for", async ({

@@ -98,7 +98,7 @@ html[dir="rtl"] .calls tr.is-current th {
   font-size: 26px;
 }
 
-/* Points beside a team name in the score line, where Hokm has its tally. */
+/* Points beside a team name in the score line, where Hokm has its diamonds. */
 .hand-points {
   display: flex;
   align-items: baseline;
