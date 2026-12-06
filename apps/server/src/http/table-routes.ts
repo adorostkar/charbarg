@@ -58,6 +58,16 @@ export function tableRoutes(
     await table.removeBot(user, seat);
     return { table: table.info(user) };
   });
+  route(app, API.swapSeats, "member", async ({ body, user, params }) => {
+    const table = lobby.find(user, params.tableId!);
+    await table.swapSeats(user, body.a, body.b);
+    return { table: table.info(user) };
+  });
+  route(app, API.shuffleSeats, "member", async ({ user, params }) => {
+    const table = lobby.find(user, params.tableId!);
+    await table.shuffleSeats(user);
+    return { table: table.info(user) };
+  });
   route(app, API.leaveTable, "user", async ({ user, params }) => {
     await lobby.find(user, params.tableId!).leave(user.id);
     return {};

@@ -34,6 +34,19 @@ export function testBotSeed(gameSeed: string): string {
   return hash("charbarg test bots", gameSeed);
 }
 
+/**
+ * The seed of a mix of the seats on such a server, so that a story
+ * knows who sits where after it. It comes from the setting, the game,
+ * and which mix of its table it is: 1 for the first.
+ */
+export function testSeatSeed(
+  setting: string,
+  game: GameId,
+  mixNumber: number,
+): string {
+  return hash("charbarg test seats", setting, game, mixNumber);
+}
+
 /** Lists longer than this are cut in what `showTestDeal` gives. */
 const SHOWN = 24;
 

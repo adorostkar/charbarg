@@ -267,6 +267,12 @@ export const TableInfo = z.object({
     canStart: z.boolean(),
     canInvite: z.boolean(),
     /**
+     * May I arrange the seats now: `swapSeats` and `shuffleSeats`? Only
+     * the host may, at a table of a match game (Hokm, Shelem, Spades,
+     * Charbarg), while no match is in play.
+     */
+    canArrange: z.boolean(),
+    /**
      * Someone invited me to this table, and I have not sat down at it
      * since: who, and when. `null` otherwise. It stays until I sit down
      * at the table or the table closes. The lobby shows such a table as
@@ -320,6 +326,17 @@ export const SitRequest = z.object({
   seat: z.int().nonnegative().optional(),
 });
 export type SitRequest = z.infer<typeof SitRequest>;
+
+/**
+ * Two seats of a table change places: what is on seat `a` goes to seat
+ * `b`, and what is on seat `b` goes to seat `a`. With a free seat as
+ * one of them, this moves a person to that seat.
+ */
+export const SwapSeatsRequest = z.object({
+  a: z.int().nonnegative(),
+  b: z.int().nonnegative(),
+});
+export type SwapSeatsRequest = z.infer<typeof SwapSeatsRequest>;
 
 /**
  * Invite someone to a table by email. A member gets a link to the table.

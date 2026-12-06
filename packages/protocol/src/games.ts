@@ -107,6 +107,29 @@ export function seatRange(game: GameId, variant: string | null): SeatRange {
     : seats;
 }
 
+/**
+ * The sides of a table: for each side, the seats of the table that play
+ * together. Hokm, Shelem and Spades are played by two sides of two, and
+ * so is Charbarg with 4 seats: the people who sit across from each
+ * other are one side. `null` where every seat plays for itself.
+ *
+ * The seats count as they are when the match starts. Before that the
+ * host can arrange them: see `swapSeats` and `shuffleSeats`.
+ */
+export function tableSides(game: GameId, seats: number): number[][] | null {
+  const pairs =
+    game === "hokm" ||
+    game === "shelem" ||
+    game === "spades" ||
+    (game === "charbarg" && seats === 4);
+  return pairs
+    ? [
+        [0, 2],
+        [1, 3],
+      ]
+    : null;
+}
+
 /** The six quick reactions a player can send at a table. */
 export const REACTIONS = [
   "nice-one",

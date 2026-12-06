@@ -123,6 +123,42 @@ export async function deleteSeat(
 }
 
 /**
+ * Seats of a table change places: what was on seat `from` is on seat
+ * `to.get(from)` after it. All together, or not at all.
+ */
+export async function moveSeats(
+  db: Db,
+  tableId: string,
+  to: Map<number, number>,
+): Promise<void> {
+  if (to.size === 0) return;
+  await db.transaction().execute(async (trx) => {
+    const rows = await trx
+      .selectFrom("table_seats")
+      .selectAll()
+      .where("table_id", "=", tableId)
+      .where("seat", "in", [...to.keys()])
+      .execute();
+    if (rows.length === 0) return;
+    // A person sits at one table at a time, and a seat holds one row.
+    // So the old rows go first.
+    await trx
+      .deleteFrom("table_seats")
+      .where("table_id", "=", tableId)
+      .where(
+        "seat",
+        "in",
+        rows.map((row) => row.seat),
+      )
+      .execute();
+    await trx
+      .insertInto("table_seats")
+      .values(rows.map((row) => ({ ...row, seat: to.get(row.seat)! })))
+      .execute();
+  });
+}
+
+/**
  * How long a guest whose table closed can still ask its host for an
  * invite, from the page that says goodbye.
  */

@@ -128,6 +128,10 @@ get the same cards again, a test must also keep the same:
   At 21 the shoe goes on from round to round, so a later round also
   depends on how many cards the rounds before took.
 
+The mixes of the seats repeat too (`shuffleSeats`): the first mix at
+every new table of one game gives the same order, then the second, and
+so on. A restart of the server starts the count again.
+
 The bots choose the same every time on such a server, as long as the
 game goes the same way. After a restart of the server in a game they
 may choose otherwise. The first button of a poker table comes from the
@@ -386,6 +390,31 @@ the start.
 - The host starts the game. If bots are allowed, they fill the empty
   seats. A match needs every seat of the table taken, by a person or a
   bot.
+- A person takes the first free seat, or the free seat they ask for
+  (`sitDown` with `seat`). A person who sits cannot move themselves:
+  they get up and sit down again.
+- Before a match the host can arrange the seats: make two seats change
+  places, or move a person to a free seat (`swapSeats`), and mix all
+  seats at random (`shuffleSeats`). Only the host can, also when the
+  host has got up. Everyone at the table and in the lobby gets the new
+  seats at once.
+- The people who sit across from each other play together: Hokm,
+  Shelem, Spades, and Charbarg with 4 seats (`tableSides` in the
+  protocol package). What counts is the seats at the start of the
+  match: for the result, the stake, the history and the stats. While a
+  match is in play the seats are fixed. After it they can be arranged
+  again.
+- At a table of a match no bot sits before the start: the bots take
+  the seats that are free then, and leave when the match is over. So
+  the host places a bot by leaving its seat free.
+- A person who is away is moved like everyone else. The time their
+  seat is kept for them goes on.
+- The mix uses the secure random source of the system. Every order of
+  the seats has the same chance. The order as it is now is drawn again,
+  so a mix always changes something. The first Hakem of Hokm is found
+  after that, when the match starts.
+- A table of hands (21, poker) has no such calls: people come and go
+  there as they like, and the host seats the bots.
 - The server keeps the whole state of a game, with all hidden cards, and
   saves it after every step. So a game goes on after a restart. The
   clocks start anew then.

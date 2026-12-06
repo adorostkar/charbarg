@@ -11,6 +11,8 @@ import {
   type TablePublic,
   type TableStatus,
 } from "@charbarg/protocol";
+import { createRng, seedRng } from "@charbarg/engine";
+import { randomInt } from "node:crypto";
 import type { Context } from "../context.ts";
 import type {
   Db,
@@ -24,8 +26,9 @@ import type {
 import { ApiFailure } from "../errors.ts";
 import { RateLimiter } from "../util/rate-limit.ts";
 import { newId } from "../util/secrets.ts";
+import { randomOrder } from "../util/shuffle.ts";
 import type { Connection } from "./connection.ts";
-import { testBotSeed, testGameSeed } from "./test-deals.ts";
+import { testBotSeed, testGameSeed, testSeatSeed } from "./test-deals.ts";
 import {
   type GameHost,
   type GamePlayer,
@@ -56,6 +59,7 @@ import {
   insertGame,
   insertSeat,
   insertVisits,
+  moveSeats,
   renameGameSeat,
   saveGameStep,
   saveLeavers,
@@ -195,6 +199,8 @@ export class Table {
   #nextHand: NodeJS.Timeout | null = null;
   /** When that clock runs out, on the clock of the server. */
   #nextHandAt: number | null = null;
+  /** How many times the seats of this table were mixed. */
+  #mixes = 0;
   /** Did the last try to start a game fail for a fault of the server? */
   #startFailed = false;
   #queue: Promise<unknown> = Promise.resolve();
@@ -1015,6 +1021,7 @@ export class Table {
         canSit: this.#canSit(user),
         canStart: this.#startProblem(user) === null,
         canInvite: this.canInvite(user),
+        canArrange: this.#arrangeProblem(user) === null,
         invited: invite ? { by: invite.by, at: invite.at } : null,
         left: this.#leavers[user.id] ?? null,
       },
@@ -1123,6 +1130,124 @@ export class Table {
       this.seats[index] = { ...seat, ...next };
       this.#changed();
     });
+  }
+
+  /**
+   * Why this person cannot arrange the seats now, or `null` if they
+   * can. Only the host may, and only before a match. In a match the
+   * seats are the sides, so they are fixed while it is in play. At a
+   * table of hands people come and go as they like, and the host has
+   * `addBot` and `removeBot`.
+   */
+  #arrangeProblem(user: UserRow): ApiFailure | null {
+    if (this.status === "closed") {
+      return new ApiFailure("table_closed", "This table is closed");
+    }
+    if (user.id !== this.host.id) {
+      return new ApiFailure("forbidden", "Only the host arranges the seats");
+    }
+    if (this.entry.mode !== "match") {
+      return new ApiFailure(
+        "bad_request",
+        "At this table everyone chooses their own seat",
+      );
+    }
+    if (this.status !== "waiting") {
+      return new ApiFailure(
+        "game_in_progress",
+        "The seats are fixed while a match is in play",
+      );
+    }
+    return null;
+  }
+
+  /**
+   * The host makes two seats change places. One of them may be free:
+   * then a person moves to it.
+   */
+  swapSeats(user: UserRow, a: number, b: number): Promise<void> {
+    return this.#run(async () => {
+      const problem = this.#arrangeProblem(user);
+      if (problem) throw problem;
+      const first = this.seats[a];
+      const second = this.seats[b];
+      if (first === undefined || second === undefined) {
+        throw new ApiFailure("bad_request", "This table has no such seat");
+      }
+      if (a === b) {
+        throw new ApiFailure("bad_request", "These are the same seat");
+      }
+      if (first.kind === "empty" && second.kind === "empty") {
+        throw new ApiFailure("bad_request", "Both seats are free");
+      }
+      const from = this.seats.map((_, seat) => seat);
+      from[a] = b;
+      from[b] = a;
+      await this.#reseat(from);
+    });
+  }
+
+  /**
+   * The host mixes all seats at random: the people and the free seats.
+   * Every order is as likely as the next. The order as it is now is
+   * drawn again, so the host always sees that something happened.
+   */
+  shuffleSeats(user: UserRow): Promise<void> {
+    return this.#run(async () => {
+      const problem = this.#arrangeProblem(user);
+      if (problem) throw problem;
+      const below = this.#dice();
+      // Two free seats are the same seat to the eye.
+      const same = (from: number[]) =>
+        from.every(
+          (old, seat) =>
+            old === seat ||
+            (this.seats[old]!.kind === "empty" &&
+              this.seats[seat]!.kind === "empty"),
+        );
+      let from: number[];
+      let tries = 0;
+      do {
+        from = randomOrder(this.seats.length, below);
+        tries += 1;
+        // With one seat, or nobody at the table, no other order exists.
+      } while (same(from) && tries < 100);
+      await this.#reseat(from);
+    });
+  }
+
+  /**
+   * The source of the mix: whole numbers from 0 up to, and not with,
+   * the number asked. On a real site it is the secure random source of
+   * the system. Only on a test server with TEST_DEAL_SEED the mixes
+   * repeat, like the cards.
+   */
+  #dice(): (below: number) => number {
+    const setting = this.#ctx.config.testDealSeed;
+    if (setting === null) return (below) => randomInt(below);
+    this.#mixes += 1;
+    const rng = createRng(
+      seedRng(testSeatSeed(setting, this.row.game, this.#mixes)),
+    );
+    return (below) => rng.int(below);
+  }
+
+  /**
+   * Put the seats in a new order: `from[seat]` is the seat whose person
+   * sits on `seat` after it. Call it inside the queue of the table.
+   */
+  async #reseat(from: number[]): Promise<void> {
+    const to = new Map<number, number>();
+    from.forEach((old, seat) => {
+      if (old !== seat && this.seats[old]!.kind !== "empty") to.set(old, seat);
+    });
+    await moveSeats(this.#ctx.db, this.id, to);
+    const next = from.map((old) => this.seats[old]!);
+    next.forEach((seat, index) => {
+      this.seats[index] = seat;
+    });
+    // Everyone at the table and in the lobby sees the new seats.
+    this.#changed();
   }
 
   /** Why this person cannot put bots on seats or take them off. */

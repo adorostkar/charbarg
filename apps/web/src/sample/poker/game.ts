@@ -466,6 +466,7 @@ export function useSamplePoker(
       canSit: false,
       canStart: !running && players >= poker.minSeats,
       canInvite: false,
+      canArrange: false,
       invited: null,
       left: null,
     },

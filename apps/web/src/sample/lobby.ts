@@ -42,6 +42,7 @@ const notMine = {
   isHost: false,
   canStart: false,
   canInvite: false,
+  canArrange: false,
   invited: null,
   left: null,
 };
@@ -83,6 +84,7 @@ export function sampleTables(lang: Lang): TableInfo[] {
         canSit: false,
         canStart: false,
         canInvite: true,
+        canArrange: false,
         invited: null,
         left: null,
       },
@@ -223,6 +225,7 @@ export function sampleNewTable(
       canSit: false,
       canStart: false,
       canInvite: true,
+      canArrange: false,
       invited: null,
       left: null,
     },

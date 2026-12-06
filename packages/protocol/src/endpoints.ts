@@ -41,6 +41,7 @@ import {
   InviteMembersRequest,
   InviteMembersResponse,
   SitRequest,
+  SwapSeatsRequest,
   TableInviteRequest,
   TablePeopleResponse,
   TableResponse,
@@ -339,6 +340,35 @@ export const API = {
   removeBot: endpoint({
     method: "DELETE",
     path: "/api/tables/:tableId/bots/:seat",
+    request: null,
+    response: TableResponse,
+  }),
+  /**
+   * The host makes two seats change places, before a match starts. One
+   * of them may be free: then a person moves to that seat. See
+   * `you.canArrange` of the table, and `tableSides` for who plays with
+   * whom. Everyone at the table gets the new seats at once.
+   *
+   * Refused: `forbidden` for everyone but the host, `bad_request` at a
+   * table of hands (21, poker), for a seat the table does not have, for
+   * the same seat twice and for two free seats, `game_in_progress`
+   * while a match is in play.
+   */
+  swapSeats: endpoint({
+    method: "POST",
+    path: "/api/tables/:tableId/seats/swap",
+    request: SwapSeatsRequest,
+    response: TableResponse,
+  }),
+  /**
+   * The host mixes all seats at random, before a match starts: the
+   * people and the free seats. Every other order of the seats is as
+   * likely as the next, and the order never stays as it was. Refused as
+   * `swapSeats`.
+   */
+  shuffleSeats: endpoint({
+    method: "POST",
+    path: "/api/tables/:tableId/seats/shuffle",
     request: null,
     response: TableResponse,
   }),
