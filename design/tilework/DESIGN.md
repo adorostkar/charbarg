@@ -429,7 +429,7 @@ Four players in two teams, 12 cards each, and 4 cards apart (the widow). Match t
 - **Play** (`s-play`). Under the trick stands what it is worth: "This trick: 15 points". An ace and a ten are 10 points, a five is 5, and each trick is 5.
 - **End of a hand** (`s-made`, `s-fail`). The title says if the bid was made. One line: "Kaveh bid 120 · Trump: ♠". Two large numbers are the points made, with the points scored under each. A failed bid may cost double or triple, and one line says why. Then the match score.
 - **Score sheet**: "Match to 1165 points · Stake €30". The columns: hand, declarer, bid, trump, points for We, points for They. A loss is red.
-- **Options in the new-table form**: "A bid that is made scores": the points made, or only the bid (strict mode, off at the start). "A bid that fails costs": up to triple (on at the start), or double at most.
+- **Options in the new-table form**: "A bid that is made scores": the points made, or only the bid (strict mode, off at the start). "A bid that fails costs": up to triple (on at the start), or double at most. A table where one of them is not as at the start says so in its terms: see "The lobby".
 
 ### Spades
 
@@ -624,7 +624,8 @@ A guest comes in by a table invite, needs no account, and can play at that one t
   - The emblem, the game name in small turquoise capitals, the table name, the host.
   - Seat pips (small diamonds): filled lapis is a person, turquoise is a bot, empty is free. Then "2 of 4 seats" and the names.
   - Terms, divided by thin lines: the state ("Waiting for 2 more" or "In play"), "Open to all" or "Private", "Bots allowed" or "No bots", the stake or buy-in, "Voice", and "1 watching".
-  - A Hokm or Shelem table with less shuffle has one more term after the stake: "Light shuffle", or for Shelem also "Barely shuffled". The full shuffle is not named. The same term stands at the table before the game, on the page of a guest and on the score sheet. The mockup has no picture of it.
+  - A Shelem table with rules of its own names them after the stake, in a few words: "Made bid: only the bid" and "Failed bid: double at most". The usual rules are not named.
+  - A Hokm or Shelem table with less shuffle has one more term after that: "Light shuffle", or for Shelem also "Barely shuffled". The full shuffle is not named. These terms also stand at the table before the game (one line of their own), on the page of a guest and on the score sheet. A line of terms that is too long breaks at a dot, never inside a term. The mockup has no picture of them.
   - One button: "Sit down" (dark) when a seat is free, "Ask to join" when the table is private, "Watch" when it is in play, "Invite" on my own table.
 - **Who owes whom**: my total in large turquoise numbers, the lines that involve me (owed to me in turquoise, owed by me in red), a note that no real money moves, and a link to all accounts.
 - **Invite a friend**: a choice between "Join Charbarg" and "My Hokm table", an email box, and "Send invite". Under it the line with the link "Your invites": see "Invites".
@@ -745,7 +746,7 @@ Only the admin sees this page (`#admin`; `AdminScreen.tsx`). The first account o
 - **Members**: a table with the star, name and address, when the member joined, who invited them, and the invites left ("3 of 5": what is left of the number that holds for that member). The admin's row says "no limit". On the phone the two middle columns are hidden. A link shows all members.
 - **The invites of one member**: the count in the list is a link. Under it stands "own number" in small grey when the admin gave that member a number. A number of 0 reads "Cannot invite". The link opens a sheet, "Invites of Mina", with three parts divided by thin lines. The mockup has no picture of it.
   - What holds now, as a short list: "Number of invites" ("5 · the site number" or "3 · their own number"), "Used", "Left", "Last renewed" (a date, or "Never").
-  - "The number for Mina": a choice between "The site number (5)" and "Their own number". Their own number has the same stepper. Before it is saved, one line says what the number means: for 0, "With 0, Mina cannot invite to the site. A guest to a table stays possible."; for a number below what was used, "Mina has used 4. Nothing is taken back. They cannot send more." Then "Save" (dark).
+  - "The number for Mina": a choice between "The site number (5)" and "Their own number". Their own number has the minus and the plus of the stepper, and between them a box to type the number in (0 to 1000). A number that cannot be saved gets the red line "Enter a whole number from 0 to 1000." beside "Save". Before it is saved, one line says what the number means: for 0, "With 0, Mina cannot invite to the site. A guest to a table stays possible."; for a number below what was used, "Mina has used 4. Nothing is taken back. They cannot send more." Then "Save" (dark).
   - "Renew invites": "The count starts again from zero. The people they invited stay.", and the button "Renew invites". After it: "Renewed. Mina has 5 left."
 
 ## Empty states
