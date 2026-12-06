@@ -1,7 +1,6 @@
 import type { Card, Suit } from "../../core/cards.ts";
 import type { BaseView, GameTypes, Seat } from "../../core/game.ts";
 import type { RngState } from "../../core/rng.ts";
-import type { LightShuffle, ShuffleLevel } from "../../trick/pack.ts";
 import type { Team } from "../../trick/teams.ts";
 import type { TrickPlay } from "../../trick/trick.ts";
 
@@ -11,14 +10,22 @@ export const HOKM_TRICKS_TO_WIN = 7;
 /** The match ends as soon as one team has this many points. */
 export const HOKM_POINTS_TO_WIN = 7;
 
+/**
+ * How much the cards of Hokm can be shuffled. Hokm has no `barely` level:
+ * the less the cards are shuffled, the more often the Hakem's side wins a
+ * hand, and with `barely` that is too often.
+ */
+export const HOKM_SHUFFLE_LEVELS = ["full", "light"] as const;
+export type HokmShuffleLevel = (typeof HOKM_SHUFFLE_LEVELS)[number];
+
 /** Table settings. A setting that is left out gets its default. */
 export interface HokmOptions {
   /**
    * How much the cards are shuffled before every deal of the match:
-   * `full` (the default), `light` or `barely`. With less shuffling, hands
-   * have longer suits.
+   * `full` (the default) or `light`. With less shuffling, hands have
+   * longer suits.
    */
-  shuffle?: ShuffleLevel;
+  shuffle?: HokmShuffleLevel;
 }
 
 /**
@@ -38,10 +45,10 @@ export interface HokmTrick {
 export interface HokmState {
   rng: RngState;
   /**
-   * How much the cards are shuffled before every deal: `light` or
-   * `barely`. Left out when the cards get a full shuffle.
+   * How much the cards are shuffled before every deal: `light`. Left out
+   * when the cards get a full shuffle.
    */
-  shuffle?: LightShuffle;
+  shuffle?: "light";
   phase: HokmPhase;
   /** 1 for the first hand of the match. */
   handNumber: number;
@@ -120,10 +127,10 @@ export type HokmEvent =
 
 export interface HokmView extends BaseView<HokmAction> {
   /**
-   * How much the cards are shuffled before every deal: `light` or
-   * `barely`. Left out when the cards get a full shuffle.
+   * How much the cards are shuffled before every deal: `light`. Left out
+   * when the cards get a full shuffle.
    */
-  shuffle?: LightShuffle;
+  shuffle?: "light";
   phase: HokmPhase;
   handNumber: number;
   hakem: Seat;

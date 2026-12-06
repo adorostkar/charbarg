@@ -16,17 +16,13 @@ import {
 } from "../../core/game.ts";
 import { createRng, seedRng, type Rng } from "../../core/rng.ts";
 import { shuffle } from "../../core/shuffle.ts";
-import {
-  readShuffleLevel,
-  sortedCards,
-  tablePack,
-  type ShuffleLevel,
-} from "../../trick/pack.ts";
+import { sortedCards, tablePack } from "../../trick/pack.ts";
 import { otherTeam, teamOf, type Team } from "../../trick/teams.ts";
 import { followSuitCards, nextSeat, winningPlay } from "../../trick/trick.ts";
 import {
   HOKM_POINTS_TO_WIN,
   HOKM_SEATS,
+  HOKM_SHUFFLE_LEVELS,
   HOKM_TRICKS_TO_WIN,
   type HokmAction,
   type HokmDraw,
@@ -34,6 +30,7 @@ import {
   type HokmHandSummary,
   type HokmKot,
   type HokmResult,
+  type HokmShuffleLevel,
   type HokmState,
   type HokmTypes,
 } from "./types.ts";
@@ -43,15 +40,26 @@ const KOT_POINTS: Record<HokmKot, number> = { none: 1, kot: 2, hakemKot: 3 };
 /** Every seat gets 5 cards, then 4, then 4 more. */
 const HOKM_PACKETS = [5, 4, 4];
 
-/** Check the table settings and read the shuffle level from them. */
-function shuffleOf(options: unknown): ShuffleLevel {
+/**
+ * Check the table settings and read the shuffle level from them. A level
+ * that is left out means the full shuffle.
+ */
+function shuffleOf(options: unknown): HokmShuffleLevel {
   if (typeof options !== "object" || options === null) {
     throw new Error("Hokm options must be an object");
   }
   for (const key of Object.keys(options)) {
     if (key !== "shuffle") throw new Error(`unknown Hokm option: ${key}`);
   }
-  return readShuffleLevel((options as { shuffle?: unknown }).shuffle);
+  const value = (options as { shuffle?: unknown }).shuffle;
+  if (value === undefined) return "full";
+  const level = HOKM_SHUFFLE_LEVELS.find((item) => item === value);
+  if (!level) {
+    throw new Error(
+      `Hokm shuffle must be one of: ${HOKM_SHUFFLE_LEVELS.join(", ")}`,
+    );
+  }
+  return level;
 }
 
 /**

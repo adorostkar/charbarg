@@ -25,7 +25,7 @@ import { allCards } from "./support.ts";
 // How many full matches each kind of player plays.
 const BOT_MATCHES = 150;
 const RANDOM_MATCHES = 50;
-// Bots play this many matches at each level of a lighter shuffle.
+// Bots play this many matches with the light shuffle.
 const LIGHT_MATCHES = 20;
 // In the first matches of each kind, every action that is not legal is
 // tried on every step, to see that it is refused.
@@ -350,9 +350,9 @@ describe("Hokm simulation", () => {
       ...botMatches,
       ...playMany("random", RANDOM_MATCHES, randomPlayer),
     ];
-    lightMatches = (["light", "barely"] as const).flatMap((shuffle) =>
-      playMany(shuffle, LIGHT_MATCHES, hokmBot, { shuffle }),
-    );
+    lightMatches = playMany("light", LIGHT_MATCHES, hokmBot, {
+      shuffle: "light",
+    });
   }, 120_000);
 
   it("plays every match to a valid end, with all checks on every step", () => {
@@ -375,17 +375,16 @@ describe("Hokm simulation", () => {
     }
   });
 
-  it("plays matches with a lighter shuffle, with all checks on every step", () => {
-    expect(lightMatches).toHaveLength(2 * LIGHT_MATCHES);
-    lightMatches.forEach((match, i) => {
-      const level = i < LIGHT_MATCHES ? "light" : "barely";
-      expect(match.state.shuffle).toBe(level);
-      expect(hokm.view(match.state, "spectator").shuffle).toBe(level);
+  it("plays matches with the light shuffle, with all checks on every step", () => {
+    expect(lightMatches).toHaveLength(LIGHT_MATCHES);
+    for (const match of lightMatches) {
+      expect(match.state.shuffle).toBe("light");
+      expect(hokm.view(match.state, "spectator").shuffle).toBe("light");
       expect(match.state.phase).toBe("finished");
       const again = replay(match);
       expect(again.state).toEqual(match.state);
       expect(again.events).toEqual(match.events);
-    });
+    }
   });
 
   it("gives a different deal for a different seed", () => {
