@@ -363,6 +363,17 @@ In the app: `HokmTableScreen.tsx`, `HokmCloth.tsx`, `hokmTable.ts`, and the file
 - Under the button: "You see 5 cards now. The other 8 come after."
 - The other players see a dashed star with a question mark, "Babak is choosing the trump", and "These are your first 5 cards. The other 8 come after."
 
+**The trump is named** (sample moments `trump-scene`, `trump-scene-move`; the mockup has no picture of it)
+
+- When the trump is chosen, by a person, by a bot, or by the game for a Hakem who was too late, everyone at the table and everyone who watches sees it. Before this, a bot just set the trump and nobody saw it happen.
+- First, for 1.7 s: the suit on a large ivory star in the middle of the cloth (40 % of the width of the cloth), and under it a lapis plate with a 1 px saffron edge. The plate says "Hearts is trump" in saffron, and under it who chose it, in ivory: "Babak chose it" or "You chose it".
+- Then, in 0.8 s: the plate goes away and the star goes to the corner where the trump stands. It lands a little too small and springs back to its size (the slap). Then the corner mark stands as always.
+- Nobody can play a card during the scene. The server holds the next turn, the timer and the bots for the same 2.5 s (`TRUMP_SCENE` in `packages/protocol`), so no time of a turn is lost.
+- Reduced motion: the star and the plate show in the middle, then the trump stands in its corner. Nothing moves.
+- A person who opens the table during the scene or later sees the trump in its corner at once, with no scene.
+- The site has no sounds, so the scene has none.
+- Shelem has the same scene. There the first card of the hand makes the trump: the card lands in the middle (0.5 s), then the star shows over it (1.2 s) and goes to the corner (0.8 s). The plate says "Babak’s first card" or "Your first card".
+
 **End of a hand** (`s-hand1`, `s-handkot`, `s-handhk`)
 
 A result layer:
