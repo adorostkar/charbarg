@@ -9,7 +9,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.node.json",
-    "e2e": "playwright test --project=checks --project=waiting --project=account --project=invites --project=play --project=shelem --project=spades --project=charbarg --project=twenty-one --project=poker",
+    "e2e": "playwright test --project=checks --project=waiting --project=account --project=invites --project=members --project=play --project=shelem --project=spades --project=charbarg --project=twenty-one --project=poker",
     "e2e:match": "playwright test --project=match",
     "e2e:firefox": "playwright test --project=waiting-firefox",
     "e2e:idle": "IDLE_TURN_SECONDS=75 playwright test --project=idle",

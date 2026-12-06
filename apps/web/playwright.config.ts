@@ -41,6 +41,8 @@ export default defineConfig({
     { name: "account", testMatch: "account.spec.ts", dependencies: ["site"] },
     // Invites per person: a number of their own, a renewal, and 0.
     { name: "invites", testMatch: "invites.spec.ts", dependencies: ["site"] },
+    // Members invited from a list: the note, the mail, the mark.
+    { name: "members", testMatch: "members.spec.ts", dependencies: ["site"] },
     // Live play. It runs after `site`: both use the one server of the run.
     // Then a Hokm table with a light shuffle.
     {
