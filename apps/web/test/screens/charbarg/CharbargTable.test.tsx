@@ -365,7 +365,10 @@ describe("the last card of my hand, with nothing to choose", () => {
     const onAction = vi.fn();
     const game = messageOf(withOne("QD"));
     const page = render(table({ game, onAction }));
+    // A tap outside the cloth is about something else: the card stays.
     await userEvent.click(scoreLine().getByText("We"));
+    expect(chosen()).toEqual(["Q Diamonds"]);
+    await userEvent.click(cloth().getByText("Partner"));
     expect(chosen()).toEqual([]);
     page.rerender(table({ game, onAction }));
     expect(chosen()).toEqual([]);

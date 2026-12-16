@@ -107,6 +107,25 @@ test("a tap beside the cards I may play, or Escape, puts the card back", async (
   expect(onPlay).not.toHaveBeenCalled();
 });
 
+test("on a table, a tap outside the cloth leaves the lifted card alone", async () => {
+  render(
+    <>
+      <button type="button">Chat</button>
+      <div className="cloth">
+        <p>the cloth</p>
+        {hand(["AC", "7C"])}
+      </div>
+    </>,
+  );
+  await userEvent.click(card("7 Clubs"));
+  // The chat, a reaction, the microphone: about something else.
+  await userEvent.click(screen.getByRole("button", { name: "Chat" }));
+  expect(lifted()).toEqual(["7 Clubs"]);
+  // A tap on the cloth beside the cards puts it back.
+  await userEvent.click(screen.getByText("the cloth"));
+  expect(lifted()).toEqual([]);
+});
+
 test("the keyboard works the same: Enter lifts the card, Enter again plays it", async () => {
   const onPlay = vi.fn();
   render(hand(["AC", "7C"], onPlay));

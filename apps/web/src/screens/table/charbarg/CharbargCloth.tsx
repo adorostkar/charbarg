@@ -163,8 +163,8 @@ export function CharbargCloth(props: {
   // pass the chance before I saw it.
   const tapPlays = ways !== null && ways.length <= 1 && !canStop;
 
-  // A tap beside my cards and the controls, or Escape, puts the chosen
-  // card back.
+  // A tap on the cloth beside my cards and the controls, or Escape,
+  // puts the chosen card back.
   const bottom = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (picked === null) return;
@@ -173,13 +173,16 @@ export function CharbargCloth(props: {
       setSettled(hand);
     };
     const onDown = (event: PointerEvent) => {
-      const kept =
-        event.target instanceof Element
-          ? event.target.closest(
-              '.cb-ctl, .playing-card[aria-disabled="false"]',
-            )
-          : null;
-      if (kept === null || !bottom.current?.contains(kept)) back();
+      const target = event.target instanceof Element ? event.target : null;
+      const kept = target?.closest(
+        '.cb-ctl, .playing-card[aria-disabled="false"]',
+      );
+      if (kept && bottom.current?.contains(kept)) return;
+      // A tap outside the cloth is about something else: the chat, a
+      // reaction, the microphone, the settings. The card stays chosen.
+      const cloth = bottom.current?.closest(".cloth");
+      if (cloth && target && !cloth.contains(target)) return;
+      back();
     };
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") back();

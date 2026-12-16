@@ -143,7 +143,8 @@ export function CardBack(props: {
  * A card is played with two taps, so a slip of the finger plays
  * nothing. The first tap lifts the card, with a saffron outline. A tap
  * on the lifted card plays it: `onPlay`. A tap on another card lifts
- * that one. A tap beside the cards, or Escape, puts the card back. Two
+ * that one. A tap beside the cards on the cloth, or Escape, puts the
+ * card back. A tap outside the cloth (the chat, a reaction) does not. Two
  * quick taps on one card play it at once. The keyboard works the same:
  * Enter lifts the card, Enter again plays it. The hand keeps the lifted
  * card itself, and forgets it when the hand changes or the turn is
@@ -258,11 +259,14 @@ export function Hand(props: {
       setSettled(hand);
     };
     const onDown = (event: PointerEvent) => {
-      const card =
-        event.target instanceof Element
-          ? event.target.closest('.playing-card[aria-disabled="false"]')
-          : null;
-      if (card === null || !root.current?.contains(card)) back();
+      const target = event.target instanceof Element ? event.target : null;
+      const card = target?.closest('.playing-card[aria-disabled="false"]');
+      if (card && root.current?.contains(card)) return;
+      // A tap outside the cloth is about something else: the chat, a
+      // reaction, the microphone, the settings. The card stays lifted.
+      const cloth = root.current?.closest(".cloth");
+      if (cloth && target && !cloth.contains(target)) return;
+      back();
     };
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") back();
