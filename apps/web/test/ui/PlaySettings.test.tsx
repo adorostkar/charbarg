@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { expect, test, vi } from "vitest";
 import { I18nProvider } from "../../src/i18n/I18n.tsx";
 import type { Lang } from "../../src/i18n/format.ts";
+import { LayoutProvider } from "../../src/layout/LayoutMode.tsx";
 import { PlaySettings } from "../../src/ui/PlaySettings.tsx";
 
 const euro = { code: "EUR", decimals: 2 };
@@ -94,4 +95,37 @@ test("in Persian the switches have Persian names", () => {
     sounds.getByRole("button", { name: "روشن" }).getAttribute("aria-pressed"),
   ).toBe("true");
   expect(screen.getByRole("group", { name: "بازی خودکار" })).toBeTruthy();
+});
+
+/** The tile of one layout of my hand. */
+const layout = (name: string) =>
+  within(screen.getByRole("group", { name: "My cards" })).getByRole("button", {
+    name,
+  });
+
+test("the layout of my hand: three tiles with a drawing each, and a tap sends the new one alone", async () => {
+  const onChange = vi.fn(async () => {});
+  render(settings(START, onChange));
+  // A person who never chose has two rows.
+  expect(START.handLayout).toBe("rows");
+  expect(layout("Two rows").getAttribute("aria-pressed")).toBe("true");
+  for (const name of ["Big cards", "Fan", "Two rows"]) {
+    expect(layout(name).querySelector("svg.layout-drawing")).toBeTruthy();
+  }
+  // A tap on the chosen one sends nothing.
+  await userEvent.click(layout("Two rows"));
+  expect(onChange).not.toHaveBeenCalled();
+  await userEvent.click(layout("Fan"));
+  expect(onChange).toHaveBeenCalledExactlyOnceWith({ handLayout: "fan" });
+});
+
+test("the tiles show what the account has, and say on a wide screen that two rows are for the phone", () => {
+  const fan = { ...START, handLayout: "fan" as const };
+  const page = render(settings(fan));
+  expect(layout("Fan").getAttribute("aria-pressed")).toBe("true");
+  expect(layout("Two rows").getAttribute("aria-pressed")).toBe("false");
+  expect(screen.queryByText(/is for the phone/)).toBeNull();
+  page.unmount();
+  render(<LayoutProvider force="desktop">{settings(fan)}</LayoutProvider>);
+  expect(screen.getByText(/is for the phone/)).toBeTruthy();
 });

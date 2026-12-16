@@ -1,5 +1,6 @@
 import {
   DEFAULT_PREFERENCES,
+  HandLayout,
   type Me,
   type PreferenceChanges,
   type Preferences,
@@ -55,8 +56,25 @@ export function samplePeople(lang: Lang): SamplePeople {
  * them. A sample page that shows the switches calls
  * `useSamplePreferences`: it draws the page again when one changes.
  */
-let chosen: Preferences = DEFAULT_PREFERENCES;
+let chosen: Preferences = startPreferences();
 const watching = new Set<() => void>();
+
+/**
+ * What the sample person has when the page is loaded. The address can
+ * say it, for a picture of one state: `?hand=fan`, `?auto=1`,
+ * `?sounds=0`. Without them it is what a new person has.
+ */
+function startPreferences(): Preferences {
+  if (typeof window === "undefined") return DEFAULT_PREFERENCES;
+  const asked = new URLSearchParams(window.location.search);
+  const hand = HandLayout.safeParse(asked.get("hand"));
+  return {
+    ...DEFAULT_PREFERENCES,
+    ...(hand.success && { handLayout: hand.data }),
+    ...(asked.get("auto") === "1" && { autoPlay: true }),
+    ...(asked.get("sounds") === "0" && { sounds: false }),
+  };
+}
 
 /** Set the switches of the sample person, as the server would. */
 export function setSamplePreferences(changes: PreferenceChanges): void {

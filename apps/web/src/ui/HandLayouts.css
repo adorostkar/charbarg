@@ -1,13 +1,12 @@
-/* Samples of a larger hand, for review. The site does not use them: only
-   the sample pages under /sample/hand do (see `handLayout.ts`, and
-   "Samples of a larger hand" in design/tilework/DESIGN.md).
+/* The three layouts of my hand. A person chooses one in the settings
+   (`handLayout.ts`, and "My hand" in design/tilework/DESIGN.md).
 
    --hw is the width of a card and --n the number of cards in the row.
    --show is how much of a card shows: the width of its slot in the row.
    It is worked out from the width of the row, so the row is a container.
    Use --show only inside the row, never on the row itself. */
 
-/* The width of a card in a sample, as a length that is worked out on
+/* The width of a card in a layout, as a length that is worked out on
    the hand itself. A plain custom property is worked out again where it
    is used, inside the row. In the phone preview --vw is a part of the
    nearest container: there it would become a part of the row. */
@@ -42,7 +41,8 @@
    as it is. */
 :where(.is-phone) .hand--big .playing-card__index,
 :where(.is-phone) .hand--fan .playing-card__index,
-:where(.is-phone) .hand--rows .playing-card__index {
+:where(.is-phone) .hand--rows .playing-card__index,
+:where(.is-phone) .hand--two-rows .playing-card__index {
   top: calc(var(--hw) * 0.05);
   left: calc(var(--hw) * 0.035);
   width: auto;
@@ -51,7 +51,8 @@
 }
 :where(.is-phone) .hand--big .playing-card__index--end,
 :where(.is-phone) .hand--fan .playing-card__index--end,
-:where(.is-phone) .hand--rows .playing-card__index--end {
+:where(.is-phone) .hand--rows .playing-card__index--end,
+:where(.is-phone) .hand--two-rows .playing-card__index--end {
   top: auto;
   left: auto;
   right: calc(var(--hw) * 0.035);
@@ -59,7 +60,8 @@
 }
 :where(.is-phone) .hand--big .playing-card__index svg,
 :where(.is-phone) .hand--fan .playing-card__index svg,
-:where(.is-phone) .hand--rows .playing-card__index svg {
+:where(.is-phone) .hand--rows .playing-card__index svg,
+:where(.is-phone) .hand--two-rows .playing-card__index svg {
   width: 0.74em;
   height: 0.74em;
   margin-top: 0.08em;
@@ -70,7 +72,8 @@
    narrowing leaves empty, so the suit stays under the middle of it. */
 :where(.is-phone) .hand--big .playing-card--ten .playing-card__index b,
 :where(.is-phone) .hand--fan .playing-card--ten .playing-card__index b,
-:where(.is-phone) .hand--rows .playing-card--ten .playing-card__index b {
+:where(.is-phone) .hand--rows .playing-card--ten .playing-card__index b,
+:where(.is-phone) .hand--two-rows .playing-card--ten .playing-card__index b {
   font-size: 0.92em;
   line-height: 1.087;
   letter-spacing: -0.06em;
@@ -79,7 +82,13 @@
   margin-right: -0.2em;
 }
 
-/* Sample A: bigger cards in one flat row. */
+/* The 16 cards of the Shelem declarer lie in two rows of eight in every
+   layout (Shelem.css). They have the larger corner mark too. */
+.hand--two-rows {
+  --mark: calc(var(--hw) * 0.34);
+}
+
+/* Layout "big": bigger cards in one flat row. */
 .hand--big {
   --hand-w: clamp(
     60px,
@@ -100,7 +109,7 @@
   transform: translateY(-12px) scale(1.1);
 }
 
-/* Sample B: the cards of sample A in an arc, like a hand of cards.
+/* Layout "fan": the cards of "big" in an arc, like a hand of cards.
    --a is the angle between two cards, --half the angle of the last
    card. --i is the place of a card in the hand, from 0. */
 .hand--fan {
@@ -155,10 +164,9 @@
   --grow: 1.06;
 }
 
-/* Sample C: two rows on the phone when the hand has more than 9 cards.
+/* Layout "rows": two rows on the phone when the hand has more than 9 cards.
    The second row lies over the lower part of the first, so the first
-   shows its corner marks. On desktop the hand is the row of today: the
-   sample changes nothing there. */
+   shows its corner marks. On desktop the hand is the plain row. */
 .hand--rows {
   display: block;
   --hand-w: clamp(

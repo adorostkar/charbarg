@@ -10,7 +10,7 @@ import {
 import { useI18n } from "../i18n/I18n.tsx";
 import { useLayoutMode } from "../layout/LayoutMode.tsx";
 import { cx } from "./cx.ts";
-import { handRows, HandSampleContext } from "./handLayout.ts";
+import { handRows, HandLayoutContext, HandLiftContext } from "./handLayout.ts";
 import { isRedSuit, SuitIcon } from "./Icon.tsx";
 
 export function suitOf(card: Card): Suit {
@@ -162,8 +162,9 @@ export function CardBack(props: {
  *
  * The order of the cards is the order given. It does not change in Persian.
  *
- * A sample page can ask for another layout of a hand that is played with
- * two taps: see `handLayout.ts`. The site itself does not.
+ * A hand that is played with two taps lies in the layout the person
+ * chose in the settings: see `handLayout.ts`. A hand to choose from
+ * (`picked`) keeps the plain row, or the layout of its game.
  */
 export function Hand(props: {
   cards: readonly Card[];
@@ -190,13 +191,13 @@ export function Hand(props: {
   const several = typeof picked === "object" && picked !== null;
   // The game does not choose first: the hand asks for the second tap.
   const twoTaps = picked === undefined;
-  // A sample page may ask for another layout. Only a hand that is played
-  // with two taps takes it. Two rows are for the phone: on desktop that
-  // sample is the row of today.
-  const sample = useContext(HandSampleContext);
+  // The layout the person chose. Only a hand that is played with two
+  // taps takes it. Two rows are for the phone: on desktop that layout
+  // is the plain row.
+  const chosen = useContext(HandLayoutContext);
+  const startLift = useContext(HandLiftContext);
   const phone = useLayoutMode() === "phone";
-  const asked = twoTaps ? sample.layout : "row";
-  const layout = asked === "rows" && !phone ? "row" : asked;
+  const layout = !twoTaps || (chosen === "rows" && !phone) ? "row" : chosen;
   const rows = layout === "rows" ? handRows(cards) : null;
   const root = useRef<HTMLDivElement>(null);
   // The card that the first tap lifted, with the hand it was lifted
@@ -205,7 +206,7 @@ export function Hand(props: {
   // hand is another one.
   const hand = cards.join(" ");
   const [lift, setLift] = useState<{ card: Card; hand: string } | null>(() =>
-    sample.lift ? { card: sample.lift, hand } : null,
+    startLift ? { card: startLift, hand } : null,
   );
   const lifted =
     twoTaps &&
@@ -282,8 +283,8 @@ export function Hand(props: {
       </span>
     );
   };
-  // The number of cards in a row: the styles of a sample layout work
-  // out from it how much of a card shows.
+  // The number of cards in a row: the styles of a layout work out from
+  // it how much of a card shows.
   const counted = (count: number) => ({ "--n": count }) as CSSProperties;
   const oneRow = layout === "big" || layout === "fan";
   return (

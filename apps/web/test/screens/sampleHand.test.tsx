@@ -1,14 +1,21 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test } from "vitest";
+import { DEFAULT_PREFERENCES } from "@charbarg/protocol";
 import { App } from "../../src/App.tsx";
+import { setSamplePreferences } from "../../src/sample/people.ts";
 
 /*
- * The samples of a larger hand, at /sample/hand/<layout>/<cards>/<state>.
- * Each is a real table: the rules run in the page.
+ * Sample tables for the three layouts of my hand, at
+ * /sample/hand/<layout>/<cards>/<state>. Each is a real table: the
+ * rules run in the page.
  */
 
-afterEach(() => window.history.replaceState(null, "", "/"));
+afterEach(() => {
+  window.history.replaceState(null, "", "/");
+  // The sample person chose a layout on each page: back to the start.
+  setSamplePreferences(DEFAULT_PREFERENCES);
+});
 
 function open(path: string) {
   window.history.replaceState(null, "", `/sample/hand/${path}`);
@@ -19,7 +26,6 @@ const cards = () => document.querySelectorAll(".hand .playing-card");
 const card = (name: string) => screen.getByRole("button", { name });
 
 test.each([
-  ["now/13", "hand", 13],
   ["a/13", "hand--big", 13],
   ["b/12", "hand--fan", 12],
   ["c/8", "hand--rows", 8],

@@ -1,5 +1,10 @@
 import { hokm, type HokmEvent, type HokmState } from "@charbarg/engine";
-import { HAKEM_SEARCH, TRUMP_SCENE, trumpSceneMs } from "@charbarg/protocol";
+import {
+  DEFAULT_PREFERENCES,
+  HAKEM_SEARCH,
+  TRUMP_SCENE,
+  trumpSceneMs,
+} from "@charbarg/protocol";
 import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
@@ -80,7 +85,7 @@ function table(
   );
 }
 
-const START_PREFERENCES = { sounds: true, autoPlay: false };
+const START_PREFERENCES = DEFAULT_PREFERENCES;
 const card = (name: string) => screen.getByRole("button", { name });
 const cloth = () => within(document.querySelector<HTMLElement>(".cloth")!);
 
@@ -1600,6 +1605,28 @@ describe("the panel with the top bar", () => {
     const auto = within(sheet.getByRole("group", { name: "Auto-play" }));
     await userEvent.click(auto.getByRole("button", { name: "On" }));
     expect(onSetPreferences).toHaveBeenLastCalledWith({ autoPlay: true });
+  });
+
+  test("my hand lies in the layout of my settings, and changes at once in the middle of a hand", () => {
+    const me = (handLayout: "big" | "fan" | "rows") => ({
+      ...sampleMe("en"),
+      preferences: { ...START_PREFERENCES, handLayout },
+    });
+    const hand = () => document.querySelector(".hand")!.className;
+    const page = render(table({ me: me("fan") }, "phone"));
+    expect(hand()).toBe("hand hand--fan");
+    const cards = document.querySelectorAll(".hand .playing-card").length;
+    page.rerender(table({ me: me("big") }, "phone"));
+    expect(hand()).toBe("hand hand--big");
+    page.rerender(table({ me: me("rows") }, "phone"));
+    expect(hand()).toBe("hand hand--rows");
+    expect(document.querySelectorAll(".hand .playing-card")).toHaveLength(
+      cards,
+    );
+    // On desktop two rows are the plain row.
+    page.unmount();
+    render(table({ me: me("rows") }, "desktop"));
+    expect(hand()).toBe("hand");
   });
 
   test("a page that cannot save the switches has no place for them", async () => {

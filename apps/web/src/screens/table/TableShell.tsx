@@ -14,6 +14,7 @@ import { useLayoutMode } from "../../layout/LayoutMode.tsx";
 import { BarButton, Button, LangButton, LinkButton } from "../../ui/Button.tsx";
 import { Ltr } from "../../ui/ContextBox.tsx";
 import { cx } from "../../ui/cx.ts";
+import { HandLayoutContext } from "../../ui/handLayout.ts";
 import { Icon } from "../../ui/Icon.tsx";
 import { PlaySettings } from "../../ui/PlaySettings.tsx";
 import {
@@ -485,25 +486,28 @@ export function TableShell(
 
         <div className="table-body">
           {props.scoreLine}
-          <TableGuestProvider guest={tableGuest}>
-            {props.cloth
-              ? props.cloth(parts)
-              : (props.beforeGame?.(parts) ?? (
-                  <BeforeGameCloth
-                    table={table}
-                    target={props.target}
-                    faceOf={faceOf}
-                    voiceOf={parts.voiceOf}
-                    slip={parts.slip}
-                    watchBrief={parts.watchBrief}
-                    onInvite={parts.openInvite}
-                    onFillBots={props.onFillBots}
-                    onStart={props.onStart}
-                    onSit={props.onSit}
-                    onArrange={arrange && (() => setArrangeOpen(true))}
-                  />
-                ))}
-          </TableGuestProvider>
+          {/* My hand lies in the layout I chose in the settings. */}
+          <HandLayoutContext.Provider value={props.me.preferences.handLayout}>
+            <TableGuestProvider guest={tableGuest}>
+              {props.cloth
+                ? props.cloth(parts)
+                : (props.beforeGame?.(parts) ?? (
+                    <BeforeGameCloth
+                      table={table}
+                      target={props.target}
+                      faceOf={faceOf}
+                      voiceOf={parts.voiceOf}
+                      slip={parts.slip}
+                      watchBrief={parts.watchBrief}
+                      onInvite={parts.openInvite}
+                      onFillBots={props.onFillBots}
+                      onStart={props.onStart}
+                      onSit={props.onSit}
+                      onArrange={arrange && (() => setArrangeOpen(true))}
+                    />
+                  ))}
+            </TableGuestProvider>
+          </HandLayoutContext.Provider>
           {elsewhere && (
             <div className="table-body__layer">
               <ElsewhereLayer onTakeBack={elsewhere} />

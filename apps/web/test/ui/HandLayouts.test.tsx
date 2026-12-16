@@ -4,10 +4,11 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, test, vi } from "vitest";
 import { I18nProvider } from "../../src/i18n/I18n.tsx";
 import { LayoutProvider } from "../../src/layout/LayoutMode.tsx";
+import type { HandLayout } from "@charbarg/protocol";
 import {
   handRows,
-  HandSampleContext,
-  type HandSample,
+  HandLayoutContext,
+  HandLiftContext,
 } from "../../src/ui/handLayout.ts";
 import { Hand } from "../../src/ui/PlayingCard.tsx";
 
@@ -18,8 +19,14 @@ const THIRTEEN: Card[] = [
   "AS", "KS", "9S", "4S", "QH", "TH", "5H", "AC", "TC", "7C", "JD", "6D", "3D",
 ];
 
+/** How a table asks for a layout, and what a sample page lifts. */
+interface Asked {
+  layout: HandLayout;
+  lift?: Card;
+}
+
 function hand(
-  sample: HandSample,
+  sample: Asked,
   more: {
     onPlay?: (card: Card) => void;
     cards?: readonly Card[];
@@ -31,14 +38,16 @@ function hand(
   return (
     <I18nProvider currency={euro} lang="en">
       <LayoutProvider force={more.desktop ? "desktop" : "phone"}>
-        <HandSampleContext.Provider value={sample}>
-          <Hand
-            cards={cards}
-            playable={cards}
-            picked={more.picked}
-            onPlay={more.onPlay ?? (() => {})}
-          />
-        </HandSampleContext.Provider>
+        <HandLayoutContext.Provider value={sample.layout}>
+          <HandLiftContext.Provider value={sample.lift ?? null}>
+            <Hand
+              cards={cards}
+              playable={cards}
+              picked={more.picked}
+              onPlay={more.onPlay ?? (() => {})}
+            />
+          </HandLiftContext.Provider>
+        </HandLayoutContext.Provider>
       </LayoutProvider>
     </I18nProvider>
   );
@@ -86,16 +95,14 @@ describe("the rows of a hand in the layout with two rows", () => {
   });
 });
 
-test("with no sample page above it, the hand is the row of today", () => {
+test("with no table around it, a hand lies as a new person gets it: in two rows", () => {
   render(
     <I18nProvider currency={euro} lang="en">
       <Hand cards={THIRTEEN} playable={THIRTEEN} onPlay={() => {}} />
     </I18nProvider>,
   );
-  expect(row().className).toBe("hand");
-  expect(row().getAttribute("style")).toBeNull();
-  expect(document.querySelectorAll(".hand__row")).toHaveLength(0);
-  expect(row().querySelectorAll(":scope > .hand__slot")).toHaveLength(13);
+  expect(row().className).toBe("hand hand--rows");
+  expect(rowSizes()).toEqual([7, 6]);
 });
 
 test.each(["big", "fan", "rows"] as const)(
@@ -139,7 +146,7 @@ test("one row tells its styles the number of cards, and a fan the place of each"
   expect(places).toEqual(THIRTEEN.map((_, at) => String(at)));
 });
 
-test("two rows: more than 9 cards on the phone, the row of today on desktop", () => {
+test("two rows: more than 9 cards on the phone, the plain row on desktop", () => {
   const page = render(hand({ layout: "rows" }));
   expect(rowSizes()).toEqual([7, 6]);
   // Each row knows its own number of cards.
@@ -149,7 +156,7 @@ test("two rows: more than 9 cards on the phone, the row of today on desktop", ()
   expect(counts).toEqual(["7", "6"]);
   page.rerender(hand({ layout: "rows" }, { cards: THIRTEEN.slice(0, 9) }));
   expect(rowSizes()).toEqual([9]);
-  // On desktop this sample is the row of today.
+  // On desktop this layout is the plain row.
   page.rerender(hand({ layout: "rows" }, { desktop: true }));
   expect(rowSizes()).toEqual([]);
   expect(row().className).toBe("hand");

@@ -1,29 +1,31 @@
 import { suitOf, type Card } from "@charbarg/engine";
+import { DEFAULT_PREFERENCES, type HandLayout } from "@charbarg/protocol";
 import { createContext } from "react";
 
 /*
- * Samples of a larger hand on the phone. They are for review only: the
- * site uses `row`, the hand as it is today. The sample pages under
- * /sample/hand choose another one. See "Samples of a larger hand" in
- * design/tilework/DESIGN.md.
+ * How my hand lies when I play a card with two taps (Hokm, Shelem,
+ * Spades). Each person chooses one of three layouts in the settings
+ * (`Me.preferences.handLayout`), and the frame of a table gives it to
+ * the hand with `HandLayoutContext`:
  *
- * - `row`: one row, as today.
- * - `big`: one row with bigger cards and a bigger corner mark. The
- *   lifted card grows a little.
+ * - `big`: bigger cards in one flat row.
  * - `fan`: the same cards in an arc, like a hand of cards.
  * - `rows`: two rows on the phone when the hand has more than 9 cards.
+ *   On desktop it is one row.
+ *
+ * See "My hand" in design/tilework/DESIGN.md.
  */
-export type HandLayout = "row" | "big" | "fan" | "rows";
 
-/** How a sample page wants my hand to look. */
-export interface HandSample {
-  layout: HandLayout;
-  /** The card that is lifted when the page opens, for a picture. */
-  lift?: Card | null;
-}
+/** A hand with no table around it lies as a new person gets it. */
+export const HandLayoutContext = createContext<HandLayout>(
+  DEFAULT_PREFERENCES.handLayout,
+);
 
-/** Without a sample page above it, a hand is the row of today. */
-export const HandSampleContext = createContext<HandSample>({ layout: "row" });
+/**
+ * The card that is lifted when a sample page opens, for a picture of
+ * that state. The site never sets it.
+ */
+export const HandLiftContext = createContext<Card | null>(null);
 
 /** The most cards that lie in one row in the layout `rows`. */
 export const ONE_ROW_MAX = 9;

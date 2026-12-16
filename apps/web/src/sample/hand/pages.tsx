@@ -5,21 +5,17 @@ import {
   type HokmState,
   type ShelemState,
 } from "@charbarg/engine";
-import type { TableInfo } from "@charbarg/protocol";
-import { useMemo } from "react";
+import type { HandLayout, TableInfo } from "@charbarg/protocol";
+import { useEffect } from "react";
 import { Navigate, Route, Routes, useNavigate, useParams } from "react-router";
 import { useI18n } from "../../i18n/I18n.tsx";
 import { HokmTableScreen } from "../../screens/table/HokmTableScreen.tsx";
 import { ShelemTableScreen } from "../../screens/table/shelem/ShelemTableScreen.tsx";
-import {
-  HandSampleContext,
-  type HandLayout,
-  type HandSample,
-} from "../../ui/handLayout.ts";
+import { HandLiftContext } from "../../ui/handLayout.ts";
 import { useToast } from "../../ui/Toast.tsx";
 import { useSampleHokm, type SampleGame } from "../hokm.ts";
 import { useSampleMembers } from "../members.ts";
-import { sampleMe } from "../people.ts";
+import { sampleMe, setSamplePreferences } from "../people.ts";
 import { useSampleGame } from "../sampleGame.ts";
 import {
   sampleShelemLead,
@@ -41,12 +37,14 @@ import {
 } from "./game.ts";
 
 /*
- * The samples of a larger hand, under /sample/hand. They need no server.
- * They are for review: the site owner looks at them and picks one.
+ * Sample tables for the three layouts of my hand, under /sample/hand.
+ * They need no server. They are for review, for pictures and for the
+ * checks in a browser.
  *
  * The address is /sample/hand/<layout>/<cards>/<state>:
- * - layout: `now` (the hand of today), `a` (bigger cards in one row),
- *   `b` (a fan), `c` (two rows above 9 cards).
+ * - layout: `a` (bigger cards in one row), `b` (a fan), `c` (two rows
+ *   above 9 cards). The page sets it as the choice of the sample
+ *   person, as if they had chosen it in the settings.
  * - cards: `13` (Hokm), `12` (Shelem), `8` (Hokm, later in a hand).
  * - state: `rest` (I lead, nothing is lifted), `lifted` (one card is
  *   lifted), `follow` (I must follow a suit: the other cards are dimmed).
@@ -59,7 +57,6 @@ import {
 
 /** The layouts by the name in the address. */
 const LAYOUTS: Record<string, HandLayout> = {
-  now: "row",
   a: "big",
   b: "fan",
   c: "rows",
@@ -192,23 +189,24 @@ function SampleHandPage(props: {
 }) {
   const layout = LAYOUTS[props.layout];
   const hand = HANDS[props.cards];
-  const lift = props.state === "lifted" && hand ? hand.lift : null;
-  const sample = useMemo<HandSample | null>(
-    () => (layout ? { layout, lift } : null),
-    [layout, lift],
-  );
-  if (!sample || !hand || !STATES.includes(props.state)) {
+  // The sample person chooses the layout of the address.
+  useEffect(() => {
+    if (layout) setSamplePreferences({ handLayout: layout });
+  }, [layout]);
+  if (!layout || !hand || !STATES.includes(props.state)) {
     return <Navigate to="/" replace />;
   }
   const start = props.state === "follow" ? hand.follow : hand.lead;
   return (
-    <HandSampleContext.Provider value={sample}>
+    <HandLiftContext.Provider
+      value={props.state === "lifted" ? hand.lift : null}
+    >
       {start.game === "hokm" ? (
         <HokmHandTable state={start.state} />
       ) : (
         <ShelemHandTable state={start.state} />
       )}
-    </HandSampleContext.Provider>
+    </HandLiftContext.Provider>
   );
 }
 
