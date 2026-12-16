@@ -89,11 +89,8 @@
   /* Room over the row for the lifted card, which also grows. */
   padding-top: calc(12px + var(--hw) * 0.15);
 }
-/* The lifted card grows a little, to the right and up. The cards beside
-   it give it room, so its corner mark shows whole. */
-.hand--big .hand__slot:has(.is-picked):not(:last-child) {
-  flex: 0 0 calc(var(--show) + var(--hw) * 0.15);
-}
+/* The lifted card grows a little, to the right and up. No other card
+   moves: a second tap lands on the card it was aimed at. */
 .hand--big .playing-card {
   transform-origin: 0 100%;
 }

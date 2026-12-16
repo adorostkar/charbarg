@@ -274,8 +274,21 @@ test.describe("the pages, with sample data", () => {
       // The cards overlap: a finger lands on the corner that shows.
       const corner = { position: { x: 8, y: 24 } };
       const ace = page.getByRole("button", { name: "A Clubs" });
+      // Where the other cards lie: a lifted card must move none of
+      // them, or a second tap could land on another card.
+      const others = () =>
+        cards.evaluateAll((all) =>
+          all
+            .filter((card) => card.getAttribute("aria-label") !== "A Clubs")
+            .map((card) => {
+              const at = card.getBoundingClientRect();
+              return [Math.round(at.left), Math.round(at.top)];
+            }),
+        );
+      const before = await others();
       await ace.click(corner);
       await expect(ace).toHaveClass(/is-picked/);
+      expect(await others()).toEqual(before);
       await expect(turnLine(page)).toContainText(
         "Tap the card again to play it",
       );

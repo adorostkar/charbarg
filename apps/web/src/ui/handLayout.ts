@@ -9,7 +9,7 @@ import { createContext } from "react";
  *
  * - `row`: one row, as today.
  * - `big`: one row with bigger cards and a bigger corner mark. The
- *   lifted card grows a little and gets more room.
+ *   lifted card grows a little.
  * - `fan`: the same cards in an arc, like a hand of cards.
  * - `rows`: two rows on the phone when the hand has more than 9 cards.
  */
