@@ -333,6 +333,12 @@ to the hand with `HandLayoutContext`, and `Hand` lies in it:
 `src/ui/handLayout.ts` and `src/ui/HandLayouts.css`. "The three layouts
 of my hand" in `design/tilework/DESIGN.md` says what each one is.
 
+A layout is higher than the plain row, and the cloth has a fixed
+height. So the cloth measures the room that its middle needs
+(`useHandFit` in `screens/table/TableCloth.tsx`) and sets `--hand-fit`
+on itself: 1 is the full size of my hand, a smaller number makes its
+cards smaller. The styles of the layouts read it.
+
 Sample tables that set one layout each, for review, pictures and the
 checks in a browser:
 

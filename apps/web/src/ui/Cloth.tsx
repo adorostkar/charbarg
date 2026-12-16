@@ -1,5 +1,5 @@
 import type { GameId } from "@charbarg/protocol";
-import type { HTMLAttributes } from "react";
+import type { HTMLAttributes, Ref } from "react";
 import { cx } from "./cx.ts";
 
 /**
@@ -7,7 +7,9 @@ import { cx } from "./cx.ts";
  * It never mirrors: its content is laid out left to right in every language.
  * Text inside it sets its own direction.
  */
-export function Cloth(props: HTMLAttributes<HTMLDivElement>) {
+export function Cloth(
+  props: HTMLAttributes<HTMLDivElement> & { ref?: Ref<HTMLDivElement> },
+) {
   const { className, ...rest } = props;
   return <div className={cx("cloth", className)} dir="ltr" {...rest} />;
 }

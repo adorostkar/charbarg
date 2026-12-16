@@ -364,6 +364,51 @@ test.describe("the pages, with sample data", () => {
     await expect(turnLine(page)).toContainText("You must follow Clubs");
   });
 
+  // A layout of my hand is higher than the plain row. The cloth has a
+  // fixed height: my hand gives the room that the middle needs.
+  for (const layout of ["big", "fan"]) {
+    test(`my hand, layout ${layout}: in a short window the Hakem can still confirm the trump`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 1280, height: 720 });
+      await page.goto(`/sample/moments/trump?lang=en&hand=${layout}`);
+      await expect(page.locator(".hand")).toHaveClass(`hand hand--${layout}`);
+      await page
+        .getByRole("group", { name: "Choose the trump" })
+        .getByRole("button", { name: "Spades" })
+        .click();
+      const confirm = page.getByRole("button", { name: "Spades is trump" });
+      // My row does not lie over the button: the click lands on it.
+      await confirm.click({ timeout: 5_000 });
+      const button = (await confirm.boundingBox())!;
+      const mine = (await page.locator(".my-seat").boundingBox())!;
+      expect(button.y + button.height).toBeLessThanOrEqual(mine.y);
+    });
+  }
+
+  test("my hand in two rows gives room to the bid of Shelem on a phone with the bars of the browser", async ({
+    page,
+  }) => {
+    // An iPhone of 390 by 844 in Safari: the page is about 664 high.
+    await page.setViewportSize({ width: 390, height: 664 });
+    await page.goto("/sample/shelem/moments/bid?lang=en&hand=rows");
+    await expect(page.locator(".hand .hand__row")).toHaveCount(2);
+    await expect(page.locator(".hand .playing-card")).toHaveCount(12);
+    // The sheet of the bids ends over my row, and every card is whole.
+    await expect
+      .poll(async () => {
+        const sheet = (await page.locator(".cloth-pad").boundingBox())!;
+        const mine = (await page.locator(".my-seat").boundingBox())!;
+        return sheet.y + sheet.height - mine.y;
+      })
+      .toBeLessThanOrEqual(0);
+    const card = (await page
+      .locator(".hand .playing-card")
+      .first()
+      .boundingBox())!;
+    expect(card.width).toBeGreaterThanOrEqual(40);
+  });
+
   test("the new-table form shows what a 21 table asks for", async ({
     page,
   }) => {

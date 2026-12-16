@@ -90,13 +90,20 @@
 
 /* Layout "big": bigger cards in one flat row. */
 .hand--big {
-  --hand-w: clamp(
-    60px,
-    min(calc(var(--vw) * 18.5), calc(var(--vh) * 14)),
-    120px
+  --hand-w: max(
+    clamp(54px, min(calc(var(--vw) * 15.5), calc(var(--vh) * 12)), 104px),
+    calc(
+      clamp(60px, min(calc(var(--vw) * 18.5), calc(var(--vh) * 14)), 120px) *
+        var(--hand-fit, 1)
+    )
   );
-  /* Room over the row for the lifted card, which also grows. */
-  padding-top: calc(12px + var(--hw) * 0.15);
+  /* Room over the row for the lifted card, which also grows. The room
+     goes when the cards are as small as in the plain row: then the row
+     is as high as the plain row. */
+  padding-top: calc(
+    12px + var(--hw) * 0.15 *
+      clamp(0, calc((var(--hand-fit, 1) - 0.85) / 0.15), 1)
+  );
 }
 /* The lifted card grows a little, to the right and up. No other card
    moves: a second tap lands on the card it was aimed at. */
@@ -108,17 +115,30 @@
 .hand--big .playing-card.is-picked:focus-visible {
   transform: translateY(-12px) scale(1.1);
 }
+/* On desktop a card shows its whole face: the lifted card only rises.
+   So the row is as high as the plain row when its cards are as large. */
+:where(.is-desktop) .hand--big {
+  padding-top: 12px;
+}
+:where(.is-desktop) .hand--big .playing-card.is-picked,
+:where(.is-desktop) .hand--big .playing-card.is-picked:hover,
+:where(.is-desktop) .hand--big .playing-card.is-picked:focus-visible {
+  transform: translateY(-10px);
+}
 
 /* Layout "fan": the cards of "big" in an arc, like a hand of cards.
    --a is the angle between two cards, --half the angle of the last
    card. --i is the place of a card in the hand, from 0. */
 .hand--fan {
-  --hand-w: clamp(
-    60px,
-    min(calc(var(--vw) * 18.5), calc(var(--vh) * 14)),
-    120px
+  --hand-w: calc(
+    clamp(60px, min(calc(var(--vw) * 18.5), calc(var(--vh) * 14)), 120px) *
+      max(0.7, var(--hand-fit, 1))
   );
-  --a: min(2.4deg, calc(28deg / max(var(--n) - 1, 1)));
+  /* When the middle needs the room, the fan also gets flatter. */
+  --a: calc(
+    min(2.4deg, calc(28deg / max(var(--n) - 1, 1))) *
+      clamp(0.25, calc((var(--hand-fit, 1) - 0.6) * 2.5), 1)
+  );
   --half: calc(var(--a) * (var(--n) - 1) / 2);
   /* The cards at the two ends lean out and lie lower: the room for it. */
   --side: calc(2px + var(--hw) * 1.44 * sin(var(--half)));
@@ -169,10 +189,24 @@
    shows its corner marks. On desktop the hand is the plain row. */
 .hand--rows {
   display: block;
-  --hand-w: clamp(
-    56px,
-    min(calc(var(--vw) * 16.5), calc(var(--vh) * 12)),
-    104px
+  /* One row is never smaller than the plain row. */
+  --hand-w: max(
+    clamp(54px, min(calc(var(--vw) * 15.5), calc(var(--vh) * 12)), 104px),
+    calc(
+      clamp(56px, min(calc(var(--vw) * 16.5), calc(var(--vh) * 12)), 104px) *
+        var(--hand-fit, 1)
+    )
+  );
+}
+/* Two rows are higher than the plain row: their cards may get smaller
+   than its cards. A card of a row still shows nearly all of its face. */
+.hand--rows:has(.hand__row + .hand__row) {
+  --hand-w: max(
+    40px,
+    calc(
+      clamp(56px, min(calc(var(--vw) * 16.5), calc(var(--vh) * 12)), 104px) *
+        max(0.62, var(--hand-fit, 1))
+    )
   );
 }
 .hand--rows .hand__row {

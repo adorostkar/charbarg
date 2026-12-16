@@ -905,7 +905,7 @@ They are for a hand that is played with two taps: Hokm, Shelem and Spades.
 
 | | What it is |
 |---|---|
-| **Big cards** | Bigger cards in one flat row: `clamp(60px, min(18.5vw, 14vh), 120px)` wide. The lifted card rises by 12 px and grows by a tenth. |
+| **Big cards** | Bigger cards in one flat row: `clamp(60px, min(18.5vw, 14vh), 120px)` wide. The lifted card rises by 12 px and grows by a tenth. On desktop a card shows its whole face, so there the lifted card only rises, by 10 px. |
 | **Fan** | The same cards in an arc, like a hand of cards. Two cards are 2.4 degrees apart, and the whole fan is at most 28 degrees wide. The lifted card moves out along its own line by 14 px. |
 | **Two rows** | Two rows on the phone when the hand has more than 9 cards. The second row lies over the lower part of the first (68 % of the width of a card), so the first shows its corner marks. The hand is sorted by suit, and the second row starts with a suit, at the place nearest to the middle: no suit is cut in two, unless a row would be longer than 9 cards. A card is `clamp(56px, min(16.5vw, 12vh), 104px)` wide. With 9 cards or fewer the hand is one row. On desktop it is the plain row: a card already shows most of its face there. |
 
@@ -916,6 +916,7 @@ What holds in all three:
 - **A tap lands on the card that shows there.** Two thirds down a card, the part of it that shows is 18 px wide or more at 390 px (14 px at 320 px), also in the fan, where the cards come closer toward the foot. In two rows a card of the back row shows in its upper part, 44 px wide or more.
 - **A larger corner mark on the phone.** The rank and the suit under it stand close to the edge of the card. The rank is 95 % as high as the part of the card that shows is wide, and at most 34 % of the width of the card. "10" has two signs, so it is set a little narrower. On desktop a card shows most of its face, and the corner mark stays as it is.
 - The 16 cards of the Shelem declarer lie in two rows of eight in every layout, with the larger corner mark.
+- **My hand gives room to the middle.** The cloth has a fixed height, and a layout is higher than the plain row. When the middle needs the room, the cards of my hand get smaller, so no part of the middle lies under my row: when the Hakem chooses the trump, in a bid, in a short window. When the play starts and the middle is small again, the cards are large again. The page measures it (`useHandFit` in `TableCloth.tsx`) and gives the styles one number, `--hand-fit`: 1 is the full size. Each layout has a smallest size. Big cards and one row of "Two rows" are never smaller than the plain row of before, and then exactly as high. The fan gets flatter first and its cards go down to 70 %. Two rows go down to 62 %, and not under 40 px: a card of a row still shows nearly all of its face.
 
 Measured in the page, with 13 cards (16 December 2026). "Shows" is the width of the part of a card that is not covered. The last card always shows whole.
 
@@ -934,6 +935,8 @@ Measured in the page, with 13 cards (16 December 2026). "Shows" is the width of 
 | Two rows | 56 px | 33 to 40 px | 19 px | 135 px |
 
 One row can never show more than the width of the hand divided by the number of cards: 326 px / 13 = 25 px at 390 px wide. A fan has the same limit, and loses room at its sides. Only a second row shows more. In every layout the cloth still fits with no scrolling, also at 320 by 568 px, and the middle keeps more room than a trick needs.
+
+Measured with the room of the middle (16 December 2026), in every moment of Hokm, Shelem and Spades that has a hand, in English and Persian, at 1440 by 900, 1280 by 720, 1024 by 700, 390 by 844, 390 by 664 (an iPhone in Safari with its bars), 375 by 667, 375 by 548, 360 by 560 and 320 by 568 px. No layout takes room from the middle that the plain row of before left to it, with one exception: on a page 568 px high or lower, the bid of Shelem and of Spades did not fit before either (the sheet of the bids lies over my row), and two rows are 4 to 11 px higher there than the plain row.
 
 The sample tables `/sample/hand/<a|b|c>/<13|12|8>/<rest|lifted|follow>` set one layout each (a big cards, b fan, c two rows) with 13 cards (Hokm), 12 (Shelem) or 8, when I lead, with one card lifted, or when I must follow a suit. Any sample table takes `?hand=big`, `?hand=fan` or `?hand=rows` in its address.
 
