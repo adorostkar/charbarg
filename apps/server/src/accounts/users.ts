@@ -1,4 +1,4 @@
-import type { Locale, Me, Member } from "@charbarg/protocol";
+import type { Locale, Me, Member, PreferenceChanges } from "@charbarg/protocol";
 import type { Context } from "../context.ts";
 import type { Db, UserRow } from "../db/schema.ts";
 import { checkThenWrite } from "../db/transaction.ts";
@@ -7,6 +7,7 @@ import { newId } from "../util/secrets.ts";
 import { allowanceOf } from "./invite-allowance.ts";
 import { nameKey, refuseTakenName } from "./names.ts";
 import { hashPassword, verifyDecoy, verifyPassword } from "./passwords.ts";
+import { preferencesOf, withPreferences } from "./preferences.ts";
 import { getSettings } from "./settings.ts";
 
 /** A user as they see themselves. It holds no password. */
@@ -17,6 +18,7 @@ export function toMe(user: UserRow): Me {
     email: user.email,
     role: user.role,
     locale: user.locale,
+    preferences: preferencesOf(user),
     guestTableId: user.guest_table_id,
   };
 }
@@ -77,6 +79,7 @@ export async function createAdmin(
       password_hash: passwordHash,
       role: "admin",
       locale: input.locale,
+      preferences: null,
       guest_table_id: null,
       guest_email: null,
       invited_by: null,
@@ -92,16 +95,23 @@ export async function createAdmin(
 }
 
 /**
- * Change my name or my language. A new name must be one that no other
- * person has: see `refuseTakenName`. A name that only changes its
- * capitals or its spaces is still my own name, and is not checked. So a
- * person whose name was the same as another's before that rule keeps it
- * until they choose another one.
+ * Change my name, my language or my switches. A new name must be one
+ * that no other person has: see `refuseTakenName`. A name that only
+ * changes its capitals or its spaces is still my own name, and is not
+ * checked. So a person whose name was the same as another's before that
+ * rule keeps it until they choose another one.
+ *
+ * The switches are read again inside the change. So two changes at the
+ * same moment, each of another switch, both hold.
  */
 export async function updateUser(
   db: Db,
   user: UserRow,
-  changes: { name?: string | undefined; locale?: Locale | undefined },
+  changes: {
+    name?: string | undefined;
+    locale?: Locale | undefined;
+    preferences?: PreferenceChanges | undefined;
+  },
 ): Promise<UserRow> {
   const next: UserRow = {
     ...user,
@@ -114,15 +124,29 @@ export async function updateUser(
       .set({ name: next.name, locale: next.locale })
       .where("id", "=", user.id)
       .execute();
-  if (nameKey(next.name) === nameKey(user.name)) {
+  const newName = nameKey(next.name) !== nameKey(user.name);
+  const switches = changes.preferences;
+  if (!newName && !switches) {
     await save(db);
     return next;
   }
-  await checkThenWrite(db, async (trx) => {
-    await refuseTakenName(trx, next.name, user.id);
+  return checkThenWrite(db, async (trx) => {
+    if (newName) await refuseTakenName(trx, next.name, user.id);
     await save(trx);
+    if (!switches) return next;
+    const now = await trx
+      .selectFrom("users")
+      .select("preferences")
+      .where("id", "=", user.id)
+      .executeTakeFirstOrThrow();
+    const preferences = withPreferences(now.preferences, switches);
+    await trx
+      .updateTable("users")
+      .set({ preferences })
+      .where("id", "=", user.id)
+      .execute();
+    return { ...next, preferences };
   });
-  return next;
 }
 
 /** Everyone with an account, in the order they joined. For the admin. */

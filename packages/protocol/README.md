@@ -27,7 +27,7 @@ const url = fillPath(API.sitDown.path, { tableId });
 | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `src/common.ts`    | Small shared shapes, and the list of error codes.                                                                                                  |
 | `src/games.ts`     | The game ids, the table rules per game, the six reactions.                                                                                         |
-| `src/account.ts`   | Login, sign-up, invites, password reset, guests, site settings.                                                                                    |
+| `src/account.ts`   | Login, sign-up, invites, password reset, guests, my switches, site settings.                                                                       |
 | `src/tables.ts`    | The new-table form and a table as the lobby shows it.                                                                                              |
 | `src/records.ts`   | Who owes whom: my accounts, the lines behind them, mark as paid, the slip of a game and of a poker table. Game history, stats and the leaderboard. |
 | `src/voice.ts`     | Voice at a table: who may talk, who may listen, and the reply that lets a page in.                                                                 |

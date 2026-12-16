@@ -28,6 +28,7 @@ export async function addUser(
     password_hash: null,
     role,
     locale: "en",
+    preferences: null,
     guest_table_id: null,
     guest_email: role === "guest" ? email : null,
     invited_by: null,

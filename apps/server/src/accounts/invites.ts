@@ -154,6 +154,7 @@ export async function signUp(
     password_hash: passwordHash,
     role: "member",
     locale: input.locale,
+    preferences: null,
     guest_table_id: null,
     guest_email: null,
     invited_by: invite.invited_by,
@@ -186,7 +187,7 @@ export async function signUp(
     // that was recorded for the guest now belongs to the member.
     const guest = await trx
       .selectFrom("users")
-      .select("id")
+      .select(["id", "preferences"])
       .where("role", "=", "guest")
       .where("guest_email", "=", invite.email)
       .executeTakeFirst();
@@ -197,7 +198,12 @@ export async function signUp(
       await trx.insertInto("users").values(user).execute();
       return user;
     }
-    const member: UserRow = { ...user, id: guest.id };
+    // The switches the guest chose stay with the person.
+    const member: UserRow = {
+      ...user,
+      id: guest.id,
+      preferences: guest.preferences,
+    };
     const { id, ...changes } = member;
     await trx.updateTable("users").set(changes).where("id", "=", id).execute();
     await trx

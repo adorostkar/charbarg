@@ -26,6 +26,12 @@ export interface UserRow {
   password_hash: string | null;
   role: Role;
   locale: Locale;
+  /**
+   * The switches this person chose for their own page: JSON, with only
+   * the switches the person set. `null`: none. A switch that is not in
+   * it has its starting value: see `preferencesOf`.
+   */
+  preferences: string | null;
   /** The one table a guest may use. */
   guest_table_id: string | null;
   /**

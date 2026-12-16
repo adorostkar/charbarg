@@ -106,6 +106,7 @@ export function person(over: Partial<Me> = {}): Me {
     email: "sara@example.com",
     role: "member",
     locale: "en",
+    preferences: { sounds: true, autoPlay: false },
     guestTableId: null,
     ...over,
   };

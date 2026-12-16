@@ -12,6 +12,7 @@ const user: UserRow = {
   password_hash: "x",
   role: "admin",
   locale: "fa",
+  preferences: null,
   guest_table_id: null,
   guest_email: null,
   invited_by: null,
@@ -31,6 +32,7 @@ type OldUser = Omit<
   | "invite_round"
   | "invites_renewed_at"
   | "invited_in_round"
+  | "preferences"
 >;
 
 describe("database", () => {
@@ -167,9 +169,10 @@ describe("database", () => {
       invite_round: _3,
       invites_renewed_at: _4,
       invited_in_round: _5,
+      preferences: _6,
       ...admin
     } = user;
-    void [_1, _2, _3, _4, _5];
+    void [_1, _2, _3, _4, _5, _6];
     const guest = (id: string) => ({
       ...admin,
       id,

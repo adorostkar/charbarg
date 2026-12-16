@@ -176,6 +176,8 @@ export async function joinAsGuest(
       password_hash: null,
       role: "guest",
       locale: input.locale,
+      // A guest who was here before keeps their switches.
+      preferences: before?.preferences ?? null,
       guest_table_id: table.id,
       guest_email: invite.email,
       invited_by: invite.invited_by,

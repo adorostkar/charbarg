@@ -466,6 +466,17 @@ const migrations: Record<string, Migration> = {
         .execute();
     },
   },
+
+  "015_preferences": {
+    async up(db: Kysely<unknown>) {
+      // The switches of a person for their own page. Empty for everyone
+      // at first: the starting values hold.
+      await db.schema
+        .alterTable("users")
+        .addColumn("preferences", "text")
+        .execute();
+    },
+  },
 };
 
 /**

@@ -50,6 +50,7 @@ export function sampleMe(lang: Lang): Me {
     // The sample person is the admin, so the admin page can be reviewed.
     role: "admin",
     locale: lang,
+    preferences: { sounds: true, autoPlay: false },
     guestTableId: null,
   };
 }
