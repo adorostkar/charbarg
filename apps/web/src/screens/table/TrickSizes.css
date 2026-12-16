@@ -1,0 +1,57 @@
+/* Samples of larger cards in the middle, for review. The site does not
+   use them: only the sample pages under /sample/middle do, where a box
+   with the class `middle-1`, `middle-2` or `middle-3` stands around the
+   table. See "Samples of larger cards in the middle" in
+   design/tilework/DESIGN.md.
+
+   --tw is the width of a played card. --bw and --bh say how many cards
+   wide and high the box of the trick is: the smaller they are, the more
+   the four cards overlap. --st says how far above the middle of the box
+   a side card starts, in cards.
+
+   In the samples the cards lie in a fixed order, not in the order they
+   were played: top, left, bottom, right. In that order no card covers
+   the rank and suit in the top-left corner of another one. */
+.middle-1 .trick {
+  --tw: clamp(50px, min(calc(var(--vw) * 15), calc(var(--vh) * 10)), 90px);
+  --bw: 2.35;
+  --bh: 2.5;
+  --st: 0.62;
+}
+.middle-2 .trick {
+  --tw: clamp(56px, min(calc(var(--vw) * 16.5), calc(var(--vh) * 11)), 96px);
+  --bw: 2.2;
+  --bh: 2.3;
+  --st: 0.55;
+}
+.middle-3 .trick {
+  --tw: clamp(62px, min(calc(var(--vw) * 18.5), calc(var(--vh) * 12.5)), 104px);
+  --bw: 2.05;
+  --bh: 2.1;
+  --st: 0.45;
+}
+:is(.middle-1, .middle-2, .middle-3) .trick {
+  width: calc(var(--tw) * var(--bw));
+  height: calc(var(--tw) * var(--bh) + 8px);
+}
+:is(.middle-1, .middle-2, .middle-3) .trick__card {
+  --w: var(--tw);
+}
+:is(.middle-1, .middle-2, .middle-3) .trick__card--n {
+  left: calc(var(--tw) * (var(--bw) - 1) / 2);
+  z-index: 1;
+}
+:is(.middle-1, .middle-2, .middle-3) .trick__card--w {
+  left: 0;
+  top: calc(50% - var(--tw) * var(--st));
+  z-index: 2;
+}
+:is(.middle-1, .middle-2, .middle-3) .trick__card--s {
+  left: calc(var(--tw) * (var(--bw) - 1) / 2);
+  z-index: 3;
+}
+:is(.middle-1, .middle-2, .middle-3) .trick__card--e {
+  right: 0;
+  top: calc(50% - var(--tw) * var(--st));
+  z-index: 4;
+}

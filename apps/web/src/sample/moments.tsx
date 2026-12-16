@@ -265,8 +265,48 @@ function seatBotMoment(
   };
 }
 
+/** I play the ace of clubs on three clubs: the pictures of that step. */
+function trickWonFrames(): TableFrame[] {
+  const before = sampleHokmState();
+  const step = hokm.apply(before, 0, { type: "playCard", card: "AC" });
+  const at = (state: HokmState, seq: number, events: HokmEvent[]) =>
+    sampleMessage({ id: "moment", state, seq, events, now: 0 }, null);
+  return framesFor(at(before, 0, []).view, at(step.state, 1, step.events));
+}
+
+/** The sample hand a moment later: I won the trick and led the queen. */
+function afterMyLead(): HokmState {
+  const won = hokm.apply(sampleHokmState(), 0, {
+    type: "playCard",
+    card: "AC",
+  });
+  return hokm.apply(won.state, 0, { type: "playCard", card: "QH" }).state;
+}
+
 /** Every moment by name. The name is the last part of the address. */
 const MOMENTS: Record<string, (lang: Lang) => Moment> = {
+  /** A trick of one card: I led, and Babak is next. */
+  "trick-one": (lang) => ({
+    table: sampleTableInPlay(lang),
+    frame: framesOf(afterMyLead())[0]!,
+  }),
+  /** A trick of two cards: I led, Babak played, and Shirin is next. */
+  "trick-two": (lang) => ({
+    table: sampleTableInPlay(lang),
+    frame: framesOf(
+      hokm.apply(afterMyLead(), 1, { type: "playCard", card: "AH" }).state,
+    )[0]!,
+  }),
+  /** A trick of three cards: it is my turn. */
+  "trick-three": (lang) => ({
+    table: sampleTableInPlay(lang),
+    frame: framesOf(sampleHokmState())[0]!,
+  }),
+  /** A trick of four cards: my ace wins it, and has the outline. */
+  "trick-four": (lang) => ({
+    table: sampleTableInPlay(lang),
+    frame: trickWonFrames().find((frame) => frame.wonBy !== null)!,
+  }),
   /** Before the game: two seats are empty, the start button is dimmed. */
   wait: (lang) => ({ table: sampleTableWaiting(lang), frame: null }),
   /** Before the game: bots took the empty seats, I can start. */

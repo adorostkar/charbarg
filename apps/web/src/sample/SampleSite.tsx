@@ -532,6 +532,45 @@ function SampleAuthRoutes() {
   );
 }
 
+/** The sample tables: every address that shows a table of a trick game. */
+function sampleTableRoutes() {
+  return (
+    <>
+      {/* The key gives each table its own game. */}
+      <Route path="/tables/:tableId" element={<KeyedTablePage />} />
+      <Route path="/moments/:moment" element={<SampleMomentPage />} />
+      <Route path="/shelem/*" element={<SampleShelemRoutes />} />
+      <Route path="/spades/*" element={<SampleSpadesRoutes />} />
+      {/* Samples of a larger hand, for review. */}
+      <Route path="/hand/*" element={<SampleHandRoutes />} />
+    </>
+  );
+}
+
+/** The sizes of the samples of larger cards in the middle. */
+const MIDDLE_SIZES = ["1", "2", "3"];
+
+/**
+ * Samples of larger cards in the middle, for review, at
+ * /sample/middle/<size>/<a sample table>: the same sample tables in a
+ * box that asks for a size (`TrickSizes.css`). `today` is the size of
+ * the site. Example: /sample/middle/2/moments/trick-four.
+ */
+function SampleMiddlePage() {
+  const { size = "" } = useParams();
+  if (size !== "today" && !MIDDLE_SIZES.includes(size)) {
+    return <Navigate to="/" replace />;
+  }
+  return (
+    <div className={size === "today" ? undefined : `middle-${size}`}>
+      <Routes>
+        {sampleTableRoutes()}
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </div>
+  );
+}
+
 export function SampleRoutes() {
   return (
     <SampleSiteProvider>
@@ -566,16 +605,11 @@ export function SampleRoutes() {
         <Route path="/stats-empty-me" element={<SampleStatsPage kind="me" />} />
         <Route path={DEBTS_PATH} element={<SampleDebtsPage />} />
         <Route path="/debts-empty" element={<SampleDebtsPage empty />} />
-        {/* The key gives each table its own game. */}
-        <Route path="/tables/:tableId" element={<KeyedTablePage />} />
-        <Route path="/moments/:moment" element={<SampleMomentPage />} />
+        {sampleTableRoutes()}
+        <Route path="/middle/:size/*" element={<SampleMiddlePage />} />
         <Route path="/charbarg/*" element={<SampleCharbargRoutes />} />
         <Route path="/twenty-one/*" element={<SampleTwentyOneRoutes />} />
-        <Route path="/shelem/*" element={<SampleShelemRoutes />} />
         <Route path="/poker/*" element={<SamplePokerRoutes />} />
-        <Route path="/spades/*" element={<SampleSpadesRoutes />} />
-        {/* Samples of a larger hand, for review. */}
-        <Route path="/hand/*" element={<SampleHandRoutes />} />
         <Route path={ADMIN_PATH} element={<SampleAdminPage />} />
         <Route path="/left-stamp" element={<SampleLeftStampPage />} />
         <Route path={ACCOUNT_PATH} element={<SampleAccountPage />} />

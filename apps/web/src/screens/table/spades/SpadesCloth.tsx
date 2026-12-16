@@ -207,7 +207,6 @@ export function SpadesCloth(props: {
               frame.fresh && index === view.trick.length - 1 && "is-new",
               frame.wonBy === play.seat && "is-won",
             )}
-            style={{ zIndex: index + 1 }}
           />
         ))}
       </div>
