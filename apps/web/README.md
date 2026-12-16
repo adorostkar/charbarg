@@ -133,9 +133,9 @@ for another:
   other devices are signed out.
 - The language. It is the same choice as the button in the bar, and it
   goes to the account.
-- My settings for play, in the box "At the table": the sounds of the
-  game, auto-play and the layout of my hand (`Me.preferences`, saved
-  with `updateMe`). See below.
+- My settings for play, in the box "At the table": auto-play and the
+  layout of my hand (`Me.preferences`, saved with `updateMe`). See
+  below.
 - The other devices (`getOtherLogins`, `endOtherLogins`): how many, and
   "Sign out everywhere else".
 - The email address is shown and cannot be changed there.
@@ -149,9 +149,11 @@ which opens a small sheet (`GuestRenameForm` in
 other sample people are taken, and the current password is "charbarg".
 The story `e2e/account.spec.ts` does all of it on the real server.
 
-The settings for play belong to the person, not to a table: "Game
-sounds" (on at the start), "Auto-play" (off at the start) and "My
-cards", the layout of the hand (two rows at the start). One part
+The settings for play belong to the person, not to a table:
+"Auto-play" (off at the start) and "My cards", the layout of the hand
+(two rows at the start). The account also keeps "Game sounds"
+(`preferences.sounds`), but the game has no sounds yet, so no page
+shows that switch or changes its value. One part
 draws them, `ui/PlaySettings.tsx`. It stands on the account page, and
 in the frame of every table (`TableShell`): in the panel behind the
 handle on the phone, behind the button "Settings" of the bar on

@@ -1638,12 +1638,16 @@ describe("the panel with the top bar", () => {
     // One tap opens the panel. The switches stand in it.
     await userEvent.click(openHandle());
     const panel = within(screen.getByRole("region", { name: "Settings" }));
-    const sounds = within(panel.getByRole("group", { name: "Game sounds" }));
+    const onPhone = within(panel.getByRole("group", { name: "Auto-play" }));
     expect(
-      sounds.getByRole("button", { name: "On" }).getAttribute("aria-pressed"),
+      onPhone.getByRole("button", { name: "Off" }).getAttribute("aria-pressed"),
     ).toBe("true");
-    await userEvent.click(sounds.getByRole("button", { name: "Off" }));
-    expect(onSetPreferences).toHaveBeenCalledExactlyOnceWith({ sounds: false });
+    await userEvent.click(onPhone.getByRole("button", { name: "On" }));
+    expect(onSetPreferences).toHaveBeenCalledExactlyOnceWith({
+      autoPlay: true,
+    });
+    // The game has no sounds yet, so it has no switch for them.
+    expect(panel.queryByRole("group", { name: "Game sounds" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Settings" })).toBeNull();
     unmount();
 
@@ -1654,6 +1658,8 @@ describe("the panel with the top bar", () => {
     const auto = within(sheet.getByRole("group", { name: "Auto-play" }));
     await userEvent.click(auto.getByRole("button", { name: "On" }));
     expect(onSetPreferences).toHaveBeenLastCalledWith({ autoPlay: true });
+    expect(onSetPreferences).toHaveBeenCalledTimes(2);
+    expect(sheet.queryByRole("group", { name: "Game sounds" })).toBeNull();
   });
 
   test("my hand lies in the layout of my settings, and changes at once in the middle of a hand", () => {

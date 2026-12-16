@@ -308,16 +308,17 @@ In the app: `TableShell.tsx` is the frame, `TableCloth.tsx` the cloth with up to
 
 **My settings for play** (the mockup has no picture of them; sample pages `/sample/tables/t1` and `/sample/account`)
 
-- Two switches belong to the person, not to a table: **Game sounds** (on at the start) and **Auto-play** (off at the start). They are kept with the account, also for a guest, so they are the same on every device.
+- The settings belong to the person, not to a table. They are kept with the account, also for a guest, so they are the same on every device. There is one switch, **Auto-play** (off at the start), and the layout of my hand.
+- **"Game sounds" is not shown yet.** The account keeps that value too (on at the start), but the game has no sounds yet, so a switch would do nothing. No page shows it and no page changes the value. The switch comes back with the sounds, as the first row. Its texts stay in the app: the name "Game sounds", and on "My account" the line "The sounds of the cards and of your turn. This does not change the voice of the people at the table."
 - A switch is a row: its name at the start side, and "On" and "Off" as a form choice at the end side (40 px high, the chosen one solid lapis). There is no new control for it.
 - Under "Auto-play" stands one line: "When you can play only one card, the game plays it for you." What it does: see "The only card I can play".
-- **On the phone** the two rows stand in the panel behind the handle, under the score sheet and above "Leave the table". A change takes two taps: the handle, then the switch.
-- **On desktop** the top bar has the button "Settings", before "Leave the table". It opens the sheet "Settings" with the two rows.
+- **On the phone** the settings stand in the panel behind the handle, under the score sheet and above "Leave the table". A change takes two taps: the handle, then the switch.
+- **On desktop** the top bar has the button "Settings", before "Leave the table". It opens the sheet "Settings" with the same settings.
 - A person who watches has them too.
-- **On "My account"** the same two rows are in a box "At the table". There "Game sounds" has a line too: "The sounds of the cards and of your turn. This does not change the voice of the people at the table."
+- **On "My account"** the same settings are in a box "At the table".
 - **A tap saves.** There is no Save button. The switch shows the new value at once. If the server refuses it or cannot be reached, the switch goes back and one red line says "This was not saved. It is as it was." So the page never shows a value the account does not have.
 - The name is "Game sounds" and not "Sounds", because "Voice" is already the name of the talk at the table, and in Persian both would be «صدا».
-- **The third setting is "My cards"**: the layout of my hand, one of three. It is a row of three tiles, each with a small drawing of the layout over its name: "Big cards", "Fan", "Two rows". The chosen tile is solid lapis, like every chosen option. The drawings say it without words, and the hand under the panel changes at once, also in the middle of a hand. A person who never chose has "Two rows", because it measured best. On desktop one line under the tiles says: "“Two rows” is for the phone. On a wide screen the cards lie in one row."
+- **The other setting is "My cards"**: the layout of my hand, one of three. It is a row of three tiles, each with a small drawing of the layout over its name: "Big cards", "Fan", "Two rows". The chosen tile is solid lapis, like every chosen option. The drawings say it without words, and the hand under the panel changes at once, also in the middle of a hand. A person who never chose has "Two rows", because it measured best. On desktop one line under the tiles says: "“Two rows” is for the phone. On a wide screen the cards lie in one row."
 - On a small phone the score sheet in the panel gives way to the settings: it keeps 148 px, enough for its head and the two sides, and scrolls. On a phone shorter than that needs, the whole panel scrolls.
 
 ## Shared parts on the cloth

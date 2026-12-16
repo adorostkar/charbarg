@@ -103,10 +103,12 @@ function Switch(props: {
 }
 
 /**
- * My settings for play: the sounds of the game, auto-play, and the
- * layout of my hand. They belong to the person, not to a table. The
- * same part stands in the panel of a table and on the page of my
- * account.
+ * My settings for play: auto-play and the layout of my hand. They
+ * belong to the person, not to a table. The same part stands in the
+ * panel of a table and on the page of my account.
+ *
+ * The account keeps a third value, `sounds`. The game has no sounds
+ * yet, so its switch is not shown and nothing here changes it.
  *
  * `preferences` is what shows. A change goes out with `onChange` and
  * shows at once, because the page that holds the account takes it at
@@ -117,8 +119,6 @@ export function PlaySettings(props: {
   preferences: Preferences;
   /** Save a change. A refusal or a failure is thrown. */
   onChange: (changes: PreferenceChanges) => Promise<void>;
-  /** Say what the sounds are too. Without it only auto-play has a line. */
-  full?: boolean;
 }) {
   const { t } = useI18n();
   const [failed, setFailed] = useState(false);
@@ -128,12 +128,6 @@ export function PlaySettings(props: {
   };
   return (
     <div className="play-settings">
-      <Switch
-        label={t("set_sounds")}
-        hint={props.full && t("set_soundsHint")}
-        on={props.preferences.sounds}
-        onChange={(sounds) => change({ sounds })}
-      />
       <Switch
         label={t("set_auto")}
         hint={t("set_autoHint")}

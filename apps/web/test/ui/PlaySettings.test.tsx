@@ -17,15 +17,11 @@ const START: Preferences = {
 function settings(
   preferences: Preferences,
   onChange: (changes: PreferenceChanges) => Promise<void> = async () => {},
-  more: { lang?: Lang; full?: boolean } = {},
+  more: { lang?: Lang } = {},
 ) {
   return (
     <I18nProvider currency={euro} lang={more.lang ?? "en"}>
-      <PlaySettings
-        preferences={preferences}
-        onChange={onChange}
-        full={more.full}
-      />
+      <PlaySettings preferences={preferences} onChange={onChange} />
     </I18nProvider>
   );
 }
@@ -38,30 +34,33 @@ const choice = (name: string, value: string) =>
 const isOn = (name: string) =>
   choice(name, "On").getAttribute("aria-pressed") === "true";
 
-test("each switch shows what the account has", () => {
+test("the switch shows what the account has", () => {
   const page = render(settings(START));
-  expect(isOn("Game sounds")).toBe(true);
-  expect(choice("Game sounds", "Off").getAttribute("aria-pressed")).toBe(
-    "false",
-  );
   expect(isOn("Auto-play")).toBe(false);
-  page.rerender(settings({ ...START, sounds: false, autoPlay: true }));
-  expect(isOn("Game sounds")).toBe(false);
+  expect(choice("Auto-play", "Off").getAttribute("aria-pressed")).toBe("true");
+  page.rerender(settings({ ...START, autoPlay: true }));
   expect(isOn("Auto-play")).toBe(true);
+});
+
+test("the game has no sounds yet, so there is no switch for them, in any state of the account", () => {
+  const page = render(settings(START));
+  expect(screen.queryByRole("group", { name: "Game sounds" })).toBeNull();
+  page.rerender(settings({ ...START, sounds: false }));
+  expect(screen.queryByRole("group", { name: "Game sounds" })).toBeNull();
+  expect(screen.queryByText(/sound/i)).toBeNull();
+  // Only auto-play is a switch.
+  expect(screen.getAllByRole("button", { name: "On" })).toHaveLength(1);
 });
 
 test("a tap sends only the switch that changed, and a tap on what is chosen sends nothing", async () => {
   const onChange = vi.fn(async () => {});
   render(settings(START, onChange));
-  await userEvent.click(choice("Game sounds", "On"));
   await userEvent.click(choice("Auto-play", "Off"));
   expect(onChange).not.toHaveBeenCalled();
 
   await userEvent.click(choice("Auto-play", "On"));
   expect(onChange).toHaveBeenLastCalledWith({ autoPlay: true });
-  await userEvent.click(choice("Game sounds", "Off"));
-  expect(onChange).toHaveBeenLastCalledWith({ sounds: false });
-  expect(onChange).toHaveBeenCalledTimes(2);
+  expect(onChange).toHaveBeenCalledTimes(1);
   expect(screen.getByRole("status").textContent).toBe("");
 });
 
@@ -80,21 +79,18 @@ test("a save that fails is said in one line, and the next change takes the line 
   expect(screen.getByRole("status").textContent).toBe("");
 });
 
-test("auto-play always says what it does, the sounds only where there is room", () => {
-  const page = render(settings(START));
+test("auto-play says what it does", () => {
+  render(settings(START));
   expect(screen.getByText(/the game plays it for you/)).toBeTruthy();
-  expect(screen.queryByText(/does not change the voice/)).toBeNull();
-  page.rerender(settings(START, undefined, { full: true }));
-  expect(screen.getByText(/does not change the voice/)).toBeTruthy();
 });
 
-test("in Persian the switches have Persian names", () => {
+test("in Persian the switch has a Persian name", () => {
   render(settings(START, undefined, { lang: "fa" }));
-  const sounds = within(screen.getByRole("group", { name: "صدای بازی" }));
+  const auto = within(screen.getByRole("group", { name: "بازی خودکار" }));
   expect(
-    sounds.getByRole("button", { name: "روشن" }).getAttribute("aria-pressed"),
+    auto.getByRole("button", { name: "خاموش" }).getAttribute("aria-pressed"),
   ).toBe("true");
-  expect(screen.getByRole("group", { name: "بازی خودکار" })).toBeTruthy();
+  expect(screen.queryByRole("group", { name: "صدای بازی" })).toBeNull();
 });
 
 /** The tile of one layout of my hand. */

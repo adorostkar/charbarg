@@ -708,12 +708,17 @@ describe("my account", () => {
           name: value,
         }),
       );
-    expect([isOn("Game sounds"), isOn("Auto-play")]).toEqual([true, false]);
+    /** Is this layout of my hand the chosen one? */
+    const isLayout = (name: string) =>
+      within(screen.getByRole("group", { name: "My cards" }))
+        .getByRole("button", { name })
+        .getAttribute("aria-pressed") === "true";
+    expect([isOn("Auto-play"), isLayout("Two rows")]).toEqual([false, true]);
 
     // Both change at once on the page. The saves go out one by one.
     await choose("Auto-play", "On");
-    await choose("Game sounds", "Off");
-    expect([isOn("Game sounds"), isOn("Auto-play")]).toEqual([false, true]);
+    await choose("My cards", "Fan");
+    expect([isOn("Auto-play"), isLayout("Fan")]).toEqual([true, true]);
     expect(server.sent("PATCH /api/me")).toEqual([
       { preferences: { autoPlay: true } },
     ]);
@@ -721,16 +726,16 @@ describe("my account", () => {
     await waitFor(() =>
       expect(server.sent("PATCH /api/me")).toEqual([
         { preferences: { autoPlay: true } },
-        { preferences: { sounds: false } },
+        { preferences: { handLayout: "fan" } },
       ]),
     );
     // The answer to the first save does not undo the second change.
-    expect([isOn("Game sounds"), isOn("Auto-play")]).toEqual([false, true]);
+    expect([isOn("Auto-play"), isLayout("Fan")]).toEqual([true, true]);
 
-    // The server refuses the second: that switch goes back, with a word.
+    // The server refuses the second: that one goes back, with a word.
     await act(async () => answer(true));
     expect(await screen.findByText(/This was not saved/)).toBeTruthy();
-    expect([isOn("Game sounds"), isOn("Auto-play")]).toEqual([true, true]);
+    expect([isOn("Auto-play"), isLayout("Two rows")]).toEqual([true, true]);
   });
 
   test("a new password is sent with the current one, and the other devices are gone after it", async () => {
