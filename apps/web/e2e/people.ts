@@ -112,6 +112,20 @@ export async function newMember(
       locale: "en",
     }),
   ).toBe(200);
+  // A run can give every new member a layout of the hand, to play the
+  // long stories once with each: HAND_LAYOUT=big, fan or rows.
+  const handLayout = process.env.HAND_LAYOUT;
+  if (handLayout) {
+    const saved = await page.evaluate(async (layout) => {
+      const reply = await fetch("/api/me", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ preferences: { handLayout: layout } }),
+      });
+      return reply.status;
+    }, handLayout);
+    expect(saved).toBe(200);
+  }
   await page.goto("/");
   await expect(lobby(page)).toBeVisible();
   return page;

@@ -169,7 +169,7 @@ const NILOUFAR: Person = {
   password: "niloufar-password-1",
 };
 
-test("the two switches for play are kept with the person, and are the same on the account page and at a table", async ({
+test("my settings for play are kept with the person, and are the same on the account page and at a table", async ({
   browser,
 }) => {
   const admin = await adminPage(browser);
@@ -187,9 +187,16 @@ test("the two switches for play are kept with the person, and are the same on th
 
   await on("Auto-play").click();
   await expect(on("Auto-play")).toHaveAttribute("aria-pressed", "true");
+  // The layout of her hand: two rows at the start, and she takes the fan.
+  const layout = (name: string) =>
+    page.getByRole("group", { name: "My cards" }).getByRole("button", { name });
+  await expect(layout("Two rows")).toHaveAttribute("aria-pressed", "true");
+  await layout("Fan").click();
+  await expect(layout("Fan")).toHaveAttribute("aria-pressed", "true");
   // The account has it: it is there when the page is loaded again.
   await page.reload();
   await expect(on("Auto-play")).toHaveAttribute("aria-pressed", "true");
+  await expect(layout("Fan")).toHaveAttribute("aria-pressed", "true");
   await expect(on("Game sounds")).toHaveAttribute("aria-pressed", "true");
 
   // At a table the same switches stand behind "Settings".
@@ -205,6 +212,7 @@ test("the two switches for play are kept with the person, and are the same on th
       name: "On",
     }),
   ).toHaveAttribute("aria-pressed", "true");
+  await expect(layout("Fan")).toHaveAttribute("aria-pressed", "true");
   await off("Game sounds").click();
   await expect(off("Game sounds")).toHaveAttribute("aria-pressed", "true");
   await sheet.getByRole("button", { name: "Close" }).click();

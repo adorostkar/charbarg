@@ -22,10 +22,13 @@ const playable = (page: Page) =>
  * card and plays nothing, the second tap on it plays it.
  */
 export async function playCard(card: Locator): Promise<void> {
-  await card.click();
+  // The cards of a hand overlap, in every layout of the hand. The
+  // corner mark of a card always shows: a finger lands there.
+  const mark = card.locator(".playing-card__index").first();
+  await mark.click();
   // It is lifted, and still in my hand.
   await expect(card).toHaveAttribute("aria-pressed", "true");
-  await card.click();
+  await mark.click();
 }
 
 /**

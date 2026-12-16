@@ -238,10 +238,10 @@ test.describe("the pages, with sample data", () => {
     ).toBeVisible();
   });
 
-  // The samples of a larger hand: "Samples of a larger hand" in
-  // DESIGN.md. Until the site owner picks one, they are checked here.
+  // The three layouts of my hand ("My hand" in DESIGN.md), on the sample
+  // tables that set one of them: a is big cards, b the fan, c two rows.
   for (const layout of ["a", "b", "c"]) {
-    test(`a larger hand, sample ${layout}: 13 cards stay inside the cloth of a phone, and two taps play a card`, async ({
+    test(`my hand, layout ${layout}: 13 cards stay inside the cloth of a phone, and two taps play a card`, async ({
       page,
     }) => {
       await page.setViewportSize(PHONE);
@@ -296,7 +296,73 @@ test.describe("the pages, with sample data", () => {
       await ace.click(corner);
       await expect(cards).toHaveCount(12);
     });
+
+    test(`my hand, layout ${layout}: a tap low on the part of a card that shows lifts that card`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(PHONE);
+      await page.goto(`/sample/hand/${layout}/13/rest?lang=en`);
+      const cards = page.locator(".hand .playing-card");
+      await expect(cards).toHaveCount(13);
+      // For every card: a point two thirds down the card, in the middle
+      // of the part of it that shows there. Where two rows overlap, the
+      // back row shows only its upper part: there the point is higher.
+      const points = await cards.evaluateAll((all) =>
+        all.map((card) => {
+          const box = card.getBoundingClientRect();
+          for (const part of [0.66, 0.3]) {
+            const y = box.top + box.height * part;
+            const seen: number[] = [];
+            for (let x = box.left; x <= box.right; x += 1) {
+              const hit = document.elementFromPoint(x, y);
+              if (hit?.closest(".playing-card") === card) seen.push(x);
+            }
+            if (seen.length > 0) {
+              return {
+                name: card.getAttribute("aria-label")!,
+                x: seen[Math.floor(seen.length / 2)]!,
+                y,
+                width: seen.length,
+              };
+            }
+          }
+          throw new Error(`${card.getAttribute("aria-label")} does not show`);
+        }),
+      );
+      // No card is a sliver there: a finger has a part of it to aim at.
+      expect(Math.min(...points.map((point) => point.width))).toBeGreaterThan(
+        13,
+      );
+      for (const point of points) {
+        await page.mouse.click(point.x, point.y);
+        await expect(page.locator(".hand .is-picked")).toHaveAccessibleName(
+          point.name,
+        );
+      }
+      await expect(cards).toHaveCount(13);
+    });
   }
+
+  test("the layout of my hand changes at once when I choose another one, in the middle of a hand", async ({
+    page,
+  }) => {
+    await page.setViewportSize(PHONE);
+    await page.goto("/sample/tables/t1?lang=en");
+    const hand = page.locator(".hand");
+    // A person who never chose has two rows.
+    await expect(hand).toHaveClass("hand hand--rows");
+    await page.getByRole("button", { name: "Open the table panel" }).click();
+    const mine = page.getByRole("group", { name: "My cards" });
+    await expect(
+      mine.getByRole("button", { name: "Two rows" }),
+    ).toHaveAttribute("aria-pressed", "true");
+    await mine.getByRole("button", { name: "Fan" }).click();
+    await expect(hand).toHaveClass("hand hand--fan");
+    await mine.getByRole("button", { name: "Big cards" }).click();
+    await expect(hand).toHaveClass("hand hand--big");
+    await expect(page.locator(".hand .playing-card")).toHaveCount(8);
+    await expect(turnLine(page)).toContainText("You must follow Clubs");
+  });
 
   test("the new-table form shows what a 21 table asks for", async ({
     page,
