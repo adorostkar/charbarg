@@ -238,6 +238,52 @@ test.describe("the pages, with sample data", () => {
     ).toBeVisible();
   });
 
+  // The cards in the middle lie in a fixed order: top, left, bottom,
+  // right. So no card covers the rank and suit of another one.
+  test("a trick of four cards shows the corner mark of every card, and a note on the cloth lies over the cards", async ({
+    page,
+  }) => {
+    await page.setViewportSize(PHONE);
+    await page.goto("/sample/moments/trick-four?lang=en");
+    await expect(page.locator(".trick__card")).toHaveCount(4);
+    // The share of each corner mark that shows, in percent.
+    const shown = await page.evaluate(() =>
+      [...document.querySelectorAll(".trick__card")].map((card) => {
+        const mark = card
+          .querySelector(".playing-card__index")!
+          .getBoundingClientRect();
+        let seen = 0;
+        let all = 0;
+        for (let x = mark.left + 1; x < mark.right; x += 2) {
+          for (let y = mark.top + 1; y < mark.bottom; y += 2) {
+            all += 1;
+            const top = document.elementFromPoint(x, y);
+            if (top?.closest(".trick__card") === card) seen += 1;
+          }
+        }
+        return Math.round((100 * seen) / all);
+      }),
+    );
+    expect(shown).toEqual([100, 100, 100, 100]);
+
+    // A small phone, where a note takes most of the middle.
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.goto("/sample/moments/lost-connection?lang=en");
+    await expect(page.locator(".trick__card")).toHaveCount(3);
+    const covered = await page.evaluate(() => {
+      const note = document.querySelector(".slip")!;
+      const box = note.getBoundingClientRect();
+      let cards = 0;
+      for (let x = box.left + 4; x < box.right - 4; x += 6) {
+        for (let y = box.top + 4; y < box.bottom - 4; y += 6) {
+          if (!note.contains(document.elementFromPoint(x, y))) cards += 1;
+        }
+      }
+      return cards;
+    });
+    expect(covered).toBe(0);
+  });
+
   // The three layouts of my hand ("My hand" in DESIGN.md), on the sample
   // tables that set one of them: a is big cards, b the fan, c two rows.
   for (const layout of ["a", "b", "c"]) {

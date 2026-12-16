@@ -547,30 +547,6 @@ function sampleTableRoutes() {
   );
 }
 
-/** The sizes of the samples of larger cards in the middle. */
-const MIDDLE_SIZES = ["1", "2", "3"];
-
-/**
- * Samples of larger cards in the middle, for review, at
- * /sample/middle/<size>/<a sample table>: the same sample tables in a
- * box that asks for a size (`TrickSizes.css`). `today` is the size of
- * the site. Example: /sample/middle/2/moments/trick-four.
- */
-function SampleMiddlePage() {
-  const { size = "" } = useParams();
-  if (size !== "today" && !MIDDLE_SIZES.includes(size)) {
-    return <Navigate to="/" replace />;
-  }
-  return (
-    <div className={size === "today" ? undefined : `middle-${size}`}>
-      <Routes>
-        {sampleTableRoutes()}
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
-    </div>
-  );
-}
-
 export function SampleRoutes() {
   return (
     <SampleSiteProvider>
@@ -606,7 +582,6 @@ export function SampleRoutes() {
         <Route path={DEBTS_PATH} element={<SampleDebtsPage />} />
         <Route path="/debts-empty" element={<SampleDebtsPage empty />} />
         {sampleTableRoutes()}
-        <Route path="/middle/:size/*" element={<SampleMiddlePage />} />
         <Route path="/charbarg/*" element={<SampleCharbargRoutes />} />
         <Route path="/twenty-one/*" element={<SampleTwentyOneRoutes />} />
         <Route path="/poker/*" element={<SamplePokerRoutes />} />

@@ -359,23 +359,10 @@ page and bots play the other seats, so the two taps play a card.
 of the sample person in its address, for a picture of one state:
 `?hand=fan`, `?auto=1`, `?sounds=0`.
 
-Samples of larger cards in the middle, for review. The site owner
-picks a size. Until then the site uses the size of today.
-
-| Address                                 | What it shows                        |
-| --------------------------------------- | ------------------------------------ |
-| `/sample/middle/today/<a sample table>` | The cards in the middle as today.    |
-| `/sample/middle/1/<a sample table>`     | Size 1: a little bigger.             |
-| `/sample/middle/2/<a sample table>`     | Size 2: clearly bigger.              |
-| `/sample/middle/3/<a sample table>`     | Size 3: as big as fits with 4 cards. |
-
-`<a sample table>` is the rest of the address of a sample table of
-Hokm, Shelem or Spades: `moments/trick-four`, `tables/t1`,
-`shelem/moments/play`. The moments `trick-one` to `trick-four` are a
-trick of one to four cards. A sample is the same table in a box with
-the class `middle-<size>`; `src/screens/table/TrickSizes.css` has the
-sizes. "Samples of larger cards in the middle" in
-`design/tilework/DESIGN.md` has the numbers.
+The moments `trick-one` to `trick-four` (`/sample/moments/trick-four`)
+are a trick of one to four cards. "The cards in the middle" in
+`design/tilework/DESIGN.md` has the size of these cards, their fixed
+order and the numbers.
 
 In the code, `src/screens/table/` has the table. Each moment has its
 parts and its look in its own files in `src/screens/table/moments/`.

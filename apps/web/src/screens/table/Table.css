@@ -263,40 +263,74 @@
 }
 
 /* The cards of the current trick: each a little turned and nearer to the
-   player who played it. --fx and --fy say where a new card slides from. */
+   player who played it. --tw is the width of a played card, and --bw
+   the width of the box in cards. On a phone the box is 2.2 cards wide,
+   so the four cards overlap and still sit between the two side seats.
+
+   The cards lie in a fixed order, not in the order they were played:
+   top, left, bottom, right. In that order no card covers the rank and
+   suit in the top-left corner of another one.
+
+   The page has free height over and under the trick: the top card lies
+   higher and the bottom card lower, so more of each shows. On a short
+   page the box stays low, so my hand keeps its room.
+
+   --fx and --fy say where a new card slides from. */
 .trick {
+  --tw: clamp(52px, min(calc(var(--vw) * 16.5), calc(var(--vh) * 11)), 96px);
+  --bw: 2.2;
   position: relative;
-  width: calc(var(--cw) * 3);
-  height: calc(var(--cw) * 2.88 + 8px);
+  /* The order of the cards stays inside the trick: a note on the cloth
+     lies over all of them. */
+  isolation: isolate;
+  width: calc(var(--tw) * var(--bw));
+  height: clamp(
+    calc(var(--tw) * 2.3 + 8px),
+    calc(var(--vh) * 40.5 - 75px),
+    calc(var(--tw) * 2.9 + 8px)
+  );
+}
+/* On desktop the cloth is wide: the side cards lie further out. */
+:where(.is-desktop) .trick {
+  --bw: 2.68;
+  height: clamp(
+    calc(var(--tw) * 2.3 + 8px),
+    calc(var(--vh) * 52 - 186px),
+    calc(var(--tw) * 2.88 + 8px)
+  );
 }
 .trick__card {
-  --w: var(--cw);
+  --w: var(--tw);
   position: absolute;
 }
 .trick__card--n {
-  left: var(--cw);
+  left: calc(var(--tw) * (var(--bw) - 1) / 2);
   top: 0;
+  z-index: 1;
   transform: rotate(-3deg);
   --fx: 0px;
   --fy: -34px;
 }
-.trick__card--s {
-  left: var(--cw);
-  bottom: 0;
-  transform: rotate(2deg);
-  --fx: 0px;
-  --fy: 34px;
-}
 .trick__card--w {
-  left: calc(var(--cw) * 0.16);
-  top: calc(50% - var(--cw) * 0.72);
+  left: 0;
+  top: calc(50% - var(--tw) * 0.55);
+  z-index: 2;
   transform: rotate(-6deg);
   --fx: -34px;
   --fy: 0px;
 }
+.trick__card--s {
+  left: calc(var(--tw) * (var(--bw) - 1) / 2);
+  bottom: 0;
+  z-index: 3;
+  transform: rotate(2deg);
+  --fx: 0px;
+  --fy: 34px;
+}
 .trick__card--e {
-  right: calc(var(--cw) * 0.16);
-  top: calc(50% - var(--cw) * 0.72);
+  right: 0;
+  top: calc(50% - var(--tw) * 0.55);
+  z-index: 4;
   transform: rotate(5deg);
   --fx: 34px;
   --fy: 0px;
