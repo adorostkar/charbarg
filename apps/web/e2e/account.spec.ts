@@ -156,3 +156,62 @@ test("a person changes their name and their password, and signs out their other 
     onAccount.getByText("You are signed in only here."),
   ).toBeVisible();
 });
+
+/*
+ * My switches for play on the real server: they belong to the person.
+ * Niloufar turns auto-play on in "My account". It is still on after the
+ * page is loaded again, and the table she opens shows the same. There
+ * she turns the game sounds off, and her account page has that too.
+ */
+const NILOUFAR: Person = {
+  email: "account-niloufar@e2e.test",
+  name: "Niloufar",
+  password: "niloufar-password-1",
+};
+
+test("the two switches for play are kept with the person, and are the same on the account page and at a table", async ({
+  browser,
+}) => {
+  const admin = await adminPage(browser);
+  const page = await newMember(browser, admin, NILOUFAR);
+  /** Is "On" the chosen side of a switch? */
+  const on = (name: string) =>
+    page.getByRole("group", { name }).getByRole("button", { name: "On" });
+  const off = (name: string) =>
+    page.getByRole("group", { name }).getByRole("button", { name: "Off" });
+
+  // A new person: sounds on, auto-play off.
+  await openAccount(page, NILOUFAR.name);
+  await expect(on("Game sounds")).toHaveAttribute("aria-pressed", "true");
+  await expect(off("Auto-play")).toHaveAttribute("aria-pressed", "true");
+
+  await on("Auto-play").click();
+  await expect(on("Auto-play")).toHaveAttribute("aria-pressed", "true");
+  // The account has it: it is there when the page is loaded again.
+  await page.reload();
+  await expect(on("Auto-play")).toHaveAttribute("aria-pressed", "true");
+  await expect(on("Game sounds")).toHaveAttribute("aria-pressed", "true");
+
+  // At a table the same switches stand behind "Settings".
+  await page.getByRole("link", { name: "Tables" }).first().click();
+  await page.getByRole("button", { name: "New table" }).click();
+  const form = page.getByRole("dialog", { name: "New table" });
+  await form.getByLabel("Table name").fill("A table with my switches");
+  await form.getByRole("button", { name: "Open the table" }).click();
+  await page.getByRole("button", { name: "Settings" }).click();
+  const sheet = page.getByRole("dialog", { name: "Settings" });
+  await expect(
+    sheet.getByRole("group", { name: "Auto-play" }).getByRole("button", {
+      name: "On",
+    }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await off("Game sounds").click();
+  await expect(off("Game sounds")).toHaveAttribute("aria-pressed", "true");
+  await sheet.getByRole("button", { name: "Close" }).click();
+
+  // The account page has what was chosen at the table.
+  await page.getByRole("link", { name: "Lobby" }).click();
+  await openAccount(page, NILOUFAR.name);
+  await expect(off("Game sounds")).toHaveAttribute("aria-pressed", "true");
+  await expect(on("Auto-play")).toHaveAttribute("aria-pressed", "true");
+});

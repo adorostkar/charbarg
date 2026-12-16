@@ -40,6 +40,8 @@ export const CAST = {
   Zari: "account.spec.ts",
   Zarin: "account.spec.ts",
   Kimia: "account.spec.ts",
+  // My switches for play.
+  Niloufar: "account.spec.ts",
   // Hokm.
   Omid: "play.spec.ts",
   Leila: "play.spec.ts",
