@@ -37,6 +37,7 @@ const QUICK = {
   afterHandMs: 0,
   hakemSearch: { startMs: 0, cardMs: 0, doneMs: 0 },
   trumpScene: { shownMs: 0, moveMs: 0 },
+  deal: { roundMs: 0, endMs: 0 },
 };
 const env = { BOT_DELAY_MS: "0", SEAT_GRACE_SECONDS: "600" };
 

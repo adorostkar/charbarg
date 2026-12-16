@@ -467,6 +467,20 @@ the start.
   use the same. A bot waits as long as a person before it plays. With
   a turn timer, the message of each step says when the time of the seat
   that must act is up.
+- The deal is such a scene too, in Hokm, Shelem, Spades and Charbarg
+  (`DEAL`, `dealRounds`, `dealMs`). The page shows the cards go out
+  from the dealer in packets, round by round: in one round every seat
+  gets one packet. A deal takes 0.3 seconds for each round and 0.3
+  seconds at the end, so 1.2 seconds for a whole pack in three rounds.
+  A step with a deal has a `dealt` event for every `count` cards that
+  each seat got: Hokm 5 at the start of a hand, then 4 and 4 with the
+  trump; Shelem 12 (as 4, 4, 4), also when the cards are dealt again;
+  Spades 13 (as 5, 4, 4); Charbarg 4, at the start of a hand and each
+  time the hands are empty. The deal is the last thing its step shows:
+  its time comes on top of the other waits of the step, such as the
+  scene of the trump or the end of a hand. A person who opens the table
+  in the middle of a deal gets the picture with no events, and the same
+  end of the turn. Poker and 21 have no such wait.
 - A turn has one clock, from its start. A person who leaves the seat to
   a bot and takes it back gets the time that is left of the turn, not a
   new turn, also when a bot had the seat when the turn began. If the

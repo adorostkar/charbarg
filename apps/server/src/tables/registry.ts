@@ -13,6 +13,8 @@ import {
   type Step,
 } from "@charbarg/engine";
 import {
+  dealMs,
+  dealRounds,
   type GameId,
   type GameOptions,
   hakemSearchMs,
@@ -238,6 +240,7 @@ export interface GameWaits {
   perShodamLevelMs: number;
   shelemAllPassed: { callsMs: number; noteMs: number };
   trumpScene: { shownMs: number; moveMs: number };
+  deal: { roundMs: number; endMs: number };
   hakemSearch: { startMs: number; cardMs: number; doneMs: number };
   pokerHandEnd: { boardCardMs: number; showdownMs: number };
 }
@@ -268,11 +271,32 @@ function trumpWait(waits: GameWaits) {
 }
 
 /**
+ * Hokm, Shelem, Spades and Charbarg: the wait of a step in which cards
+ * are dealt. The page shows the packets go out round by round. The deal
+ * is the last thing a step shows, so this is added to the other waits
+ * of the step. A step can deal more than once: Hokm deals 4 and 4 after
+ * the trump.
+ */
+function dealWait(waits: GameWaits) {
+  const isDeal = (event: {
+    type: string;
+  }): event is { type: "dealt"; count: number } => event.type === "dealt";
+  return (events: { type: string }[]): number => {
+    let rounds = 0;
+    for (const event of events) {
+      if (isDeal(event)) rounds += dealRounds(event.count);
+    }
+    return dealMs(rounds, waits.deal);
+  };
+}
+
+/**
  * The games this server hosts. The waits for people come from `TIMING`.
  * A test can give shorter ones, to play a whole match in a moment.
  */
 export function defaultGames(shorter: Partial<GameWaits> = {}): GameRegistry {
   const waits: GameWaits = { ...TIMING, ...shorter };
+  const deal = dealWait(waits);
   return new GameRegistry()
     .register({
       id: "hokm",
@@ -282,14 +306,22 @@ export function defaultGames(shorter: Partial<GameWaits> = {}): GameRegistry {
       start: plainStart(hokm),
       pauseAfter(events) {
         // The match starts with the search for the first Hakem. The page
-        // shows it card by card. The first turn counts after it.
+        // shows it card by card. Then the first 5 cards are dealt, and
+        // the first turn counts after both.
         for (const event of events) {
           if (event.type === "hakemChosen") {
-            return hakemSearchMs(event.draws.length, waits.hakemSearch);
+            return (
+              hakemSearchMs(event.draws.length, waits.hakemSearch) +
+              deal(events)
+            );
           }
         }
-        // The Hakem named the trump: the Hakem leads after the scene.
-        return trumpWait(waits)(events) + trickWaits(waits)(events);
+        // The Hakem named the trump: the scene, then the last 4 and 4
+        // cards, then the Hakem leads. After a hand: its end, then the
+        // first 5 cards of the next one.
+        return (
+          trumpWait(waits)(events) + trickWaits(waits)(events) + deal(events)
+        );
       },
     })
     .register({
@@ -302,13 +334,17 @@ export function defaultGames(shorter: Partial<GameWaits> = {}): GameRegistry {
       start: plainStart(shelem),
       pauseAfter(events) {
         // Nobody bid, and the cards were dealt again in the same step.
-        // The page shows that before anyone can call.
+        // The page shows that, then the new deal, before anyone can
+        // call.
         if (events.some((event) => event.type === "allPassed")) {
-          return shelemAllPassedMs(waits.shelemAllPassed);
+          return shelemAllPassedMs(waits.shelemAllPassed) + deal(events);
         }
         // The first card of the declarer made the trump: the next seat
-        // plays after the scene.
-        return trumpWait(waits)(events) + trickWaits(waits)(events);
+        // plays after the scene. After a hand: its end, then the deal
+        // of the next one.
+        return (
+          trumpWait(waits)(events) + trickWaits(waits)(events) + deal(events)
+        );
       },
     })
     .register({
@@ -317,7 +353,8 @@ export function defaultGames(shorter: Partial<GameWaits> = {}): GameRegistry {
       bot: spadesBot,
       mode: "match",
       start: plainStart(spades),
-      pauseAfter: trickWaits(waits),
+      // After a hand: its end, then the deal of the next one.
+      pauseAfter: (events) => trickWaits(waits)(events) + deal(events),
     })
     .register({
       id: "charbarg",
@@ -327,9 +364,13 @@ export function defaultGames(shorter: Partial<GameWaits> = {}): GameRegistry {
       // 2, 3 or 4 play: as many as the table has seats.
       start: plainStart(charbarg),
       pauseAfter(events) {
+        // The count of a hand, then the deal of the next one.
         if (events.some((event) => event.type === "handEnded")) {
-          return waits.afterCountMs;
+          return waits.afterCountMs + deal(events);
         }
+        // The hands were empty, and 4 new cards went to each seat: the
+        // deal comes after what the last card did.
+        const dealt = deal(events);
         // "Per shodam" with the best sides level: the hand goes on, and
         // the page shows the count first. (With a winner the match is
         // over, and the step has `handEnded`.)
@@ -338,12 +379,13 @@ export function defaultGames(shorter: Partial<GameWaits> = {}): GameRegistry {
         );
         const shown = level ? waits.perShodamLevelMs : 0;
         const played = events.find((event) => event.type === "cardPlayed");
-        if (!played || played.captured.length === 0) return shown;
+        if (!played || played.captured.length === 0) return shown + dealt;
         // A sur is a capture that gets a longer look. So does a capture
         // that took a sur away from another side.
         return (
           shown +
-          (played.sur === "none" ? waits.afterCaptureMs : waits.afterSurMs)
+          (played.sur === "none" ? waits.afterCaptureMs : waits.afterSurMs) +
+          dealt
         );
       },
     })

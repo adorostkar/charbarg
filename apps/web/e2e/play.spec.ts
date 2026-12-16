@@ -243,7 +243,10 @@ test("they play a hand, with chat, a reaction, a new connection, and a watcher w
 
   // Then the next hand starts: new cards, and the Hakem chooses the trump.
   // A bot that is the Hakem chooses at once, so the trump may be there.
-  await expect(result(omid)).toBeHidden({ timeout: 10_000 });
+  // The bots play on meanwhile, and each of their steps holds the result
+  // a little longer: the first cards of the new hand, the scene of the
+  // trump, the last cards.
+  await expect(result(omid)).toBeHidden({ timeout: 15_000 });
   await playUntil(players, () =>
     cloth(leila)
       .getByRole("img", { name: /^Trump:/ })

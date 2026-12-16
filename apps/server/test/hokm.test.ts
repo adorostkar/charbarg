@@ -41,6 +41,8 @@ describe("Hokm at a table", () => {
   const NO_SEARCH = { startMs: 0, cardMs: 0, doneMs: 0 };
   /** The same for the scene of the trump. */
   const NO_SCENE = { shownMs: 0, moveMs: 0 };
+  /** The deal takes no time, for the same reason. */
+  const NO_DEAL = { roundMs: 0, endMs: 0 };
   const start = async (
     waits: Partial<GameWaits> = { afterTrickMs: 3, afterHandMs: 8 },
   ) => {
@@ -48,6 +50,7 @@ describe("Hokm at a table", () => {
       games: defaultGames({
         hakemSearch: NO_SEARCH,
         trumpScene: NO_SCENE,
+        deal: NO_DEAL,
         ...waits,
       }),
       env,
@@ -386,6 +389,7 @@ describe("Hokm at a table", () => {
         afterHandMs: 8,
         hakemSearch: NO_SEARCH,
         trumpScene: NO_SCENE,
+        deal: NO_DEAL,
       }),
       env,
       listen: true,

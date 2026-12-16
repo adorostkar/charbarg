@@ -1,5 +1,6 @@
 import {
   CHARBARG_PER_SHODAM_LEVEL_MS,
+  DEAL,
   HAKEM_SEARCH,
   POKER_HAND_END,
   SHELEM_ALL_PASSED,
@@ -35,6 +36,12 @@ export const TIMING = {
    * protocol package, for both sides.
    */
   trumpScene: TRUMP_SCENE,
+  /**
+   * Hokm, Shelem, Spades, Charbarg: cards are dealt. The page shows the
+   * packets go out round by round. Also in the protocol package, for
+   * both sides. It comes after every other wait of the same step.
+   */
+  deal: DEAL,
   /**
    * Hokm, Shelem, Spades: after a trick is won, before the next turn
    * counts.

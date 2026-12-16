@@ -7,7 +7,8 @@
 
 /**
  * Hokm: how the first Hakem is found. Cards are turned one by one until
- * the first ace.
+ * the first ace. The first 5 cards of each seat are dealt in the same
+ * step: the page shows that deal after the search (`DEAL`).
  */
 export const HAKEM_SEARCH = {
   /** Before the first card is turned. */
@@ -29,8 +30,8 @@ export function hakemSearchMs(
 /**
  * Shelem: the three seats after the dealer all passed, so the same
  * dealer deals the cards again. The page shows the three passes, then
- * the words that say so. Nobody can call in that time: the next turn
- * and its timer start after both.
+ * the words that say so, then the new deal (`DEAL`). Nobody can call in
+ * that time: the next turn and its timer start after all three.
  */
 export const SHELEM_ALL_PASSED = {
   /** The pad with the three passes stays this long. */
@@ -54,7 +55,8 @@ export function shelemAllPassedMs(
  *
  * The step has a `trumpChosen` event with the suit and the seat that
  * chose it. In Hokm it is the step in which the Hakem names the suit,
- * and the last 8 cards of each seat are dealt in the same step. In
+ * and the last 8 cards of each seat are dealt in the same step: the
+ * page shows that deal after this scene (`DEAL`). In
  * Shelem it is the step in which the declarer plays the first card of
  * the hand: the suit of that card is the trump.
  */
@@ -70,6 +72,80 @@ export function trumpSceneMs(
   scene: { shownMs: number; moveMs: number } = TRUMP_SCENE,
 ): number {
   return scene.shownMs + scene.moveMs;
+}
+
+/**
+ * Hokm, Shelem, Spades and Charbarg: cards are dealt. The page shows
+ * them go out from the dealer in packets, round by round: in one round
+ * every seat gets one packet, the first seat first. Nobody plays in
+ * that time: the next turn and its timer start after it, and a bot
+ * waits as long.
+ *
+ * A step with a deal has a `dealt` event: every seat got `count` cards,
+ * `firstSeat` first. One `dealt` event is `dealRounds(count)` rounds,
+ * and a seat gets the packets of `dealPackets(count)`. A step can hold
+ * more than one `dealt` event: add their rounds, and the deal takes
+ * `dealMs` of the sum.
+ *
+ * - Hokm: 5 cards to each seat at the start of a hand: 1 round. Then 4
+ *   and 4 in the step in which the Hakem names the trump: two `dealt`
+ *   events, 2 rounds.
+ * - Shelem: 12 cards to each seat, as 4, 4 and 4: 3 rounds. And 4 to
+ *   the middle (`widow`). The same when the cards are dealt again after
+ *   three passes.
+ * - Spades: 13 cards to each seat, as 5, 4 and 4: 3 rounds.
+ * - Charbarg: 4 cards to each seat: 1 round. At the start of a hand 4
+ *   more lie face up on the table (`handStarted.table`).
+ *
+ * Cards for the middle are one more packet of the first round. They add
+ * no time.
+ *
+ * The deal is the last thing its step shows. All the rest comes first:
+ * the search for the first Hakem, the end of a hand, the three passes
+ * of Shelem, the scene of the trump, a capture of Charbarg. The wait of
+ * the step is the sum of them and the deal.
+ */
+export const DEAL = {
+  /** A packet holds this many cards at the most. */
+  packetCards: 5,
+  /** For each round: one packet to every seat, one after another. */
+  roundMs: 300,
+  /** After the last round: the last packet lands. */
+  endMs: 300,
+} as const;
+
+/**
+ * The packets one seat gets when `cards` cards are dealt to it, in the
+ * order they come: 13 gives 5, 4, 4. As few packets as can be, and as
+ * even as can be, the larger ones first.
+ */
+export function dealPackets(
+  cards: number,
+  packetCards: number = DEAL.packetCards,
+): number[] {
+  if (cards <= 0) return [];
+  const rounds = Math.ceil(cards / packetCards);
+  const small = Math.floor(cards / rounds);
+  const larger = cards - small * rounds;
+  return Array.from({ length: rounds }, (_, round) =>
+    round < larger ? small + 1 : small,
+  );
+}
+
+/** How many rounds a deal of `cards` cards to each seat takes. */
+export function dealRounds(
+  cards: number,
+  packetCards: number = DEAL.packetCards,
+): number {
+  return dealPackets(cards, packetCards).length;
+}
+
+/** How long a deal of this many rounds takes. 0 with no round. */
+export function dealMs(
+  rounds: number,
+  scene: { roundMs: number; endMs: number } = DEAL,
+): number {
+  return rounds <= 0 ? 0 : rounds * scene.roundMs + scene.endMs;
 }
 
 /**

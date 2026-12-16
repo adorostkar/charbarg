@@ -67,6 +67,7 @@ describe.each(["hokm", "shelem"] as const)(
           hakemSearch: { startMs: 0, cardMs: 0, doneMs: 0 },
           shelemAllPassed: { callsMs: 0, noteMs: 0 },
           trumpScene: SCENE,
+          deal: { roundMs: 0, endMs: 0 },
         }),
         env: {
           BOT_DELAY_MS: "0",

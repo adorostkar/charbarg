@@ -50,6 +50,7 @@ describe("the records of real games", () => {
         afterCaptureMs: 1,
         afterCountMs: 2,
         trumpScene: { shownMs: 0, moveMs: 0 },
+        deal: { roundMs: 0, endMs: 0 },
       }),
       env,
       listen: true,
