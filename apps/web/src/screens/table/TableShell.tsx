@@ -14,6 +14,7 @@ import { useLayoutMode } from "../../layout/LayoutMode.tsx";
 import { BarButton, Button, LangButton, LinkButton } from "../../ui/Button.tsx";
 import { Ltr } from "../../ui/ContextBox.tsx";
 import { cx } from "../../ui/cx.ts";
+import { sounds } from "../../sound/sounds.ts";
 import { AutoPlayContext } from "../../ui/autoPlay.ts";
 import { HandLayoutContext } from "../../ui/handLayout.ts";
 import { Icon } from "../../ui/Icon.tsx";
@@ -195,6 +196,11 @@ export function TableShell(
   // The host changed the seats: the others read that it was the host,
   // and a player whose partner is another person now reads who it is.
   const seenTable = useRef(table);
+  // The setting "Game sounds" of the person: off stops every sound.
+  const soundsOn = props.me.preferences.sounds;
+  useEffect(() => {
+    sounds.setOn(soundsOn);
+  }, [soundsOn]);
   useEffect(() => {
     const before = seenTable.current;
     seenTable.current = table;

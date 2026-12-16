@@ -9,14 +9,24 @@ import {
 import { useCountdownFrom } from "../tableTimes.tsx";
 import { useState, type ReactNode } from "react";
 import { useI18n } from "../../../i18n/I18n.tsx";
+import { sounds } from "../../../sound/sounds.ts";
 import { cx } from "../../../ui/cx.ts";
 import { useAutoPlayNote } from "../../../ui/autoPlay.ts";
 import { Hand, PlayingCard } from "../../../ui/PlayingCard.tsx";
 import { seatAt, sideOf, sortHand } from "../common.ts";
+import {
+  playCardSound,
+  trickTake,
+  TRICK_TAKE,
+  useFrameSounds,
+  useTurnSound,
+} from "../motion.ts";
 import { MySeat, Seat } from "../Seat.tsx";
 import type { SeatFace } from "../seats.ts";
 import type { TeamWords } from "../teams.ts";
 import { TableCloth } from "../TableCloth.tsx";
+import { dealtCard } from "../deal.ts";
+import { DealScene } from "../moments/DealScene.tsx";
 import {
   BidControls,
   BidsPad,
@@ -85,6 +95,16 @@ export function SpadesCloth(props: {
   const me = viewerSeat(view, standIn ?? 0);
   const mine = (seat: GameSeat | null) => !watching && seat === me;
   const myTurn = frame.live && mine(view.turn);
+  // The sounds of this picture: a card that is played, a trick that is
+  // taken.
+  useFrameSounds(frame, () => {
+    if (frame.fresh) playCardSound();
+    if (frame.wonBy !== null) sounds.play("take", TRICK_TAKE.atMs);
+  });
+  useTurnSound(myTurn);
+  const take = trickTake(
+    frame.wonBy === null ? null : sideOf(frame.wonBy, me, SPADES_SEATS),
+  );
   const counting =
     myTurn && props.secondsLeft !== null && props.secondsLeft <= countFrom;
   const nameOf = (seat: GameSeat) => faceOf(seat).name;
@@ -199,7 +219,7 @@ export function SpadesCloth(props: {
     }
     if (bidding) return <BidsPad view={view} nameOf={rowOf} />;
     return (
-      <div className="trick">
+      <div className={cx("trick", take.className)} style={take.style}>
         {view.trick.map((play, index) => (
           <PlayingCard
             key={play.card}
@@ -245,6 +265,9 @@ export function SpadesCloth(props: {
             onPlay={(card) => props.onAction({ type: "playCard", card })}
             onLift={setLifted}
             onAuto={tellAutoPlay}
+            // Cards that are dealt now come in packet by packet.
+            cardClass={(card) => dealtCard(frame.dealing, me, card)?.className}
+            cardStyle={(card) => dealtCard(frame.dealing, me, card)?.style}
           />
         )}
       </>
@@ -284,6 +307,7 @@ export function SpadesCloth(props: {
         />
       }
       bottom={bottom()}
+      scene={frame.dealing && <DealScene dealing={frame.dealing} viewer={me} />}
       layer={
         ended ? (
           <SpadesHandEnd

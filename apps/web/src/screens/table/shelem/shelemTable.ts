@@ -20,6 +20,7 @@ import {
   type GameMessage,
 } from "@charbarg/protocol";
 import { weFirst } from "../common.ts";
+import { dealHoldMs, dealingOf, type Dealing } from "../deal.ts";
 import { HAND_RESULT_MS, TRICK_HOLD_MS } from "../hokmTable.ts";
 
 /**
@@ -193,6 +194,11 @@ export interface ShelemFrame {
    */
   trumpScene?: { seat: Seat; suit: Suit; stage: "shown" | "move" };
   /**
+   * Cards are dealt: the packets go out from the dealer. Left out at
+   * any other time.
+   */
+  dealing?: Dealing;
+  /**
    * How long this picture stays before the next one may show, in
    * milliseconds. 0 for the picture of the game as it is now.
    */
@@ -327,10 +333,14 @@ export function framesFor(
         holdMs: SHELEM_ALL_PASSED.callsMs,
       });
     }
-    // The new cards are dealt. Nobody calls until the words were read.
+    // The cards are gathered. The new ones are dealt after the words.
     frames.push({
       ...held,
-      view: still(view),
+      view: still({
+        ...view,
+        hand: [],
+        cardCounts: view.cardCounts.map(() => 0),
+      }),
       allPassed: "note",
       holdMs: SHELEM_ALL_PASSED.noteMs,
     });
@@ -361,6 +371,21 @@ export function framesFor(
             : TRUMP_SCENE.moveMs,
       });
     }
+  }
+  // A new hand: the cards go out from the dealer, the last thing of the
+  // step. Four more go to the middle.
+  const dealing = dealingOf(message.events, SHELEM_SEATS, view.hand);
+  if (dealing) {
+    frames.push({
+      view: still(view),
+      wonBy: null,
+      fresh: false,
+      handEnded: null,
+      allPassed: null,
+      dealing,
+      holdMs: dealHoldMs(dealing),
+      live: false,
+    });
   }
   frames.push({
     view,

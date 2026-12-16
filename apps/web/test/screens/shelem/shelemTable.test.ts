@@ -8,7 +8,7 @@ import {
   type ShelemHandSummary,
   type ShelemState,
 } from "@charbarg/engine";
-import { SHELEM_ALL_PASSED, trumpSceneMs } from "@charbarg/protocol";
+import { dealMs, SHELEM_ALL_PASSED, trumpSceneMs } from "@charbarg/protocol";
 import { describe, expect, test } from "vitest";
 import { sampleMessageOf } from "../../../src/sample/sampleGame.ts";
 import {
@@ -261,9 +261,21 @@ describe("the pictures of a game", () => {
     expect(frames.map((frame) => [frame.holdMs, frame.live])).toEqual([
       [TRICK_HOLD_MS, false],
       [HAND_RESULT_MS, false],
+      // The deal of the next hand: 12 cards as 4, 4 and 4.
+      [dealMs(3), false],
       [0, true],
     ]);
-    const [, result, next] = frames;
+    const [, result, deal, next] = frames;
+    // The seat after the dealer gets the first packet of each round, and
+    // 4 cards go to the middle.
+    expect(deal!.dealing).toMatchObject({
+      firstSeat: (next!.view.dealer + 1) % 4,
+      seats: 4,
+      rounds: [4, 4, 4],
+      middle: 4,
+    });
+    expect(Object.keys(deal!.dealing!.mine)).toHaveLength(12);
+    expect(deal!.view).toMatchObject({ turn: null, legalActions: [] });
     const summary = end.state.history.at(-1)!;
     expect(result!.handEnded).toMatchObject({ handNumber: 6, declarer: 0 });
     // The table of the hand that ended: its declarer, bid and trump stay,
@@ -296,8 +308,8 @@ describe("the pictures of a game", () => {
     // I am the dealer. I was not asked.
     expect(view(last).dealer).toBe(0);
     const frames = framesFor(message(last), message(step.state, step.events));
-    expect(frames).toHaveLength(3);
-    const [calls, note, next] = frames;
+    expect(frames).toHaveLength(4);
+    const [calls, note, deal, next] = frames;
 
     // First the bidding that just ended, with the third pass on it, on
     // the old cards. The dealer has no call. Nobody can act.
@@ -317,15 +329,25 @@ describe("the pictures of a game", () => {
     expect(calls!.view.hand).toEqual(view(last).hand);
     expect(calls!.view).toMatchObject({ turn: null, legalActions: [] });
 
-    // Then the words, with the new cards already in my hand.
+    // Then the words. The cards are gathered: nobody holds any.
     expect(note).toMatchObject({
       allPassed: "note",
       holdMs: SHELEM_ALL_PASSED.noteMs,
       live: false,
     });
-    expect(note!.view.hand).toEqual(next!.view.hand);
-    expect(note!.view.hand).not.toEqual(view(last).hand);
+    expect(note!.view.hand).toEqual([]);
+    expect(note!.view.cardCounts).toEqual([0, 0, 0, 0]);
     expect(note!.view).toMatchObject({ turn: null, legalActions: [] });
+
+    // Then the new cards are dealt, by the same dealer.
+    expect(deal).toMatchObject({
+      allPassed: null,
+      holdMs: dealMs(3),
+      live: false,
+    });
+    expect(deal!.dealing).toMatchObject({ firstSeat: 1, rounds: [4, 4, 4] });
+    expect(deal!.view.hand).toEqual(next!.view.hand);
+    expect(deal!.view.hand).not.toEqual(view(last).hand);
 
     // Then the same hand, dealt again by the same dealer: nobody has
     // called, and the seat after the dealer calls first.
@@ -345,7 +367,13 @@ describe("the pictures of a game", () => {
   test("a page that did not see the bidding gets the words and the new deal", () => {
     const step = shelem.apply(sampleShelemLastCall(), 3, { type: "pass" });
     const frames = framesFor(null, message(step.state, step.events));
-    expect(frames.map((frame) => frame.allPassed)).toEqual(["note", null]);
+    expect(
+      frames.map((frame) => [frame.allPassed, frame.dealing !== undefined]),
+    ).toEqual([
+      ["note", false],
+      [null, true],
+      [null, false],
+    ]);
   });
 
   test("a pass that does not end the bidding is no moment of its own", () => {

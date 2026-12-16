@@ -14,12 +14,14 @@ import {
 } from "@charbarg/engine";
 import {
   HAKEM_SEARCH,
+  TRICK_GAME,
   TRUMP_SCENE,
   type GameMessage,
 } from "@charbarg/protocol";
 import type { MessageKey } from "../../i18n/messages.ts";
 import type { SheetHand } from "../../ui/Score.tsx";
 import { seatAt, sideOf, weFirst, type Side } from "./common.ts";
+import { cardsDealt, dealHoldMs, dealingOf, type Dealing } from "./deal.ts";
 
 /**
  * The `game` message of the table socket, with the Hokm types in place of
@@ -87,6 +89,8 @@ export interface DealStep {
  * - When a hand ends, the result of the hand, before the next hand.
  * - When the trump is chosen, the suit large in the middle, and then
  *   on its way to the corner.
+ * - When cards are dealt, the packets on their way from the dealer. It
+ *   is the last picture of its step before the game as it is now.
  */
 export interface TableFrame {
   view: HokmView;
@@ -106,6 +110,11 @@ export interface TableFrame {
    */
   trumpScene?: { seat: Seat; suit: Suit; stage: "shown" | "move" };
   /**
+   * Cards are dealt: the packets go out from the dealer. Left out at
+   * any other time.
+   */
+  dealing?: Dealing;
+  /**
    * How long this picture stays before the next one may show, in
    * milliseconds. 0 for the picture of the game as it is now.
    */
@@ -114,14 +123,18 @@ export interface TableFrame {
   live: boolean;
 }
 
-/** How long a finished trick stays on the table, in milliseconds. */
-export const TRICK_HOLD_MS = 1600;
+/**
+ * How long a finished trick stays on the table, in milliseconds. The
+ * server holds the next turn for the same time (`TRICK_GAME` in the
+ * protocol).
+ */
+export const TRICK_HOLD_MS = TRICK_GAME.trickMs;
 /**
  * How long the result of a hand stays, in milliseconds. The server waits
- * this long after a hand before the next turn counts, and the layer
- * counts these seconds down. The design shows 5 seconds.
+ * for the last trick and for this before the next turn counts, and the
+ * layer counts these seconds down. The design shows 5 seconds.
  */
-export const HAND_RESULT_MS = 4000;
+export const HAND_RESULT_MS = TRICK_GAME.handMs;
 
 /** A view that nobody can act on. */
 function still(view: HokmView): HokmView {
@@ -247,10 +260,28 @@ export function framesFor(
   // cards of the hand are there already. Nobody plays in that time: the
   // server holds the next turn, its timer and the bots as long.
   const chose = message.events.find((event) => event.type === "trumpChosen");
+  // The cards of this step. With the trump the Hakem keeps the first
+  // five, and eight more come: the other deals start a hand.
+  const kept = chose && before ? before.hand : [];
+  const dealing = dealingOf(
+    message.events,
+    HOKM_SEATS,
+    view.hand.filter((card) => !kept.includes(card)),
+  );
+  // The table before the cards of this step were dealt.
+  const undealt: HokmView = dealing
+    ? {
+        ...view,
+        hand: view.hand.filter((card) => dealing.mine[card] === undefined),
+        cardCounts: view.cardCounts.map((count) =>
+          Math.max(0, count - cardsDealt(dealing)),
+        ),
+      }
+    : view;
   if (chose) {
     for (const stage of ["shown", "move"] as const) {
       frames.push({
-        view: still(view),
+        view: still(undealt),
         deal: null,
         wonBy: null,
         fresh: false,
@@ -261,6 +292,19 @@ export function framesFor(
         live: false,
       });
     }
+  }
+  if (dealing) {
+    frames.push({
+      view: still(view),
+      deal: null,
+      wonBy: null,
+      fresh: false,
+      handEnded: null,
+      nextHakem: null,
+      dealing,
+      holdMs: dealHoldMs(dealing),
+      live: false,
+    });
   }
   frames.push({
     view,

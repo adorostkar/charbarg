@@ -5,7 +5,7 @@ import {
   type ShelemEvent,
   type ShelemState,
 } from "@charbarg/engine";
-import { SHELEM_ALL_PASSED } from "@charbarg/protocol";
+import { dealMs, SHELEM_ALL_PASSED } from "@charbarg/protocol";
 import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
@@ -327,22 +327,31 @@ describe("all three before the dealer pass", () => {
     expect(stage()).toBeNull();
     expect(mine()).toContain("All three passedThe cards are dealt again");
 
-    // Then the cloth says what happens, in the place of the pad. The new
-    // cards are in my hand already, and I am still the dealer.
+    // Then the cloth says what happens, in the place of the pad. The
+    // cards are gathered, and I am still the dealer.
     act(() => vi.advanceTimersByTime(SHELEM_ALL_PASSED.callsMs));
     expect(stage()!.textContent).toBe(
       "All three passedThe same dealer deals the cards again.",
     );
     expect(document.querySelector(".calls")).toBeNull();
+    expect(myCards()).toHaveLength(0);
+    expect(mine()).toContain("You · Dealer");
+    expect(pass()).toBeNull();
+
+    // Then the new cards go out in packets: three rounds to the four
+    // seats, and one packet to the middle. Nobody can call meanwhile.
+    act(() => vi.advanceTimersByTime(SHELEM_ALL_PASSED.noteMs));
+    expect(stage()).toBeNull();
+    expect(document.querySelectorAll(".deal .deal__packet")).toHaveLength(13);
     expect(myCards()).toHaveLength(12);
     expect(myCards()).not.toEqual(dealt);
-    expect(mine()).toContain("You · Dealer");
+    expect(document.querySelectorAll(".hand .is-dealt")).toHaveLength(12);
     expect(pass()).toBeNull();
 
     // Then the bidding of the same hand starts anew: an empty pad, and
     // the seat after the dealer calls first.
-    act(() => vi.advanceTimersByTime(SHELEM_ALL_PASSED.noteMs));
-    expect(stage()).toBeNull();
+    act(() => vi.advanceTimersByTime(dealMs(3)));
+    expect(document.querySelector(".deal")).toBeNull();
     expect(rows()).toEqual(["Roya", "Kaveh", "Farhad", "You"]);
     expect(mine()).toContain("Roya is calling");
     expect(mine()).toContain("You · Dealer");
