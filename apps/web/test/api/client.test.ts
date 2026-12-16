@@ -41,7 +41,7 @@ describe("a call", () => {
     email: "ali@example.com",
     role: "member",
     locale: "en",
-    preferences: { sounds: true, autoPlay: false },
+    preferences: { sounds: true, autoPlay: false, handLayout: "rows" },
     guestTableId: null,
   };
 

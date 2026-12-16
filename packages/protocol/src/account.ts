@@ -21,26 +21,39 @@ export const Role = z.enum(["admin", "member", "guest"]);
 export type Role = z.infer<typeof Role>;
 
 /**
- * The switches a person sets for their own page. They are kept with the
- * person, so they are the same on every device. Only the page of the
- * person uses them: the server does not act on them, and nobody else
- * sees them.
+ * How a person wants the cards in their hand to lie.
+ * - `big`: bigger cards in one row.
+ * - `fan`: the cards in an arc, like a hand of cards.
+ * - `rows`: two rows when the hand has more than 9 cards.
+ */
+export const HAND_LAYOUTS = ["big", "fan", "rows"] as const;
+export const HandLayout = z.enum(HAND_LAYOUTS);
+export type HandLayout = z.infer<typeof HandLayout>;
+
+/**
+ * What a person sets for their own page: switches and choices. They are
+ * kept with the person, so they are the same on every device and in the
+ * next game. Only the page of the person uses them: the server does not
+ * act on them, and nobody else sees them.
  *
- * To add a switch: add it here and in `DEFAULT_PREFERENCES`. The
- * database needs no change.
+ * To add one: add it here and in `DEFAULT_PREFERENCES`. The database
+ * needs no change.
  */
 export const Preferences = z.object({
   /** Play the sounds of the game, such as a card that is dealt. */
   sounds: z.boolean(),
   /** Play my card for me when I can play only one card. */
   autoPlay: z.boolean(),
+  /** How the cards in my hand lie. */
+  handLayout: HandLayout,
 });
 export type Preferences = z.infer<typeof Preferences>;
 
-/** What every switch is until the person changes it. */
+/** What each setting is until the person changes it. */
 export const DEFAULT_PREFERENCES: Preferences = {
   sounds: true,
   autoPlay: false,
+  handLayout: "rows",
 };
 
 /** The person who is logged in, as they see themselves. */
@@ -51,7 +64,7 @@ export const Me = z.object({
   email: z.string().nullable(),
   role: Role,
   locale: Locale,
-  /** Every switch, with its starting value if the person never set it. */
+  /** Every setting, with its starting value if the person never set it. */
   preferences: Preferences,
   /** The one table a guest may use. `null` for admin and members. */
   guestTableId: Id.nullable(),
@@ -126,8 +139,8 @@ export const ChangePasswordRequest = z.object({
 export type ChangePasswordRequest = z.infer<typeof ChangePasswordRequest>;
 
 /**
- * Switches to change. Send only the ones that change: the others stay
- * as they are. A name that is not a switch is refused.
+ * Settings to change. Send only the ones that change: the others stay
+ * as they are. A name that is not a setting is refused.
  */
 export const PreferenceChanges = Preferences.partial().strict();
 export type PreferenceChanges = z.infer<typeof PreferenceChanges>;

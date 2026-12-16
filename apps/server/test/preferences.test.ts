@@ -2,6 +2,7 @@ import {
   API,
   type CreateTableRequest,
   DEFAULT_PREFERENCES,
+  HAND_LAYOUTS,
 } from "@charbarg/protocol";
 import { sql } from "kysely";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -20,7 +21,7 @@ import {
 
 type TestServer = Awaited<ReturnType<typeof startTestServer>>;
 
-const START = { sounds: true, autoPlay: false };
+const START = { sounds: true, autoPlay: false, handLayout: "rows" };
 
 const hokmTable: CreateTableRequest = {
   game: "hokm",
@@ -61,7 +62,7 @@ describe("the switches of a person", () => {
         .executeTakeFirstOrThrow()
     ).preferences;
 
-  it("start with sounds on and auto-play off, for a new person", async () => {
+  it("start with sounds on, auto-play off and a hand in two rows, for a new person", async () => {
     expect(DEFAULT_PREFERENCES).toEqual(START);
     // The admin, from the command line.
     expect(await mine(admin)).toEqual(START);
@@ -88,8 +89,16 @@ describe("the switches of a person", () => {
     const changed = await sara.ok(API.updateMe, {
       preferences: { autoPlay: true },
     });
-    expect(changed.user.preferences).toEqual({ sounds: true, autoPlay: true });
-    expect(await mine(sara)).toEqual({ sounds: true, autoPlay: true });
+    expect(changed.user.preferences).toEqual({
+      ...START,
+      sounds: true,
+      autoPlay: true,
+    });
+    expect(await mine(sara)).toEqual({
+      ...START,
+      sounds: true,
+      autoPlay: true,
+    });
 
     await sara.ok(API.logout);
     const other = server.client("10.0.0.7");
@@ -97,19 +106,71 @@ describe("the switches of a person", () => {
       email: "sara@example.com",
       password: "Sara password",
     });
-    expect(user.preferences).toEqual({ sounds: true, autoPlay: true });
+    expect(user.preferences).toEqual({
+      ...START,
+      sounds: true,
+      autoPlay: true,
+    });
 
     // One switch alone: the other one stays.
     const quiet = await other.ok(API.updateMe, {
       preferences: { sounds: false },
     });
-    expect(quiet.user.preferences).toEqual({ sounds: false, autoPlay: true });
+    expect(quiet.user.preferences).toEqual({
+      ...START,
+      sounds: false,
+      autoPlay: true,
+    });
     // Back to the starting value is a choice too, and it is kept.
     await other.ok(API.updateMe, { preferences: { autoPlay: false } });
-    expect(await mine(other)).toEqual({ sounds: false, autoPlay: false });
+    expect(await mine(other)).toEqual({
+      ...START,
+      sounds: false,
+      autoPlay: false,
+    });
     expect(JSON.parse((await stored(saraId))!)).toEqual({
       sounds: false,
       autoPlay: false,
+    });
+  });
+
+  it("keep the layout of the hand for the next game, and on another device", async () => {
+    expect(HAND_LAYOUTS).toEqual(["big", "fan", "rows"]);
+    expect(await mine(sara)).toMatchObject({ handLayout: "rows" });
+    const fan = await sara.ok(API.updateMe, {
+      preferences: { handLayout: "fan" },
+    });
+    // The switches stay as they are.
+    expect(fan.user.preferences).toEqual({ ...START, handLayout: "fan" });
+    expect(JSON.parse((await stored(saraId))!)).toEqual({ handLayout: "fan" });
+
+    await sara.ok(API.logout);
+    const other = server.client("10.0.0.7");
+    const { user } = await other.ok(API.login, {
+      email: "sara@example.com",
+      password: "Sara password",
+    });
+    expect(user.preferences).toEqual({ ...START, handLayout: "fan" });
+
+    // Each of the three can be chosen, with a switch in the same call.
+    for (const handLayout of HAND_LAYOUTS) {
+      const { user } = await other.ok(API.updateMe, {
+        preferences: { handLayout, sounds: false },
+      });
+      expect(user.preferences).toEqual({
+        ...START,
+        sounds: false,
+        handLayout,
+      });
+      expect(await mine(other)).toEqual(user.preferences);
+    }
+    // A switch alone leaves the layout.
+    await other.ok(API.updateMe, { preferences: { handLayout: "big" } });
+    await other.ok(API.updateMe, { preferences: { autoPlay: true } });
+    expect(await mine(other)).toEqual({
+      sounds: false,
+      autoPlay: true,
+      handLayout: "big",
     });
   });
 
@@ -118,7 +179,11 @@ describe("the switches of a person", () => {
     expect(JSON.parse((await stored(saraId))!)).toEqual({ autoPlay: true });
     // No switch named: nothing changes.
     await sara.ok(API.updateMe, { preferences: {} });
-    expect(await mine(sara)).toEqual({ sounds: true, autoPlay: true });
+    expect(await mine(sara)).toEqual({
+      ...START,
+      sounds: true,
+      autoPlay: true,
+    });
   });
 
   it("stay as they are when the name or the language changes", async () => {
@@ -146,13 +211,23 @@ describe("the switches of a person", () => {
     expect((await sara.ok(API.getSession)).user).toEqual(all.user);
   });
 
-  it("refuse a value that is not yes or no, and a switch that does not exist", async () => {
+  it("refuse a value that does not fit, and a setting that does not exist", async () => {
     await sara.ok(API.updateMe, { preferences: { autoPlay: true } });
     const bad: unknown[] = [
       { sounds: "yes" },
       { sounds: 1 },
       { sounds: null },
       { autoPlay: "false" },
+      // The layout of the hand is one of three words.
+      { handLayout: "row" },
+      { handLayout: "grid" },
+      { handLayout: "FAN" },
+      { handLayout: "" },
+      { handLayout: true },
+      { handLayout: 1 },
+      { handLayout: null },
+      { handLayout: ["fan"] },
+      { handLayout: "fan", sounds: "yes" },
       { volume: 3 },
       // One good switch does not carry a bad one in.
       { sounds: false, volume: 3 },
@@ -195,7 +270,11 @@ describe("the switches of a person", () => {
       preferences: { sounds: true },
     } as never);
     expect(tried.user.id).toBe(omidUser.id);
-    expect(await mine(sara)).toEqual({ sounds: false, autoPlay: true });
+    expect(await mine(sara)).toEqual({
+      ...START,
+      sounds: false,
+      autoPlay: true,
+    });
 
     // The admin has no call for the switches of a member.
     const { members } = await admin.ok(API.listMembers);
@@ -210,12 +289,17 @@ describe("the switches of a person", () => {
     ).toEqual({ status: 401, code: "unauthorized" });
   });
 
-  it("keep both changes when two come at the same moment", async () => {
+  it("keep every change when several come at the same moment", async () => {
     await Promise.all([
       sara.ok(API.updateMe, { preferences: { sounds: false } }),
       sara.ok(API.updateMe, { preferences: { autoPlay: true } }),
+      sara.ok(API.updateMe, { preferences: { handLayout: "fan" } }),
     ]);
-    expect(await mine(sara)).toEqual({ sounds: false, autoPlay: true });
+    expect(await mine(sara)).toEqual({
+      sounds: false,
+      autoPlay: true,
+      handLayout: "fan",
+    });
   });
 
   it("are not shown to the other people at a table", async () => {
@@ -266,7 +350,11 @@ describe("the switches of a person", () => {
         role: "guest",
         preferences: { sounds: true, autoPlay: true },
       });
-      expect(await mine(browser)).toEqual({ sounds: true, autoPlay: true });
+      expect(await mine(browser)).toEqual({
+        ...START,
+        sounds: true,
+        autoPlay: true,
+      });
     });
 
     it("stay with the guest who is invited again", async () => {
@@ -287,7 +375,7 @@ describe("the switches of a person", () => {
     it("stay with the guest who becomes a member", async () => {
       const asGuest = await guest("Mina");
       await asGuest.browser.ok(API.updateMe, {
-        preferences: { autoPlay: true },
+        preferences: { autoPlay: true, handLayout: "fan" },
       });
       await admin.ok(API.createInvite, { email: "mina@example.com" });
       const { user } = await server.client().ok(API.signUp, {
@@ -299,7 +387,7 @@ describe("the switches of a person", () => {
       expect(user).toMatchObject({
         id: asGuest.user.id,
         role: "member",
-        preferences: { sounds: true, autoPlay: true },
+        preferences: { sounds: true, autoPlay: true, handLayout: "fan" },
       });
     });
   });
@@ -358,9 +446,14 @@ describe("a database from before the switches", () => {
       const changed = await sara.ok(API.updateMe, {
         preferences: { autoPlay: true },
       });
-      expect(changed.user.preferences).toEqual({
-        sounds: true,
+      expect(changed.user.preferences).toEqual({ ...START, autoPlay: true });
+      const laidOut = await sara.ok(API.updateMe, {
+        preferences: { handLayout: "big" },
+      });
+      expect(laidOut.user.preferences).toEqual({
+        ...START,
         autoPlay: true,
+        handLayout: "big",
       });
     } finally {
       await server.close();
@@ -377,8 +470,14 @@ describe("stored switches that do not fit", () => {
     }
     // A switch that is gone, and a value of the wrong kind, are left out.
     expect(of('{"sounds":"x","gone":1,"autoPlay":true}')).toEqual({
-      sounds: true,
+      ...START,
       autoPlay: true,
     });
+    // A layout that is not one of the three is not kept either.
+    expect(of('{"handLayout":"grid","sounds":false}')).toEqual({
+      ...START,
+      sounds: false,
+    });
+    expect(of('{"handLayout":"fan"}')).toEqual({ ...START, handLayout: "fan" });
   });
 });

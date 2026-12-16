@@ -95,14 +95,14 @@ export async function createAdmin(
 }
 
 /**
- * Change my name, my language or my switches. A new name must be one
+ * Change my name, my language or my settings. A new name must be one
  * that no other person has: see `refuseTakenName`. A name that only
  * changes its capitals or its spaces is still my own name, and is not
  * checked. So a person whose name was the same as another's before that
  * rule keeps it until they choose another one.
  *
- * The switches are read again inside the change. So two changes at the
- * same moment, each of another switch, both hold.
+ * The settings are read again inside the change. So two changes at the
+ * same moment, each of another setting, both hold.
  */
 export async function updateUser(
   db: Db,

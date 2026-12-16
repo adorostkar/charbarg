@@ -218,22 +218,25 @@ the start.
   who ask for one name at the same moment do not both get it. The names
   are compared in the server, not by a column: the site has few people.
 
-## The switches of a person
+## The settings of a person
 
-- Each person has switches for their own page (`Preferences` in the
-  protocol): `sounds` (on at the start) and `autoPlay` (off at the
-  start). `Me.preferences` always holds every switch.
+- Each person has settings for their own page (`Preferences` in the
+  protocol): the switches `sounds` (on at the start) and `autoPlay`
+  (off at the start), and the choice `handLayout`, how the cards in the
+  hand lie: `big`, `fan` or `rows` (`rows` at the start).
+  `Me.preferences` always holds every one of them.
 - `updateMe` changes them, with the name and the language:
-  `{ preferences: { autoPlay: true } }`. Only the switches that are
-  named change. A value that is not `true` or `false`, and a name that
-  is not a switch, are refused with `bad_request`.
+  `{ preferences: { handLayout: "fan" } }`. Only the settings that are
+  named change. A value that does not fit (not `true` or `false` for a
+  switch, not one of the three words for the layout), and a name that
+  is not a setting, are refused with `bad_request`.
 - They are only for the page of the person. The server does not act on
   them, and no other person sees them, not the admin either.
 - They are kept with the person (`users.preferences`), so they are the
-  same on every device. A guest has them too. A guest who is invited
-  again, or who becomes a member, keeps them.
-- Only what a person chose is stored, as JSON. A switch that was never
-  set has its starting value (`DEFAULT_PREFERENCES`). So a new switch
+  same on every device and in the next game. A guest has them too. A
+  guest who is invited again, or who becomes a member, keeps them.
+- Only what a person chose is stored, as JSON. A setting that was never
+  set has its starting value (`DEFAULT_PREFERENCES`). So a new setting
   needs no step in the database: add it to `Preferences` and to
   `DEFAULT_PREFERENCES`.
 

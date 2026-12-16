@@ -7,7 +7,11 @@ import type { Lang } from "../../src/i18n/format.ts";
 import { PlaySettings } from "../../src/ui/PlaySettings.tsx";
 
 const euro = { code: "EUR", decimals: 2 };
-const START: Preferences = { sounds: true, autoPlay: false };
+const START: Preferences = {
+  sounds: true,
+  autoPlay: false,
+  handLayout: "rows",
+};
 
 function settings(
   preferences: Preferences,
@@ -40,7 +44,7 @@ test("each switch shows what the account has", () => {
     "false",
   );
   expect(isOn("Auto-play")).toBe(false);
-  page.rerender(settings({ sounds: false, autoPlay: true }));
+  page.rerender(settings({ ...START, sounds: false, autoPlay: true }));
   expect(isOn("Game sounds")).toBe(false);
   expect(isOn("Auto-play")).toBe(true);
 });
