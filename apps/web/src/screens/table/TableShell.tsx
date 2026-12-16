@@ -197,9 +197,12 @@ export function TableShell(
   // and a player whose partner is another person now reads who it is.
   const seenTable = useRef(table);
   // The setting "Game sounds" of the person: off stops every sound.
+  // With the sounds on, a table fetches their files when it opens, so
+  // they are there at the first tap: see `prepare`.
   const soundsOn = props.me.preferences.sounds;
   useEffect(() => {
     sounds.setOn(soundsOn);
+    if (soundsOn) sounds.prepare();
   }, [soundsOn]);
   useEffect(() => {
     const before = seenTable.current;

@@ -1,5 +1,10 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { SOUND_LEVEL, Sounds, TURN_GAP } from "../../src/sound/sounds.ts";
+import {
+  SOUND_LEVEL,
+  Sounds,
+  STARTING_MS,
+  TURN_GAP,
+} from "../../src/sound/sounds.ts";
 
 /*
  * The rules of the game sounds, with a stand-in for the sound output of
@@ -207,33 +212,123 @@ describe("the game sounds", () => {
     expect(started).toHaveLength(3);
   });
 
+  test("a table fetches the files when it opens, so a sound right after the first tap plays", async () => {
+    const sounds = new Sounds();
+    sounds.watchForTap();
+    // A table opens: the files are fetched, with no sound output yet.
+    sounds.prepare();
+    sounds.prepare();
+    expect(fetch).toHaveBeenCalledTimes(9);
+    expect(contexts).toHaveLength(0);
+    await settle();
+    // The first tap starts the game, and the cards are dealt at once.
+    tap();
+    await settle();
+    expect(fetch).toHaveBeenCalledTimes(9);
+    sounds.play("deal");
+    expect(started).toHaveLength(1);
+  });
+
+  /** An output that starts only when the browser allows it, as on a phone. */
+  let allowed = false;
+  class SlowContext extends FakeContext {
+    override resume() {
+      if (allowed) this.state = "running";
+      return Promise.resolve();
+    }
+  }
+
+  test("a sound that is asked for while the output starts is given to it, and plays when it runs", async () => {
+    // Safari and Firefox need 0.05 to 0.15 s to start the output after
+    // the first tap. The tap started the game, and the cards are dealt
+    // before the output runs.
+    allowed = false;
+    vi.stubGlobal("AudioContext", SlowContext);
+    const sounds = new Sounds();
+    sounds.watchForTap();
+    sounds.prepare();
+    await settle();
+    tap();
+    await settle();
+    expect(contexts[0]!.state).toBe("suspended");
+    sounds.play("deal");
+    // The output has it. Its clock stands still until it runs.
+    expect(started).toEqual([{ kind: "clip", at: 10, stopped: false }]);
+  });
+
+  test("when the output does not start, what was given to it is stopped: nothing waits for a later tap", async () => {
+    vi.useFakeTimers();
+    allowed = false;
+    vi.stubGlobal("AudioContext", SlowContext);
+    const sounds = new Sounds();
+    sounds.watchForTap();
+    sounds.prepare();
+    await settle();
+    // A finger touches the page and scrolls: no click follows, and a
+    // phone does not start the output.
+    window.dispatchEvent(new Event("pointerdown"));
+    await settle();
+    sounds.play("card");
+    expect(started.map((one) => one.stopped)).toEqual([false]);
+    vi.advanceTimersByTime(STARTING_MS);
+    expect(started.map((one) => one.stopped)).toEqual([true]);
+    // From now on a sound is dropped, until a tap starts the output.
+    sounds.play("card");
+    expect(started).toHaveLength(1);
+    vi.useRealTimers();
+  });
+
   test("on an iPhone only the click of a tap allows sound: one tap is enough", async () => {
     // Safari on an iPhone: the output can start only inside a click. A
     // start that is asked for at the touch before it does nothing.
-    let allowed = false;
-    class PhoneContext extends FakeContext {
-      override resume() {
-        if (allowed) this.state = "running";
-        return Promise.resolve();
-      }
-    }
-    vi.stubGlobal("AudioContext", PhoneContext);
+    allowed = false;
+    vi.stubGlobal("AudioContext", SlowContext);
     const sounds = new Sounds();
     sounds.watchForTap();
     // One tap of a finger: the touch, then its click.
     window.dispatchEvent(new Event("pointerdown"));
     window.dispatchEvent(new Event("touchend"));
     await settle();
-    sounds.play("card");
-    expect(started).toEqual([]);
+    expect(contexts[0]!.state).toBe("suspended");
     allowed = true;
     window.dispatchEvent(new Event("click"));
     allowed = false;
     await settle();
-    // The same tap woke the sounds: the next card sounds.
+    // The same tap started the output: one output, and it runs.
     expect(contexts).toHaveLength(1);
+    expect(contexts[0]!.state).toBe("running");
     sounds.play("card");
     expect(started).toHaveLength(1);
+  });
+
+  test("where the browser can read a file with no sound output, the files are ready before the first tap", async () => {
+    const read = vi.fn(() =>
+      Promise.resolve({
+        sampleRate: 44100,
+        duration: 0.3,
+        getChannelData: () => new Float32Array([0.5]),
+      }),
+    );
+    vi.stubGlobal(
+      "OfflineAudioContext",
+      class {
+        decodeAudioData = read;
+      },
+    );
+    const live = vi.spyOn(FakeContext.prototype, "decodeAudioData");
+    const sounds = new Sounds();
+    sounds.watchForTap();
+    sounds.prepare();
+    await settle();
+    // All nine are read, and no sound output was made for it.
+    expect(read).toHaveBeenCalledTimes(9);
+    expect(contexts).toHaveLength(0);
+    tap();
+    // No waiting: the sound right after the tap plays.
+    sounds.play("deal");
+    expect(started).toHaveLength(1);
+    await settle();
+    expect(live).not.toHaveBeenCalled();
   });
 
   test("a sound that cannot be loaded is left out, and the others play", async () => {

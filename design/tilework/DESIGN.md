@@ -1019,10 +1019,14 @@ What has no sound, because the others see no move: the calls of Shelem and Spade
 - **A page in the back plays no card sound**: nobody sees its cards. "Your turn" plays there, on a desktop browser. That is what it is for. A phone stops the sound of a page in the back.
 - "Your turn" is not for a turn that is on when the page opens.
 - **No sound before the first tap.** A browser allows none before a person tapped or pressed a key. A sound that is asked for before that is dropped. It is not kept for later, so nobody hears an old sound.
+- **The first tap can be the tap that starts the game**, and the cards are dealt 0.03 to 0.2 s after it. So the sounds must be ready at that tap:
+  - A table fetches the sound files and reads them when it opens, before anybody tapped. A browser allows that; it only allows no sound. (The first version fetched them at the first tap. They were not there in time, and the first deal was silent.)
+  - The sound output of a browser needs a moment to start after the first tap: at once in Chrome, 0.05 s in Safari, 0.14 s in Firefox, up to 0.3 s on an iPhone (measured). A sound that is asked for in that moment is given to the output and comes out when it runs, so it is a little late and not lost. This holds for 0.4 s after a tap. If the output has not started by then, what was given to it is stopped: it never comes out at a later tap.
+  - **On an iPhone, Safari allows sound from the click of a tap, not from the touch before it.** The sounds listen for the click too. (The first version listened for the touch only: the first tap made no sound possible, and everything was silent until the second tap.)
 - **"Game sounds" in the settings turns every sound off**, and stops what plays. It is on at the start.
 - **The level is low** (0.4 of full, and each sound lower than that): people talk by voice at the same table.
 - Each card sound plays a little higher or lower each time, and most have two or three recordings, so no two cards sound the same.
-- The card sounds are recorded: parts of "Casino Audio" by Kenney, licence CC0 (`apps/web/src/sound/files/README.md` names every file). They are 9 small MP3 files, 43 KB together, served by the site itself, and loaded after the first tap. "Your turn" has no file: the browser makes the two notes.
+- The card sounds are recorded: parts of "Casino Audio" by Kenney, licence CC0 (`apps/web/src/sound/files/README.md` names every file). They are 9 small MP3 files, 43 KB together, served by the site itself, and fetched when a table opens (not when "Game sounds" is off). "Your turn" has no file: the browser makes the two notes.
 - On an iPhone the switch at the side of the phone (silent mode) also silences these sounds. That is the phone, not the site.
 
 In the app: `src/sound/sounds.ts` (the sounds and their rules), `src/screens/table/deal.ts` and `moments/DealScene.tsx` (the deal), `src/screens/table/motion.ts` (a played card, a won trick, a capture, and when a picture sounds), `news` in `FramePlayer.ts` (a picture sounds once), `.trick` in `Table.css` and `.cb-table` in `Charbarg.css` (the travel and the slides).

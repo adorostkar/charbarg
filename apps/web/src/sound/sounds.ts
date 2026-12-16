@@ -32,6 +32,13 @@ import take from "./files/take.mp3?no-inline";
  * - No sound before the person tapped or pressed a key: a browser allows
  *   none before that. A sound that is asked for before is dropped, not
  *   kept for later.
+ * - The first tap of a person can be the tap that starts a game, and
+ *   the cards are dealt 0.03 to 0.2 s after it. The sound output needs
+ *   up to 0.15 s to start after that tap. So a table fetches and reads
+ *   the files when it opens (`prepare`), and a sound that is asked for
+ *   while the output starts is given to it and comes out when it runs
+ *   (`STARTING_MS`). If the output does not start, that sound is
+ *   stopped: it does not wait for a later tap.
  * - The person can turn the sounds off in the settings ("Game sounds").
  *   Then nothing plays, and what plays stops.
  * - The level is low: people talk by voice at the same table.
@@ -82,6 +89,14 @@ export const SOUND_LEVEL = 0.4;
  */
 export const TURN_GAP = 0.25;
 
+/**
+ * How long the sound output may take to start after a tap, in
+ * milliseconds. A sound that is asked for in this time is given to the
+ * output and comes out when it runs. Measured at the first tap: 0.05 s
+ * in Safari, 0.14 s in Firefox, at once in Chrome.
+ */
+export const STARTING_MS = 400;
+
 /** Stop a sound that was asked for and did not start yet. */
 export type CancelSound = () => void;
 
@@ -107,6 +122,24 @@ function leadOf(buffer: AudioBuffer): number {
 
 type AudioContextClass = typeof AudioContext;
 
+/**
+ * Something that can read a sound file with no sound output: a browser
+ * allows that before a person tapped. `null` if this browser has none.
+ */
+function fileReader(): Pick<BaseAudioContext, "decodeAudioData"> | null {
+  if (typeof window === "undefined") return null;
+  const scope = window as typeof window & {
+    webkitOfflineAudioContext?: typeof OfflineAudioContext;
+  };
+  const Reader = scope.OfflineAudioContext ?? scope.webkitOfflineAudioContext;
+  if (!Reader) return null;
+  try {
+    return new Reader(1, 1, 44100);
+  } catch {
+    return null;
+  }
+}
+
 /** The AudioContext of this browser, if it has one. */
 function audioContextClass(): AudioContextClass | null {
   if (typeof window === "undefined") return null;
@@ -120,6 +153,14 @@ function audioContextClass(): AudioContextClass | null {
 export class Sounds {
   private context: AudioContext | null = null;
   private out: GainNode | null = null;
+  /**
+   * Each file, as soon as it is fetched: read already and ready to
+   * play, or its bytes where this browser can read them only with the
+   * sound output.
+   */
+  private files = new Map<string, Promise<AudioBuffer | ArrayBuffer | null>>();
+  /** The output was asked to start, and may still be starting until then. */
+  private startingUntil = 0;
   private clips = new Map<string, Clip>();
   private loading = false;
   /** The sounds that play or wait. */
@@ -166,35 +207,17 @@ export class Sounds {
     }
     if (this.context.state !== "running") {
       this.context.resume().catch(() => {});
+      this.startingUntil = Date.now() + STARTING_MS;
+      // The output did not start (an iPhone before the click of a tap):
+      // what was given to it meanwhile must not come out at a later tap.
+      setTimeout(() => {
+        if (this.context?.state !== "running") this.stopAll();
+      }, STARTING_MS);
     }
   }
 
-  /** Fetch the recorded sounds, once. They come from the site itself. */
-  private async load(): Promise<void> {
-    const context = this.context;
-    if (context === null || this.loading) return;
-    this.loading = true;
-    const urls = Object.values(FILES).flat();
-    await Promise.all(
-      urls.map(async (url) => {
-        try {
-          const reply = await fetch(url);
-          if (!reply.ok) return;
-          const buffer = await context.decodeAudioData(
-            await reply.arrayBuffer(),
-          );
-          this.clips.set(url, { buffer, lead: leadOf(buffer) });
-        } catch {
-          // A sound that cannot be loaded is not played. The game goes on.
-        }
-      }),
-    );
-  }
-
-  /** The setting "Game sounds" of the person. Off stops what plays. */
-  setOn(on: boolean): void {
-    this.on = on;
-    if (on) return;
+  /** Stop every sound that plays or waits. */
+  private stopAll(): void {
     for (const source of this.playing) {
       try {
         source.stop();
@@ -205,11 +228,76 @@ export class Sounds {
     this.playing.clear();
   }
 
-  /** The sounds can be heard now: the person tapped, and they are on. */
+  /**
+   * Fetch the files of the recorded sounds and read them, once. They
+   * come from the site itself. A table asks for this when it opens,
+   * before anybody tapped: a browser allows the fetch and the reading,
+   * only not the sound.
+   *
+   * Why not at the first tap: the tap that starts a game can be the
+   * first tap of a person, and the cards are dealt 0.03 to 0.2 s after
+   * it. A fetch that starts at the tap is not done by then, and the
+   * deal was silent.
+   */
+  prepare(): void {
+    if (typeof fetch !== "function") return;
+    const reader = fileReader();
+    for (const url of Object.values(FILES).flat()) {
+      if (this.files.has(url)) continue;
+      this.files.set(
+        url,
+        fetch(url)
+          .then(async (reply) => {
+            if (!reply.ok) return null;
+            const bytes = await reply.arrayBuffer();
+            if (reader === null) return bytes;
+            const buffer = await reader.decodeAudioData(bytes);
+            this.clips.set(url, { buffer, lead: leadOf(buffer) });
+            return buffer;
+          })
+          // A sound that cannot be loaded is not played. The game goes on.
+          .catch(() => null),
+      );
+    }
+  }
+
+  /** Make the fetched files ready to play. This needs the sound output. */
+  private async load(): Promise<void> {
+    const context = this.context;
+    if (context === null || this.loading) return;
+    this.loading = true;
+    this.prepare();
+    await Promise.all(
+      [...this.files].map(async ([url, file]) => {
+        try {
+          const bytes = await file;
+          // `prepare` read it already, where the browser can.
+          if (!(bytes instanceof ArrayBuffer)) return;
+          const buffer = await context.decodeAudioData(bytes);
+          this.clips.set(url, { buffer, lead: leadOf(buffer) });
+        } catch {
+          // A sound that cannot be read is not played. The game goes on.
+        }
+      }),
+    );
+  }
+
+  /** The setting "Game sounds" of the person. Off stops what plays. */
+  setOn(on: boolean): void {
+    this.on = on;
+    if (!on) this.stopAll();
+  }
+
+  /**
+   * The sounds can be heard now: the person tapped, and they are on.
+   * The output runs, or a tap asked it to start a moment ago: then it
+   * takes the sound and plays it when it runs.
+   */
   private ready(): AudioContext | null {
     const context = this.context;
     if (!this.on || context === null || this.out === null) return null;
-    return context.state === "running" ? context : null;
+    if (context.state === "running") return context;
+    return Date.now() < this.startingUntil ? context : null;
   }
 
   /**

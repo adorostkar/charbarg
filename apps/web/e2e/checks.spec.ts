@@ -574,7 +574,7 @@ test.describe("the built page under a page policy with no eval", () => {
   // The real site lets a page fetch from the site only
   // (`default-src 'self'`), not from a `data:` address. A build puts a
   // small file into the script as such an address, if nobody stops it.
-  test("every game sound is a file of the site, fetched after the first tap, and then a played card sounds", async ({
+  test("every game sound is a file of the site, fetched when the table opens, and a played card has one sound", async ({
     page,
   }) => {
     const fetched: string[] = [];
@@ -600,12 +600,15 @@ test.describe("the built page under a page policy with no eval", () => {
     await page.goto(`${site.url}/sample/hand/c/13/only?lang=en`);
     const card = page.locator('.hand button[aria-label="7 Clubs"]');
     await expect(card).toHaveAttribute("aria-pressed", "true");
-    // Nobody tapped yet: no sound file is fetched.
-    expect(fetched).toEqual([]);
-    // My first tap plays my only card. The sounds load now.
-    await card.locator(".playing-card__index").first().click();
+    // The table fetches the files when it opens, so they are there at
+    // my first tap. Nobody tapped yet: nothing sounds.
     await expect.poll(() => fetched).toHaveLength(9);
     expect(new Set(fetched)).toEqual(new Set(["200"]));
+    expect(await started()).toBe(0);
+    // My first tap plays my only card: it sounds, at this first tap.
+    await card.locator(".playing-card__index").first().click();
+    await expect.poll(started).toBeGreaterThanOrEqual(1);
+    expect(fetched).toHaveLength(9);
     // The bots play on and I get the turn again: I lead a card, and it
     // has one sound, not two.
     await expect(turnLine(page)).toContainText("Your turn", {

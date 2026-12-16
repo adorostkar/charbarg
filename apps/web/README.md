@@ -918,9 +918,18 @@ commercial project, with no fee and no credit needed.
 cut from. "Your turn" has no file: the browser makes its two notes.
 
 The files are part of the build (Vite puts them under `/assets/` with a
-hash in the name), so the site serves them itself. The page fetches
-them after the first tap of a person and plays them with Web Audio. The
+hash in the name), so the site serves them itself. A table fetches and
+reads them when it opens (`sounds.prepare()` in `TableShell`), and the
+page plays them with Web Audio from the first tap of a person on. The
 page policy `default-src 'self'` allows that as it is.
+
+The first tap of a person can be the tap that starts a game, so the
+sounds must be ready at that tap. Three things in `sounds.ts` are there
+for it, and each was a silent first deal before: the files are read
+before the tap; a sound that is asked for while the sound output starts
+is given to it and comes out when it runs (`STARTING_MS`); and the
+sounds wake at the `click` of a tap, because Safari on an iPhone allows
+sound from the click, not from the touch before it.
 
 "Sounds and motion" in `design/tilework/DESIGN.md` says when a sound
 plays and what moves. Two rules stand: no sound without a move that the
