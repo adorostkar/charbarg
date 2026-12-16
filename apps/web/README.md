@@ -304,6 +304,29 @@ for the line "Tap the card again to play it". Charbarg, the 4 cards of
 Shelem and the draw of poker choose first and play with a button, as
 before: there the game holds what is chosen (`picked`).
 
+Samples of a larger hand on the phone, for review. The site owner picks
+one of them. Until then the site uses the hand of today.
+
+| Address                            | What it shows                        |
+| ---------------------------------- | ------------------------------------ |
+| `/sample/hand/now/<cards>/<state>` | The hand of today, to compare.       |
+| `/sample/hand/a/<cards>/<state>`   | A: bigger cards in one flat row.     |
+| `/sample/hand/b/<cards>/<state>`   | B: a fan, like a hand of cards.      |
+| `/sample/hand/c/<cards>/<state>`   | C: two rows when I hold more than 9. |
+
+- `<cards>` is `13` (Hokm), `12` (Shelem) or `8` (Hokm, later in a hand).
+- `<state>` is `rest` (I lead and nothing is lifted), `lifted` (one card
+  is lifted) or `follow` (I must follow a suit, and the other cards are
+  dimmed). With no state the page shows `rest`.
+
+Each page is a real table with no turn timer: the rules run in the
+page and bots play the other seats, so the two taps play a card.
+`src/ui/handLayout.ts` has the layouts, `src/ui/HandLayouts.css` their
+styles, and `src/sample/hand/` the pages. A sample page puts its layout
+into `HandSampleContext`, and `Hand` reads it. Nothing else does, so the
+hand of the site does not change. "Samples of a larger hand" in
+`design/tilework/DESIGN.md` says what each one is.
+
 In the code, `src/screens/table/` has the table. Each moment has its
 parts and its look in its own files in `src/screens/table/moments/`.
 

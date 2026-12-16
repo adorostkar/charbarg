@@ -882,6 +882,48 @@ What the phone gives up, so that everything fits with no scrolling:
 - Charbarg: the cards won this hand are not in the score line. They are in the score sheet. A choice between two captures is text ("5♦ 2♣"), not small card pictures.
 - Spades: the bags are not in the score line. They are in the score sheet.
 
+## Samples of a larger hand (not decided yet)
+
+On a phone my hand is one row. With 12 or 13 cards each card shows only a thin strip. The site owner asked for larger cards. Three samples exist, so that he can look at them and pick one. **The site still uses the hand of today.** When one is picked it goes live, and this section becomes the rule for "My hand".
+
+The samples are sample pages, at `/sample/hand/<layout>/<cards>/<state>`:
+
+- layout: `now` (the hand of today, to compare), `a`, `b` or `c`.
+- cards: `13` (Hokm), `12` (Shelem) or `8` (Hokm, later in a hand).
+- state: `rest` (I lead, nothing is lifted), `lifted` (one card is lifted) or `follow` (I must follow a suit, and the other cards are dimmed).
+
+Each page is a real table: the rules run in the page and bots play the other seats. So the two taps play a card, and the hand gets shorter as the game goes on.
+
+What every sample keeps: the two taps, the order of the cards, the tint over a card I may not play, the saffron outline of the lifted card, and that no card is lifted before I touch it. Cards are never mirrored, also in Persian. The 16 cards of the Shelem declarer keep their two rows of eight.
+
+What the three samples share on the phone: **a larger corner mark**. The rank and the suit under it stand close to the edge of the card. The rank is 95 % as high as the part of the card that shows is wide, and at most 34 % of the width of the card. "10" has two signs, so it is set a little narrower. On desktop a card shows most of its face, and the corner mark stays as it is.
+
+| | What it is |
+|---|---|
+| **A** | Bigger cards in one flat row: `clamp(60px, min(18.5vw, 14vh), 120px)` wide. The lifted card rises by 12 px and grows by a tenth, and the cards beside it give it room (15 % of a card), so its corner mark shows whole. |
+| **B** | The cards of A in an arc, like a hand of cards. Two cards are 2.4 degrees apart, and the whole fan is at most 28 degrees wide. The lifted card moves out along its own line by 14 px. |
+| **C** | Two rows on the phone when the hand has more than 9 cards. The second row lies over the lower part of the first (68 % of the width of a card), so the first shows its corner marks. The hand is sorted by suit, and the second row starts with a suit, at the place nearest to the middle: no suit is cut in two, unless a row would be longer than 9 cards. A card is `clamp(56px, min(16.5vw, 12vh), 104px)` wide. With 9 cards or fewer the hand is one row. On desktop this sample changes nothing: the hand is the row of today. |
+
+Measured in the page, with 13 cards (16 December 2026). "Shows" is the width of the part of a card that is not covered. The last card always shows whole.
+
+| Phone, 390 px wide | Card | Shows | Rank | Height of the hand |
+|---|---|---|---|---|
+| Today | 60 px | 22 px | 16 px | 99 px |
+| A | 72 px | 21 px, the lifted card 32 px | 20 px | 127 px |
+| B | 72 px | 17 px at the foot, 21 px at the top | 20 px | 147 px |
+| C | 64 px | 44 to 46 px | 22 px | 154 px |
+
+| Phone, 320 px wide | Card | Shows | Rank | Height of the hand |
+|---|---|---|---|---|
+| Today | 54 px | 17 px, and the rank is cut | 15 px | 90 px |
+| A | 60 px | 16 px | 15.5 px | 107 px |
+| B | 60 px | 13 px at the foot, 16 px at the top | 15 px | 125 px |
+| C | 56 px | 33 to 40 px | 19 px | 135 px |
+
+One row can never show more than the width of the hand divided by the number of cards: 326 px / 13 = 25 px at 390 px wide. A fan has the same limit, and loses room at its sides. Only a second row shows more. In every sample the cloth still fits with no scrolling, also at 320 by 568 px, and the middle keeps more room than a trick needs.
+
+In the app: `src/ui/handLayout.ts` (the layouts, and the rows of C), `src/ui/HandLayouts.css` (their styles), `src/sample/hand/` (the pages and their hands).
+
 ## Measured values
 
 Use these. Do not guess them.
