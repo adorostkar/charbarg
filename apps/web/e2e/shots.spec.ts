@@ -122,6 +122,15 @@ const PAGES = [
   { name: "guest", path: "/sample/guest" },
   { name: "admin", path: "/sample/admin" },
   { name: "gallery", path: "/gallery" },
+  // The samples of a larger hand: every layout, hand and state.
+  ...["now", "a", "b", "c"].flatMap((layout) =>
+    ["13", "12", "8"].flatMap((cards) =>
+      ["rest", "lifted", "follow"].map((state) => ({
+        name: `hand-${layout}-${cards}-${state}`,
+        path: `/sample/hand/${layout}/${cards}/${state}`,
+      })),
+    ),
+  ),
 ];
 
 for (const { name, path } of PAGES) {
@@ -150,5 +159,19 @@ for (const { name, path } of PAGES) {
         path: `shots/${name}-phone-preview-${lang}.png`,
       });
     });
+
+    // A hand of 13 cards is tight on a small phone: 320 px wide.
+    if (name.startsWith("hand-")) {
+      test(`${name}, small phone, ${lang}`, async ({ page }) => {
+        await page.setViewportSize({ width: 320, height: 568 });
+        await page.emulateMedia({ reducedMotion: "reduce" });
+        await page.goto(`${path}?lang=${lang}`);
+        await page.evaluate(() => document.fonts.ready);
+        await page.screenshot({
+          path: `shots/${name}-small-${lang}.png`,
+          fullPage: true,
+        });
+      });
+    }
   }
 }

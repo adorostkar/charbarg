@@ -238,6 +238,53 @@ test.describe("the pages, with sample data", () => {
     ).toBeVisible();
   });
 
+  // The samples of a larger hand: "Samples of a larger hand" in
+  // DESIGN.md. Until the site owner picks one, they are checked here.
+  for (const layout of ["a", "b", "c"]) {
+    test(`a larger hand, sample ${layout}: 13 cards stay inside the cloth of a phone, and two taps play a card`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(PHONE);
+      await page.goto(`/sample/hand/${layout}/13/follow?lang=en`);
+      await expect(turnLine(page)).toContainText("You must follow Clubs");
+      const cards = page.locator(".hand .playing-card");
+      await expect(cards).toHaveCount(13);
+      // No card lies on the star border, and the page does not scroll.
+      const outside = await page.evaluate(() => {
+        const cloth = document.querySelector(".cloth")!;
+        const edge = getComputedStyle(cloth);
+        const box = cloth.getBoundingClientRect();
+        const left = box.left + parseFloat(edge.borderLeftWidth);
+        const right = box.right - parseFloat(edge.borderRightWidth);
+        const bottom = box.bottom - parseFloat(edge.borderBottomWidth);
+        return [...document.querySelectorAll(".hand .playing-card")]
+          .map((card) => card.getBoundingClientRect())
+          .filter(
+            (at) =>
+              at.left < left - 0.5 ||
+              at.right > right + 0.5 ||
+              at.bottom > bottom + 0.5,
+          ).length;
+      });
+      expect(outside).toBe(0);
+      const fits = await page.evaluate(
+        () => document.documentElement.scrollHeight <= window.innerHeight,
+      );
+      expect(fits).toBe(true);
+      // The cards overlap: a finger lands on the corner that shows.
+      const corner = { position: { x: 8, y: 24 } };
+      const ace = page.getByRole("button", { name: "A Clubs" });
+      await ace.click(corner);
+      await expect(ace).toHaveClass(/is-picked/);
+      await expect(turnLine(page)).toContainText(
+        "Tap the card again to play it",
+      );
+      await expect(cards).toHaveCount(13);
+      await ace.click(corner);
+      await expect(cards).toHaveCount(12);
+    });
+  }
+
   test("the new-table form shows what a 21 table asks for", async ({
     page,
   }) => {
