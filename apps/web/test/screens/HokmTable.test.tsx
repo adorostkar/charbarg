@@ -80,6 +80,7 @@ function table(
   );
 }
 
+const START_PREFERENCES = { sounds: true, autoPlay: false };
 const card = (name: string) => screen.getByRole("button", { name });
 const cloth = () => within(document.querySelector<HTMLElement>(".cloth")!);
 
@@ -1574,6 +1575,36 @@ describe("the panel with the top bar", () => {
     await userEvent.click(openHandle());
     await userEvent.click(document.querySelector(".table-screen__scrim")!);
     expect(isOpen()).toBe(false);
+  });
+
+  test("my switches: in the panel on the phone, behind a button of the bar on desktop", async () => {
+    const onSetPreferences = vi.fn(async () => {});
+    const me = { ...sampleMe("en"), preferences: START_PREFERENCES };
+    const { unmount } = render(table({ me, onSetPreferences }, "phone"));
+    // One tap opens the panel. The switches stand in it.
+    await userEvent.click(openHandle());
+    const panel = within(screen.getByRole("region", { name: "Settings" }));
+    const sounds = within(panel.getByRole("group", { name: "Game sounds" }));
+    expect(
+      sounds.getByRole("button", { name: "On" }).getAttribute("aria-pressed"),
+    ).toBe("true");
+    await userEvent.click(sounds.getByRole("button", { name: "Off" }));
+    expect(onSetPreferences).toHaveBeenCalledExactlyOnceWith({ sounds: false });
+    expect(screen.queryByRole("button", { name: "Settings" })).toBeNull();
+    unmount();
+
+    render(table({ me, onSetPreferences }, "desktop"));
+    expect(screen.queryByRole("region", { name: "Settings" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Settings" }));
+    const sheet = within(screen.getByRole("dialog", { name: "Settings" }));
+    const auto = within(sheet.getByRole("group", { name: "Auto-play" }));
+    await userEvent.click(auto.getByRole("button", { name: "On" }));
+    expect(onSetPreferences).toHaveBeenLastCalledWith({ autoPlay: true });
+  });
+
+  test("a page that cannot save the switches has no place for them", async () => {
+    render(table({}, "desktop"));
+    expect(screen.queryByRole("button", { name: "Settings" })).toBeNull();
   });
 
   test("on the phone the React button opens the tray, and a reaction closes it", async () => {

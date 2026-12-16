@@ -675,6 +675,64 @@ describe("my account", () => {
     expect(screen.getByRole("button", { name: /Sarah/ })).toBeTruthy();
   });
 
+  test("a switch shows at once, is saved alone, and goes back with a word when the save fails", async () => {
+    const me = person();
+    let account = { ...me };
+    // The server answers when the test lets it, and can refuse.
+    let answer: (refuse: boolean) => void = () => {};
+    const server = fakeServer({
+      ...signedIn(me, []),
+      "GET /api/me/logins": { others: 0 },
+      "PATCH /api/me": (body: unknown) =>
+        new Promise((done) => {
+          answer = (refuse) => {
+            if (refuse) return done({ refuse: "bad_request", status: 400 });
+            const changes = (body as { preferences: object }).preferences;
+            account = {
+              ...account,
+              preferences: { ...account.preferences, ...changes },
+            };
+            done({ user: account });
+          };
+        }),
+    });
+    open("/account");
+    await heading("My account");
+    const isOn = (name: string) =>
+      within(screen.getByRole("group", { name }))
+        .getByRole("button", { name: "On" })
+        .getAttribute("aria-pressed") === "true";
+    const choose = (name: string, value: string) =>
+      userEvent.click(
+        within(screen.getByRole("group", { name })).getByRole("button", {
+          name: value,
+        }),
+      );
+    expect([isOn("Game sounds"), isOn("Auto-play")]).toEqual([true, false]);
+
+    // Both change at once on the page. The saves go out one by one.
+    await choose("Auto-play", "On");
+    await choose("Game sounds", "Off");
+    expect([isOn("Game sounds"), isOn("Auto-play")]).toEqual([false, true]);
+    expect(server.sent("PATCH /api/me")).toEqual([
+      { preferences: { autoPlay: true } },
+    ]);
+    await act(async () => answer(false));
+    await waitFor(() =>
+      expect(server.sent("PATCH /api/me")).toEqual([
+        { preferences: { autoPlay: true } },
+        { preferences: { sounds: false } },
+      ]),
+    );
+    // The answer to the first save does not undo the second change.
+    expect([isOn("Game sounds"), isOn("Auto-play")]).toEqual([false, true]);
+
+    // The server refuses the second: that switch goes back, with a word.
+    await act(async () => answer(true));
+    expect(await screen.findByText(/This was not saved/)).toBeTruthy();
+    expect([isOn("Game sounds"), isOn("Auto-play")]).toEqual([true, true]);
+  });
+
   test("a new password is sent with the current one, and the other devices are gone after it", async () => {
     let others = 2;
     const server = fakeServer({

@@ -2,6 +2,7 @@ import type {
   GameMessage,
   InvitesResponse,
   Me,
+  PreferenceChanges,
   Reaction,
   ReactionServerMessage,
   TableInfo,
@@ -153,6 +154,12 @@ export interface TableShellProps {
   elsewhere?: (() => void) | null;
   /** Give up my seat, after I said yes to "Leave the table?". */
   onLeave: () => void;
+  /**
+   * Change my switches for play: the sounds of the game, and auto-play
+   * (`me.preferences`). With it the frame has a place "Settings". A
+   * failure is thrown, and `me` then has the old value again.
+   */
+  onSetPreferences?: (changes: PreferenceChanges) => Promise<void>;
 }
 
 /**

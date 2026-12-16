@@ -17,7 +17,7 @@ import {
 } from "./hokm.ts";
 import { MY_TABLE_ID, sampleTables } from "./lobby.ts";
 import { useSampleMembers } from "./members.ts";
-import { sampleMe, samplePeople } from "./people.ts";
+import { sampleMe, samplePeople, useSamplePreferences } from "./people.ts";
 
 /*
  * The sample tables of the table screen, with a pretend server behind
@@ -163,7 +163,9 @@ export function useSampleTalk(
   | "onToggleMic"
   | "onToggleSound"
   | "onToggleMute"
+  | "onSetPreferences"
 > {
+  const onSetPreferences = useSamplePreferences();
   const me = sampleMe(lang);
   const mySeat = table.you.seat ?? 0;
   // What I wrote in this visit, after the sample lines.
@@ -188,6 +190,7 @@ export function useSampleTalk(
         },
       ]),
     onReact: (kind) => setReaction(sampleReaction(me, mySeat, kind)),
+    onSetPreferences,
     onToggleMic: () => setVoice((old) => ({ ...old, micOn: !old.micOn })),
     onToggleSound: () =>
       setVoice((old) => ({ ...old, soundOn: old.soundOn === false })),

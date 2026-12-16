@@ -212,7 +212,7 @@ export function LobbyPage() {
  */
 export function AccountPage() {
   const { me } = useMe();
-  const { enter } = useSession();
+  const { enter, setPreferences } = useSession();
   const tables = useLobbyTables();
   const shell = useShell(tables.state.status === "ok" ? tables.state.data : []);
   const logins = useLoad(() => call(API.getOtherLogins, null), "logins");
@@ -235,6 +235,7 @@ export function AccountPage() {
           await call(API.endOtherLogins, null);
           await reload();
         }}
+        onSetPreferences={setPreferences}
         onSignOut={shell.onSignOut}
       />
     </SiteShell>
@@ -347,7 +348,7 @@ export function StatsPage() {
 export function TablePage() {
   const { tableId = "" } = useParams();
   const { me, site } = useMe();
-  const { signOut, enter } = useSession();
+  const { signOut, enter, setPreferences } = useSession();
   // A guest who left the table: the goodbye page, with what is kept.
   const [bye, setBye] = useState<{
     kind: GoodbyeKind;
@@ -631,6 +632,7 @@ export function TablePage() {
       }
       guestEmail={guest ? guestEmailOf(me.id) : null}
       onRename={guest ? rename : undefined}
+      onSetPreferences={setPreferences}
       onPlayAgain={forgetGame}
       // The page of who owes whom is not built yet.
       onSeeAccounts={() => navigate(DEBTS_PATH)}

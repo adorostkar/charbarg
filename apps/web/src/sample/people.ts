@@ -1,4 +1,11 @@
-import type { Me, PublicUser } from "@charbarg/protocol";
+import {
+  DEFAULT_PREFERENCES,
+  type Me,
+  type PreferenceChanges,
+  type Preferences,
+  type PublicUser,
+} from "@charbarg/protocol";
+import { useSyncExternalStore } from "react";
 import type { Lang } from "../i18n/format.ts";
 
 /*
@@ -42,6 +49,41 @@ export function samplePeople(lang: Lang): SamplePeople {
   return people;
 }
 
+/*
+ * The switches of the sample person (sounds, auto-play). There is no
+ * server here, so the page keeps them while it is open. `sampleMe` reads
+ * them. A sample page that shows the switches calls
+ * `useSamplePreferences`: it draws the page again when one changes.
+ */
+let chosen: Preferences = DEFAULT_PREFERENCES;
+const watching = new Set<() => void>();
+
+/** Set the switches of the sample person, as the server would. */
+export function setSamplePreferences(changes: PreferenceChanges): void {
+  chosen = { ...chosen, ...changes };
+  for (const tell of watching) tell();
+}
+
+function watchPreferences(tell: () => void): () => void {
+  watching.add(tell);
+  return () => watching.delete(tell);
+}
+
+/**
+ * For a sample page with the switches: what changes them. The save
+ * never fails here.
+ */
+export function useSamplePreferences(): (
+  changes: PreferenceChanges,
+) => Promise<void> {
+  useSyncExternalStore(watchPreferences, () => chosen);
+  return saveSamplePreferences;
+}
+
+async function saveSamplePreferences(changes: PreferenceChanges) {
+  setSamplePreferences(changes);
+}
+
 /** The person who is logged in, in the sample. */
 export function sampleMe(lang: Lang): Me {
   return {
@@ -50,7 +92,7 @@ export function sampleMe(lang: Lang): Me {
     // The sample person is the admin, so the admin page can be reviewed.
     role: "admin",
     locale: lang,
-    preferences: { sounds: true, autoPlay: false },
+    preferences: chosen,
     guestTableId: null,
   };
 }

@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, test, vi } from "vitest";
 import { ApiRefusal } from "../../src/api/client.ts";
@@ -17,6 +17,7 @@ function show(over: Partial<Props> = {}) {
     onChangePassword: nothing,
     others: 0,
     onEndOthers: nothing,
+    onSetPreferences: nothing,
     onSignOut: () => {},
     ...over,
   };
@@ -126,6 +127,30 @@ describe("my account: the password", () => {
     await press("Change password");
     expect(results()).toEqual(["Too many tries. Wait a little and try again."]);
     expect(screen.queryByRole("alert")).toBeNull();
+  });
+});
+
+describe("my account: the switches for play", () => {
+  test("the box has both switches, says what each does, and a tap saves it", async () => {
+    const onSetPreferences = vi.fn(nothing);
+    show({ onSetPreferences });
+    expect(screen.getByRole("heading", { name: "At the table" })).toBeTruthy();
+    const auto = within(screen.getByRole("group", { name: "Auto-play" }));
+    const sounds = within(screen.getByRole("group", { name: "Game sounds" }));
+    // Sounds are on and auto-play is off until the person changes them.
+    expect(
+      sounds.getByRole("button", { name: "On" }).getAttribute("aria-pressed"),
+    ).toBe("true");
+    expect(
+      auto.getByRole("button", { name: "Off" }).getAttribute("aria-pressed"),
+    ).toBe("true");
+    expect(screen.getByText(/does not change the voice/)).toBeTruthy();
+    expect(screen.getByText(/the game plays it for you/)).toBeTruthy();
+
+    await userEvent.click(auto.getByRole("button", { name: "On" }));
+    expect(onSetPreferences).toHaveBeenCalledExactlyOnceWith({
+      autoPlay: true,
+    });
   });
 });
 

@@ -77,7 +77,7 @@ import {
   withInvited,
 } from "./invited.ts";
 import { useSampleMembers } from "./members.ts";
-import { sampleMe, samplePeople } from "./people.ts";
+import { sampleMe, samplePeople, useSamplePreferences } from "./people.ts";
 import { SampleShelemRoutes } from "./shelem/pages.tsx";
 import { SamplePokerRoutes } from "./poker/pages.tsx";
 import { SampleSpadesRoutes } from "./spades/pages.tsx";
@@ -314,6 +314,7 @@ export function SampleAccountPage() {
   const shell = useSampleShell();
   const [name, setName] = useState<string | null>(null);
   const [others, setOthers] = useState(2);
+  const savePreferences = useSamplePreferences();
   const me = { ...shell.me, name: name ?? shell.me.name };
   const taken = Object.values(samplePeople(lang)).map((one) => one.name);
   return (
@@ -332,6 +333,7 @@ export function SampleAccountPage() {
         }}
         others={others}
         onEndOthers={async () => setOthers(0)}
+        onSetPreferences={savePreferences}
         onSignOut={() => {}}
       />
     </SiteShell>

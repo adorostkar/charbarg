@@ -15,6 +15,7 @@ import { BarButton, Button, LangButton, LinkButton } from "../../ui/Button.tsx";
 import { Ltr } from "../../ui/ContextBox.tsx";
 import { cx } from "../../ui/cx.ts";
 import { Icon } from "../../ui/Icon.tsx";
+import { PlaySettings } from "../../ui/PlaySettings.tsx";
 import {
   ReactionButtons,
   ReactionTray,
@@ -208,6 +209,15 @@ export function TableShell(
     );
   }, [table, toast, t]);
   const [renameOpen, setRenameOpen] = useState(false);
+  // My switches for play. On the phone they stand in the panel. On
+  // desktop the bar has a button that opens them in a sheet.
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const settings = props.onSetPreferences && (
+    <PlaySettings
+      preferences={props.me.preferences}
+      onChange={props.onSetPreferences}
+    />
+  );
 
   // The panel with the top bar: open at the start on desktop, closed on
   // the phone. After that the person decides.
@@ -394,6 +404,15 @@ export function TableShell(
               <h1>{table.name}</h1>
               <p>{info}</p>
             </div>
+            {settings && desktop && (
+              <BarButton
+                kind="lang"
+                className="table-bar__settings"
+                onClick={() => setSettingsOpen(true)}
+              >
+                {t("set_h")}
+              </BarButton>
+            )}
             {!watching && desktop && (
               <BarButton
                 kind="lang"
@@ -406,6 +425,11 @@ export function TableShell(
             <LangButton />
           </header>
           <div className="table-panel__score">{props.scoreSheet(true)}</div>
+          {settings && !desktop && (
+            <section className="table-panel__settings" aria-label={t("set_h")}>
+              {settings}
+            </section>
+          )}
           {!watching && (!desktop || guest) && (
             <div className={cx("leave-row", guest && "leave-row--guest")}>
               {guest && (
@@ -637,6 +661,15 @@ export function TableShell(
               faceOf={faceOf}
               arrange={arrange}
             />
+          </Sheet>
+        )}
+        {settings && desktop && (
+          <Sheet
+            open={settingsOpen}
+            onClose={() => setSettingsOpen(false)}
+            title={t("set_h")}
+          >
+            {settings}
           </Sheet>
         )}
         {props.onRename && (

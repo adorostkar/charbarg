@@ -13,7 +13,7 @@ import type {
   TableShellProps,
   TableVoice,
 } from "../../screens/table/tableScreen.ts";
-import { sampleMe, samplePeople } from "../people.ts";
+import { sampleMe, samplePeople, useSamplePreferences } from "../people.ts";
 
 /*
  * The sample tables of Charbarg, as the approved design shows them, and
@@ -209,7 +209,9 @@ export function useSampleTalk(
   | "onToggleMic"
   | "onToggleSound"
   | "onToggleMute"
+  | "onSetPreferences"
 > {
+  const onSetPreferences = useSamplePreferences();
   const me = sampleMe(lang);
   const mySeat = table.you.seat ?? 0;
   const [sent, setSent] = useState<readonly ChatLine[]>([]);
@@ -220,6 +222,7 @@ export function useSampleTalk(
     muted: [],
   });
   return {
+    onSetPreferences,
     chat: [...lines, ...sent],
     reaction,
     voice: table.voice ? voice : null,

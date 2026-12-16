@@ -1,10 +1,16 @@
-import { API, type Me, type SiteInfo } from "@charbarg/protocol";
+import {
+  API,
+  type Me,
+  type PreferenceChanges,
+  type SiteInfo,
+} from "@charbarg/protocol";
 import {
   createContext,
   useCallback,
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -34,6 +40,19 @@ export interface Session {
   enter: (me: Me) => Promise<void>;
   /** Ask the server again who I am and what the site is. */
   reload: () => Promise<void>;
+  /**
+   * Change one or both of my switches (sounds, auto-play). The change
+   * shows at once in `state`. If the server refuses it or cannot be
+   * reached, the old value is back and the failure is thrown, so the
+   * page never keeps a value the account does not have.
+   */
+  setPreferences: (changes: PreferenceChanges) => Promise<void>;
+}
+
+/** A change of my switches that the server has not answered yet. */
+interface WaitingChange {
+  id: number;
+  changes: PreferenceChanges;
 }
 
 const SessionContext = createContext<Session | null>(null);
@@ -111,9 +130,40 @@ export function SessionProvider(props: { children: ReactNode }) {
     };
   }, [me, lang]);
 
+  // My switches. A change waits in `waiting` until the server answers:
+  // while it waits it shows, on top of what the account has. The saves
+  // go out one after the other, so their answers come in order.
+  const [waiting, setWaiting] = useState<readonly WaitingChange[]>([]);
+  const saves = useRef<Promise<unknown>>(Promise.resolve());
+  const changeCount = useRef(0);
+  const setPreferences = useCallback(async (changes: PreferenceChanges) => {
+    const id = changeCount.current++;
+    setWaiting((old) => [...old, { id, changes }]);
+    const save = saves.current.then(() =>
+      call(API.updateMe, { preferences: changes }),
+    );
+    saves.current = save.catch(() => {});
+    try {
+      const { user } = await save;
+      setState((old) => (old.status === "in" ? { ...old, me: user } : old));
+    } finally {
+      // Saved: the account has it now. Failed: the old value shows again.
+      setWaiting((old) => old.filter((one) => one.id !== id));
+    }
+  }, []);
+  const shown = useMemo<SessionState>(() => {
+    if (state.status !== "in" || waiting.length === 0) return state;
+    const preferences = Object.assign(
+      {},
+      state.me.preferences,
+      ...waiting.map((one) => one.changes),
+    );
+    return { ...state, me: { ...state.me, preferences } };
+  }, [state, waiting]);
+
   const session = useMemo<Session>(
     () => ({
-      state,
+      state: shown,
       signIn: async (email, password) => {
         const { user } = await call(API.login, { email, password });
         await enter(user);
@@ -127,8 +177,9 @@ export function SessionProvider(props: { children: ReactNode }) {
       },
       enter,
       reload,
+      setPreferences,
     }),
-    [state, enter, reload],
+    [shown, enter, reload, setPreferences],
   );
 
   return (

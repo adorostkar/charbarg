@@ -1,4 +1,9 @@
-import { DisplayName, PASSWORD_MIN_LENGTH, type Me } from "@charbarg/protocol";
+import {
+  DisplayName,
+  PASSWORD_MIN_LENGTH,
+  type Me,
+  type PreferenceChanges,
+} from "@charbarg/protocol";
 import { useState, type FormEvent } from "react";
 import { useSubmit } from "../../api/useSubmit.ts";
 import type { Lang } from "../../i18n/format.ts";
@@ -11,6 +16,7 @@ import { FieldGroup, TextField } from "../../ui/Field.tsx";
 import { Monogram } from "../../ui/Monogram.tsx";
 import { Panel } from "../../ui/Panel.tsx";
 import { Segmented } from "../../ui/Pickers.tsx";
+import { PlaySettings } from "../../ui/PlaySettings.tsx";
 
 /** Where the page of my account is. A guest has no such page. */
 export const ACCOUNT_PATH = "/account";
@@ -38,10 +44,11 @@ function SaveRow(props: {
 }
 
 /**
- * My account: my name, my password, my language, and where else I am
- * signed in. Each has its own box and its own button, so one change
- * does not wait for another. The email address is shown and cannot be
- * changed here. It goes inside a `SiteShell`.
+ * My account: my name, my password, my switches for play, my language,
+ * and where else I am signed in. Each has its own box and its own
+ * button, so one change does not wait for another. The switches have no
+ * button: a tap saves. The email address is shown and cannot be changed
+ * here. It goes inside a `SiteShell`.
  *
  * A refusal that is about one box stands at that box: a name another
  * person has, a current password that is not right.
@@ -59,6 +66,11 @@ export function AccountScreen(props: {
   others: number | null;
   /** Sign out everywhere else. */
   onEndOthers: () => Promise<void>;
+  /**
+   * Change my switches for play (`me.preferences`). A failure is
+   * thrown, and `me` then has the old value again.
+   */
+  onSetPreferences: (changes: PreferenceChanges) => Promise<void>;
   onSignOut: () => void;
 }) {
   const { t, lang, setLang } = useI18n();
@@ -195,6 +207,14 @@ export function AccountScreen(props: {
       </div>
 
       <aside className="account-page__side">
+        <Panel title={t("set_playH")}>
+          <PlaySettings
+            preferences={me.preferences}
+            onChange={props.onSetPreferences}
+            full
+          />
+        </Panel>
+
         <Panel title={t("acc_langH")}>
           <FieldGroup
             label={<span className="sr-only">{t("acc_langH")}</span>}
