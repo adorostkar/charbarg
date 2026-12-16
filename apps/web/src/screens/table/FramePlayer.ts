@@ -40,6 +40,11 @@ export class FramePlayer<M extends GameStep, F extends HeldFrame> {
   private waiting: F[] = [];
   private lastMessage: M | null = null;
   private timer: ReturnType<typeof setTimeout> | undefined;
+  /**
+   * When the time of the held picture on show is over, by the clock of
+   * this device. `null` while its clock has not started.
+   */
+  private endsAt: number | null = null;
   private listeners = new Set<() => void>();
   private readonly framesFor: FramesFor<M, F>;
   /** Add this to the local clock to get the clock of the server. */
@@ -70,6 +75,7 @@ export class FramePlayer<M extends GameStep, F extends HeldFrame> {
     if (message === null) {
       if (last === null) return;
       this.pause();
+      this.endsAt = null;
       this.lastMessage = null;
       this.frame = null;
       this.waiting = [];
@@ -85,6 +91,7 @@ export class FramePlayer<M extends GameStep, F extends HeldFrame> {
     const sameGame = last !== null && message.gameId === last.gameId;
     if (!sameGame && last !== null) {
       this.pause();
+      this.endsAt = null;
       this.frame = null;
       this.waiting = [];
     }
@@ -131,15 +138,23 @@ export class FramePlayer<M extends GameStep, F extends HeldFrame> {
       this.tell();
     }
     if (this.frame.holdMs > 0) {
-      this.timer = setTimeout(() => {
-        this.timer = undefined;
-        const next = this.waiting.shift();
-        if (next) {
-          this.frame = next;
-          this.tell();
-        }
-        this.run();
-      }, this.frame.holdMs);
+      // A picture is held for its time once. A message that comes in
+      // meanwhile stops the timer for a moment (`pause`): the picture
+      // then stays for the rest of its time, not for all of it again.
+      this.endsAt ??= Date.now() + this.frame.holdMs;
+      this.timer = setTimeout(
+        () => {
+          this.timer = undefined;
+          this.endsAt = null;
+          const next = this.waiting.shift();
+          if (next) {
+            this.frame = next;
+            this.tell();
+          }
+          this.run();
+        },
+        Math.max(0, this.endsAt - Date.now()),
+      );
     }
   }
 
@@ -147,7 +162,10 @@ export class FramePlayer<M extends GameStep, F extends HeldFrame> {
     for (const listener of this.listeners) listener();
   }
 
-  /** Stop the clock of a held picture. `push` starts it again. */
+  /**
+   * Stop the timer of a held picture. `push` starts it again, for the
+   * rest of the time of the picture.
+   */
   pause(): void {
     clearTimeout(this.timer);
     this.timer = undefined;

@@ -377,6 +377,20 @@ describe("the player of pictures", () => {
     expect(seen).toHaveBeenCalled();
   });
 
+  test("a message that comes while a picture is held does not start its time again", () => {
+    const [start, won, led] = messagesAfter([0, "AC"], [0, "KS"]);
+    const player = new FramePlayer(hokmFrames, start!);
+    player.push(won!);
+    vi.advanceTimersByTime(1000);
+    // The table screen stops the timer and pushes each new message.
+    player.pause();
+    player.push(led!);
+    vi.advanceTimersByTime(TRICK_HOLD_MS - 1000 - 1);
+    expect(player.current()!.wonBy).toBe(0);
+    vi.advanceTimersByTime(1);
+    expect(player.current()!.view).toBe(led!.view);
+  });
+
   test("with no game there is no picture, and the end of a game clears the table", () => {
     const [start] = messagesAfter();
     const player = new FramePlayer(hokmFrames);
