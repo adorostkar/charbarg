@@ -6,6 +6,7 @@ import {
   seedRng,
 } from "@charbarg/engine";
 import {
+  CHARBARG_HAND_END,
   CHARBARG_PER_SHODAM_LEVEL_MS,
   DEAL,
   dealMs,
@@ -16,6 +17,8 @@ import {
   seatRange,
   SHELEM_ALL_PASSED,
   shelemAllPassedMs,
+  TRICK_GAME,
+  trickGameMs,
   trumpSceneMs,
 } from "@charbarg/protocol";
 import { describe, expect, it } from "vitest";
@@ -80,8 +83,33 @@ describe("the games of the server", () => {
     }
   });
 
+  it("uses the numbers of a trick and of a hand that the page uses", () => {
+    expect(TRICK_GAME).toEqual({ trickMs: 1600, handMs: 4000 });
+    expect(TIMING.afterTrickMs).toBe(TRICK_GAME.trickMs);
+    expect(TIMING.afterHandMs).toBe(TRICK_GAME.handMs);
+    const ms = (trickWon: boolean, handEnded: boolean) =>
+      trickGameMs({ trickWon, handEnded });
+    expect(ms(false, false)).toBe(0);
+    expect(ms(true, false)).toBe(1600);
+    // The last trick of a hand is a trick too.
+    expect(ms(true, true)).toBe(5600);
+    expect(
+      trickGameMs(
+        { trickWon: true, handEnded: true },
+        {
+          trickMs: 2,
+          handMs: 4,
+        },
+      ),
+    ).toBe(6);
+    // Charbarg: the last card of a hand, and its count.
+    expect(CHARBARG_HAND_END).toEqual({ lastCardMs: 900, countMs: 5000 });
+    expect(TIMING.afterLastCardMs).toBe(CHARBARG_HAND_END.lastCardMs);
+    expect(TIMING.afterCountMs).toBe(CHARBARG_HAND_END.countMs);
+  });
+
   it.each(["hokm", "shelem", "spades"] as const)(
-    "waits after each trick and longer after each hand of %s",
+    "waits after each trick, and for the trick and the result after each hand of %s",
     (id) => {
       const { steps, pauseAfter } = playWithBots(id, noDeal);
       const has = (events: { type: string }[], type: string) =>
@@ -110,12 +138,18 @@ describe("the games of the server", () => {
           expect(has(events, "trickWon")).toBe(false);
           expect(wait).toBe(trumpSceneMs());
           expect(wait).toBe(2500);
+        } else if (has(events, "matchEnded")) {
+          // The match is over: no turn comes, so this wait is not used.
+          expect(has(events, "handEnded")).toBe(true);
         } else if (has(events, "handEnded")) {
+          // A hand ends with its last trick: the trick, then the result
+          // of the hand.
           hands += 1;
-          expect(wait).toBe(TIMING.afterHandMs);
+          expect(has(events, "trickWon")).toBe(true);
+          expect(wait).toBe(1600 + 4000);
         } else if (has(events, "trickWon")) {
           tricks += 1;
-          expect(wait).toBe(TIMING.afterTrickMs);
+          expect(wait).toBe(1600);
         } else {
           expect(wait).toBe(0);
         }
@@ -123,10 +157,25 @@ describe("the games of the server", () => {
       // The names of the events are those of the real game: a match has
       // many tricks and more than one hand.
       expect(tricks).toBeGreaterThan(10);
-      expect(hands).toBeGreaterThanOrEqual(2);
-      // The trump is chosen once in every hand that is played. Spades
-      // has no such step: its trump is always the same suit.
-      expect(trumps).toBe(id === "spades" ? 0 : hands);
+      expect(hands).toBeGreaterThanOrEqual(1);
+      // The trump is chosen once in every hand that is played, the last
+      // one too. Spades has no such step: its trump is always the same
+      // suit.
+      expect(trumps).toBe(id === "spades" ? 0 : hands + 1);
+      // A table can be given other numbers: the two are added there too.
+      const quick = defaultGames({
+        afterTrickMs: 2,
+        afterHandMs: 4,
+        deal: { roundMs: 0, endMs: 0 },
+      }).get(id)!.pauseAfter!;
+      const waits = new Set(
+        steps
+          .filter(
+            (events) => has(events, "trickWon") && !has(events, "matchEnded"),
+          )
+          .map((events) => quick(events as never)),
+      );
+      expect([...waits].sort()).toEqual([2, 6]);
     },
   );
 
@@ -295,12 +344,14 @@ describe("the games of the server", () => {
     expect(count("handEnd")).toBeGreaterThanOrEqual(1);
   });
 
-  it("waits after each capture, longer after a sur and at the count of Charbarg", () => {
+  it("waits after each capture, longer after a sur, and for the last card and the count at the end of a hand of Charbarg", () => {
     const { steps, pauseAfter } = playWithBots("charbarg", noDeal);
     let captures = 0;
     let surs = 0;
     let counts = 0;
     let plain = 0;
+    /** The wait of the last card of each hand that went on to a next one. */
+    const lastCards: number[] = [];
     for (const events of steps) {
       // A "per shodam" that left the sides level adds its own time. It
       // has a test of its own below.
@@ -315,9 +366,22 @@ describe("the games of the server", () => {
         events.find((event) => event.type === "cardPlayed") as
           { sur?: string } | undefined
       )?.sur;
-      if (events.some((event) => event.type === "handEnded")) {
+      const took = events.some(
+        (event) => event.type === "cardPlayed" && event.captured!.length > 0,
+      );
+      if (events.some((event) => event.type === "matchEnded")) {
+        // The match is over: no turn comes, so this wait is not used.
+      } else if (events.some((event) => event.type === "handEnded")) {
+        // The last card of the hand, then the count: a card that took
+        // cards as every capture, one that took nothing for 0.9 seconds.
         counts += 1;
-        expect(wait).toBe(TIMING.afterCountMs);
+        const lastCard = !took
+          ? 900
+          : sur === "none"
+            ? TIMING.afterCaptureMs
+            : TIMING.afterSurMs;
+        lastCards.push(lastCard);
+        expect(wait).toBe(lastCard + 5000);
       } else if (sur === "scored" || sur === "cancelled") {
         surs += 1;
         expect(wait).toBe(TIMING.afterSurMs);
@@ -337,9 +401,43 @@ describe("the games of the server", () => {
     // A match of bots has surs, and a sur is shown longer than a capture.
     expect(surs).toBeGreaterThanOrEqual(1);
     expect(TIMING.afterSurMs).toBeGreaterThan(TIMING.afterCaptureMs);
-    expect(counts).toBeGreaterThanOrEqual(2);
-    // A card that takes nothing needs no wait.
+    expect(counts).toBeGreaterThanOrEqual(1);
+    expect(lastCards.length).toBe(counts);
+    // A card that takes nothing needs no wait, but for the last card of
+    // a hand.
     expect(plain).toBeGreaterThan(10);
+  });
+
+  it("holds the last card of a hand of Charbarg before the count, whatever it did", () => {
+    const { pauseAfter } = defaultGames().get("charbarg")!;
+    const play = (captured: number, sur: "none" | "scored" | "cancelled") => ({
+      type: "cardPlayed",
+      seat: 0,
+      captured: Array.from({ length: captured }, () => "card"),
+      sur,
+    });
+    const ended = { type: "handEnded" };
+    const next = [
+      { type: "handStarted", table: [] },
+      { type: "dealt", firstSeat: 1, count: 4 },
+    ];
+    const wait = (...events: unknown[]) => pauseAfter!(events as never);
+    // The last card, then the count, then the deal of the next hand.
+    expect(wait(play(0, "none"), ended, ...next)).toBe(900 + 5000 + 600);
+    expect(wait(play(2, "none"), ended, ...next)).toBe(1200 + 5000 + 600);
+    expect(wait(play(3, "scored"), ended, ...next)).toBe(2500 + 5000 + 600);
+    // In the middle of a hand a card that takes nothing is not held.
+    expect(wait(play(0, "none"))).toBe(0);
+    expect(wait(play(0, "none"), next[1])).toBe(600);
+    // A table can be given other numbers.
+    const quick = defaultGames({
+      afterLastCardMs: 1,
+      afterCaptureMs: 2,
+      afterCountMs: 4,
+      deal: { roundMs: 0, endMs: 0 },
+    }).get("charbarg")!.pauseAfter!;
+    expect(quick([play(0, "none"), ended, ...next] as never)).toBe(5);
+    expect(quick([play(2, "none"), ended, ...next] as never)).toBe(6);
   });
 
   it("holds the next turn of Charbarg for the count after a per shodam that left the sides level", () => {
@@ -369,7 +467,8 @@ describe("the games of the server", () => {
     // Nothing said: as before.
     expect(wait(play(0, "none"))).toBe(0);
     expect(wait(play(2, "none"))).toBe(TIMING.afterCaptureMs);
-    // With a winner the match is over in that step: the count of a hand.
+    // With a winner the match is over in that step, as at the end of a
+    // hand: the capture and the count, and no time for the "per shodam".
     expect(
       wait(
         play(2, "none"),
@@ -379,6 +478,6 @@ describe("the games of the server", () => {
           type: "matchEnded",
         },
       ),
-    ).toBe(TIMING.afterCountMs);
+    ).toBe(TIMING.afterCaptureMs + TIMING.afterCountMs);
   });
 });

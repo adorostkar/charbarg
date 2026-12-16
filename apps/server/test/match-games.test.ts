@@ -26,6 +26,7 @@ const SHORT: GameWaits = {
   afterHandMs: 4,
   afterCaptureMs: 2,
   afterSurMs: 3,
+  afterLastCardMs: 1,
   afterCountMs: 4,
   perShodamLevelMs: 5,
   shelemAllPassed: { callsMs: 0, noteMs: 0 },

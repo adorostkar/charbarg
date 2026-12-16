@@ -457,6 +457,15 @@ the start.
   capture, a sur and the count (Charbarg), the server waits a moment
   before the next turn counts, so people can see what happened. All
   these waits are in `src/timing.ts`.
+- The server waits as long as the page shows. A trick that was won
+  stays on the cloth for 1.6 seconds, and the result of a hand for 4
+  seconds after that (`TRICK_GAME`, `trickGameMs`): a step in which a
+  hand ends waits for both, 5.6 seconds, because the last trick of a
+  hand is a trick too. In Charbarg the last card of a hand is held
+  before the count of 5 seconds (`CHARBARG_HAND_END`): for 0.9 seconds
+  if it took nothing, and as every capture or sur if it took cards.
+  These numbers are in the protocol package, for both sides. The step
+  that ends a match has no next turn, and so no wait.
 - A scene that the page plays step by step holds the turn timer for as
   long as it takes: the search for the first Hakem of a Hokm match
   (`HAKEM_SEARCH`, `hakemSearchMs`), the moment in Shelem when the

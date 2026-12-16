@@ -48,6 +48,7 @@ describe("the records of real games", () => {
         afterTrickMs: 2,
         afterHandMs: 4,
         afterCaptureMs: 1,
+        afterLastCardMs: 1,
         afterCountMs: 2,
         trumpScene: { shownMs: 0, moveMs: 0 },
         deal: { roundMs: 0, endMs: 0 },

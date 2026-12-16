@@ -16,6 +16,7 @@ const QUICK = {
   afterHandMs: 0,
   afterCaptureMs: 0,
   afterSurMs: 0,
+  afterLastCardMs: 0,
   afterCountMs: 0,
   perShodamLevelMs: 0,
   shelemAllPassed: { callsMs: 0, noteMs: 0 },

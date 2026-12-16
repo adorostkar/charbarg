@@ -19,6 +19,7 @@ import {
   type GameOptions,
   hakemSearchMs,
   shelemAllPassedMs,
+  trickGameMs,
   trumpSceneMs,
   type SeatRange,
 } from "@charbarg/protocol";
@@ -236,6 +237,7 @@ export interface GameWaits {
   afterHandMs: number;
   afterCaptureMs: number;
   afterSurMs: number;
+  afterLastCardMs: number;
   afterCountMs: number;
   perShodamLevelMs: number;
   shelemAllPassed: { callsMs: number; noteMs: number };
@@ -246,16 +248,21 @@ export interface GameWaits {
 }
 
 /**
- * The wait of a trick game. The engine deals the next hand in the same
- * step that ends a hand, so the end of a hand is known from the events.
+ * The wait of a trick game: for a trick that was won, and on top of it
+ * for a hand that ended. The last trick of a hand is a trick too: the
+ * page holds it before it shows the result of the hand. The engine
+ * deals the next hand in the same step that ends a hand, so the end of
+ * a hand is known from the events.
  */
 function trickWaits(waits: GameWaits) {
   return (events: { type: string }[]): number =>
-    events.some((event) => event.type === "handEnded")
-      ? waits.afterHandMs
-      : events.some((event) => event.type === "trickWon")
-        ? waits.afterTrickMs
-        : 0;
+    trickGameMs(
+      {
+        trickWon: events.some((event) => event.type === "trickWon"),
+        handEnded: events.some((event) => event.type === "handEnded"),
+      },
+      { trickMs: waits.afterTrickMs, handMs: waits.afterHandMs },
+    );
 }
 
 /**
@@ -364,12 +371,8 @@ export function defaultGames(shorter: Partial<GameWaits> = {}): GameRegistry {
       // 2, 3 or 4 play: as many as the table has seats.
       start: plainStart(charbarg),
       pauseAfter(events) {
-        // The count of a hand, then the deal of the next one.
-        if (events.some((event) => event.type === "handEnded")) {
-          return waits.afterCountMs + deal(events);
-        }
         // The hands were empty, and 4 new cards went to each seat: the
-        // deal comes after what the last card did.
+        // deal comes after everything else of the step.
         const dealt = deal(events);
         // "Per shodam" with the best sides level: the hand goes on, and
         // the page shows the count first. (With a winner the match is
@@ -379,14 +382,26 @@ export function defaultGames(shorter: Partial<GameWaits> = {}): GameRegistry {
         );
         const shown = level ? waits.perShodamLevelMs : 0;
         const played = events.find((event) => event.type === "cardPlayed");
-        if (!played || played.captured.length === 0) return shown + dealt;
-        // A sur is a capture that gets a longer look. So does a capture
-        // that took a sur away from another side.
-        return (
-          shown +
-          (played.sur === "none" ? waits.afterCaptureMs : waits.afterSurMs) +
-          dealt
-        );
+        const took = played !== undefined && played.captured.length > 0;
+        // What the card did. A sur is a capture that gets a longer
+        // look. So does a capture that took a sur away from another
+        // side.
+        const capture = !took
+          ? 0
+          : played.sur === "none"
+            ? waits.afterCaptureMs
+            : waits.afterSurMs;
+        // The end of a hand: the page holds the last card, then shows
+        // the count, then the deal of the next hand. A last card that
+        // took nothing is held too, only here.
+        if (events.some((event) => event.type === "handEnded")) {
+          return (
+            (took ? capture : waits.afterLastCardMs) +
+            waits.afterCountMs +
+            dealt
+          );
+        }
+        return shown + capture + dealt;
       },
     })
     .register(hostedTwentyOne)

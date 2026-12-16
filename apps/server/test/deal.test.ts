@@ -74,6 +74,7 @@ describe.each(GAMES)("the deal in $game", ({ game, people, cards, rounds }) => {
         afterHandMs: 0,
         afterCaptureMs: 0,
         afterSurMs: 0,
+        afterLastCardMs: 0,
         afterCountMs: 0,
         perShodamLevelMs: 0,
         hakemSearch: { startMs: 0, cardMs: 0, doneMs: 0 },

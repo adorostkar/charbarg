@@ -6,6 +6,59 @@
  */
 
 /**
+ * Hokm, Shelem and Spades: a trick is won, and a hand ends. The page
+ * holds the trick on the cloth, and the cards go to the seat that won
+ * it. At the end of a hand the page then shows the result of the hand.
+ * Nobody plays in that time: the next turn and its timer start after
+ * it, and a bot waits as long.
+ *
+ * - A step with a `trickWon` event waits `trickMs`.
+ * - A step with a `handEnded` event waits `handMs` more: the last trick
+ *   of a hand is a trick too, so such a step waits `trickMs + handMs`.
+ *   The cards of the next hand are dealt in the same step: the deal
+ *   comes after both (`DEAL`).
+ *
+ * The step that ends the match has no next turn, and so no wait.
+ */
+export const TRICK_GAME = {
+  /** The trick that was won stays on the cloth this long. */
+  trickMs: 1600,
+  /** Then, at the end of a hand, its result stays this long. */
+  handMs: 4000,
+} as const;
+
+/**
+ * How long a step of Hokm, Shelem or Spades is shown for a trick that
+ * was won and a hand that ended in it. 0 for a step with neither. The
+ * other scenes of the step, such as the deal, come on top.
+ */
+export function trickGameMs(
+  step: { trickWon: boolean; handEnded: boolean },
+  scene: { trickMs: number; handMs: number } = TRICK_GAME,
+): number {
+  return (
+    (step.trickWon ? scene.trickMs : 0) + (step.handEnded ? scene.handMs : 0)
+  );
+}
+
+/**
+ * Charbarg: a hand ends. The page first holds the last card of the hand
+ * on the table, then shows the count of the hand. Nobody plays in that
+ * time: the next turn and its timer start after both, and after the
+ * deal of the next hand (`DEAL`).
+ *
+ * A last card that took cards is held like every capture, for the wait
+ * of a capture. Only a last card that took nothing has a time of its
+ * own: `lastCardMs`.
+ */
+export const CHARBARG_HAND_END = {
+  /** A last card that took nothing lies on the table this long. */
+  lastCardMs: 900,
+  /** Then the count of the hand stays this long. */
+  countMs: 5000,
+} as const;
+
+/**
  * Hokm: how the first Hakem is found. Cards are turned one by one until
  * the first ace. The first 5 cards of each seat are dealt in the same
  * step: the page shows that deal after the search (`DEAL`).

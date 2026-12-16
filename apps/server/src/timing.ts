@@ -1,9 +1,11 @@
 import {
+  CHARBARG_HAND_END,
   CHARBARG_PER_SHODAM_LEVEL_MS,
   DEAL,
   HAKEM_SEARCH,
   POKER_HAND_END,
   SHELEM_ALL_PASSED,
+  TRICK_GAME,
   TRUMP_SCENE,
 } from "@charbarg/protocol";
 
@@ -44,14 +46,16 @@ export const TIMING = {
   deal: DEAL,
   /**
    * Hokm, Shelem, Spades: after a trick is won, before the next turn
-   * counts.
+   * counts. The page holds the trick for this long, so the number is in
+   * the protocol package, for both sides.
    */
-  afterTrickMs: 1500,
+  afterTrickMs: TRICK_GAME.trickMs,
   /**
-   * Hokm, Shelem, Spades: after a hand ends, before the next hand
-   * counts.
+   * Hokm, Shelem, Spades: after a hand ends, on top of the wait of its
+   * last trick, before the next hand counts. The page shows the result
+   * of the hand for this long. Also in the protocol package.
    */
-  afterHandMs: 4000,
+  afterHandMs: TRICK_GAME.handMs,
   /**
    * Charbarg: after a card took cards from the table, before the next
    * turn counts.
@@ -63,10 +67,18 @@ export const TIMING = {
    */
   afterSurMs: 2500,
   /**
-   * Charbarg: after the count at the end of a hand, before the next
-   * hand counts.
+   * Charbarg: at the end of a hand, after a last card that took
+   * nothing, before the count. The page holds the card for this long,
+   * so the number is in the protocol package, for both sides. A last
+   * card that took cards has the wait of a capture or of a sur.
    */
-  afterCountMs: 5000,
+  afterLastCardMs: CHARBARG_HAND_END.lastCardMs,
+  /**
+   * Charbarg: the count at the end of a hand, on top of the wait of
+   * its last card, before the next hand counts. Also in the protocol
+   * package.
+   */
+  afterCountMs: CHARBARG_HAND_END.countMs,
   /**
    * Charbarg: after a "per shodam" that left the best sides level, on
    * top of the wait of that play. The page shows the count for this
