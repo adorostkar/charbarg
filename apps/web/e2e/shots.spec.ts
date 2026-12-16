@@ -122,6 +122,13 @@ const PAGES = [
   { name: "guest", path: "/sample/guest" },
   { name: "admin", path: "/sample/admin" },
   { name: "gallery", path: "/gallery" },
+  // The samples of larger cards in the middle: a trick of 4 and of 2.
+  ...["today", "1", "2", "3"].flatMap((size) =>
+    ["two", "four"].map((cards) => ({
+      name: `middle-${size}-trick-${cards}`,
+      path: `/sample/middle/${size}/moments/trick-${cards}`,
+    })),
+  ),
   // The samples of a larger hand: every layout, hand and state.
   ...["now", "a", "b", "c"].flatMap((layout) =>
     ["13", "12", "8"].flatMap((cards) =>
@@ -160,8 +167,9 @@ for (const { name, path } of PAGES) {
       });
     });
 
-    // A hand of 13 cards is tight on a small phone: 320 px wide.
-    if (name.startsWith("hand-")) {
+    // A hand of 13 cards, and larger cards in the middle, are tight on
+    // a small phone: 320 px wide.
+    if (name.startsWith("hand-") || name.startsWith("middle-")) {
       test(`${name}, small phone, ${lang}`, async ({ page }) => {
         await page.setViewportSize({ width: 320, height: 568 });
         await page.emulateMedia({ reducedMotion: "reduce" });

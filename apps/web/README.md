@@ -347,6 +347,24 @@ into `HandSampleContext`, and `Hand` reads it. Nothing else does, so the
 hand of the site does not change. "Samples of a larger hand" in
 `design/tilework/DESIGN.md` says what each one is.
 
+Samples of larger cards in the middle, for review. The site owner
+picks a size. Until then the site uses the size of today.
+
+| Address                                 | What it shows                        |
+| --------------------------------------- | ------------------------------------ |
+| `/sample/middle/today/<a sample table>` | The cards in the middle as today.    |
+| `/sample/middle/1/<a sample table>`     | Size 1: a little bigger.             |
+| `/sample/middle/2/<a sample table>`     | Size 2: clearly bigger.              |
+| `/sample/middle/3/<a sample table>`     | Size 3: as big as fits with 4 cards. |
+
+`<a sample table>` is the rest of the address of a sample table of
+Hokm, Shelem or Spades: `moments/trick-four`, `tables/t1`,
+`shelem/moments/play`. The moments `trick-one` to `trick-four` are a
+trick of one to four cards. A sample is the same table in a box with
+the class `middle-<size>`; `src/screens/table/TrickSizes.css` has the
+sizes. "Samples of larger cards in the middle" in
+`design/tilework/DESIGN.md` has the numbers.
+
 In the code, `src/screens/table/` has the table. Each moment has its
 parts and its look in its own files in `src/screens/table/moments/`.
 

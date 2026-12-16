@@ -936,6 +936,45 @@ One row can never show more than the width of the hand divided by the number of 
 
 In the app: `src/ui/handLayout.ts` (the layouts, and the rows of C), `src/ui/HandLayouts.css` (their styles), `src/sample/hand/` (the pages and their hands).
 
+## Samples of larger cards in the middle (not decided yet)
+
+The cards of a trick in the middle of the cloth are 51 px wide on a phone. The site owner asked for bigger ones, with more overlap, and chooses the size himself. Three sizes exist beside today. **The site still uses the size of today.** When he has picked, that size goes live in Hokm, Shelem and Spades, and this section becomes a part of "The cloth".
+
+The samples are the sample tables in a box that asks for a size: `/sample/middle/<size>/<a sample table>`, where the size is `today`, `1`, `2` or `3`. For example `/sample/middle/2/moments/trick-four`, or `/sample/middle/3/tables/t1` to play. Moments made for them: `trick-one`, `trick-two`, `trick-three`, `trick-four`.
+
+What the three sizes share:
+
+- The four cards overlap more, so the group stays about as wide and as high as today, and the seats at the sides keep their place.
+- **The cards lie in a fixed order, not in the order they were played:** the card of the top seat lowest, then left, then bottom, then right. In that order no card covers the rank and suit in the top-left corner of another one. (Today the cards lie in the order they were played, and with four cards a quarter of one corner mark is covered.)
+- The side cards lie a little below the middle, clear of the corner mark of the top card.
+- The search for the first Hakem uses the same places, so its cards are that size too. There the newest card lies on top, so the ace shows.
+
+Measured in the page with a trick of four cards (16 December 2026). "Room" is the free space between the cards and the parts of a side seat (star, name, small cards); a minus means they overlap.
+
+| Phone, 390 px wide | Card | The four cards together | Room to the side seats |
+|---|---|---|---|
+| Today | 51 px | 143 by 156 px | 13 to 17 px |
+| 1 | 59 px (16 % wider) | 145 by 157 px | 8 to 12 px |
+| 2 | 64 px (25 % wider) | 150 by 159 px | 7 to 10 px |
+| 3 | 72 px (41 % wider) | 158 by 163 px | 5 to 8 px |
+
+| Phone, 320 px wide | Card | The four cards together | Room to the side seats |
+|---|---|---|---|
+| Today | 46 px | 129 by 142 px | -1 to 2 px |
+| 1 | 50 px | 124 by 135 px | -4 to 0 px |
+| 2 | 56 px | 131 by 139 px | -5 to -2 px |
+| 3 | 62 px | 135 by 141 px | -7 to -3 px |
+
+On desktop a card is 81 px today and 90, 96 and 104 px in the three sizes; the group gets no wider (224 to 227 px, 228 today), and the seats are far away.
+
+| Size | Card width | Box of the trick |
+|---|---|---|
+| 1 | `clamp(50px, min(15vw, 10vh), 90px)` | 2.35 cards wide, 2.5 cards + 8 px high |
+| 2 | `clamp(56px, min(16.5vw, 11vh), 96px)` | 2.2 cards wide, 2.3 cards + 8 px high |
+| 3 | `clamp(62px, min(18.5vw, 12.5vh), 104px)` | 2.05 cards wide, 2.1 cards + 8 px high |
+
+No name of a seat is cut in any size. The page never scrolls. In the app: `src/screens/table/TrickSizes.css`.
+
 ## Measured values
 
 Use these. Do not guess them.
