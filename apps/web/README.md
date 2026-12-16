@@ -133,9 +133,9 @@ for another:
   other devices are signed out.
 - The language. It is the same choice as the button in the bar, and it
   goes to the account.
-- My two switches for play, in the box "At the table": the sounds of
-  the game and auto-play (`Me.preferences`, saved with `updateMe`).
-  See below.
+- My settings for play, in the box "At the table": the sounds of the
+  game, auto-play and the layout of my hand (`Me.preferences`, saved
+  with `updateMe`). See below.
 - The other devices (`getOtherLogins`, `endOtherLogins`): how many, and
   "Sign out everywhere else".
 - The email address is shown and cannot be changed there.
@@ -149,8 +149,9 @@ which opens a small sheet (`GuestRenameForm` in
 other sample people are taken, and the current password is "charbarg".
 The story `e2e/account.spec.ts` does all of it on the real server.
 
-The two switches for play belong to the person, not to a table: "Game
-sounds" (on at the start) and "Auto-play" (off at the start). One part
+The settings for play belong to the person, not to a table: "Game
+sounds" (on at the start), "Auto-play" (off at the start) and "My
+cards", the layout of the hand (two rows at the start). One part
 draws them, `ui/PlaySettings.tsx`. It stands on the account page, and
 in the frame of every table (`TableShell`): in the panel behind the
 handle on the phone, behind the button "Settings" of the bar on
@@ -324,15 +325,22 @@ for the line "Tap the card again to play it". Charbarg, the 4 cards of
 Shelem and the draw of poker choose first and play with a button, as
 before: there the game holds what is chosen (`picked`).
 
-Samples of a larger hand on the phone, for review. The site owner picks
-one of them. Until then the site uses the hand of today.
+My hand has three layouts, for a hand that is played with two taps
+(Hokm, Shelem, Spades). Each person chooses one in the settings
+(`Me.preferences.handLayout`: `big`, `fan` or `rows`; `rows` for a
+person who never chose). The frame of a table (`TableShell`) gives it
+to the hand with `HandLayoutContext`, and `Hand` lies in it:
+`src/ui/handLayout.ts` and `src/ui/HandLayouts.css`. "The three layouts
+of my hand" in `design/tilework/DESIGN.md` says what each one is.
 
-| Address                            | What it shows                        |
-| ---------------------------------- | ------------------------------------ |
-| `/sample/hand/now/<cards>/<state>` | The hand of today, to compare.       |
-| `/sample/hand/a/<cards>/<state>`   | A: bigger cards in one flat row.     |
-| `/sample/hand/b/<cards>/<state>`   | B: a fan, like a hand of cards.      |
-| `/sample/hand/c/<cards>/<state>`   | C: two rows when I hold more than 9. |
+Sample tables that set one layout each, for review, pictures and the
+checks in a browser:
+
+| Address                          | What it shows                       |
+| -------------------------------- | ----------------------------------- |
+| `/sample/hand/a/<cards>/<state>` | Big cards: bigger cards in one row. |
+| `/sample/hand/b/<cards>/<state>` | Fan: an arc, like a hand of cards.  |
+| `/sample/hand/c/<cards>/<state>` | Two rows when I hold more than 9.   |
 
 - `<cards>` is `13` (Hokm), `12` (Shelem) or `8` (Hokm, later in a hand).
 - `<state>` is `rest` (I lead and nothing is lifted), `lifted` (one card
@@ -341,11 +349,9 @@ one of them. Until then the site uses the hand of today.
 
 Each page is a real table with no turn timer: the rules run in the
 page and bots play the other seats, so the two taps play a card.
-`src/ui/handLayout.ts` has the layouts, `src/ui/HandLayouts.css` their
-styles, and `src/sample/hand/` the pages. A sample page puts its layout
-into `HandSampleContext`, and `Hand` reads it. Nothing else does, so the
-hand of the site does not change. "Samples of a larger hand" in
-`design/tilework/DESIGN.md` says what each one is.
+`src/sample/hand/` has the pages. Every sample table takes the settings
+of the sample person in its address, for a picture of one state:
+`?hand=fan`, `?auto=1`, `?sounds=0`.
 
 Samples of larger cards in the middle, for review. The site owner
 picks a size. Until then the site uses the size of today.

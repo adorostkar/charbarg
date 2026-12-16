@@ -67,6 +67,7 @@ These rules were decided after the pictures were drawn. The site follows the rul
 | The goodbye page of a guest | Stays when the page is loaded again. | It shows right after the guest leaves. The guest stays signed in until the table closes, so a reload leads back to the table. |
 | "You were away too long", at a table with no bots | The old cloth under the layer. | The table before a game under the layer, because that is what the table is then. |
 | Watching a Poker table | "Sit here" on the free seats at the sides. | The free seat at the bottom says "Sit here" too. |
+| My hand on a phone | One row for every hand. The cards I may play are lifted. | A person chooses one of three layouts in the settings: big cards, a fan, or two rows. See "The three layouts of my hand". No card is lifted before I touch it. |
 | Greeting, "See all games" | A fixed "Good evening". The link only shows a message. | The greeting follows the clock. "See all games" shows the rest in place, and "Older games" loads more. |
 
 Small shifts of a few pixels between the mockup and the site are not listed here. They are not rules.
@@ -244,7 +245,7 @@ In the app: `TableShell.tsx` is the frame, `TableCloth.tsx` the cloth with up to
 
 **My hand**
 
-- A row of cards at the bottom of the cloth. On the phone they overlap. On desktop they do not.
+- My cards lie at the bottom of the cloth. In Hokm, Shelem and Spades each person chooses how they lie, in the settings: bigger cards in one row, a fan, or two rows. See "The three layouts of my hand". In the other games the hand is a plain row.
 - Cards I may not play have a turquoise tint over them. Cards I may play lie in the row as they are: no card is lifted before I touch it.
 - **A card is played with two taps**, in every game where a tap on a card plays it (Hokm, Shelem, Spades; Charbarg has its own way, see there). The first tap lifts the card by 10 px, with the 2 px saffron outline of a chosen card, and plays nothing. The line beside my name then says "Tap the card again to play it". A tap on the lifted card plays it. A tap on another card lifts that one. A tap beside the cards, or Escape, puts the card back. Two quick taps play the card at once, so a person who is sure loses no time. The keyboard works the same: Enter lifts, Enter again plays. A lifted card goes back by itself when the turn is over or the game played for me. The same on phone and desktop. (The mockup plays a card with one tap.)
 - Above the hand is my own row: my star and name, and on the other side one bold line with one plain line under it. This is the "now" line. On my turn it says "Your turn" and the reason, such as "You must follow Clubs".
@@ -304,7 +305,7 @@ In the app: `TableShell.tsx` is the frame, `TableCloth.tsx` the cloth with up to
 
 **Side column on desktop** (340 px wide), from top to bottom: Voice, Score sheet, Reactions, Chat.
 
-**My switches for play** (the mockup has no picture of it; sample pages `/sample/tables/t1` and `/sample/account`)
+**My settings for play** (the mockup has no picture of them; sample pages `/sample/tables/t1` and `/sample/account`)
 
 - Two switches belong to the person, not to a table: **Game sounds** (on at the start) and **Auto-play** (off at the start). They are kept with the account, also for a guest, so they are the same on every device.
 - A switch is a row: its name at the start side, and "On" and "Off" as a form choice at the end side (40 px high, the chosen one solid lapis). There is no new control for it.
@@ -313,8 +314,10 @@ In the app: `TableShell.tsx` is the frame, `TableCloth.tsx` the cloth with up to
 - **On desktop** the top bar has the button "Settings", before "Leave the table". It opens the sheet "Settings" with the two rows.
 - A person who watches has them too.
 - **On "My account"** the same two rows are in a box "At the table". There "Game sounds" has a line too: "The sounds of the cards and of your turn. This does not change the voice of the people at the table."
-- **A tap saves.** There is no Save button. The switch shows the new value at once. If the server refuses it or cannot be reached, the switch goes back and one red line says "This was not saved. The switch is as it was." So the page never shows a value the account does not have.
+- **A tap saves.** There is no Save button. The switch shows the new value at once. If the server refuses it or cannot be reached, the switch goes back and one red line says "This was not saved. It is as it was." So the page never shows a value the account does not have.
 - The name is "Game sounds" and not "Sounds", because "Voice" is already the name of the talk at the table, and in Persian both would be «صدا».
+- **The third setting is "My cards"**: the layout of my hand, one of three. It is a row of three tiles, each with a small drawing of the layout over its name: "Big cards", "Fan", "Two rows". The chosen tile is solid lapis, like every chosen option. The drawings say it without words, and the hand under the panel changes at once, also in the middle of a hand. A person who never chose has "Two rows", because it measured best. On desktop one line under the tiles says: "“Two rows” is for the phone. On a wide screen the cards lie in one row."
+- On a small phone the score sheet in the panel gives way to the settings: it keeps 148 px, enough for its head and the two sides, and scrolls. On a phone shorter than that needs, the whole panel scrolls.
 
 ## Shared parts on the cloth
 
@@ -888,53 +891,53 @@ The design size for the phone is **390 px wide**, held upright. Smaller phones, 
 What the phone gives up, so that everything fits with no scrolling:
 
 - Poker with nine seats: a seat is a 30 px star with the name and chips in small text. The small card backs of the other seats are not shown. Shown hands at a showdown are 28 px wide.
-- A hand of 12 or 13 cards (Shelem, Spades) is one overlapping row. The card backs of my partner at the top are not shown in Spades, to make room for the corner mark.
+- A hand of 12 or 13 cards overlaps, or lies in two rows: see "The three layouts of my hand". The card backs of my partner at the top are not shown in Spades, to make room for the corner mark.
 - The 16 cards of the Shelem declarer are two rows of eight.
 - Four hands in 21: each card is 42 px wide and covers two thirds of the card before it. The other seats show small cards with only the rank and the suit.
 - Charbarg: the cards won this hand are not in the score line. They are in the score sheet. A choice between two captures is text ("5♦ 2♣"), not small card pictures.
 - Spades: the bags are not in the score line. They are in the score sheet.
 
-## Samples of a larger hand (not decided yet)
+## The three layouts of my hand
 
-On a phone my hand is one row. With 12 or 13 cards each card shows only a thin strip. The site owner asked for larger cards. Three samples exist, so that he can look at them and pick one. **The site still uses the hand of today.** When one is picked it goes live, and this section becomes the rule for "My hand".
+On a phone a hand of 12 or 13 cards in one row shows only a thin strip of each card: 22 px of a card 60 px wide. The site owner asked for larger cards, looked at three samples, and decided: **all three are there, and each person chooses one** in the settings ("My cards", see "My settings for play"). The choice is kept with the account, so it holds for the next game and on another device. A person who never chose has two rows. The one row of before is not a choice.
 
-The samples are sample pages, at `/sample/hand/<layout>/<cards>/<state>`:
-
-- layout: `now` (the hand of today, to compare), `a`, `b` or `c`.
-- cards: `13` (Hokm), `12` (Shelem) or `8` (Hokm, later in a hand).
-- state: `rest` (I lead, nothing is lifted), `lifted` (one card is lifted) or `follow` (I must follow a suit, and the other cards are dimmed).
-
-Each page is a real table: the rules run in the page and bots play the other seats. So the two taps play a card, and the hand gets shorter as the game goes on.
-
-What every sample keeps: the two taps, the order of the cards, the tint over a card I may not play, the saffron outline of the lifted card, and that no card is lifted before I touch it. A lifted card moves no other card. Cards are never mirrored, also in Persian. The 16 cards of the Shelem declarer keep their two rows of eight.
-
-What the three samples share on the phone: **a larger corner mark**. The rank and the suit under it stand close to the edge of the card. The rank is 95 % as high as the part of the card that shows is wide, and at most 34 % of the width of the card. "10" has two signs, so it is set a little narrower. On desktop a card shows most of its face, and the corner mark stays as it is.
+They are for a hand that is played with two taps: Hokm, Shelem and Spades.
 
 | | What it is |
 |---|---|
-| **A** | Bigger cards in one flat row: `clamp(60px, min(18.5vw, 14vh), 120px)` wide. The lifted card rises by 12 px and grows by a tenth. No other card moves, so a second tap lands on the card it was aimed at. |
-| **B** | The cards of A in an arc, like a hand of cards. Two cards are 2.4 degrees apart, and the whole fan is at most 28 degrees wide. The lifted card moves out along its own line by 14 px. |
-| **C** | Two rows on the phone when the hand has more than 9 cards. The second row lies over the lower part of the first (68 % of the width of a card), so the first shows its corner marks. The hand is sorted by suit, and the second row starts with a suit, at the place nearest to the middle: no suit is cut in two, unless a row would be longer than 9 cards. A card is `clamp(56px, min(16.5vw, 12vh), 104px)` wide. With 9 cards or fewer the hand is one row. On desktop this sample changes nothing: the hand is the row of today. |
+| **Big cards** | Bigger cards in one flat row: `clamp(60px, min(18.5vw, 14vh), 120px)` wide. The lifted card rises by 12 px and grows by a tenth. |
+| **Fan** | The same cards in an arc, like a hand of cards. Two cards are 2.4 degrees apart, and the whole fan is at most 28 degrees wide. The lifted card moves out along its own line by 14 px. |
+| **Two rows** | Two rows on the phone when the hand has more than 9 cards. The second row lies over the lower part of the first (68 % of the width of a card), so the first shows its corner marks. The hand is sorted by suit, and the second row starts with a suit, at the place nearest to the middle: no suit is cut in two, unless a row would be longer than 9 cards. A card is `clamp(56px, min(16.5vw, 12vh), 104px)` wide. With 9 cards or fewer the hand is one row. On desktop it is the plain row: a card already shows most of its face there. |
+
+What holds in all three:
+
+- The two taps, the order of the cards, the tint over a card I may not play, the saffron outline of the lifted card, and that no card is lifted before I touch it. Cards are never mirrored, also in Persian.
+- **A lifted card moves no other card.** So a second tap lands on the card it was aimed at.
+- **A tap lands on the card that shows there.** Two thirds down a card, the part of it that shows is 18 px wide or more at 390 px (14 px at 320 px), also in the fan, where the cards come closer toward the foot. In two rows a card of the back row shows in its upper part, 44 px wide or more.
+- **A larger corner mark on the phone.** The rank and the suit under it stand close to the edge of the card. The rank is 95 % as high as the part of the card that shows is wide, and at most 34 % of the width of the card. "10" has two signs, so it is set a little narrower. On desktop a card shows most of its face, and the corner mark stays as it is.
+- The 16 cards of the Shelem declarer lie in two rows of eight in every layout, with the larger corner mark.
 
 Measured in the page, with 13 cards (16 December 2026). "Shows" is the width of the part of a card that is not covered. The last card always shows whole.
 
 | Phone, 390 px wide | Card | Shows | Rank | Height of the hand |
 |---|---|---|---|---|
-| Today | 60 px | 22 px | 16 px | 99 px |
-| A | 72 px | 21 px | 20 px | 127 px |
-| B | 72 px | 17 px at the foot, 21 px at the top | 20 px | 147 px |
-| C | 64 px | 44 to 46 px | 22 px | 154 px |
+| One row, as before | 60 px | 22 px | 16 px | 99 px |
+| Big cards | 72 px | 21 px | 20 px | 127 px |
+| Fan | 72 px | 17 px at the foot, 21 px at the top | 20 px | 147 px |
+| Two rows | 64 px | 44 to 46 px | 22 px | 154 px |
 
 | Phone, 320 px wide | Card | Shows | Rank | Height of the hand |
 |---|---|---|---|---|
-| Today | 54 px | 17 px, and the rank is cut | 15 px | 90 px |
-| A | 60 px | 16 px | 15.5 px | 107 px |
-| B | 60 px | 13 px at the foot, 16 px at the top | 15 px | 125 px |
-| C | 56 px | 33 to 40 px | 19 px | 135 px |
+| One row, as before | 54 px | 17 px, and the rank is cut | 15 px | 90 px |
+| Big cards | 60 px | 16 px | 15.5 px | 107 px |
+| Fan | 60 px | 13 px at the foot, 16 px at the top | 15 px | 125 px |
+| Two rows | 56 px | 33 to 40 px | 19 px | 135 px |
 
-One row can never show more than the width of the hand divided by the number of cards: 326 px / 13 = 25 px at 390 px wide. A fan has the same limit, and loses room at its sides. Only a second row shows more. In every sample the cloth still fits with no scrolling, also at 320 by 568 px, and the middle keeps more room than a trick needs.
+One row can never show more than the width of the hand divided by the number of cards: 326 px / 13 = 25 px at 390 px wide. A fan has the same limit, and loses room at its sides. Only a second row shows more. In every layout the cloth still fits with no scrolling, also at 320 by 568 px, and the middle keeps more room than a trick needs.
 
-In the app: `src/ui/handLayout.ts` (the layouts, and the rows of C), `src/ui/HandLayouts.css` (their styles), `src/sample/hand/` (the pages and their hands).
+The sample tables `/sample/hand/<a|b|c>/<13|12|8>/<rest|lifted|follow>` set one layout each (a big cards, b fan, c two rows) with 13 cards (Hokm), 12 (Shelem) or 8, when I lead, with one card lifted, or when I must follow a suit. Any sample table takes `?hand=big`, `?hand=fan` or `?hand=rows` in its address.
+
+In the app: `src/ui/handLayout.ts` (the context, and the rows of "Two rows"), `src/ui/HandLayouts.css` (the styles), `src/sample/hand/` (the sample tables).
 
 ## Samples of larger cards in the middle (not decided yet)
 
@@ -980,7 +983,7 @@ No name of a seat is cut in any size. The page never scrolls. In the app: `src/s
 Use these. Do not guess them.
 
 - **Card width on the cloth**: `clamp(46px, min(13vw, 9vh), 84px)`.
-- **Card width in my hand**: `clamp(54px, min(15.5vw, 12vh), 104px)`. On the phone each card shows 72 % of its width or less, and the last card shows fully.
+- **Card width in my hand**: by the layout the person chose, see "The three layouts of my hand". A plain row (the other games, and the 16 cards of the Shelem declarer): `clamp(54px, min(15.5vw, 12vh), 104px)`. On the phone each card shows 72 % of its width or less, and the last card shows fully.
 - **Button heights**: 38 px normal, 42 px main action, 44 px in the bottom row of the table, 52 px for a reaction in the phone tray, 40 px for a form choice, 32 px for the language button.
 - **Tap areas**: at least 44 px for the speaker button (28 px mark plus 8 px on each side) and the bottom row. The handle is 104 by 32 px.
 - **Text boxes** use 16 px text, so Mobile Safari does not zoom in.
