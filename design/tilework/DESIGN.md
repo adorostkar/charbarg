@@ -304,6 +304,18 @@ In the app: `TableShell.tsx` is the frame, `TableCloth.tsx` the cloth with up to
 
 **Side column on desktop** (340 px wide), from top to bottom: Voice, Score sheet, Reactions, Chat.
 
+**My switches for play** (the mockup has no picture of it; sample pages `/sample/tables/t1` and `/sample/account`)
+
+- Two switches belong to the person, not to a table: **Game sounds** (on at the start) and **Auto-play** (off at the start). They are kept with the account, also for a guest, so they are the same on every device.
+- A switch is a row: its name at the start side, and "On" and "Off" as a form choice at the end side (40 px high, the chosen one solid lapis). There is no new control for it.
+- Under "Auto-play" stands one line: "When you can play only one card, the game plays it for you."
+- **On the phone** the two rows stand in the panel behind the handle, under the score sheet and above "Leave the table". A change takes two taps: the handle, then the switch.
+- **On desktop** the top bar has the button "Settings", before "Leave the table". It opens the sheet "Settings" with the two rows.
+- A person who watches has them too.
+- **On "My account"** the same two rows are in a box "At the table". There "Game sounds" has a line too: "The sounds of the cards and of your turn. This does not change the voice of the people at the table."
+- **A tap saves.** There is no Save button. The switch shows the new value at once. If the server refuses it or cannot be reached, the switch goes back and one red line says "This was not saved. The switch is as it was." So the page never shows a value the account does not have.
+- The name is "Game sounds" and not "Sounds", because "Voice" is already the name of the talk at the table, and in Persian both would be «صدا».
+
 ## Shared parts on the cloth
 
 Every game builds its moments from these few parts. Do not invent a new one where one of these fits.

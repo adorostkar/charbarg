@@ -51,7 +51,7 @@ The link starts with the address of the pages (`http://localhost:5173`).
 | `/tables/:id`            | A table.                                              |
 | `/stats`                 | The stats and leaderboard page.                       |
 | `/debts`                 | Who owes whom: my accounts, and mark as paid.         |
-| `/account`               | My account: name, password, language, other devices.  |
+| `/account`               | My account: name, password, switches, language.       |
 | `/admin`                 | The admin settings. Only for the admin.               |
 | `/gallery`               | Every component in every state. It needs no server.   |
 | `/sample/...`            | The pages with sample data. They need no server.      |
@@ -133,6 +133,9 @@ for another:
   other devices are signed out.
 - The language. It is the same choice as the button in the bar, and it
   goes to the account.
+- My two switches for play, in the box "At the table": the sounds of
+  the game and auto-play (`Me.preferences`, saved with `updateMe`).
+  See below.
 - The other devices (`getOtherLogins`, `endOtherLogins`): how many, and
   "Sign out everywhere else".
 - The email address is shown and cannot be changed there.
@@ -145,6 +148,23 @@ which opens a small sheet (`GuestRenameForm` in
 `/sample/account` is the page with no server: there the names of the
 other sample people are taken, and the current password is "charbarg".
 The story `e2e/account.spec.ts` does all of it on the real server.
+
+The two switches for play belong to the person, not to a table: "Game
+sounds" (on at the start) and "Auto-play" (off at the start). One part
+draws them, `ui/PlaySettings.tsx`. It stands on the account page, and
+in the frame of every table (`TableShell`): in the panel behind the
+handle on the phone, behind the button "Settings" of the bar on
+desktop. A guest has them at the table.
+
+A tap saves, with no button. `setPreferences` of the session
+(`session/Session.tsx`) does it: the change shows at once, the saves go
+to the server one after the other, and when one fails the old value is
+back and the part says so in one line. So `me.preferences` is what the
+account has, plus the changes that still wait for the server. A screen
+gets `onSetPreferences`; a page that cannot save gives none, and then
+the table has no place for the switches. The sample pages keep the
+switches in the page while it is open (`useSamplePreferences` in
+`sample/people.ts`).
 
 A guest who left their table reads the goodbye page. There they can
 ask the host for an invite to the site (`askHostForInvite`): one
