@@ -21,7 +21,7 @@ export function FirstHakemCards(props: { deal: DealStep; viewer: GameSeat }) {
     return count < 2;
   });
   return (
-    <div className="trick trick--search">
+    <div className="trick">
       {shown.reverse().map(([index, draw]) => (
         <PlayingCard
           key={draw.card}

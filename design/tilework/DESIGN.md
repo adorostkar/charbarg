@@ -68,7 +68,6 @@ These rules were decided after the pictures were drawn. The site follows the rul
 | "You were away too long", at a table with no bots | The old cloth under the layer. | The table before a game under the layer, because that is what the table is then. |
 | Watching a Poker table | "Sit here" on the free seats at the sides. | The free seat at the bottom says "Sit here" too. |
 | My hand on a phone | One row for every hand. The cards I may play are lifted. | A person chooses one of three layouts in the settings: big cards, a fan, or two rows. See "The three layouts of my hand". No card is lifted before I touch it. |
-| Sound and motion in Hokm, Shelem, Spades and Charbarg | No sound. A played card slides in from 34 px, and cards appear when they are dealt. | Cards are dealt in packets, a played card travels from its player, a won trick slides to the winner, and each has a sound. See "Sounds and motion". |
 | Greeting, "See all games" | A fixed "Good evening". The link only shows a message. | The greeting follows the clock. "See all games" shows the rest in place, and "Older games" loads more. |
 
 Small shifts of a few pixels between the mockup and the site are not listed here. They are not rules.
@@ -216,8 +215,7 @@ In the app: `TableShell.tsx` is the frame, `TableCloth.tsx` the cloth with up to
 - Turquoise, with a very faint weave, the star border and the table art of the game.
 - I sit at the bottom. In a game of two teams my partner is at the top and one opponent is on each side.
 - Play goes counter-clockwise. The cards of the current trick lie in the middle, each a little turned and nearer to the player who played it. They overlap, in a fixed order, so every rank and suit shows: see "The cards in the middle".
-- When a trick is won, the winning card gets an ivory outline for a moment. Then the cards of the trick slide to the player who won it.
-- A card that is played travels from its player to its place, cards are dealt in packets, and both have a sound: see "Sounds and motion".
+- When a trick is won, the winning card gets an ivory outline for a moment.
 
 **Seats**
 
@@ -974,44 +972,6 @@ The site owner asked for it (16 December 2026): "If there is one option to play,
 
 In the app: `src/ui/autoPlay.ts` (the wait, the line), `Hand` in `src/ui/PlayingCard.tsx` (Hokm, Shelem, Spades), `CharbargCloth.tsx`. Sample tables: `/sample/hand/<a|b|c>/<13|12|8>/only`; with `?auto=1` the sample person has "Auto-play" on.
 
-## Sounds and motion
-
-The site owner asked for it (16 December 2026): a swish when a card is dealt or pushed to the middle, and some motion with it. It is for Hokm, Shelem, Spades and Charbarg. Poker and 21 have none of it.
-
-**What moves**
-
-| When | What a person sees | How long |
-|---|---|---|
-| Cards are dealt | Packets of card backs fly from the dealer to the seats, round by round: in one round each seat gets one packet, the first seat first. My own cards come in when their packet lands. The packets are those of the game: 5 (Hokm, the first cards), 4 and 4 (Hokm, after the trump), 4, 4, 4 and 4 to the middle (Shelem), 5, 4, 4 (Spades), 4 and at the start of a hand 4 to the table (Charbarg). The dealer is the seat before the one that gets cards first. | 0.6 s for one round, 0.9 s for two, 1.2 s for three (`DEAL` in `packages/protocol`). Never one move for each card. |
-| A card is played | It travels from its player to its place in the middle: a card of mine from my hand, the others from their seats. It lies at its own level from the start (the fixed order of the trick), so it never lies over a card first and then under it. | 0.3 s. It was 0.28 s before, so the game is not slower. |
-| A trick is won | After a look of 1.1 s the cards slide to the player who won it and fade. | 0.42 s, inside the 1.6 s the trick was held before. No time is added. |
-| Charbarg | A card that stays slides in from its player, and a capture is held for a look, as before. Only the deal is new. | |
-
-- **The page and the server keep the same time.** A won trick stays 1.6 s, the result of a hand 4 s after it, a deal 0.6 to 1.2 s: the server holds the next turn, its timer and the bots for the sum (`TRICK_GAME`, `CHARBARG_HAND_END` and `DEAL` in `packages/protocol`). A picture that is held keeps its end time when a new message comes in. Measured at a local table with bots (16 December 2026): from the last card of a hand to the first picture I can play, 6.23 s on the page, and 6.20 s is the wait of the server; after a trick 1.63 s and 1.60 s.
-- **Nobody can play during a deal.** The picture of the deal is held, like the scene of the trump. The server holds the next turn, its timer and the bots for the same time, so no time of a turn is lost. The deal is the last thing its step shows: the search for the first Hakem, the end of a hand, the three passes of Shelem and the scene of the trump come first.
-- Before the deal of a step the cards of that step are not there. During the scene of the trump in Hokm I hold my first five cards, and the other eight come after it. When all three passed in Shelem, the cards are gathered while the words show, and then the new ones are dealt.
-- **Reduced motion**: nothing travels. The cards are there, a played card lies in its place, a won trick stays until its time is over. The sounds stay.
-- **A person who opens the table in the middle** sees the game as it is: no deal, no card on its way.
-
-**What sounds**
-
-| Sound | When |
-|---|---|
-| A short swish | For each packet of a deal, when it leaves the dealer. Also for each card that is turned to find the first Hakem. |
-| A swish and a soft landing | A card is played: the swish when it leaves the hand, the landing when it lies. |
-| A longer slide | The cards of a won trick go to the winner. In Charbarg: the cards a card takes go away. |
-| A slap | The trump is named: when the suit shows in the middle. |
-| Two soft notes | My turn starts: a card, a bid, the trump. Useful when the page is in the back. Not for a turn that is on when the page opens. |
-
-- **No sound before the first tap.** A browser allows none before a person tapped or pressed a key. A sound that is asked for before that is dropped. It is not kept for later, so nobody hears an old sound.
-- **"Game sounds" in the settings turns every sound off**, and stops what plays. It is on at the start.
-- **The level is low** (0.4 of full, and each sound lower than that): people talk by voice at the same table.
-- Each card sound plays a little higher or lower each time, and the deal and the play have two or three recordings each, so no two cards sound the same.
-- The card sounds are recorded: parts of "Casino Audio" by Kenney, licence CC0 (`apps/web/src/sound/files/README.md` names every file). They are 9 small MP3 files, 36 KB together, served by the site itself, and loaded after the first tap. "Your turn" has no file: the browser makes the two notes.
-- On an iPhone the switch at the side of the phone (silent mode) also silences these sounds. That is the phone, not the site.
-
-In the app: `src/sound/sounds.ts` (the sounds and their rules), `src/screens/table/deal.ts` and `moments/DealScene.tsx` (the deal), `src/screens/table/motion.ts` (a played card, a won trick, and when a picture sounds), `.trick` in `Table.css` (the travel and the slide).
-
 ## The cards in the middle
 
 The cards of a trick in the middle of the cloth were 51 px wide on a phone. The site owner asked for bigger ones, with more overlap, looked at three sizes beside that one, and picked the second (16 December 2026). It is live in Hokm, Shelem and Spades. Charbarg, poker and 21 keep their own cards on the table.
@@ -1051,7 +1011,7 @@ Use these. Do not guess them.
 - **Table screen height**: `100dvh`, with `100vh` as the fallback.
 - **Phone panel**: at most the screen height minus 72 px. It slides in 0.2 s.
 - **Timer**: 20 s a turn. The countdown shows for the last 8 s. With no timer a turn ends after 5 minutes, and the countdown shows for the last 60 s.
-- **Next hand**: 4 s after the end of a hand, after the 1.6 s of its last trick. Then the deal.
+- **Next hand**: 4 s after the end of a hand.
 - **A seat is kept** for 120 s after the page of a player is gone.
 - **Tabs**: 3 for one table, 5 for the lobby.
 - **Slip**: at most 350 px wide on the phone and 400 px on desktop, 2 px above the bottom of the middle (8 px on desktop).

@@ -1,5 +1,4 @@
 import type { Card, CharbargAction } from "@charbarg/engine";
-import { dealMs } from "@charbarg/protocol";
 import { describe, expect, test } from "vitest";
 import {
   sampleFourState,
@@ -240,8 +239,7 @@ describe("the end of a hand", () => {
       const { game, steps } = playHand(seatCount, 0);
       const { before, message } = steps.at(-1)!;
       const frames = framesFor(before.view, message);
-      const count = frames.at(-3)!;
-      const deal = frames.at(-2)!;
+      const count = frames.at(-2)!;
       const now = frames.at(-1)!;
       expect(frames[0]!.holdMs).toBeOneOf([CAPTURE_HOLD_MS, LAST_CARD_HOLD_MS]);
       expect(count).toMatchObject({ live: false, holdMs: COUNT_MS });
@@ -256,24 +254,8 @@ describe("the end of a hand", () => {
       expect(count.view.capturedCounts.reduce((a, b) => a + b, 0)).toBe(52);
       // The hand is on the score sheet while the count shows.
       expect(sheetRows(count.view)).toHaveLength(1);
-      // Then the deal of the next hand: 4 cards to each seat in one
-      // round, the seat after the dealer first, and 4 to the table.
-      expect(deal).toMatchObject({
-        live: false,
-        holdMs: dealMs(1),
-        count: null,
-        last: null,
-      });
-      expect(deal.dealing).toMatchObject({
-        firstSeat: (now.view.dealer + 1) % seatCount,
-        seats: seatCount,
-        rounds: [4],
-        middle: 4,
-      });
-      expect(Object.keys(deal.dealing!.mine)).toHaveLength(4);
       // Then the next hand: four new cards each, and it is live.
       expect(now).toMatchObject({ live: true, count: null, last: null });
-      expect(now.dealing).toBeUndefined();
       expect(now.view.handNumber).toBe(2);
       expect(now.view.hand).toHaveLength(4);
     },
@@ -283,7 +265,7 @@ describe("the end of a hand", () => {
     const { steps } = playHand(4, "spectator");
     const { before, message } = steps.at(-1)!;
     const taken = message.events.find((event) => event.type === "tableTaken");
-    const count = framesFor(before.view, message).at(-3)!.count!;
+    const count = framesFor(before.view, message).at(-2)!.count!;
     if (taken) {
       expect(count.taken).toMatchObject({
         seat: taken.seat,
@@ -292,28 +274,6 @@ describe("the end of a hand", () => {
       });
     } else {
       expect(count.taken).toBeNull();
-    }
-  });
-});
-
-describe("the hands are empty in the middle of a hand", () => {
-  test("four new cards go to each seat after what the last card did, and nothing goes to the table", () => {
-    const { steps } = playHand(4, 0);
-    const dealtAgain = steps.filter(({ message }) => {
-      const types = message.events.map((event) => event.type);
-      return types.includes("dealt") && !types.includes("handStarted");
-    });
-    expect(dealtAgain.length).toBeGreaterThan(0);
-    for (const { before, message } of dealtAgain) {
-      const frames = framesFor(before.view, message);
-      const deal = frames.at(-2)!;
-      const now = frames.at(-1)!;
-      expect(deal).toMatchObject({ live: false, holdMs: dealMs(1) });
-      expect(deal.dealing).toMatchObject({ rounds: [4], middle: 0 });
-      expect(deal.view.hand).toEqual(now.view.hand);
-      expect(Object.keys(deal.dealing!.mine)).toHaveLength(4);
-      // The card that was played shows before the deal, not after it.
-      expect(now).toMatchObject({ live: true, fresh: null });
     }
   });
 });

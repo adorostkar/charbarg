@@ -275,7 +275,7 @@
    higher and the bottom card lower, so more of each shows. On a short
    page the box stays low, so my hand keeps its room.
 
-   --fx and --fy say where a new card comes from. */
+   --fx and --fy say where a new card slides from. */
 .trick {
   --tw: clamp(52px, min(calc(var(--vw) * 16.5), calc(var(--vh) * 11)), 96px);
   --bw: 2.2;
@@ -301,8 +301,6 @@
 }
 .trick__card {
   --w: var(--tw);
-  --fx: 0px;
-  --fy: 0px;
   position: absolute;
 }
 .trick__card--n {
@@ -310,123 +308,40 @@
   top: 0;
   z-index: 1;
   transform: rotate(-3deg);
+  --fx: 0px;
+  --fy: -34px;
 }
 .trick__card--w {
   left: 0;
   top: calc(50% - var(--tw) * 0.55);
   z-index: 2;
   transform: rotate(-6deg);
+  --fx: -34px;
+  --fy: 0px;
 }
 .trick__card--s {
   left: calc(var(--tw) * (var(--bw) - 1) / 2);
   bottom: 0;
   z-index: 3;
   transform: rotate(2deg);
+  --fx: 0px;
+  --fy: 34px;
 }
 .trick__card--e {
   right: 0;
   top: calc(50% - var(--tw) * 0.55);
   z-index: 4;
   transform: rotate(5deg);
-}
-/* A card that was just played travels from its player to its place: a
-   card of mine from my hand, the others from their seats. It lies at
-   its own level from the start (the order of the trick), so it never
-   lies over a card first and then under it. --from is how far a seat
-   is from the trick. */
-.trick {
-  --from-n: calc(var(--vh) * -17);
-  --from-s: calc(var(--vh) * 24);
-  --from-side: calc(var(--vw) * 30);
-}
-:where(.is-desktop) .trick {
-  --from-n: calc(var(--vh) * -19);
-  --from-s: calc(var(--vh) * 30);
-  --from-side: min(calc(var(--vw) * 22), 300px);
-}
-.trick__card--n {
-  --fy: var(--from-n);
-}
-.trick__card--s {
-  --fy: var(--from-s);
-}
-.trick__card--w {
-  --fx: calc(var(--from-side) * -1);
-}
-.trick__card--e {
-  --fx: var(--from-side);
+  --fx: 34px;
+  --fy: 0px;
 }
 .trick__card.is-new {
-  animation: lay-card 0.3s cubic-bezier(0.2, 0.75, 0.3, 1);
+  animation: lay-card 0.28s ease-out;
 }
 @keyframes lay-card {
   from {
-    translate: var(--fx) var(--fy);
-    scale: 1.14;
-    box-shadow: 0 16px 22px rgba(0, 0, 0, 0.3);
-  }
-  75% {
-    scale: 1.03;
-  }
-}
-/* The cards that find the first Hakem are turned in front of their
-   seats: they come a short way, as before. */
-.trick--search .trick__card--n {
-  --fy: -34px;
-}
-.trick--search .trick__card--s {
-  --fy: 34px;
-}
-.trick--search .trick__card--w {
-  --fx: -34px;
-}
-.trick--search .trick__card--e {
-  --fx: 34px;
-}
-.trick--search .trick__card.is-new {
-  animation: turn-card 0.28s ease-out;
-}
-@keyframes turn-card {
-  from {
     opacity: 0;
     translate: var(--fx) var(--fy);
-  }
-}
-/* A trick that is won: after a look, its cards slide to the player who
-   won it. --take-at is when they leave, inside the time the trick is
-   held. With reduced motion they stay until the trick is over. */
-.trick--to-n {
-  --wx: 0px;
-  --wy: var(--from-n);
-}
-.trick--to-s {
-  --wx: 0px;
-  --wy: var(--from-s);
-}
-.trick--to-w {
-  --wx: calc(var(--from-side) * -1);
-  --wy: 0px;
-}
-.trick--to-e {
-  --wx: var(--from-side);
-  --wy: 0px;
-}
-:is(.trick--to-n, .trick--to-s, .trick--to-w, .trick--to-e) .trick__card {
-  animation: take-trick var(--take-ms) cubic-bezier(0.5, 0, 0.85, 0.5)
-    var(--take-at) forwards;
-}
-:is(.trick--to-n, .trick--to-s, .trick--to-w, .trick--to-e)
-  .trick__card.is-new {
-  animation:
-    lay-card 0.3s cubic-bezier(0.2, 0.75, 0.3, 1),
-    take-trick var(--take-ms) cubic-bezier(0.5, 0, 0.85, 0.5) var(--take-at)
-      forwards;
-}
-@keyframes take-trick {
-  to {
-    translate: var(--wx) var(--wy);
-    scale: 0.55;
-    opacity: 0;
   }
 }
 /* When a trick is won, the winning card gets an ivory outline. */

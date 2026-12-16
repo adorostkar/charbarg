@@ -4,15 +4,11 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useI18n } from "../../../i18n/I18n.tsx";
 import { Filled } from "../../../i18n/Filled.tsx";
 import { useAutoPlay, useAutoPlayNote } from "../../../ui/autoPlay.ts";
-import { sounds } from "../../../sound/sounds.ts";
 import { CardName, Hand } from "../../../ui/PlayingCard.tsx";
 import { seatAt, sideOf } from "../common.ts";
-import { playCardSound, useFrameSounds, useTurnSound } from "../motion.ts";
 import { MySeat, Seat } from "../Seat.tsx";
 import type { SeatFace } from "../seats.ts";
 import { TableCloth } from "../TableCloth.tsx";
-import { dealtCard } from "../deal.ts";
-import { DealScene } from "../moments/DealScene.tsx";
 import { CharbargCount, CharbargStop } from "./CharbargCount.tsx";
 import {
   DeckMark,
@@ -23,7 +19,6 @@ import {
 import { useSideWords } from "./CharbargScore.tsx";
 import {
   bySide,
-  CAPTURE_HOLD_MS,
   capturesOf,
   hasSide,
   mayStop,
@@ -80,13 +75,6 @@ export function CharbargCloth(props: {
   // seat, with the bot at the bottom, "for you".
   const standIn = watching && hasSide(view);
   const myTurn = frame.live && !watching && view.turn === me;
-  // The sounds of this picture: a card that is put on the table, and
-  // the cards it takes when its look is over.
-  useFrameSounds(frame, () => {
-    if (frame.fresh) playCardSound();
-    if (frame.taking) sounds.play("take", CAPTURE_HOLD_MS - 250);
-  });
-  useTurnSound(myTurn);
   const nameOf = (seat: GameSeat) => faceOf(seat).name;
   const words = useSideWords(view, nameOf);
   const labels = words.short;
@@ -356,11 +344,6 @@ export function CharbargCloth(props: {
               playable={myTurn ? view.hand : null}
               picked={myTurn ? picked : undefined}
               apart
-              // Cards that are dealt now come in when their packet lands.
-              cardClass={(card) =>
-                dealtCard(frame.dealing, me, card)?.className
-              }
-              cardStyle={(card) => dealtCard(frame.dealing, me, card)?.style}
               onPlay={(card) => {
                 if (card !== picked) setChoice({ card, way: null });
                 else if (tapPlays) playChosen();
@@ -369,7 +352,6 @@ export function CharbargCloth(props: {
           </div>
         )
       }
-      scene={frame.dealing && <DealScene dealing={frame.dealing} viewer={me} />}
       layer={
         frame.stop ? (
           <CharbargStop

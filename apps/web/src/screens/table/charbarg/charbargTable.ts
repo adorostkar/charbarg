@@ -8,11 +8,9 @@ import {
   type Seat,
 } from "@charbarg/engine";
 import {
-  CHARBARG_HAND_END,
   CHARBARG_PER_SHODAM_LEVEL_MS,
   type GameMessage,
 } from "@charbarg/protocol";
-import { dealHoldMs, dealingOf, type Dealing } from "../deal.ts";
 
 /**
  * The `game` message of the table socket, with the Charbarg types in
@@ -202,11 +200,6 @@ export interface TableFrame {
   /** A player just said "per shodam". The layer shows that count. */
   stop: Stop | null;
   /**
-   * Cards are dealt: the packets go out from the dealer. Left out at
-   * any other time.
-   */
-  dealing?: Dealing;
-  /**
    * How long this picture stays before the next one may show, in
    * milliseconds. 0 for the picture of the game as it is now.
    */
@@ -220,18 +213,13 @@ export interface TableFrame {
  * waits a little longer than this before the next turn counts.
  */
 export const CAPTURE_HOLD_MS = 1100;
-/**
- * How long the last card of a hand lies on the table before the count,
- * when it took nothing. The server waits as long (`CHARBARG_HAND_END`
- * in the protocol).
- */
-export const LAST_CARD_HOLD_MS = CHARBARG_HAND_END.lastCardMs;
+/** How long the last card of a hand lies on the table before the count. */
+export const LAST_CARD_HOLD_MS = 900;
 /**
  * How long the count of a hand stays, in milliseconds. The server waits
- * for the last card and for this after a hand, and the layer counts
- * these seconds down.
+ * this long after a hand, and the layer counts these seconds down.
  */
-export const COUNT_MS = CHARBARG_HAND_END.countMs;
+export const COUNT_MS = 5000;
 /**
  * How long the count after "per shodam" stays, in milliseconds: as long
  * as the count of a hand. When the best sides are level and the hand
@@ -383,36 +371,12 @@ export function framesFor(
       live: false,
     });
   }
-  // A card that stays on the table slides in from its player.
-  const fresh = play && !captured && !ended && !stop ? play.card : null;
-  // The hands were empty, or a new hand starts: 4 cards go to each
-  // seat, the last thing of the step. At the start of a hand 4 more lie
-  // on the table.
-  const started = events.find((event) => event.type === "handStarted");
-  const dealing = dealingOf(
-    events,
-    view.sides.length,
-    view.hand,
-    started?.table.length ?? 0,
-  );
-  if (dealing) {
-    frames.push({
-      ...quiet,
-      view: still(view),
-      last: ended ? null : play,
-      fresh,
-      dealing,
-      holdMs: dealHoldMs(dealing),
-      live: false,
-    });
-  }
   frames.push({
     ...quiet,
     view,
     // After the count, the last play of the old hand is no news.
     last: ended ? null : play,
-    // With a deal the card slid in before it.
-    fresh: dealing ? null : fresh,
+    fresh: play && !captured && !ended && !stop ? play.card : null,
     holdMs: 0,
     live: true,
   });

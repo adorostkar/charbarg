@@ -1,10 +1,5 @@
 import { hokm, type HokmState } from "@charbarg/engine";
-import {
-  dealMs,
-  HAKEM_SEARCH,
-  hakemSearchMs,
-  TRUMP_SCENE,
-} from "@charbarg/protocol";
+import { HAKEM_SEARCH, hakemSearchMs, TRUMP_SCENE } from "@charbarg/protocol";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import {
   sampleFirstHand,
@@ -201,33 +196,14 @@ describe("the pictures for a new message", () => {
     ).toEqual([
       [TRUMP_SCENE.shownMs, false, { seat: 1, suit: "S", stage: "shown" }],
       [TRUMP_SCENE.moveMs, false, { seat: 1, suit: "S", stage: "move" }],
-      // Then the other 8 cards are dealt, 4 and 4: two rounds.
-      [dealMs(2), false, undefined],
       [0, true, undefined],
     ]);
-    // During the scene I hold my first five cards, and every seat has
-    // five. Nobody can act on a held picture.
-    expect(frames[0]!.view.hand).toEqual(["KS", "9S", "QH", "5H", "AC"]);
-    expect(frames[0]!.view.cardCounts).toEqual([5, 5, 5, 5]);
+    // The 13 cards are there from the first picture. Nobody can act on a
+    // held picture.
+    expect(frames[0]!.view.hand).toHaveLength(13);
     expect(frames[0]!.view.legalActions).toEqual([]);
     expect(frames[0]!.view.turn).toBeNull();
-    // The deal is the last thing of the step: the Hakem gets the first
-    // packet of each round, and my 8 new cards come 4 and 4.
-    const deal = frames[2]!;
-    expect(deal.dealing).toMatchObject({
-      firstSeat: 1,
-      seats: 4,
-      rounds: [4, 4],
-      middle: 0,
-    });
-    expect(deal.view.hand).toHaveLength(13);
-    expect(deal.view.turn).toBeNull();
-    const rounds = deal.view.hand.map((card) => deal.dealing!.mine[card]);
-    expect(rounds.filter((round) => round === undefined)).toHaveLength(5);
-    expect(rounds.filter((round) => round === 0)).toHaveLength(4);
-    expect(rounds.filter((round) => round === 1)).toHaveLength(4);
-    expect(frames[3]!.view.turn).toBe(1);
-    expect(frames[3]!.dealing).toBeUndefined();
+    expect(frames[2]!.view.turn).toBe(1);
     // A page that connects gets no events, and no scene.
     expect(framesFor(null, { ...message, events: [] })).toHaveLength(1);
   });
@@ -324,9 +300,8 @@ describe("the search for the first Hakem", () => {
 
   test("shows one more card in each picture, then the ace, then the hand", () => {
     const count = chosen.draws.length;
-    // An empty table, one picture for each card, the deal of the first
-    // five cards, and the game as it is.
-    expect(frames).toHaveLength(count + 3);
+    // An empty table, one picture for each card, and the game as it is.
+    expect(frames).toHaveLength(count + 2);
     expect(frames[0]!.deal).toEqual({ draws: [], done: false });
     expect(frames[0]!.holdMs).toBe(HAKEM_SEARCH.startMs);
     expect(frames[1]!.deal!.draws).toEqual(chosen.draws.slice(0, 1));
@@ -337,33 +312,22 @@ describe("the search for the first Hakem", () => {
     expect(ace.holdMs).toBe(HAKEM_SEARCH.doneMs);
 
     // During the search nobody holds cards and nobody can act.
-    for (const frame of frames.slice(0, -2)) {
+    for (const frame of frames.slice(0, -1)) {
       expect(frame.live).toBe(false);
       expect(frame.view.hand).toEqual([]);
       expect(frame.view.cardCounts).toEqual([0, 0, 0, 0]);
     }
-    // Then the first five cards go out, the Hakem first: one round.
-    const dealt = frames.at(-2)!;
-    expect(dealt).toMatchObject({ deal: null, live: false });
-    expect(dealt.dealing).toMatchObject({
-      firstSeat: chosen.hakem,
-      rounds: [5],
-    });
-    expect(dealt.holdMs).toBe(dealMs(1));
-    expect(dealt.view.hand).toHaveLength(5);
-    expect(Object.values(dealt.dealing!.mine)).toEqual([0, 0, 0, 0, 0]);
     expect(frames.at(-1)).toMatchObject({ deal: null, live: true });
     expect(frames.at(-1)!.view.hand).toHaveLength(5);
   });
 
   test("the line beside my name says that cards are dealt, until the ace", () => {
     expect(turnLine(frames[1]!, nameOf).main).toEqual(["d_now"]);
-    expect(turnLine(frames.at(-3)!, nameOf).main).toBeNull();
+    expect(turnLine(frames.at(-2)!, nameOf).main).toBeNull();
   });
 
   test("the search is over when the server lets the first turn count", () => {
-    // The pictures of the search, without the deal that follows it.
-    const scene = frames.slice(0, -2).reduce((ms, f) => ms + f.holdMs, 0);
+    const scene = frames.slice(0, -1).reduce((ms, f) => ms + f.holdMs, 0);
     const wait = hakemSearchMs(chosen.draws.length);
     // The server counts one card more than the pictures need.
     expect(wait - scene).toBe(HAKEM_SEARCH.cardMs);

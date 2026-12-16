@@ -191,8 +191,6 @@ export function Hand(props: {
   className?: string;
   /** One more class for a card, for a mark of the game. */
   cardClass?: (card: Card) => string | false | undefined;
-  /** A style for a card, for a move of the game. */
-  cardStyle?: (card: Card) => CSSProperties | undefined;
   onPlay: (card: Card) => void;
   /** The card I lifted with a tap, or `null`: see above. */
   onLift?: (card: Card | null) => void;
@@ -304,7 +302,6 @@ export function Hand(props: {
             isPicked(card) && "is-picked",
             props.cardClass?.(card),
           )}
-          style={props.cardStyle?.(card)}
           aria-label={name(card)}
           aria-disabled={!ok}
           aria-pressed={

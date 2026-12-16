@@ -13,7 +13,7 @@ import {
   takeTurn,
 } from "./charbargTable.ts";
 import { adminPage, lobby, newMember, type Person } from "./people.ts";
-import { cloth, handCards, turnLine, waitForATurn } from "./table.ts";
+import { cloth, handCards, turnLine } from "./table.ts";
 
 /*
  * Charbarg on the real server: two people in two browsers play against
@@ -113,8 +113,7 @@ test("two people sit at a table for two, and the match starts", async () => {
     await tableCards(golnar).allTextContents(),
   );
   expect(await handNames(kaveh)).not.toEqual(await handNames(golnar));
-  // Exactly one of them must play, when the cards are dealt.
-  await waitForATurn([golnar, kaveh]);
+  // Exactly one of them must play.
   const turns = await Promise.all(
     [golnar, kaveh].map((page) => turnLine(page).innerText()),
   );
@@ -337,7 +336,6 @@ test("a turn timer runs out: the game plays a card, and both players read which"
   }
 
   // One of them must play, and does nothing. The seconds count down.
-  await waitForATurn([golnar, kaveh]);
   const golnarFirst = (await turnLine(golnar).innerText()).startsWith(
     "Your turn",
   );

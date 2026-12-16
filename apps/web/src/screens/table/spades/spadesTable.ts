@@ -15,7 +15,6 @@ import {
 } from "@charbarg/engine";
 import type { GameMessage } from "@charbarg/protocol";
 import { weFirst } from "../common.ts";
-import { dealHoldMs, dealingOf, type Dealing } from "../deal.ts";
 import { HAND_RESULT_MS, TRICK_HOLD_MS } from "../hokmTable.ts";
 
 /**
@@ -158,11 +157,6 @@ export interface SpadesFrame {
   holdMs: number;
   /** The person may act on this picture. A held picture is not live. */
   live: boolean;
-  /**
-   * Cards are dealt: the packets go out from the dealer. Left out at
-   * any other time.
-   */
-  dealing?: Dealing;
 }
 
 /** A view that nobody can act on. */
@@ -260,20 +254,6 @@ export function framesFor(
       fresh: false,
       handEnded,
       holdMs: HAND_RESULT_MS,
-      live: false,
-    });
-  }
-  // A new hand: the cards go out from the dealer, the last thing of the
-  // step.
-  const dealing = dealingOf(message.events, SPADES_SEATS, view.hand);
-  if (dealing) {
-    frames.push({
-      view: still(view),
-      wonBy: null,
-      fresh: false,
-      handEnded: null,
-      dealing,
-      holdMs: dealHoldMs(dealing),
       live: false,
     });
   }

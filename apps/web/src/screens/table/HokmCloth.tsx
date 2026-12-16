@@ -8,13 +8,11 @@ import { useCountdownFrom } from "./tableTimes.tsx";
 import { useState, type ReactNode } from "react";
 import { useI18n } from "../../i18n/I18n.tsx";
 import { useAutoPlayNote } from "../../ui/autoPlay.ts";
-import { sounds } from "../../sound/sounds.ts";
 import { cx } from "../../ui/cx.ts";
 import { Hand, PlayingCard } from "../../ui/PlayingCard.tsx";
 import { TrumpMark } from "../../ui/SeatMark.tsx";
 import { TrumpScene } from "./moments/TrumpScene.tsx";
 import { sortHand, weFirst } from "./common.ts";
-import { dealtCard } from "./deal.ts";
 import {
   hokmSeat,
   hokmSide,
@@ -24,17 +22,9 @@ import {
   viewerSeat,
   type TableFrame,
 } from "./hokmTable.ts";
-import { DealScene } from "./moments/DealScene.tsx";
 import { FirstHakemBrief, FirstHakemCards } from "./moments/FirstHakem.tsx";
 import { HandEnd } from "./moments/HandEnd.tsx";
 import { TrumpPicker, TrumpWait } from "./moments/TrumpChoice.tsx";
-import {
-  playCardSound,
-  trickTake,
-  TRICK_TAKE,
-  useFrameSounds,
-  useTurnSound,
-} from "./motion.ts";
 import { MySeat, Seat } from "./Seat.tsx";
 import type { SeatFace } from "./seats.ts";
 import { TableCloth } from "./TableCloth.tsx";
@@ -112,21 +102,6 @@ export function HokmCloth(props: {
 
   const ended = frame.handEnded;
   const we = teamOf(me);
-  // The sounds of this picture: a card that is turned or played, a
-  // trick that is taken, the trump that is named.
-  useFrameSounds(frame, () => {
-    if (frame.deal) {
-      if (frame.fresh) sounds.play("deal");
-    } else if (frame.fresh) {
-      playCardSound();
-    }
-    if (frame.wonBy !== null) sounds.play("take", TRICK_TAKE.atMs);
-    if (frame.trumpScene?.stage === "shown") sounds.play("slap");
-  });
-  useTurnSound(myTurn);
-  const take = trickTake(
-    frame.wonBy === null ? null : hokmSide(frame.wonBy, me),
-  );
 
   return (
     <TableCloth
@@ -163,7 +138,7 @@ export function HokmCloth(props: {
         ) : choosing ? (
           <TrumpWait hakem={faceOf(view.hakem).name} seated={!watching} />
         ) : (
-          <div className={cx("trick", take.className)} style={take.style}>
+          <div className="trick">
             {view.trick.map((play, index) => (
               <PlayingCard
                 key={play.card}
@@ -221,13 +196,9 @@ export function HokmCloth(props: {
             onPlay={props.onPlay}
             onLift={setLifted}
             onAuto={tellAutoPlay}
-            // Cards that are dealt now come in packet by packet.
-            cardClass={(card) => dealtCard(frame.dealing, me, card)?.className}
-            cardStyle={(card) => dealtCard(frame.dealing, me, card)?.style}
           />
         )
       }
-      scene={frame.dealing && <DealScene dealing={frame.dealing} viewer={me} />}
       layer={
         ended && frame.nextHakem !== null ? (
           <HandEnd

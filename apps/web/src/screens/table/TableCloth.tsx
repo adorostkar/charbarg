@@ -126,8 +126,6 @@ export function TableCloth(props: {
   bottom: ReactNode;
   /** A layer that covers the cloth: the end of a hand or of the match. */
   layer?: ReactNode;
-  /** Something that moves over the cloth and takes no tap: a deal. */
-  scene?: ReactNode;
 }) {
   const [cloth, middle] = useHandFit();
   return (
@@ -143,7 +141,6 @@ export function TableCloth(props: {
       </div>
       {props.mine}
       {props.bottom}
-      {props.scene}
       {props.layer}
     </Cloth>
   );

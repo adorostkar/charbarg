@@ -18,21 +18,6 @@ const playable = (page: Page) =>
   page.locator('.hand button[aria-disabled="false"]');
 
 /**
- * Cards were dealt: nobody can play while the packets go out. Wait
- * until one of these people must play.
- */
-export async function waitForATurn(pages: readonly Page[]): Promise<void> {
-  await expect
-    .poll(async () => {
-      const lines = await Promise.all(
-        pages.map((page) => turnLine(page).innerText()),
-      );
-      return lines.filter((line) => line.startsWith("Your turn")).length;
-    })
-    .toBe(1);
-}
-
-/**
  * Play a card of my hand, as a person does: the first tap lifts the
  * card and plays nothing, the second tap on it plays it.
  *

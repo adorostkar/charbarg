@@ -6,7 +6,6 @@ import {
   type SpadesEvent,
   type SpadesState,
 } from "@charbarg/engine";
-import { dealMs } from "@charbarg/protocol";
 import { describe, expect, test } from "vitest";
 import { sampleMessageOf } from "../../../src/sample/sampleGame.ts";
 import {
@@ -211,19 +210,9 @@ describe("the pictures of a game", () => {
     expect(frames.map((frame) => [frame.holdMs, frame.live])).toEqual([
       [TRICK_HOLD_MS, false],
       [HAND_RESULT_MS, false],
-      // The deal of the next hand: 13 cards as 5, 4 and 4.
-      [dealMs(3), false],
       [0, true],
     ]);
-    const [, result, deal, next] = frames;
-    // The seat after the dealer gets the first packet of each round.
-    expect(deal!.dealing).toMatchObject({
-      firstSeat: (next!.view.dealer + 1) % 4,
-      seats: 4,
-      rounds: [5, 4, 4],
-      middle: 0,
-    });
-    expect(deal!.view).toMatchObject({ turn: null, legalActions: [] });
+    const [, result, next] = frames;
     const summary = end.state.history.at(-1)!;
     expect(result!.handEnded).toMatchObject({ handNumber: 5 });
     // The table of the hand that ended: its bids and tricks stay, the
