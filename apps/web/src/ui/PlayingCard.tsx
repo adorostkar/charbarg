@@ -1,5 +1,6 @@
 import type { Card, Suit } from "@charbarg/engine";
 import {
+  useContext,
   useEffect,
   useRef,
   useState,
@@ -7,7 +8,9 @@ import {
   type ReactNode,
 } from "react";
 import { useI18n } from "../i18n/I18n.tsx";
+import { useLayoutMode } from "../layout/LayoutMode.tsx";
 import { cx } from "./cx.ts";
+import { handRows, HandSampleContext } from "./handLayout.ts";
 import { isRedSuit, SuitIcon } from "./Icon.tsx";
 
 export function suitOf(card: Card): Suit {
@@ -27,6 +30,8 @@ function faceClass(card: Card): string {
     isRedSuit(suitOf(card)) && "playing-card--red",
     "JQK".includes(rank) && "playing-card--court",
     rank === "A" && "playing-card--ace",
+    // The only rank with two signs: a large corner mark makes it narrower.
+    rank === "T" && "playing-card--ten",
   );
 }
 
@@ -156,6 +161,9 @@ export function CardBack(props: {
  * hand of four cards or fewer.
  *
  * The order of the cards is the order given. It does not change in Persian.
+ *
+ * A sample page can ask for another layout of a hand that is played with
+ * two taps: see `handLayout.ts`. The site itself does not.
  */
 export function Hand(props: {
   cards: readonly Card[];
@@ -182,13 +190,23 @@ export function Hand(props: {
   const several = typeof picked === "object" && picked !== null;
   // The game does not choose first: the hand asks for the second tap.
   const twoTaps = picked === undefined;
+  // A sample page may ask for another layout. Only a hand that is played
+  // with two taps takes it. Two rows are for the phone: on desktop that
+  // sample is the row of today.
+  const sample = useContext(HandSampleContext);
+  const phone = useLayoutMode() === "phone";
+  const asked = twoTaps ? sample.layout : "row";
+  const layout = asked === "rows" && !phone ? "row" : asked;
+  const rows = layout === "rows" ? handRows(cards) : null;
   const root = useRef<HTMLDivElement>(null);
   // The card that the first tap lifted, with the hand it was lifted
   // from. It counts only while that hand is the same and the card may
   // still be played: after my play, or a play the game made for me, the
   // hand is another one.
   const hand = cards.join(" ");
-  const [lift, setLift] = useState<{ card: Card; hand: string } | null>(null);
+  const [lift, setLift] = useState<{ card: Card; hand: string } | null>(() =>
+    sample.lift ? { card: sample.lift, hand } : null,
+  );
   const lifted =
     twoTaps &&
     lift !== null &&
@@ -235,6 +253,39 @@ export function Hand(props: {
     setLift(null);
     onPlay(card);
   };
+  // The place of a card in the hand: a fan turns each card by it.
+  const placed = (at: number) =>
+    layout === "fan" ? ({ "--i": at } as CSSProperties) : undefined;
+  const slot = (card: Card, at: number) => {
+    const ok = playable !== null && playable.includes(card);
+    return (
+      <span className="hand__slot" key={card} style={placed(at)}>
+        <button
+          type="button"
+          className={cx(
+            faceClass(card),
+            playable !== null && (ok ? "is-ok" : "is-no"),
+            isPicked(card) && "is-picked",
+            props.cardClass?.(card),
+          )}
+          aria-label={name(card)}
+          aria-disabled={!ok}
+          aria-pressed={
+            twoTaps && playable === null ? undefined : isPicked(card)
+          }
+          onClick={() => {
+            if (ok) tap(card);
+          }}
+        >
+          <CardFace card={card} />
+        </button>
+      </span>
+    );
+  };
+  // The number of cards in a row: the styles of a sample layout work
+  // out from it how much of a card shows.
+  const counted = (count: number) => ({ "--n": count }) as CSSProperties;
+  const oneRow = layout === "big" || layout === "fan";
   return (
     <div
       ref={root}
@@ -242,37 +293,20 @@ export function Hand(props: {
         "hand",
         props.apart && "hand--apart",
         several && "hand--choose",
+        layout !== "row" && `hand--${layout}`,
         props.className,
       )}
+      style={oneRow ? counted(cards.length) : undefined}
       role={props.label ? "group" : undefined}
       aria-label={props.label}
     >
-      {cards.map((card) => {
-        const ok = playable !== null && playable.includes(card);
-        return (
-          <span className="hand__slot" key={card}>
-            <button
-              type="button"
-              className={cx(
-                faceClass(card),
-                playable !== null && (ok ? "is-ok" : "is-no"),
-                isPicked(card) && "is-picked",
-                props.cardClass?.(card),
-              )}
-              aria-label={name(card)}
-              aria-disabled={!ok}
-              aria-pressed={
-                twoTaps && playable === null ? undefined : isPicked(card)
-              }
-              onClick={() => {
-                if (ok) tap(card);
-              }}
-            >
-              <CardFace card={card} />
-            </button>
-          </span>
-        );
-      })}
+      {rows
+        ? rows.map((row, at) => (
+            <div className="hand__row" key={at} style={counted(row.length)}>
+              {row.map(slot)}
+            </div>
+          ))
+        : cards.map(slot)}
     </div>
   );
 }

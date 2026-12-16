@@ -106,7 +106,7 @@ function sampleShelemWaiting(lang: Lang): TableInfo {
  * owes the stake to one player of the team that won, in the fixed pairs
  * of seats 0 and 1, and seats 2 and 3. `won`: my team won.
  */
-function sampleShelemDebts(
+export function sampleShelemDebts(
   lang: Lang,
   stake: number,
   won: boolean,
@@ -125,7 +125,7 @@ function sampleShelemDebts(
 }
 
 /** The chat of the Shelem table, and what I wrote in this visit. */
-function useShelemTalk(lang: Lang, table: TableInfo) {
+export function useShelemTalk(lang: Lang, table: TableInfo) {
   const talk = useSampleTalk(lang, table);
   return {
     ...talk,

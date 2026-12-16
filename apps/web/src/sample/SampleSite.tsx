@@ -67,6 +67,7 @@ import {
 } from "./invites.ts";
 import { MY_TABLE_ID, sampleNewTable, sampleTables } from "./lobby.ts";
 import { SampleCharbargRoutes } from "./charbarg/pages.tsx";
+import { SampleHandRoutes } from "./hand/pages.tsx";
 import { SampleTwentyOneRoutes } from "./twenty-one/pages.tsx";
 import { SampleLeftStampPage } from "./leftStamp.tsx";
 import { SampleMomentPage } from "./moments.tsx";
@@ -571,6 +572,8 @@ export function SampleRoutes() {
         <Route path="/shelem/*" element={<SampleShelemRoutes />} />
         <Route path="/poker/*" element={<SamplePokerRoutes />} />
         <Route path="/spades/*" element={<SampleSpadesRoutes />} />
+        {/* Samples of a larger hand, for review. */}
+        <Route path="/hand/*" element={<SampleHandRoutes />} />
         <Route path={ADMIN_PATH} element={<SampleAdminPage />} />
         <Route path="/left-stamp" element={<SampleLeftStampPage />} />
         <Route path={ACCOUNT_PATH} element={<SampleAccountPage />} />
