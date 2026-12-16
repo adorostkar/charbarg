@@ -284,6 +284,46 @@ test.describe("the pages, with sample data", () => {
     expect(covered).toBe(0);
   });
 
+  // The only card I can play: there is nothing to choose, so the page
+  // lifts it by itself, and one tap plays it.
+  for (const [path, only, suit] of [
+    ["c/13", "7 Clubs", "Clubs"],
+    ["b/12", "4 Spades", "Spades"],
+  ] as const) {
+    test(`the only card I can play is lifted by itself, and one tap plays it: ${path}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(PHONE);
+      await page.goto(`/sample/hand/${path}/only?lang=en`);
+      const card = page.locator(`.hand button[aria-label="${only}"]`);
+      await expect(card).toHaveAttribute("aria-pressed", "true");
+      await expect(page.locator('.hand [aria-pressed="true"]')).toHaveCount(1);
+      // The line is the line of the start of my turn: I did not tap.
+      await expect(turnLine(page)).toContainText(`You must follow ${suit}`);
+      // The page waits for me: nothing is played by itself.
+      await page.waitForTimeout(2_000);
+      await expect(card).toHaveCount(1);
+      await card.locator(".playing-card__index").first().click();
+      await expect(card).toHaveCount(0);
+      await expect(turnLine(page)).not.toContainText("Auto-play");
+    });
+  }
+
+  test("with Auto-play on the page plays my only card after a short wait, and says so", async ({
+    page,
+  }) => {
+    await page.setViewportSize(PHONE);
+    await page.goto("/sample/hand/c/13/only?lang=en&auto=1");
+    const card = page.locator('.hand button[aria-label="7 Clubs"]');
+    await expect(card).toHaveAttribute("aria-pressed", "true");
+    const start = Date.now();
+    await expect(card).toHaveCount(0);
+    // Not at once: that would tell the others that it was my only club.
+    expect(Date.now() - start).toBeGreaterThan(700);
+    await expect(turnLine(page)).toContainText("Auto-play: your only card");
+    await expect(page.locator(".hand .playing-card")).toHaveCount(12);
+  });
+
   // The three layouts of my hand ("My hand" in DESIGN.md), on the sample
   // tables that set one of them: a is big cards, b the fan, c two rows.
   for (const layout of ["a", "b", "c"]) {

@@ -3,6 +3,7 @@ import { useCountdownFrom } from "../tableTimes.tsx";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useI18n } from "../../../i18n/I18n.tsx";
 import { Filled } from "../../../i18n/Filled.tsx";
+import { useAutoPlay, useAutoPlayNote } from "../../../ui/autoPlay.ts";
 import { CardName, Hand } from "../../../ui/PlayingCard.tsx";
 import { seatAt, sideOf } from "../common.ts";
 import { MySeat, Seat } from "../Seat.tsx";
@@ -94,7 +95,36 @@ export function CharbargCloth(props: {
   } | null>(
     props.pick ? { card: props.pick, way: null, say: props.say, hand } : null,
   );
-  const choice = chosen !== null && chosen.hand === hand ? chosen : null;
+  const touched = chosen !== null && chosen.hand === hand ? chosen : null;
+  // The only card I can play, with nothing to choose: the last card of
+  // my hand, when it takes cards in one way or in none, and I may not
+  // say "per shodam" with it. The page chooses it by itself, so one tap
+  // plays it, until I put it back or it is played. `settled` is the
+  // hand in which that happened.
+  const lastCard = myTurn && view.hand.length === 1 ? view.hand[0]! : null;
+  const lastWays = lastCard !== null ? capturesOf(view, lastCard) : null;
+  const only =
+    lastCard !== null &&
+    lastWays !== null &&
+    lastWays.length <= 1 &&
+    !stopsWith(view, lastCard, lastWays[0] ?? [])
+      ? lastCard
+      : null;
+  const [settled, setSettled] = useState<string | null>(null);
+  const choice =
+    touched ??
+    (only !== null && settled !== hand
+      ? { card: only, way: null, say: false, hand }
+      : null);
+  // The page played my only card for me: a line says so for a moment.
+  const [autoPlayed, tellAutoPlay] = useAutoPlayNote();
+  // With "Auto-play" on, the page plays the only card after a short wait.
+  const playedByMe = useAutoPlay(only, (card) => {
+    setChosen(null);
+    setSettled(hand);
+    props.onPlay(card, lastWays?.[0] ?? [], false);
+    tellAutoPlay();
+  });
   const setChoice = (
     next: { card: Card; way: number | null; say?: boolean } | null,
   ) => setChosen(next && { ...next, hand });
@@ -122,6 +152,8 @@ export function CharbargCloth(props: {
     if (picked === null || ways === null || way === null) return;
     props.onPlay(picked, ways[way] ?? [], saying);
     setChosen(null);
+    setSettled(hand);
+    playedByMe();
   };
   // A second tap on the chosen card plays it, when there is nothing
   // more to choose: the card takes cards in one way, or it takes none.
@@ -136,7 +168,10 @@ export function CharbargCloth(props: {
   const bottom = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (picked === null) return;
-    const back = () => setChosen(null);
+    const back = () => {
+      setChosen(null);
+      setSettled(hand);
+    };
     const onDown = (event: PointerEvent) => {
       const kept =
         event.target instanceof Element
@@ -155,7 +190,7 @@ export function CharbargCloth(props: {
       document.removeEventListener("pointerdown", onDown);
       document.removeEventListener("keydown", onKey);
     };
-  }, [picked]);
+  }, [picked, hand]);
 
   const counting =
     myTurn && props.secondsLeft !== null && props.secondsLeft <= countFrom;
@@ -201,7 +236,9 @@ export function CharbargCloth(props: {
     const index = sidesOf(view).findIndex((side) => side.side === winner);
     return words.won(index);
   };
-  const line = nowLine(frame, picked);
+  // The words are about a card I chose with a tap. A card the page
+  // chose by itself changes no word: I did not tap yet.
+  const line = nowLine(frame, touched !== null ? picked : null);
   let now: ReactNode = "";
   let hint: ReactNode = "";
   if (line.kind === "mine") {
@@ -225,7 +262,7 @@ export function CharbargCloth(props: {
   } else if (line.kind === "other") {
     const turn = t("turnOf", nameOf(line.seat));
     now = line.last ? said(line.last) : turn;
-    hint = line.last ? turn : "";
+    hint = autoPlayed ? t("autoPlayed") : line.last ? turn : "";
   } else if (line.last) {
     now = said(line.last);
   }

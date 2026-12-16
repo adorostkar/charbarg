@@ -10,6 +10,7 @@ import { useCountdownFrom } from "../tableTimes.tsx";
 import { useState, type ReactNode } from "react";
 import { useI18n } from "../../../i18n/I18n.tsx";
 import { cx } from "../../../ui/cx.ts";
+import { useAutoPlayNote } from "../../../ui/autoPlay.ts";
 import { Hand, PlayingCard } from "../../../ui/PlayingCard.tsx";
 import { seatAt, sideOf, sortHand } from "../common.ts";
 import { MySeat, Seat } from "../Seat.tsx";
@@ -72,6 +73,8 @@ export function SpadesCloth(props: {
   const { t, dir } = useI18n();
   // The card I lifted with a first tap: the hand tells it.
   const [lifted, setLifted] = useState<Card | null>(null);
+  // The page played my only card for me: a line says so for a moment.
+  const [autoPlayed, tellAutoPlay] = useAutoPlayNote();
   // With no turn timer the countdown starts later: see `tableTimes.tsx`.
   const countFrom = useCountdownFrom();
   const bidText = useBidText();
@@ -241,6 +244,7 @@ export function SpadesCloth(props: {
             playable={myTurn && playing ? playableCards(view) : null}
             onPlay={(card) => props.onAction({ type: "playCard", card })}
             onLift={setLifted}
+            onAuto={tellAutoPlay}
           />
         )}
       </>
@@ -270,7 +274,13 @@ export function SpadesCloth(props: {
           turn={watching ? frame.live && view.turn === me : myTurn}
           countdown={counting ? props.secondsLeft : null}
           now={now}
-          hint={lifted !== null ? t("tapAgain") : hint}
+          hint={
+            lifted !== null
+              ? t("tapAgain")
+              : autoPlayed && !myTurn
+                ? t("autoPlayed")
+                : hint
+          }
         />
       }
       bottom={bottom()}

@@ -7,6 +7,7 @@ import {
 import { useCountdownFrom } from "./tableTimes.tsx";
 import { useState, type ReactNode } from "react";
 import { useI18n } from "../../i18n/I18n.tsx";
+import { useAutoPlayNote } from "../../ui/autoPlay.ts";
 import { cx } from "../../ui/cx.ts";
 import { Hand, PlayingCard } from "../../ui/PlayingCard.tsx";
 import { TrumpMark } from "../../ui/SeatMark.tsx";
@@ -63,6 +64,8 @@ export function HokmCloth(props: {
   const { t } = useI18n();
   // The card I lifted with a first tap: the hand tells it.
   const [lifted, setLifted] = useState<Card | null>(null);
+  // The page played my only card for me: a line says so for a moment.
+  const [autoPlayed, tellAutoPlay] = useAutoPlayNote();
   // With no turn timer the countdown starts later: see `tableTimes.tsx`.
   const countFrom = useCountdownFrom();
   const { frame, faceOf } = props;
@@ -165,11 +168,13 @@ export function HokmCloth(props: {
             // A card is lifted: the line says what the second tap does.
             lifted !== null
               ? t("tapAgain")
-              : line.hint
-                ? line.hint.length === 2
-                  ? t(line.hint[0], t(`s_${line.hint[1]}`))
-                  : t(line.hint[0])
-                : ""
+              : autoPlayed && !myTurn
+                ? t("autoPlayed")
+                : line.hint
+                  ? line.hint.length === 2
+                    ? t(line.hint[0], t(`s_${line.hint[1]}`))
+                    : t(line.hint[0])
+                  : ""
           }
         />
       }
@@ -190,6 +195,7 @@ export function HokmCloth(props: {
             }
             onPlay={props.onPlay}
             onLift={setLifted}
+            onAuto={tellAutoPlay}
           />
         )
       }

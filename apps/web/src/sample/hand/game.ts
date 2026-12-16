@@ -1,5 +1,6 @@
 import {
   shelem,
+  suitOf,
   type Card,
   type HokmState,
   type Seat,
@@ -11,9 +12,9 @@ import { sampleShelemDeal } from "../shelem/game.ts";
 
 /*
  * The hands of the sample pages under /sample/hand: 13 cards (Hokm),
- * 12 cards (Shelem) and 8 cards, each when I lead and when I must
- * follow a suit. They are states the real rules can be in, and the
- * sample game plays on from them.
+ * 12 cards (Shelem) and 8 cards, each when I lead, when I must follow
+ * a suit, and when I can play only one card. They are states the real
+ * rules can be in, and the sample game plays on from them.
  *
  * Seat 0 is me. The seat after me sits on my right.
  */
@@ -116,4 +117,42 @@ export function sampleHand12Follow(): ShelemState {
     (now, [seat, action]) => shelem.apply(now, seat, action).state,
     sampleShelemDeal(),
   );
+}
+
+/**
+ * The same hands, but I hold one card only of the suit that was led:
+ * the last one in my hand. My other cards of that suit go to the other
+ * seats, one each, for a card of another suit. So I can play only one
+ * card, and every seat still holds as many cards as before.
+ */
+function withOneToFollow<State extends { hands: Card[][] }>(
+  state: State,
+  led: Card,
+): State {
+  const suit = suitOf(led);
+  const hands = state.hands.map((hand) => [...hand]);
+  const mine = hands[0]!;
+  const extra = mine.filter((card) => suitOf(card) === suit).slice(0, -1);
+  extra.forEach((card, index) => {
+    const other = hands[1 + (index % 3)]!;
+    const back = other.findIndex((one) => suitOf(one) !== suit);
+    mine[mine.indexOf(card)] = other[back]!;
+    other[back] = card;
+  });
+  return { ...state, hands };
+}
+
+/** Hokm with 13 cards: I must follow clubs, and I hold one club. */
+export function sampleHand13Only(): HokmState {
+  return withOneToFollow(sampleHand13Follow(), "9C");
+}
+
+/** Hokm with 8 cards: I must follow clubs, and I hold one club. */
+export function sampleHand8Only(): HokmState {
+  return withOneToFollow(sampleHand8Follow(), "9C");
+}
+
+/** Shelem with 12 cards: I must follow spades, and I hold one spade. */
+export function sampleHand12Only(): ShelemState {
+  return withOneToFollow(sampleHand12Follow(), "KS");
 }

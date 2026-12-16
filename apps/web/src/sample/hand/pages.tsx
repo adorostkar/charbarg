@@ -30,10 +30,13 @@ import {
 } from "../table.tsx";
 import {
   sampleHand12Follow,
+  sampleHand12Only,
   sampleHand13Follow,
   sampleHand13Lead,
+  sampleHand13Only,
   sampleHand8Follow,
   sampleHand8Lead,
+  sampleHand8Only,
 } from "./game.ts";
 
 /*
@@ -47,8 +50,9 @@ import {
  *   person, as if they had chosen it in the settings.
  * - cards: `13` (Hokm), `12` (Shelem), `8` (Hokm, later in a hand).
  * - state: `rest` (I lead, nothing is lifted), `lifted` (one card is
- *   lifted), `follow` (I must follow a suit: the other cards are dimmed).
- *   With no state it is `rest`.
+ *   lifted), `follow` (I must follow a suit: the other cards are dimmed),
+ *   `only` (I must follow a suit and hold one card of it: the page lifts
+ *   that card by itself). With no state it is `rest`.
  *
  * The table is real: the rules run in the browser and bots play the
  * other seats, so the two taps play a card and the hand gets shorter.
@@ -68,25 +72,31 @@ type Start =
   | { game: "shelem"; state: () => ShelemState };
 
 /** The hands by the number of cards in the address. */
-const HANDS: Record<string, { lead: Start; follow: Start; lift: Card }> = {
+const HANDS: Record<
+  string,
+  { lead: Start; follow: Start; only: Start; lift: Card }
+> = {
   "13": {
     lead: { game: "hokm", state: sampleHand13Lead },
     follow: { game: "hokm", state: sampleHand13Follow },
+    only: { game: "hokm", state: sampleHand13Only },
     lift: "TH",
   },
   "12": {
     lead: { game: "shelem", state: sampleShelemLead },
     follow: { game: "shelem", state: sampleHand12Follow },
+    only: { game: "shelem", state: sampleHand12Only },
     lift: "TH",
   },
   "8": {
     lead: { game: "hokm", state: sampleHand8Lead },
     follow: { game: "hokm", state: sampleHand8Follow },
+    only: { game: "hokm", state: sampleHand8Only },
     lift: "QH",
   },
 };
 
-const STATES = ["rest", "lifted", "follow"];
+const STATES = ["rest", "lifted", "follow", "only"];
 
 /** The first step of a sample game of Hokm that starts from `state`. */
 function hokmStep(state: HokmState): SampleGame {
@@ -196,7 +206,12 @@ function SampleHandPage(props: {
   if (!layout || !hand || !STATES.includes(props.state)) {
     return <Navigate to="/" replace />;
   }
-  const start = props.state === "follow" ? hand.follow : hand.lead;
+  const start =
+    props.state === "follow"
+      ? hand.follow
+      : props.state === "only"
+        ? hand.only
+        : hand.lead;
   return (
     <HandLiftContext.Provider
       value={props.state === "lifted" ? hand.lift : null}

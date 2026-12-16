@@ -325,6 +325,15 @@ for the line "Tap the card again to play it". Charbarg, the 4 cards of
 Shelem and the draw of poker choose first and play with a button, as
 before: there the game holds what is chosen (`picked`).
 
+When exactly one card can be played and there is nothing to choose, the
+page lifts it by itself, for everybody: one tap plays it. A person who
+turned on "Auto-play" (`Me.preferences.autoPlay`) gets it played after
+a short wait, with a line beside their name. `src/ui/autoPlay.ts` has
+the wait and the line. `Hand` does it for Hokm, Shelem and Spades, and
+`CharbargCloth.tsx` for the last card of a Charbarg hand. The server
+takes no part: the page sends the normal play. "The only card I can
+play" in `design/tilework/DESIGN.md` has the rules.
+
 My hand has three layouts, for a hand that is played with two taps
 (Hokm, Shelem, Spades). Each person chooses one in the settings
 (`Me.preferences.handLayout`: `big`, `fan` or `rows`; `rows` for a
@@ -350,8 +359,9 @@ checks in a browser:
 
 - `<cards>` is `13` (Hokm), `12` (Shelem) or `8` (Hokm, later in a hand).
 - `<state>` is `rest` (I lead and nothing is lifted), `lifted` (one card
-  is lifted) or `follow` (I must follow a suit, and the other cards are
-  dimmed). With no state the page shows `rest`.
+  is lifted), `follow` (I must follow a suit, and the other cards are
+  dimmed) or `only` (I must follow a suit and hold one card of it: the
+  page lifts that card by itself). With no state the page shows `rest`.
 
 Each page is a real table with no turn timer: the rules run in the
 page and bots play the other seats, so the two taps play a card.

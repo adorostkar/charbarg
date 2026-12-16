@@ -301,6 +301,36 @@ describe("play", () => {
   });
 });
 
+describe("the only card I can play", () => {
+  test("it stands lifted by itself, and with Auto-play on the page plays it and says so", () => {
+    vi.useFakeTimers();
+    const onAction = vi.fn();
+    const me = sampleMe("en");
+    const mine = { ...me, preferences: { ...me.preferences, autoPlay: true } };
+    // I must follow hearts, and the king is my only heart.
+    const base = sampleSpadesPlay();
+    const state: SpadesState = {
+      ...base,
+      hands: base.hands.map((hand, seat) =>
+        seat === 0
+          ? hand.filter((one) => !one.endsWith("H") || one === "KH")
+          : hand,
+      ),
+    };
+    const page = render(table({ me: mine, game: message(state), onAction }));
+    expect(button("K Hearts").classList.contains("is-picked")).toBe(true);
+    expect(cloth().getByText("You must follow Hearts")).toBeTruthy();
+    act(() => vi.advanceTimersByTime(2000));
+    const action = { type: "playCard", card: "KH" } as const;
+    expect(onAction).toHaveBeenCalledExactlyOnceWith(action);
+    const step = spades.apply(state, 0, action);
+    page.rerender(
+      table({ me: mine, game: message(step.state, step.events, 1), onAction }),
+    );
+    expect(cloth().getByText("Auto-play: your only card")).toBeTruthy();
+  });
+});
+
 describe("the end of a hand and of the match", () => {
   test("the result of a hand stays for a moment, then the next hand is dealt", () => {
     vi.useFakeTimers();

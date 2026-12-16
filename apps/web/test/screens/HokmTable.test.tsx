@@ -22,6 +22,7 @@ import {
   sampleMessage,
   sampleReaction,
 } from "../../src/sample/hokm.ts";
+import { sampleHand13Only } from "../../src/sample/hand/game.ts";
 import { sampleTables } from "../../src/sample/lobby.ts";
 import { sampleMe, samplePeople } from "../../src/sample/people.ts";
 import { SAMPLE_SITE } from "../../src/sample/site.ts";
@@ -33,6 +34,7 @@ import {
 import { HokmTableScreen } from "../../src/screens/table/HokmTableScreen.tsx";
 import { type HokmGameMessage } from "../../src/screens/table/hokmTable.ts";
 import { TIMEOUT_SLIP_MS } from "../../src/screens/table/moments/Timeout.tsx";
+import { AUTO_PLAY_NOTE_MS, AUTO_PLAY_WAIT_MS } from "../../src/ui/autoPlay.ts";
 import { ToastProvider } from "../../src/ui/Toast.tsx";
 
 type Props = Parameters<typeof HokmTableScreen>[0];
@@ -112,6 +114,53 @@ describe("my hand follows the legal actions", () => {
       type: "playCard",
       card: "7C",
     });
+  });
+
+  test("the only card I can play stands lifted by itself, the line stays, and one tap plays it", async () => {
+    const onAction = vi.fn();
+    const game = sampleMessage(
+      { id: "g", state: sampleHand13Only(), seq: 0, events: [], now: 0 },
+      20,
+    );
+    render(table({ game, onAction }));
+    expect(document.querySelectorAll(".hand .is-ok")).toHaveLength(1);
+    expect(card("7 Clubs").classList.contains("is-picked")).toBe(true);
+    // No advice, and no new words: there is nothing to choose.
+    expect(cloth().getByText("You must follow Clubs")).toBeTruthy();
+    expect(cloth().queryByText("Tap the card again to play it")).toBeNull();
+    await userEvent.click(card("7 Clubs"));
+    expect(onAction).toHaveBeenCalledExactlyOnceWith({
+      type: "playCard",
+      card: "7C",
+    });
+  });
+
+  test("with Auto-play on the page plays the only card after a short wait, and a line says so for a moment", () => {
+    vi.useFakeTimers();
+    const onAction = vi.fn();
+    const me = sampleMe("en");
+    const mine = { ...me, preferences: { ...me.preferences, autoPlay: true } };
+    const state = sampleHand13Only();
+    const at = (now: HokmState, seq: number, events: HokmEvent[] = []) =>
+      sampleMessage({ id: "g", state: now, seq, events, now: 0 }, 20);
+    const page = render(table({ me: mine, game: at(state, 0), onAction }));
+    act(() => vi.advanceTimersByTime(AUTO_PLAY_WAIT_MS.least - 1));
+    expect(onAction).not.toHaveBeenCalled();
+    act(() => vi.advanceTimersByTime(AUTO_PLAY_WAIT_MS.most));
+    expect(onAction).toHaveBeenCalledExactlyOnceWith({
+      type: "playCard",
+      card: "7C",
+    });
+    // The server took the play.
+    const step = hokm.apply(state, 0, { type: "playCard", card: "7C" });
+    page.rerender(
+      table({ me: mine, game: at(step.state, 1, step.events), onAction }),
+    );
+    const note = "Auto-play: your only card";
+    expect(cloth().getByText(note)).toBeTruthy();
+    act(() => vi.advanceTimersByTime(AUTO_PLAY_NOTE_MS + 100));
+    expect(cloth().queryByText(note)).toBeNull();
+    expect(onAction).toHaveBeenCalledTimes(1);
   });
 
   test("when it is not my turn no card is marked", () => {

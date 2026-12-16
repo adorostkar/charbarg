@@ -20,11 +20,19 @@ const playable = (page: Page) =>
 /**
  * Play a card of my hand, as a person does: the first tap lifts the
  * card and plays nothing, the second tap on it plays it.
+ *
+ * The only card I can play is lifted already, by the page: one tap
+ * plays it. In a run with AUTO_PLAY=1 the page plays that card itself,
+ * and the person only watches it go.
  */
 export async function playCard(card: Locator): Promise<void> {
   // The cards of a hand overlap, in every layout of the hand. The
   // corner mark of a card always shows: a finger lands there.
   const mark = card.locator(".playing-card__index").first();
+  if ((await card.getAttribute("aria-pressed")) === "true") {
+    if (!process.env.AUTO_PLAY) await mark.click();
+    return;
+  }
   await mark.click();
   // It is lifted, and still in my hand.
   await expect(card).toHaveAttribute("aria-pressed", "true");

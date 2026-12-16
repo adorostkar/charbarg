@@ -112,18 +112,22 @@ export async function newMember(
       locale: "en",
     }),
   ).toBe(200);
-  // A run can give every new member a layout of the hand, to play the
-  // long stories once with each: HAND_LAYOUT=big, fan or rows.
-  const handLayout = process.env.HAND_LAYOUT;
-  if (handLayout) {
-    const saved = await page.evaluate(async (layout) => {
+  // A run can give every new member settings for play, to play the long
+  // stories once with each: HAND_LAYOUT=big, fan or rows, and
+  // AUTO_PLAY=1 (the page plays the only card a person can play).
+  const preferences = {
+    ...(process.env.HAND_LAYOUT && { handLayout: process.env.HAND_LAYOUT }),
+    ...(process.env.AUTO_PLAY && { autoPlay: true }),
+  };
+  if (Object.keys(preferences).length > 0) {
+    const saved = await page.evaluate(async (changes) => {
       const reply = await fetch("/api/me", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ preferences: { handLayout: layout } }),
+        body: JSON.stringify({ preferences: changes }),
       });
       return reply.status;
-    }, handLayout);
+    }, preferences);
     expect(saved).toBe(200);
   }
   await page.goto("/");

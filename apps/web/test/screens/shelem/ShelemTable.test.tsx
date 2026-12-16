@@ -16,6 +16,7 @@ import {
   LayoutProvider,
   type LayoutMode,
 } from "../../../src/layout/LayoutMode.tsx";
+import { sampleHand12Only } from "../../../src/sample/hand/game.ts";
 import { sampleMe } from "../../../src/sample/people.ts";
 import { sampleMessageOf } from "../../../src/sample/sampleGame.ts";
 import {
@@ -245,6 +246,28 @@ describe("the Shelem table in a hand", () => {
     expect(document.querySelector(".hand .is-ok")).toBeNull();
     await userEvent.click(card("K Clubs"));
     expect(onAction).not.toHaveBeenCalled();
+  });
+});
+
+describe("the only card I can play", () => {
+  test("it stands lifted by itself, and with Auto-play on the page plays it and says so", () => {
+    vi.useFakeTimers();
+    const onAction = vi.fn();
+    const me = sampleMe("en");
+    const mine = { ...me, preferences: { ...me.preferences, autoPlay: true } };
+    const state = sampleHand12Only();
+    const page = render(table({ me: mine, game: message(state), onAction }));
+    // I must follow spades, and I hold one spade.
+    expect(card("4 Spades").classList.contains("is-picked")).toBe(true);
+    expect(cloth().getByText("You must follow Spades")).toBeTruthy();
+    act(() => vi.advanceTimersByTime(2000));
+    const action = { type: "playCard", card: "4S" } as const;
+    expect(onAction).toHaveBeenCalledExactlyOnceWith(action);
+    const step = shelem.apply(state, 0, action);
+    page.rerender(
+      table({ me: mine, game: message(step.state, step.events, 1), onAction }),
+    );
+    expect(cloth().getByText("Auto-play: your only card")).toBeTruthy();
   });
 });
 

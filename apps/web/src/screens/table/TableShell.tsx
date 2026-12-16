@@ -14,6 +14,7 @@ import { useLayoutMode } from "../../layout/LayoutMode.tsx";
 import { BarButton, Button, LangButton, LinkButton } from "../../ui/Button.tsx";
 import { Ltr } from "../../ui/ContextBox.tsx";
 import { cx } from "../../ui/cx.ts";
+import { AutoPlayContext } from "../../ui/autoPlay.ts";
 import { HandLayoutContext } from "../../ui/handLayout.ts";
 import { Icon } from "../../ui/Icon.tsx";
 import { PlaySettings } from "../../ui/PlaySettings.tsx";
@@ -486,27 +487,30 @@ export function TableShell(
 
         <div className="table-body">
           {props.scoreLine}
-          {/* My hand lies in the layout I chose in the settings. */}
+          {/* My hand lies in the layout I chose in the settings, and
+              the page plays my only card if I turned that on. */}
           <HandLayoutContext.Provider value={props.me.preferences.handLayout}>
-            <TableGuestProvider guest={tableGuest}>
-              {props.cloth
-                ? props.cloth(parts)
-                : (props.beforeGame?.(parts) ?? (
-                    <BeforeGameCloth
-                      table={table}
-                      target={props.target}
-                      faceOf={faceOf}
-                      voiceOf={parts.voiceOf}
-                      slip={parts.slip}
-                      watchBrief={parts.watchBrief}
-                      onInvite={parts.openInvite}
-                      onFillBots={props.onFillBots}
-                      onStart={props.onStart}
-                      onSit={props.onSit}
-                      onArrange={arrange && (() => setArrangeOpen(true))}
-                    />
-                  ))}
-            </TableGuestProvider>
+            <AutoPlayContext.Provider value={props.me.preferences.autoPlay}>
+              <TableGuestProvider guest={tableGuest}>
+                {props.cloth
+                  ? props.cloth(parts)
+                  : (props.beforeGame?.(parts) ?? (
+                      <BeforeGameCloth
+                        table={table}
+                        target={props.target}
+                        faceOf={faceOf}
+                        voiceOf={parts.voiceOf}
+                        slip={parts.slip}
+                        watchBrief={parts.watchBrief}
+                        onInvite={parts.openInvite}
+                        onFillBots={props.onFillBots}
+                        onStart={props.onStart}
+                        onSit={props.onSit}
+                        onArrange={arrange && (() => setArrangeOpen(true))}
+                      />
+                    ))}
+              </TableGuestProvider>
+            </AutoPlayContext.Provider>
           </HandLayoutContext.Provider>
           {elsewhere && (
             <div className="table-body__layer">

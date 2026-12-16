@@ -130,7 +130,7 @@ test("a lifted card is forgotten when the turn is over or the hand is another on
   // The game played another card for me: the hand is another one, and
   // the card I lifted before lies in the row again.
   page.rerender(
-    hand(["7C"], onPlay, "en", undefined, ["KS", "QH", "7C", "TD"]),
+    hand(["7C", "TD"], onPlay, "en", undefined, ["KS", "QH", "7C", "TD"]),
   );
   expect(lifted()).toEqual([]);
   await userEvent.click(card("7 Clubs"));

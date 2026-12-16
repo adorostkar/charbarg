@@ -53,9 +53,19 @@ export async function takeTurn(
   const card = how.last ? cards.last() : cards.first();
   if (!(await card.isVisible())) return false;
   const name = await card.getAttribute("aria-label");
+  // The last card of a hand, with nothing to choose, is chosen already,
+  // by the page. In a run with AUTO_PLAY=1 the page plays it itself, and
+  // the person only watches it go.
+  const chosenByPage = (await card.getAttribute("aria-pressed")) === "true";
+  if (chosenByPage && process.env.AUTO_PLAY) {
+    await expect(
+      page.locator(`.hand button[aria-label="${name}"]`),
+    ).toHaveCount(0);
+    return true;
+  }
   // A second tap on a chosen card may play it: this person uses the
   // button.
-  if ((await card.getAttribute("aria-pressed")) !== "true") await card.click();
+  if (!chosenByPage) await card.click();
   const main = page.locator(".cb-ctl__row .btn--main");
   await expect(main).toBeVisible();
   // A card that captures in more ways than one: the page chooses none,

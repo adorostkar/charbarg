@@ -139,6 +139,7 @@ The style is cut corners and flat. There are no soft shadows and no rounded butt
   - Main action: saffron face, dark saffron edge, dark lapis text. One per view.
     A view where the screen must not push the person to one choice has no main button: insurance in 21, Hit or Stand in 21, and Fold, Call and Raise in Poker.
 - **The page gives no advice.** It never marks out one card, one bid or one choice for the person whose turn it is: players would think that the game knows the cards and tells them the best move. It shows what the rules allow and what they do not (the tint on a card that may not be played). Nothing is lifted, lit or chosen before the person touches it. A number that needs a start (a bid, a bet) starts at the lowest the rules allow, whatever the cards are. (The mockup lifts the cards that may be played, starts the Spades bid at 4 and the 21 bet at 50, and makes "Raise" the main button. The site does not.)
+  - **One exception: the only card I can play.** When it is my turn and exactly one card can be played, with nothing to choose, the page lifts that card by itself. That is not advice: there is no other play. See "The only card I can play".
   - Dark: lapis face, ivory text. For "Sit down", "New table", "Send".
   - Light: ivory face, lapis edge. For "Watch", "Cancel".
   - Quiet: page-colour face, hairline edge, grey text. For "Chat" under the cloth.
@@ -309,7 +310,7 @@ In the app: `TableShell.tsx` is the frame, `TableCloth.tsx` the cloth with up to
 
 - Two switches belong to the person, not to a table: **Game sounds** (on at the start) and **Auto-play** (off at the start). They are kept with the account, also for a guest, so they are the same on every device.
 - A switch is a row: its name at the start side, and "On" and "Off" as a form choice at the end side (40 px high, the chosen one solid lapis). There is no new control for it.
-- Under "Auto-play" stands one line: "When you can play only one card, the game plays it for you."
+- Under "Auto-play" stands one line: "When you can play only one card, the game plays it for you." What it does: see "The only card I can play".
 - **On the phone** the two rows stand in the panel behind the handle, under the score sheet and above "Leave the table". A change takes two taps: the handle, then the switch.
 - **On desktop** the top bar has the button "Settings", before "Leave the table". It opens the sheet "Settings" with the two rows.
 - A person who watches has them too.
@@ -941,6 +942,35 @@ Measured with the room of the middle (16 December 2026), in every moment of Hokm
 The sample tables `/sample/hand/<a|b|c>/<13|12|8>/<rest|lifted|follow>` set one layout each (a big cards, b fan, c two rows) with 13 cards (Hokm), 12 (Shelem) or 8, when I lead, with one card lifted, or when I must follow a suit. Any sample table takes `?hand=big`, `?hand=fan` or `?hand=rows` in its address.
 
 In the app: `src/ui/handLayout.ts` (the context, and the rows of "Two rows"), `src/ui/HandLayouts.css` (the styles), `src/sample/hand/` (the sample tables).
+
+## The only card I can play
+
+The site owner asked for it (16 December 2026): "If there is one option to play, select it anyways so next tap plays it. It doesn't need an option. The option should be for autoplay."
+
+**For everybody, with no setting.** When it is my turn and exactly one card can be played, and there is nothing to choose, the page lifts that card by itself. It looks as it does after my first tap: lifted, with the saffron outline. One tap on it plays it.
+
+- **No new words.** The line beside my name stays what it is at the start of my turn, for example "You must follow Clubs". It does not say "Tap the card again to play it", because I did not tap yet. (The site owner: the words were for a turn with a choice. Here there is none.)
+- A tap beside the card, or Escape, puts it back. Then it is not lifted again in that turn by itself: it needs my two taps, like any card.
+- The lift is forgotten when the turn is over. Nothing is lifted when it is not my turn.
+- With two cards or more that can be played, nothing is lifted: that would be advice.
+
+**Where.**
+
+| Game | When |
+|---|---|
+| Hokm, Shelem, Spades | In the play of a hand, when the rules allow one card only: I must follow a suit and hold one card of it, or I hold one card. |
+| Charbarg | I hold one card, it takes cards in one way or in none, and I may not say "per shodam" with it. The page chooses the card: the button under the cloth shows what the play does, as after my tap. |
+| Never | A bid, the trump, the 4 cards put down in Shelem, a card with more than one way to take in Charbarg, a play with "per shodam", poker, 21. |
+
+**With "Auto-play" on** (a setting of the person, off at the start): the page also plays that card for me.
+
+- It waits first, 0.9 to 1.5 seconds, a new length each time. A card that flies out at once would tell the others that it was my only card of that suit. So the wait is about as long as a person takes, and not always the same.
+- After it, the line beside my name says for 4 seconds: "Auto-play: your only card".
+- If I tap the card myself before the wait is over, that is my play. Nothing is played twice.
+- With "Auto-play" off the card only stands lifted and waits for my tap.
+- The server knows nothing of it. The page sends the normal play, and nobody else sees my setting.
+
+In the app: `src/ui/autoPlay.ts` (the wait, the line), `Hand` in `src/ui/PlayingCard.tsx` (Hokm, Shelem, Spades), `CharbargCloth.tsx`. Sample tables: `/sample/hand/<a|b|c>/<13|12|8>/only`; with `?auto=1` the sample person has "Auto-play" on.
 
 ## The cards in the middle
 

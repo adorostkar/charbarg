@@ -296,6 +296,129 @@ describe("my turn", () => {
   });
 });
 
+describe("the last card of my hand, with nothing to choose", () => {
+  /** The sample hand when I hold one card only. */
+  const withOne = (one: Card, state = sampleFourState()): CharbargState => ({
+    ...state,
+    hands: state.hands.map((hand, seat) => (seat === 0 ? [one] : hand)),
+  });
+  const chosen = () =>
+    [...document.querySelectorAll(".hand .is-picked")].map((one) =>
+      one.getAttribute("aria-label"),
+    );
+  const autoOn = (lang: Lang = "en") => {
+    const me = sampleMe(lang);
+    return { ...me, preferences: { ...me.preferences, autoPlay: true } };
+  };
+  const wait = (ms: number) => act(() => vi.advanceTimersByTime(ms));
+
+  test("a card that takes nothing is chosen by itself, and one tap lays it down", async () => {
+    const onAction = vi.fn();
+    render(table({ game: messageOf(withOne("QD")), onAction }));
+    expect(chosen()).toEqual(["Q Diamonds"]);
+    // The button is there, as after my first tap. The line beside my
+    // name is the line of the start of my turn: I did not tap yet.
+    expect(card("Put it on the table")).toBeTruthy();
+    expect(line()).toBe("Your turnTap a card");
+    await userEvent.click(card("Q Diamonds"));
+    expect(onAction).toHaveBeenCalledExactlyOnceWith(play("QD"));
+    // The play is on its way: the card is not chosen again.
+    expect(chosen()).toEqual([]);
+  });
+
+  test("a card that takes cards in one way is chosen by itself, with what it takes", async () => {
+    const onAction = vi.fn();
+    render(table({ game: messageOf(withOne("JH")), onAction }));
+    expect(chosen()).toEqual(["J Hearts"]);
+    expect(taken()).toEqual(["7 Spades", "5 Diamonds", "2 Clubs", "4 Hearts"]);
+    await userEvent.click(card("J Hearts"));
+    expect(onAction).toHaveBeenCalledExactlyOnceWith(
+      play("JH", "7S", "5D", "2C", "4H"),
+    );
+  });
+
+  test("a card that takes cards in two ways is not chosen: I choose the way", () => {
+    render(table({ game: messageOf(withOne("4C")) }));
+    expect(chosen()).toEqual([]);
+  });
+
+  test("when I may say per shodam with it, it is not chosen", () => {
+    const game = messageOf(withOne("QD", samplePerShodamState()));
+    render(table({ game }));
+    expect(line()).toBe("Your turnYou may say per shodam");
+    expect(chosen()).toEqual([]);
+  });
+
+  test("with two cards in my hand nothing is chosen", () => {
+    const state = sampleFourState();
+    const two: CharbargState = {
+      ...state,
+      hands: state.hands.map((hand, seat) =>
+        seat === 0 ? ["QD", "9S"] : hand,
+      ),
+    };
+    render(table({ game: messageOf(two) }));
+    expect(chosen()).toEqual([]);
+  });
+
+  test("a tap beside puts it back, and it is not chosen again in that turn by itself", async () => {
+    const onAction = vi.fn();
+    const game = messageOf(withOne("QD"));
+    const page = render(table({ game, onAction }));
+    await userEvent.click(scoreLine().getByText("We"));
+    expect(chosen()).toEqual([]);
+    page.rerender(table({ game, onAction }));
+    expect(chosen()).toEqual([]);
+    // Now my tap chooses it, and the line says what it does.
+    await userEvent.click(card("Q Diamonds"));
+    expect(line()).toBe("Your turnQ captures nothing");
+    expect(onAction).not.toHaveBeenCalled();
+  });
+
+  test("with Auto-play on the page plays it after a short wait, once, and says so", () => {
+    vi.useFakeTimers();
+    const onAction = vi.fn();
+    const game = sampleGame(withOne("JH"));
+    const page = render(
+      table({ me: autoOn(), game: sampleMessage(game, 20), onAction }),
+    );
+    wait(800);
+    expect(onAction).not.toHaveBeenCalled();
+    wait(800);
+    expect(onAction).toHaveBeenCalledExactlyOnceWith(
+      play("JH", "7S", "5D", "2C", "4H"),
+    );
+    // The server took the play: the line beside my name says who played it.
+    const after = sampleStep(game, 0, play("JH", "7S", "5D", "2C", "4H"));
+    page.rerender(
+      table({ me: autoOn(), game: sampleMessage(after, 20), onAction }),
+    );
+    wait(CAPTURE_HOLD_MS + 100);
+    expect(line()).toContain("Auto-play: your only card");
+    wait(6000);
+    expect(line()).not.toContain("Auto-play: your only card");
+    expect(onAction).toHaveBeenCalledTimes(1);
+  });
+
+  test("with Auto-play on a card with something to choose is never played", () => {
+    vi.useFakeTimers();
+    const onAction = vi.fn();
+    const page = render(
+      table({ me: autoOn(), game: messageOf(withOne("4C")), onAction }),
+    );
+    wait(5000);
+    page.rerender(
+      table({
+        me: autoOn(),
+        game: messageOf(withOne("QD", samplePerShodamState())),
+        onAction,
+      }),
+    );
+    wait(5000);
+    expect(onAction).not.toHaveBeenCalled();
+  });
+});
+
 describe("the table of each size", () => {
   test("two teams: my partner is across, and the dealer is named", () => {
     render(table());

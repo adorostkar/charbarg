@@ -9,6 +9,7 @@ import {
 } from "react";
 import { useI18n } from "../i18n/I18n.tsx";
 import { useLayoutMode } from "../layout/LayoutMode.tsx";
+import { useAutoPlay } from "./autoPlay.ts";
 import { cx } from "./cx.ts";
 import { handRows, HandLayoutContext, HandLiftContext } from "./handLayout.ts";
 import { isRedSuit, SuitIcon } from "./Icon.tsx";
@@ -146,7 +147,14 @@ export function CardBack(props: {
  * quick taps on one card play it at once. The keyboard works the same:
  * Enter lifts the card, Enter again plays it. The hand keeps the lifted
  * card itself, and forgets it when the hand changes or the turn is
- * over. `onLift` tells the game which card is lifted, for its words.
+ * over. `onLift` tells the game which card I lifted, for its words.
+ *
+ * When I can play exactly one card, the hand lifts it by itself: there
+ * is nothing to choose, so one tap plays it. `onLift` does not tell
+ * this, because I did not tap yet. A tap beside puts the card back, and
+ * then it stays down in that turn until I tap it. With "Auto-play" on
+ * in the settings, the hand also plays that card after a short wait,
+ * and tells it with `onAuto`: see `autoPlay.ts`.
  *
  * In a game where a card is chosen and then played with a button,
  * `picked` is the card I chose: it looks the same. `onPlay` is then
@@ -183,10 +191,12 @@ export function Hand(props: {
   /** One more class for a card, for a mark of the game. */
   cardClass?: (card: Card) => string | false | undefined;
   onPlay: (card: Card) => void;
-  /** The card that is lifted now, or `null`: see above. */
+  /** The card I lifted with a tap, or `null`: see above. */
   onLift?: (card: Card | null) => void;
+  /** The hand played my only card for me: see above. */
+  onAuto?: (card: Card) => void;
 }) {
-  const { cards, playable, picked, onPlay, onLift } = props;
+  const { cards, playable, picked, onPlay, onLift, onAuto } = props;
   const name = useCardName();
   const several = typeof picked === "object" && picked !== null;
   // The game does not choose first: the hand asks for the second tap.
@@ -208,7 +218,7 @@ export function Hand(props: {
   const [lift, setLift] = useState<{ card: Card; hand: string } | null>(() =>
     startLift ? { card: startLift, hand } : null,
   );
-  const lifted =
+  const tapped =
     twoTaps &&
     lift !== null &&
     lift.hand === hand &&
@@ -216,6 +226,20 @@ export function Hand(props: {
     playable.includes(lift.card)
       ? lift.card
       : null;
+  // The only card I can play: there is nothing to choose. The hand
+  // lifts it by itself, until I put it back or it is played. `settled`
+  // is the hand in which that happened.
+  const only =
+    twoTaps && playable !== null && playable.length === 1 ? playable[0]! : null;
+  const [settled, setSettled] = useState<string | null>(null);
+  const lifted = tapped ?? (settled === hand ? null : only);
+  // With "Auto-play" on, the hand plays the only card after a short wait.
+  const playedByMe = useAutoPlay(only, (card) => {
+    setLift(null);
+    setSettled(hand);
+    onPlay(card);
+    onAuto?.(card);
+  });
   const isPicked = (card: Card) =>
     twoTaps
       ? card === lifted
@@ -224,12 +248,15 @@ export function Hand(props: {
         : card === picked;
 
   useEffect(() => {
-    onLift?.(lifted);
-  }, [lifted, onLift]);
+    onLift?.(tapped);
+  }, [tapped, onLift]);
   // A tap beside the cards I may play, or Escape, puts the card back.
   useEffect(() => {
     if (lifted === null) return;
-    const back = () => setLift(null);
+    const back = () => {
+      setLift(null);
+      setSettled(hand);
+    };
     const onDown = (event: PointerEvent) => {
       const card =
         event.target instanceof Element
@@ -246,12 +273,14 @@ export function Hand(props: {
       document.removeEventListener("pointerdown", onDown);
       document.removeEventListener("keydown", onKey);
     };
-  }, [lifted]);
+  }, [lifted, hand]);
 
   const tap = (card: Card) => {
     if (!twoTaps) return onPlay(card);
     if (card !== lifted) return setLift({ card, hand });
     setLift(null);
+    setSettled(hand);
+    playedByMe();
     onPlay(card);
   };
   // The place of a card in the hand: a fan turns each card by it.
