@@ -14,6 +14,7 @@ import {
 } from "@charbarg/engine";
 import {
   HAKEM_SEARCH,
+  TRICK_GAME,
   TRUMP_SCENE,
   type GameMessage,
 } from "@charbarg/protocol";
@@ -114,14 +115,18 @@ export interface TableFrame {
   live: boolean;
 }
 
-/** How long a finished trick stays on the table, in milliseconds. */
-export const TRICK_HOLD_MS = 1600;
+/**
+ * How long a finished trick stays on the table, in milliseconds. The
+ * server holds the next turn for the same time (`TRICK_GAME` in the
+ * protocol).
+ */
+export const TRICK_HOLD_MS = TRICK_GAME.trickMs;
 /**
  * How long the result of a hand stays, in milliseconds. The server waits
- * this long after a hand before the next turn counts, and the layer
- * counts these seconds down. The design shows 5 seconds.
+ * for the last trick and for this before the next turn counts, and the
+ * layer counts these seconds down. The design shows 5 seconds.
  */
-export const HAND_RESULT_MS = 4000;
+export const HAND_RESULT_MS = TRICK_GAME.handMs;
 
 /** A view that nobody can act on. */
 function still(view: HokmView): HokmView {

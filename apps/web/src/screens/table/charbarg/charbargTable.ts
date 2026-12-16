@@ -8,6 +8,7 @@ import {
   type Seat,
 } from "@charbarg/engine";
 import {
+  CHARBARG_HAND_END,
   CHARBARG_PER_SHODAM_LEVEL_MS,
   type GameMessage,
 } from "@charbarg/protocol";
@@ -213,13 +214,18 @@ export interface TableFrame {
  * waits a little longer than this before the next turn counts.
  */
 export const CAPTURE_HOLD_MS = 1100;
-/** How long the last card of a hand lies on the table before the count. */
-export const LAST_CARD_HOLD_MS = 900;
+/**
+ * How long the last card of a hand lies on the table before the count,
+ * when it took nothing. The server waits as long (`CHARBARG_HAND_END`
+ * in the protocol).
+ */
+export const LAST_CARD_HOLD_MS = CHARBARG_HAND_END.lastCardMs;
 /**
  * How long the count of a hand stays, in milliseconds. The server waits
- * this long after a hand, and the layer counts these seconds down.
+ * for the last card and for this after a hand, and the layer counts
+ * these seconds down.
  */
-export const COUNT_MS = 5000;
+export const COUNT_MS = CHARBARG_HAND_END.countMs;
 /**
  * How long the count after "per shodam" stays, in milliseconds: as long
  * as the count of a hand. When the best sides are level and the hand

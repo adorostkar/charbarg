@@ -1011,7 +1011,8 @@ Use these. Do not guess them.
 - **Table screen height**: `100dvh`, with `100vh` as the fallback.
 - **Phone panel**: at most the screen height minus 72 px. It slides in 0.2 s.
 - **Timer**: 20 s a turn. The countdown shows for the last 8 s. With no timer a turn ends after 5 minutes, and the countdown shows for the last 60 s.
-- **Next hand**: 4 s after the end of a hand.
+- **Next hand**: 4 s after the end of a hand, after the 1.6 s of its last trick. The page reads both from the protocol (`TRICK_GAME`; in Charbarg `CHARBARG_HAND_END`), and the server holds the next turn as long.
+- **The deal**: the server holds the next turn 0.6 to 1.2 s more for a deal. The page does not show a deal yet: the cards are there at once, and a person may play at once. The server takes that play.
 - **A seat is kept** for 120 s after the page of a player is gone.
 - **Tabs**: 3 for one table, 5 for the lobby.
 - **Slip**: at most 350 px wide on the phone and 400 px on desktop, 2 px above the bottom of the middle (8 px on desktop).
