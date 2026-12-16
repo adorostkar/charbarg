@@ -137,7 +137,9 @@ export class Sounds {
     if (this.watching || audioContextClass() === null) return;
     this.watching = true;
     const wake = () => this.wake();
-    for (const event of ["pointerdown", "keydown", "touchend"]) {
+    // `click` is the one that counts on an iPhone: Safari there allows
+    // sound from a click, not yet from the touch that comes before it.
+    for (const event of ["pointerdown", "keydown", "touchend", "click"]) {
       window.addEventListener(event, wake, { capture: true, passive: true });
     }
     // A phone stops the sound of a page in the back. It may go on when

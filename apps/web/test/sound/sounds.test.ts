@@ -207,6 +207,35 @@ describe("the game sounds", () => {
     expect(started).toHaveLength(3);
   });
 
+  test("on an iPhone only the click of a tap allows sound: one tap is enough", async () => {
+    // Safari on an iPhone: the output can start only inside a click. A
+    // start that is asked for at the touch before it does nothing.
+    let allowed = false;
+    class PhoneContext extends FakeContext {
+      override resume() {
+        if (allowed) this.state = "running";
+        return Promise.resolve();
+      }
+    }
+    vi.stubGlobal("AudioContext", PhoneContext);
+    const sounds = new Sounds();
+    sounds.watchForTap();
+    // One tap of a finger: the touch, then its click.
+    window.dispatchEvent(new Event("pointerdown"));
+    window.dispatchEvent(new Event("touchend"));
+    await settle();
+    sounds.play("card");
+    expect(started).toEqual([]);
+    allowed = true;
+    window.dispatchEvent(new Event("click"));
+    allowed = false;
+    await settle();
+    // The same tap woke the sounds: the next card sounds.
+    expect(contexts).toHaveLength(1);
+    sounds.play("card");
+    expect(started).toHaveLength(1);
+  });
+
   test("a sound that cannot be loaded is left out, and the others play", async () => {
     vi.stubGlobal(
       "fetch",
