@@ -923,6 +923,12 @@ reads them when it opens (`sounds.prepare()` in `TableShell`), and the
 page plays them with Web Audio from the first tap of a person on. The
 page policy `default-src 'self'` allows that as it is.
 
+The sounds belong to a table: `TableShell` turns them on when it opens
+(`sounds.setOn`), if the person has "Game sounds" on, and off when it
+is gone. While they are off no file is fetched and a tap makes no sound
+output, so a person with the setting off, and a page with no table,
+cost nothing.
+
 The first tap of a person can be the tap that starts a game, so the
 sounds must be ready at that tap. Three things in `sounds.ts` are there
 for it, and each was a silent first deal before: the files are read

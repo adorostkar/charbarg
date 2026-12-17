@@ -112,6 +112,7 @@ describe("the game sounds", () => {
   const awake = async () => {
     const sounds = new Sounds();
     sounds.watchForTap();
+    sounds.setOn(true);
     tap();
     await settle();
     return sounds;
@@ -120,6 +121,7 @@ describe("the game sounds", () => {
   test("no sound before the person tapped, and none is kept for later", async () => {
     const sounds = new Sounds();
     sounds.watchForTap();
+    sounds.setOn(true);
     sounds.play("card");
     sounds.play("turn");
     // Nothing was made, and nothing was fetched.
@@ -215,6 +217,7 @@ describe("the game sounds", () => {
   test("a table fetches the files when it opens, so a sound right after the first tap plays", async () => {
     const sounds = new Sounds();
     sounds.watchForTap();
+    sounds.setOn(true);
     // A table opens: the files are fetched, with no sound output yet.
     sounds.prepare();
     sounds.prepare();
@@ -246,6 +249,7 @@ describe("the game sounds", () => {
     vi.stubGlobal("AudioContext", SlowContext);
     const sounds = new Sounds();
     sounds.watchForTap();
+    sounds.setOn(true);
     sounds.prepare();
     await settle();
     tap();
@@ -262,6 +266,7 @@ describe("the game sounds", () => {
     vi.stubGlobal("AudioContext", SlowContext);
     const sounds = new Sounds();
     sounds.watchForTap();
+    sounds.setOn(true);
     sounds.prepare();
     await settle();
     // A finger touches the page and scrolls: no click follows, and a
@@ -285,6 +290,7 @@ describe("the game sounds", () => {
     vi.stubGlobal("AudioContext", SlowContext);
     const sounds = new Sounds();
     sounds.watchForTap();
+    sounds.setOn(true);
     // One tap of a finger: the touch, then its click.
     window.dispatchEvent(new Event("pointerdown"));
     window.dispatchEvent(new Event("touchend"));
@@ -318,6 +324,7 @@ describe("the game sounds", () => {
     const live = vi.spyOn(FakeContext.prototype, "decodeAudioData");
     const sounds = new Sounds();
     sounds.watchForTap();
+    sounds.setOn(true);
     sounds.prepare();
     await settle();
     // All nine are read, and no sound output was made for it.
@@ -329,6 +336,36 @@ describe("the game sounds", () => {
     expect(started).toHaveLength(1);
     await settle();
     expect(live).not.toHaveBeenCalled();
+  });
+
+  test("with the sounds off a tap wakes nothing: no sound output, and no file is fetched", async () => {
+    // No table is open, or its person has "Game sounds" off.
+    const sounds = new Sounds();
+    sounds.watchForTap();
+    tap();
+    window.dispatchEvent(new Event("click"));
+    await settle();
+    sounds.play("card");
+    expect(contexts).toHaveLength(0);
+    expect(fetch).not.toHaveBeenCalled();
+    expect(started).toEqual([]);
+
+    // A table opens with the sounds on. The person tapped before, in
+    // the lobby: no new tap is needed.
+    sounds.setOn(true);
+    sounds.prepare();
+    await settle();
+    expect(contexts).toHaveLength(1);
+    expect(fetch).toHaveBeenCalledTimes(9);
+    sounds.play("card");
+    expect(started).toHaveLength(1);
+
+    // The table is gone: the sound stops, and a tap wakes nothing again.
+    sounds.setOn(false);
+    expect(started[0]!.stopped).toBe(true);
+    tap();
+    sounds.play("card");
+    expect(started).toHaveLength(1);
   });
 
   test("a sound that cannot be loaded is left out, and the others play", async () => {
@@ -345,6 +382,7 @@ describe("the game sounds", () => {
     );
     const sounds = new Sounds();
     sounds.watchForTap();
+    sounds.setOn(true);
     tap();
     await settle();
     sounds.play("slap");
@@ -357,6 +395,7 @@ describe("the game sounds", () => {
     vi.stubGlobal("AudioContext", undefined);
     const sounds = new Sounds();
     sounds.watchForTap();
+    sounds.setOn(true);
     tap();
     sounds.play("card");
     expect(started).toEqual([]);

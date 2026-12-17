@@ -624,6 +624,44 @@ test.describe("the built page under a page policy with no eval", () => {
     expect(await started()).toBe(before + 1);
   });
 
+  test('with "Game sounds" off no sound file is fetched and nothing sounds', async ({
+    page,
+  }) => {
+    const fetched: string[] = [];
+    page.on("request", (request) => {
+      if (new URL(request.url()).pathname.endsWith(".mp3")) {
+        fetched.push(request.url());
+      }
+    });
+    await page.addInitScript(() => {
+      const scope = window as unknown as { soundsStarted: number };
+      scope.soundsStarted = 0;
+      for (const node of [AudioBufferSourceNode, OscillatorNode]) {
+        const start = node.prototype.start;
+        node.prototype.start = function (...args: [number?]) {
+          scope.soundsStarted += 1;
+          return start.apply(this, args);
+        };
+      }
+    });
+    await page.setViewportSize(PHONE);
+    // The sample person has the sounds turned off.
+    await page.goto(`${site.url}/sample/hand/c/13/only?lang=en&sounds=0`);
+    const card = page.locator('.hand button[aria-label="7 Clubs"]');
+    await expect(card).toHaveAttribute("aria-pressed", "true");
+    // I play my card, the bots play on, and I get the turn again.
+    await card.locator(".playing-card__index").first().click();
+    await expect(turnLine(page)).toContainText("Your turn", {
+      timeout: 15_000,
+    });
+    expect(fetched).toEqual([]);
+    expect(
+      await page.evaluate(
+        () => (window as unknown as { soundsStarted: number }).soundsStarted,
+      ),
+    ).toBe(0);
+  });
+
   // A sound goes with a move that is seen, and one move makes one
   // sound. The Charbarg table draws its picture again on every render:
   // that must not play the sound of the last card again.

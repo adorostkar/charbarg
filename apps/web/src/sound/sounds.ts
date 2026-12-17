@@ -39,8 +39,10 @@ import take from "./files/take.mp3?no-inline";
  *   while the output starts is given to it and comes out when it runs
  *   (`STARTING_MS`). If the output does not start, that sound is
  *   stopped: it does not wait for a later tap.
- * - The person can turn the sounds off in the settings ("Game sounds").
- *   Then nothing plays, and what plays stops.
+ * - The sounds belong to a table: it turns them on when it opens, if
+ *   the person has "Game sounds" on, and off when it is gone. While
+ *   they are off nothing plays, what plays stops, no sound file is
+ *   fetched, and a tap makes no sound output.
  * - The level is low: people talk by voice at the same table.
  *
  * See "Sounds and motion" in design/tilework/DESIGN.md.
@@ -167,7 +169,13 @@ export class Sounds {
   private playing = new Set<AudioScheduledSourceNode>();
   /** When the last recorded sound that was asked for is over. */
   private lastEnd = 0;
-  private on = true;
+  /**
+   * A table is open, and its person has "Game sounds" on. Until then
+   * a tap wakes nothing: no sound output, and no file is fetched.
+   */
+  private on = false;
+  /** The person tapped or pressed a key on this page, at any time. */
+  private tapped = false;
   private watching = false;
 
   /**
@@ -177,7 +185,10 @@ export class Sounds {
   watchForTap(): void {
     if (this.watching || audioContextClass() === null) return;
     this.watching = true;
-    const wake = () => this.wake();
+    const wake = () => {
+      this.tapped = true;
+      this.wake();
+    };
     // `click` is the one that counts on an iPhone: Safari there allows
     // sound from a click, not yet from the touch that comes before it.
     for (const event of ["pointerdown", "keydown", "touchend", "click"]) {
@@ -192,6 +203,8 @@ export class Sounds {
 
   /** The person tapped: make the output, or wake it up again. */
   private wake(): void {
+    // With the sounds off there is nothing to wake.
+    if (!this.on) return;
     const Context = audioContextClass();
     if (Context === null) return;
     if (this.context === null) {
@@ -282,10 +295,19 @@ export class Sounds {
     );
   }
 
-  /** The setting "Game sounds" of the person. Off stops what plays. */
+  /**
+   * Turn the sounds on or off. A table does it: on when it opens, if
+   * the person has "Game sounds" on, and off when the setting goes off
+   * or the table is gone. Off stops what plays.
+   *
+   * A person who tapped before (in the lobby, or on the switch itself)
+   * needs no new tap: the output is made now. A browser that does not
+   * start it without a tap starts it at the next tap.
+   */
   setOn(on: boolean): void {
     this.on = on;
     if (!on) this.stopAll();
+    else if (this.tapped) this.wake();
   }
 
   /**

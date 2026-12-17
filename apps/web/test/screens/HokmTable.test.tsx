@@ -1044,6 +1044,28 @@ describe("the sounds of the table", () => {
       }),
     );
     expect(setOn).toHaveBeenLastCalledWith(false);
+    // The person turns them on again, and then leaves the table: the
+    // sounds go off with it, so a tap in the lobby wakes nothing.
+    page.rerender(table({ me }));
+    expect(setOn).toHaveBeenLastCalledWith(true);
+    page.unmount();
+    expect(setOn).toHaveBeenLastCalledWith(false);
+  });
+
+  test("a table fetches the sound files when it opens, but not for a person who turned the sounds off", () => {
+    const prepare = vi.spyOn(sounds, "prepare").mockImplementation(() => {});
+    const me = sampleMe("en");
+    const off = { ...me, preferences: { ...me.preferences, sounds: false } };
+    const page = render(table({ me: off }));
+    expect(prepare).not.toHaveBeenCalled();
+    // The person turns them on at the table: the files are fetched now.
+    page.rerender(table({ me }));
+    expect(prepare).toHaveBeenCalledTimes(1);
+    page.unmount();
+    // With the sounds on, the table fetches them as it opens.
+    prepare.mockClear();
+    render(table({ me }));
+    expect(prepare).toHaveBeenCalledTimes(1);
   });
 });
 

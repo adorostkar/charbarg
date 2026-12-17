@@ -403,7 +403,7 @@ In the app: `HokmTableScreen.tsx`, `HokmCloth.tsx`, `hokmTable.ts`, and the file
 - Nobody can play a card during the scene. The server holds the next turn, the timer and the bots for the same 2.5 s (`TRUMP_SCENE` in `packages/protocol`), so no time of a turn is lost.
 - Reduced motion: the star and the plate show in the middle, then the trump stands in its corner. Nothing moves.
 - A person who opens the table during the scene or later sees the trump in its corner at once, with no scene.
-- The site has no sounds, so the scene has none.
+- The scene has one sound: a slap, when the suit shows in the middle. See "Sounds and motion".
 - Shelem has the same scene. There the first card of the hand makes the trump: the card lands in the middle (0.5 s), then the star shows over it (1.2 s) and goes to the corner (0.8 s). The plate says "Babak’s first card" or "Your first card".
 
 **End of a hand** (`s-hand1`, `s-handkot`, `s-handhk`)
@@ -1023,7 +1023,8 @@ What has no sound, because the others see no move: the calls of Shelem and Spade
   - A table fetches the sound files and reads them when it opens, before anybody tapped. A browser allows that; it only allows no sound. (The first version fetched them at the first tap. They were not there in time, and the first deal was silent.)
   - The sound output of a browser needs a moment to start after the first tap: at once in Chrome, 0.05 s in Safari, 0.14 s in Firefox, up to 0.3 s on an iPhone (measured). A sound that is asked for in that moment is given to the output and comes out when it runs, so it is a little late and not lost. This holds for 0.4 s after a tap. If the output has not started by then, what was given to it is stopped: it never comes out at a later tap.
   - **On an iPhone, Safari allows sound from the click of a tap, not from the touch before it.** The sounds listen for the click too. (The first version listened for the touch only: the first tap made no sound possible, and everything was silent until the second tap.)
-- **"Game sounds" in the settings turns every sound off**, and stops what plays. It is on at the start.
+- **"Game sounds" in the settings turns every sound off**, and stops what plays. It is on at the start. With it off no sound file is fetched, and a tap makes no sound output.
+- **The sounds belong to a table.** It turns them on when it opens and off when it is gone. A tap in the lobby or on another page wakes nothing and fetches nothing. A person who tapped before the table opened (in the lobby, or on the switch itself) needs no new tap at the table.
 - **The level is low** (0.4 of full, and each sound lower than that): people talk by voice at the same table.
 - Each card sound plays a little higher or lower each time, and most have two or three recordings, so no two cards sound the same.
 - The card sounds are recorded: parts of "Casino Audio" by Kenney, licence CC0 (`apps/web/src/sound/files/README.md` names every file). They are 9 small MP3 files, 43 KB together, served by the site itself, and fetched when a table opens (not when "Game sounds" is off). "Your turn" has no file: the browser makes the two notes.
