@@ -133,9 +133,9 @@ for another:
   other devices are signed out.
 - The language. It is the same choice as the button in the bar, and it
   goes to the account.
-- My settings for play, in the box "At the table": auto-play and the
-  layout of my hand (`Me.preferences`, saved with `updateMe`). See
-  below.
+- My settings for play, in the box "At the table": the sounds of the
+  game, auto-play and the layout of my hand (`Me.preferences`, saved
+  with `updateMe`). See below.
 - The other devices (`getOtherLogins`, `endOtherLogins`): how many, and
   "Sign out everywhere else".
 - The email address is shown and cannot be changed there.
@@ -149,11 +149,9 @@ which opens a small sheet (`GuestRenameForm` in
 other sample people are taken, and the current password is "charbarg".
 The story `e2e/account.spec.ts` does all of it on the real server.
 
-The settings for play belong to the person, not to a table:
-"Auto-play" (off at the start) and "My cards", the layout of the hand
-(two rows at the start). The account also keeps "Game sounds"
-(`preferences.sounds`), but the game has no sounds yet, so no page
-shows that switch or changes its value. One part
+The settings for play belong to the person, not to a table: "Game
+sounds" (on at the start), "Auto-play" (off at the start) and "My
+cards", the layout of the hand (two rows at the start). One part
 draws them, `ui/PlaySettings.tsx`. It stands on the account page, and
 in the frame of every table (`TableShell`): in the panel behind the
 handle on the phone, behind the button "Settings" of the bar on
@@ -908,6 +906,26 @@ The preview is a tool for review. It is not part of the design.
 The icon is the four-leaf mark of the site on a lapis tile. The files are
 in `public/`: `favicon.svg`, a 32 px PNG for browsers that do not show SVG
 icons, and a 180 px PNG for the home screen of a phone.
+
+## Sounds
+
+The game sounds are in `src/sound/`: `sounds.ts` plays them, and
+`files/` holds 9 short MP3 files. They are parts of **Casino Audio
+(1.1) by Kenney Vleugels**, <https://kenney.nl/assets/casino-audio>,
+licence **Creative Commons Zero (CC0 1.0)**: free to use, also in a
+commercial project, with no fee and no credit needed.
+`src/sound/files/README.md` names the part of the pack each file is
+cut from. "Your turn" has no file: the browser makes its two notes.
+
+The files are part of the build (Vite puts them under `/assets/` with a
+hash in the name), so the site serves them itself. The page fetches
+them after the first tap of a person and plays them with Web Audio. The
+page policy `default-src 'self'` allows that as it is.
+
+"Sounds and motion" in `design/tilework/DESIGN.md` says when a sound
+plays and what moves. `src/screens/table/deal.ts` has the deal, and
+`src/screens/table/motion.ts` the played card, the won trick and the
+hook that plays the sounds of a picture.
 
 ## Fonts and table art
 

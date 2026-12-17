@@ -1,6 +1,7 @@
 import { hokm, type HokmEvent, type HokmState } from "@charbarg/engine";
 import {
   DEFAULT_PREFERENCES,
+  dealMs,
   HAKEM_SEARCH,
   TRUMP_SCENE,
   trumpSceneMs,
@@ -32,10 +33,15 @@ import {
   withBots,
 } from "../../src/sample/table.tsx";
 import { HokmTableScreen } from "../../src/screens/table/HokmTableScreen.tsx";
-import { type HokmGameMessage } from "../../src/screens/table/hokmTable.ts";
+import {
+  TRICK_HOLD_MS,
+  type HokmGameMessage,
+} from "../../src/screens/table/hokmTable.ts";
 import { TIMEOUT_SLIP_MS } from "../../src/screens/table/moments/Timeout.tsx";
 import { AUTO_PLAY_NOTE_MS, AUTO_PLAY_WAIT_MS } from "../../src/ui/autoPlay.ts";
 import { ToastProvider } from "../../src/ui/Toast.tsx";
+import { CARD_FLY_MS, TRICK_TAKE } from "../../src/screens/table/motion.ts";
+import { sounds } from "../../src/sound/sounds.ts";
 
 type Props = Parameters<typeof HokmTableScreen>[0];
 
@@ -708,9 +714,10 @@ describe("the trump that was just chosen", () => {
     played(chosen(1));
     expect(scene()!.classList.contains("is-shown")).toBe(true);
     expect(scene()!.textContent).toBe("Hearts is trumpBabak chose it");
-    // The mark of the corner is not there yet, and my 13 cards are.
+    // The mark of the corner is not there yet. I hold my first five
+    // cards: the other eight are dealt after the scene.
     expect(corner()).toBeNull();
-    expect(document.querySelectorAll(".hand .playing-card")).toHaveLength(13);
+    expect(document.querySelectorAll(".hand .playing-card")).toHaveLength(5);
     expect(document.querySelector(".hand .is-ok")).toBeNull();
 
     act(() => vi.advanceTimersByTime(TRUMP_SCENE.shownMs));
@@ -722,6 +729,14 @@ describe("the trump that was just chosen", () => {
     expect(scene()).toBeNull();
     expect(corner()).not.toBeNull();
     expect(document.querySelector(".trump-landing")).toBeNull();
+    // Now the eight cards go out, 4 and 4, in packets from the dealer.
+    // Mine come in with their packets.
+    expect(document.querySelectorAll(".deal .deal__packet")).toHaveLength(8);
+    expect(document.querySelectorAll(".hand .playing-card")).toHaveLength(13);
+    expect(document.querySelectorAll(".hand .is-dealt")).toHaveLength(8);
+    act(() => vi.advanceTimersByTime(dealMs(2)));
+    expect(document.querySelector(".deal")).toBeNull();
+    expect(document.querySelector(".hand .is-dealt")).toBeNull();
   });
 
   test("the scene is as long as the server waits, and then the Hakem may lead", () => {
@@ -733,6 +748,10 @@ describe("the trump that was just chosen", () => {
     expect(document.querySelector(".hand .is-ok")).toBeNull();
     act(() => vi.advanceTimersByTime(1));
     expect(scene()).toBeNull();
+    // The server waits for the deal too: nobody plays while it goes.
+    act(() => vi.advanceTimersByTime(dealMs(2) - 1));
+    expect(document.querySelector(".hand .is-ok")).toBeNull();
+    act(() => vi.advanceTimersByTime(1));
     expect(document.querySelectorAll(".hand .is-ok")).toHaveLength(13);
   });
 
@@ -850,6 +869,86 @@ describe("leaving the table", () => {
     render(table({}, "phone"));
     expect(leaveButton().closest(".table-panel")).toBeTruthy();
     expect(leaveButton().closest(".table-bar")).toBeNull();
+  });
+});
+
+describe("the sounds of the table", () => {
+  const at = (state: HokmState, seq: number, events: HokmEvent[] = []) =>
+    sampleMessage({ id: "g", state, seq, events, now: 0 }, null);
+  /** What the table asked the sounds to play: the name, and the wait. */
+  const cues = () => {
+    const play = vi.spyOn(sounds, "play").mockImplementation(() => {});
+    return () => play.mock.calls.map(([name, wait]) => [name, wait ?? 0]);
+  };
+  afterEach(() => vi.restoreAllMocks());
+
+  test("a person who opens the table in the middle of a hand hears nothing, also when it is their turn", () => {
+    const asked = cues();
+    render(table({ game: at(sampleHokmState(), 7) }));
+    expect(screen.getByText("Your turn")).toBeTruthy();
+    expect(asked()).toEqual([]);
+  });
+
+  test("a card that is played leaves a hand and lands, and a trick that is won slides away inside its time", () => {
+    vi.useFakeTimers();
+    const asked = cues();
+    const start = sampleHokmState();
+    const page = render(table({ game: at(start, 0) }));
+    // My ace is the fourth card: it wins the trick.
+    const won = hokm.apply(start, 0, { type: "playCard", card: "AC" });
+    page.rerender(table({ game: at(won.state, 1, won.events) }));
+    expect(asked()).toEqual([
+      ["swish", 0],
+      ["land", CARD_FLY_MS - 50],
+      ["take", TRICK_TAKE.atMs],
+    ]);
+    expect(TRICK_TAKE.atMs + TRICK_TAKE.slideMs).toBeLessThanOrEqual(
+      TRICK_HOLD_MS,
+    );
+    // The cards slide to me: I won.
+    expect(document.querySelector(".trick")!.className).toBe(
+      "trick trick--to-s",
+    );
+    // After the trick it is my turn again: two soft notes.
+    act(() => vi.advanceTimersByTime(TRICK_HOLD_MS));
+    expect(document.querySelector(".trick")!.className).toBe("trick");
+    expect(asked().slice(3)).toEqual([["turn", 0]]);
+
+    // I lead a card: it travels and lands, and no trick is taken.
+    const led = hokm.apply(won.state, 0, { type: "playCard", card: "KS" });
+    page.rerender(table({ game: at(led.state, 2, led.events) }));
+    expect(asked().slice(4)).toEqual([
+      ["swish", 0],
+      ["land", CARD_FLY_MS - 50],
+    ]);
+  });
+
+  test("the trump that is named has its slap, and then every packet of the deal its swish", () => {
+    vi.useFakeTimers();
+    const asked = cues();
+    const before = sampleFirstHand(1, ["AS", "KS", "9S", "QH", "7D"]);
+    const step = hokm.apply(before, 1, { type: "chooseTrump", suit: "H" });
+    const page = render(table({ game: at(before, 0) }));
+    page.rerender(table({ game: at(step.state, 1, step.events) }));
+    expect(asked()).toEqual([["slap", 0]]);
+    act(() => vi.advanceTimersByTime(trumpSceneMs()));
+    // Two rounds to four seats: eight packets, one after another.
+    expect(asked().slice(1)).toEqual(
+      [0, 75, 150, 225, 300, 375, 450, 525].map((wait) => ["deal", wait]),
+    );
+  });
+
+  test("the setting of the person turns the sounds off and on", () => {
+    const setOn = vi.spyOn(sounds, "setOn");
+    const me = sampleMe("en");
+    const page = render(table({ me }));
+    expect(setOn).toHaveBeenLastCalledWith(true);
+    page.rerender(
+      table({
+        me: { ...me, preferences: { ...me.preferences, sounds: false } },
+      }),
+    );
+    expect(setOn).toHaveBeenLastCalledWith(false);
   });
 });
 
@@ -1638,16 +1737,12 @@ describe("the panel with the top bar", () => {
     // One tap opens the panel. The switches stand in it.
     await userEvent.click(openHandle());
     const panel = within(screen.getByRole("region", { name: "Settings" }));
-    const onPhone = within(panel.getByRole("group", { name: "Auto-play" }));
+    const sounds = within(panel.getByRole("group", { name: "Game sounds" }));
     expect(
-      onPhone.getByRole("button", { name: "Off" }).getAttribute("aria-pressed"),
+      sounds.getByRole("button", { name: "On" }).getAttribute("aria-pressed"),
     ).toBe("true");
-    await userEvent.click(onPhone.getByRole("button", { name: "On" }));
-    expect(onSetPreferences).toHaveBeenCalledExactlyOnceWith({
-      autoPlay: true,
-    });
-    // The game has no sounds yet, so it has no switch for them.
-    expect(panel.queryByRole("group", { name: "Game sounds" })).toBeNull();
+    await userEvent.click(sounds.getByRole("button", { name: "Off" }));
+    expect(onSetPreferences).toHaveBeenCalledExactlyOnceWith({ sounds: false });
     expect(screen.queryByRole("button", { name: "Settings" })).toBeNull();
     unmount();
 
@@ -1658,8 +1753,6 @@ describe("the panel with the top bar", () => {
     const auto = within(sheet.getByRole("group", { name: "Auto-play" }));
     await userEvent.click(auto.getByRole("button", { name: "On" }));
     expect(onSetPreferences).toHaveBeenLastCalledWith({ autoPlay: true });
-    expect(onSetPreferences).toHaveBeenCalledTimes(2);
-    expect(sheet.queryByRole("group", { name: "Game sounds" })).toBeNull();
   });
 
   test("my hand lies in the layout of my settings, and changes at once in the middle of a hand", () => {

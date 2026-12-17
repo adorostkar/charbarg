@@ -161,8 +161,7 @@ test("a person changes their name and their password, and signs out their other 
  * My switches for play on the real server: they belong to the person.
  * Niloufar turns auto-play on in "My account". It is still on after the
  * page is loaded again, and the table she opens shows the same. There
- * she turns it off again, and her account page has that too. The game
- * has no sounds yet, so no page has a switch for them.
+ * she turns the game sounds off, and her account page has that too.
  */
 const NILOUFAR: Person = {
   email: "account-niloufar@e2e.test",
@@ -181,10 +180,10 @@ test("my settings for play are kept with the person, and are the same on the acc
   const off = (name: string) =>
     page.getByRole("group", { name }).getByRole("button", { name: "Off" });
 
-  // A new person: auto-play off. There is no switch for sounds.
+  // A new person: sounds on, auto-play off.
   await openAccount(page, NILOUFAR.name);
+  await expect(on("Game sounds")).toHaveAttribute("aria-pressed", "true");
   await expect(off("Auto-play")).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByRole("group", { name: "Game sounds" })).toHaveCount(0);
 
   await on("Auto-play").click();
   await expect(on("Auto-play")).toHaveAttribute("aria-pressed", "true");
@@ -198,6 +197,7 @@ test("my settings for play are kept with the person, and are the same on the acc
   await page.reload();
   await expect(on("Auto-play")).toHaveAttribute("aria-pressed", "true");
   await expect(layout("Fan")).toHaveAttribute("aria-pressed", "true");
+  await expect(on("Game sounds")).toHaveAttribute("aria-pressed", "true");
 
   // At a table the same switches stand behind "Settings".
   await page.getByRole("link", { name: "Tables" }).first().click();
@@ -213,16 +213,13 @@ test("my settings for play are kept with the person, and are the same on the acc
     }),
   ).toHaveAttribute("aria-pressed", "true");
   await expect(layout("Fan")).toHaveAttribute("aria-pressed", "true");
-  await expect(sheet.getByRole("group", { name: "Game sounds" })).toHaveCount(
-    0,
-  );
-  await off("Auto-play").click();
-  await expect(off("Auto-play")).toHaveAttribute("aria-pressed", "true");
+  await off("Game sounds").click();
+  await expect(off("Game sounds")).toHaveAttribute("aria-pressed", "true");
   await sheet.getByRole("button", { name: "Close" }).click();
 
   // The account page has what was chosen at the table.
   await page.getByRole("link", { name: "Lobby" }).click();
   await openAccount(page, NILOUFAR.name);
-  await expect(off("Auto-play")).toHaveAttribute("aria-pressed", "true");
-  await expect(layout("Fan")).toHaveAttribute("aria-pressed", "true");
+  await expect(off("Game sounds")).toHaveAttribute("aria-pressed", "true");
+  await expect(on("Auto-play")).toHaveAttribute("aria-pressed", "true");
 });

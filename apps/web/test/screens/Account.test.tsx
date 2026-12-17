@@ -131,18 +131,20 @@ describe("my account: the password", () => {
 });
 
 describe("my account: the switches for play", () => {
-  test("the box has the switch for auto-play and none for sounds, says what it does, and a tap saves it", async () => {
+  test("the box has both switches, says what each does, and a tap saves it", async () => {
     const onSetPreferences = vi.fn(nothing);
     show({ onSetPreferences });
     expect(screen.getByRole("heading", { name: "At the table" })).toBeTruthy();
     const auto = within(screen.getByRole("group", { name: "Auto-play" }));
-    // Auto-play is off until the person changes it.
+    const sounds = within(screen.getByRole("group", { name: "Game sounds" }));
+    // Sounds are on and auto-play is off until the person changes them.
+    expect(
+      sounds.getByRole("button", { name: "On" }).getAttribute("aria-pressed"),
+    ).toBe("true");
     expect(
       auto.getByRole("button", { name: "Off" }).getAttribute("aria-pressed"),
     ).toBe("true");
-    // The game has no sounds yet, so it has no switch for them.
-    expect(screen.queryByRole("group", { name: "Game sounds" })).toBeNull();
-    expect(screen.queryByText(/does not change the voice/)).toBeNull();
+    expect(screen.getByText(/does not change the voice/)).toBeTruthy();
     expect(screen.getByText(/the game plays it for you/)).toBeTruthy();
 
     await userEvent.click(auto.getByRole("button", { name: "On" }));

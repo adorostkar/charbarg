@@ -46,6 +46,7 @@ import {
   STOP_MS,
   type CharbargGameMessage,
 } from "../../../src/screens/table/charbarg/charbargTable.ts";
+import { sounds } from "../../../src/sound/sounds.ts";
 import { ToastProvider } from "../../../src/ui/Toast.tsx";
 
 type Props = Parameters<typeof CharbargTableScreen>[0];
@@ -676,6 +677,24 @@ describe("what happens on the table", () => {
     expect(
       scoreLine().getByRole("img", { name: "We: 12 cards won, 0 surs" }),
     ).toBeTruthy();
+  });
+
+  test("a card that takes cards sounds like a play, and the cards it takes slide away when their look is over", () => {
+    const asked = vi.spyOn(sounds, "play").mockImplementation(() => {});
+    const { before, after } = stepOf(
+      sampleGame(sampleFourState()),
+      0,
+      play("4C", "5D", "2C"),
+    );
+    const { rerender } = render(table({ game: before }));
+    expect(asked).not.toHaveBeenCalled();
+    rerender(table({ game: after }));
+    expect(asked.mock.calls).toEqual([
+      ["swish"],
+      ["land", 250],
+      ["take", CAPTURE_HOLD_MS - 250],
+    ]);
+    asked.mockRestore();
   });
 
   test("a card that stays is laid at once and slides in from its player", () => {

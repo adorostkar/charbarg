@@ -146,8 +146,9 @@ test("they play a hand, with chat, a reaction, a new connection, and a watcher w
     await expect(scene(page)).toContainText(/ is trump.+ chose it$/);
   }
   console.log(`TRUMP SCENE: ${await scene(leila).textContent()}`);
-  // The cards of the hand are there, and nobody can play one yet.
-  await expect(handCards(leila)).toHaveCount(13);
+  // During the scene a player holds the first five cards, and nobody
+  // can play one. The other eight are dealt after it.
+  await expect(handCards(leila)).toHaveCount(5);
   await expect(leila.locator('.hand [aria-disabled="false"]')).toHaveCount(0);
   // Then the suit goes to its corner, and the scene is over.
   for (const page of [omid, leila, admin]) {
@@ -252,8 +253,9 @@ test("they play a hand, with chat, a reaction, a new connection, and a watcher w
       .getByRole("img", { name: /^Trump:/ })
       .isVisible(),
   );
+  // The last eight cards are dealt after the scene of the trump.
   for (const page of players) {
-    expect(await handCards(page).count()).toBeGreaterThanOrEqual(12);
+    await expect.poll(() => handCards(page).count()).toBeGreaterThanOrEqual(12);
   }
   await expect(turnLine(omid)).not.toBeEmpty();
   // The watcher still holds no cards, and the table asks nothing of them.

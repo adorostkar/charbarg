@@ -211,6 +211,7 @@ export function AccountScreen(props: {
           <PlaySettings
             preferences={me.preferences}
             onChange={props.onSetPreferences}
+            full
           />
         </Panel>
 
