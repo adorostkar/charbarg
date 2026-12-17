@@ -1,11 +1,11 @@
+import card1 from "./files/card-1.mp3?no-inline";
+import card2 from "./files/card-2.mp3?no-inline";
 import deal1 from "./files/deal-1.mp3?no-inline";
 import deal2 from "./files/deal-2.mp3?no-inline";
-import deal3 from "./files/deal-3.mp3?no-inline";
-import land1 from "./files/land-1.mp3?no-inline";
-import land2 from "./files/land-2.mp3?no-inline";
+import flip1 from "./files/flip-1.mp3?no-inline";
+import flip2 from "./files/flip-2.mp3?no-inline";
+import flip3 from "./files/flip-3.mp3?no-inline";
 import slap from "./files/slap.mp3?no-inline";
-import swish1 from "./files/swish-1.mp3?no-inline";
-import swish2 from "./files/swish-2.mp3?no-inline";
 import take from "./files/take.mp3?no-inline";
 
 /*
@@ -16,14 +16,19 @@ import take from "./files/take.mp3?no-inline";
  */
 
 /*
- * The sounds of a game: a card that is dealt, played and taken, the
- * trump, and "your turn".
+ * The sounds of a game: cards that are dealt, a card that is played, a
+ * trick that is taken, the trump, and "your turn".
  *
  * The card sounds are recorded sounds, cut from "Casino Audio" by Kenney
  * (CC0): see `files/README.md`. "Your turn" is two soft notes that the
  * browser makes itself.
  *
  * The rules:
+ * - A sound goes with a move that the person sees at that moment, and
+ *   one move makes one sound. So a page in the back plays no card
+ *   sound: only "your turn", which is for that case.
+ * - "Your turn" never plays together with another sound. It waits
+ *   until the other sounds are over, and a little longer.
  * - No sound before the person tapped or pressed a key: a browser allows
  *   none before that. A sound that is asked for before is dropped, not
  *   kept for later.
@@ -36,12 +41,12 @@ import take from "./files/take.mp3?no-inline";
 
 /** The sounds by name. */
 export type SoundName =
-  /** A packet of cards goes to a seat. */
+  /** Cards are dealt: one calm sound for a whole deal. */
   | "deal"
-  /** A card leaves a hand. */
-  | "swish"
-  /** A card lands on the cloth. */
-  | "land"
+  /** One card is turned face up, to find the first Hakem. */
+  | "flip"
+  /** A card is played: it travels to the middle. */
+  | "card"
   /** The cards of a trick slide to the player who won it. */
   | "take"
   /** The trump is named. */
@@ -51,18 +56,18 @@ export type SoundName =
 
 /** The files of each recorded sound: one of them plays, by chance. */
 const FILES: Record<Exclude<SoundName, "turn">, readonly string[]> = {
-  deal: [deal1, deal2, deal3],
-  swish: [swish1, swish2],
-  land: [land1, land2],
+  deal: [deal1, deal2],
+  flip: [flip1, flip2, flip3],
+  card: [card1, card2],
   take: [take],
   slap: [slap],
 };
 
 /** How loud each sound is, from 0 to 1, before the level of all sounds. */
 const LEVELS: Record<SoundName, number> = {
-  deal: 0.32,
-  swish: 0.6,
-  land: 0.7,
+  deal: 0.45,
+  flip: 0.32,
+  card: 0.6,
   take: 0.6,
   slap: 1,
   turn: 0.5,
@@ -70,6 +75,17 @@ const LEVELS: Record<SoundName, number> = {
 
 /** The level of all sounds together. Low, under the voices of the table. */
 export const SOUND_LEVEL = 0.4;
+
+/**
+ * "Your turn" starts this long after the last other sound is over, in
+ * seconds. So nobody takes it for the sound of the card before.
+ */
+export const TURN_GAP = 0.25;
+
+/** Stop a sound that was asked for and did not start yet. */
+export type CancelSound = () => void;
+
+const nothing: CancelSound = () => {};
 
 /** A recorded sound, ready to play. */
 interface Clip {
@@ -106,7 +122,10 @@ export class Sounds {
   private out: GainNode | null = null;
   private clips = new Map<string, Clip>();
   private loading = false;
+  /** The sounds that play or wait. */
   private playing = new Set<AudioScheduledSourceNode>();
+  /** When the last recorded sound that was asked for is over. */
+  private lastEnd = 0;
   private on = true;
   private watching = false;
 
@@ -193,31 +212,48 @@ export class Sounds {
 
   /**
    * Play a sound, now or `afterMs` from now. It is dropped when the
-   * sounds are off or the person has not tapped yet.
+   * sounds are off, when the person has not tapped yet, and when the
+   * page is in the back (but "your turn" plays there).
+   *
+   * "Your turn" waits until the other sounds are over.
+   *
+   * The answer stops the sound, if it did not start yet: for a move
+   * that does not happen after all.
    */
-  play(name: SoundName, afterMs = 0): void {
+  play(name: SoundName, afterMs = 0): CancelSound {
     const context = this.ready();
-    if (context === null) return;
+    if (context === null) return nothing;
     const at = context.currentTime + Math.max(0, afterMs) / 1000;
     if (name === "turn") {
-      this.note(context, 784, at, 0.16);
-      this.note(context, 1047, at + 0.11, 0.26);
-      return;
+      const start = Math.max(at, this.lastEnd + TURN_GAP);
+      const notes = [
+        this.note(context, 784, start, 0.16),
+        this.note(context, 1047, start + 0.11, 0.26),
+      ];
+      return () => notes.forEach((note) => this.cancel(note, start));
     }
+    // Nobody sees the cards of a page in the back.
+    if (typeof document !== "undefined" && document.hidden) return nothing;
     const files = FILES[name];
     const clip = this.clips.get(
       files[Math.floor(Math.random() * files.length)]!,
     );
-    if (!clip) return;
+    if (!clip) return nothing;
     const source = context.createBufferSource();
     source.buffer = clip.buffer;
     // No two cards sound the same: a little higher or lower each time.
-    source.playbackRate.value = 0.94 + Math.random() * 0.12;
+    const rate = 0.94 + Math.random() * 0.12;
+    source.playbackRate.value = rate;
     const level = context.createGain();
     level.gain.value = LEVELS[name];
     source.connect(level).connect(this.out!);
     this.keep(source);
+    this.lastEnd = Math.max(
+      this.lastEnd,
+      at + (clip.buffer.duration - clip.lead) / rate,
+    );
     source.start(at, clip.lead);
+    return () => this.cancel(source, at);
   }
 
   /** One soft note of "your turn". */
@@ -226,7 +262,7 @@ export class Sounds {
     hertz: number,
     at: number,
     seconds: number,
-  ): void {
+  ): AudioScheduledSourceNode {
     const tone = context.createOscillator();
     tone.type = "sine";
     tone.frequency.value = hertz;
@@ -238,12 +274,25 @@ export class Sounds {
     this.keep(tone);
     tone.start(at);
     tone.stop(at + seconds + 0.02);
+    return tone;
   }
 
-  /** Remember a sound while it plays, so "off" can stop it. */
+  /** Remember a sound while it plays or waits, so it can be stopped. */
   private keep(source: AudioScheduledSourceNode): void {
     this.playing.add(source);
     source.onended = () => this.playing.delete(source);
+  }
+
+  /** Stop a sound that waits. One that plays goes on to its end. */
+  private cancel(source: AudioScheduledSourceNode, at: number): void {
+    if (!this.playing.has(source)) return;
+    if (this.context === null || this.context.currentTime >= at) return;
+    this.playing.delete(source);
+    try {
+      source.stop();
+    } catch {
+      // It ended in this moment.
+    }
   }
 }
 

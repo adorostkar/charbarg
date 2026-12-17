@@ -17,7 +17,7 @@ import { TrumpMark } from "../../../ui/SeatMark.tsx";
 import { TrumpScene } from "../moments/TrumpScene.tsx";
 import { seatAt, sideOf, sortHand } from "../common.ts";
 import {
-  playCardSound,
+  playTake,
   trickTake,
   TRICK_TAKE,
   useFrameSounds,
@@ -99,11 +99,11 @@ export function ShelemCloth(props: {
   const myTurn = frame.live && mine(view.turn);
   // The sounds of this picture: a card that is played, a trick that is
   // taken, the trump that is named.
-  useFrameSounds(frame, () => {
-    if (frame.fresh) playCardSound();
-    if (frame.wonBy !== null) sounds.play("take", TRICK_TAKE.atMs);
-    if (frame.trumpScene?.stage === "shown") sounds.play("slap");
-  });
+  useFrameSounds(frame.news, () => [
+    frame.fresh && sounds.play("card"),
+    frame.wonBy !== null && playTake(TRICK_TAKE),
+    frame.trumpScene?.stage === "shown" && sounds.play("slap"),
+  ]);
   useTurnSound(myTurn);
   const take = trickTake(
     frame.wonBy === null ? null : sideOf(frame.wonBy, me, SHELEM_SEATS),

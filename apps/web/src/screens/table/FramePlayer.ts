@@ -17,7 +17,28 @@ export interface HeldFrame {
    * milliseconds. 0 for the picture of the game as it is now.
    */
   holdMs: number;
+  /**
+   * The player sets this when the picture comes on show as news: a
+   * number that no other picture of this table has. The sounds of a
+   * picture play once for this number (`useFrameSounds`).
+   *
+   * It is left out for a picture that is no news: one that only took
+   * the place of the picture of the same step (a seat was taken back, a
+   * player left), and a fixed picture that no player shows. Nothing was
+   * played then, so nothing sounds.
+   *
+   * A screen may copy a picture (`{ ...frame, live: false }`) on every
+   * render. The copy has the same number, so it does not sound again.
+   */
+  news?: number;
 }
+
+/**
+ * The pictures that took the place of the picture of the same step (see
+ * `renew`). Such a picture is no news: what it shows as new was shown
+ * before.
+ */
+const renewed = new WeakSet<object>();
 
 /**
  * The pictures to show for a new message, in order. `before` is the
@@ -46,6 +67,8 @@ export class FramePlayer<M extends GameStep, F extends HeldFrame> {
    */
   private endsAt: number | null = null;
   private listeners = new Set<() => void>();
+  /** Counts the pictures that came on show as news. */
+  private shown = 0;
   private readonly framesFor: FramesFor<M, F>;
   /** Add this to the local clock to get the clock of the server. */
   clockOffset = 0;
@@ -60,8 +83,14 @@ export class FramePlayer<M extends GameStep, F extends HeldFrame> {
     this.lastMessage = message;
     this.clockOffset = message.now - Date.now();
     const frames = this.framesFor(before, message);
-    if (this.frame === null) this.frame = frames.shift() ?? null;
+    if (this.frame === null) this.show(frames.shift() ?? null);
     this.waiting.push(...frames);
+  }
+
+  /** Put a picture on show as news. */
+  private show(frame: F | null): void {
+    if (frame && !renewed.has(frame)) frame.news = this.shown += 1;
+    this.frame = frame;
   }
 
   /**
@@ -118,9 +147,11 @@ export class FramePlayer<M extends GameStep, F extends HeldFrame> {
       // The last picture that waits is the game as it is now.
       this.waiting[this.waiting.length - 1] = live;
     } else if (this.frame === null || this.frame.holdMs === 0) {
+      renewed.add(live);
       this.frame = live;
       this.tell();
     } else {
+      renewed.add(live);
       this.waiting.push(live);
     }
   }
@@ -133,7 +164,7 @@ export class FramePlayer<M extends GameStep, F extends HeldFrame> {
       // Pictures that are not held need no time: go to the newest one.
       const stop = this.waiting.findIndex((frame) => frame.holdMs > 0);
       const upTo = stop === -1 ? this.waiting.length - 1 : stop;
-      this.frame = this.waiting[upTo]!;
+      this.show(this.waiting[upTo]!);
       this.waiting = this.waiting.slice(upTo + 1);
       this.tell();
     }
@@ -148,7 +179,7 @@ export class FramePlayer<M extends GameStep, F extends HeldFrame> {
           this.endsAt = null;
           const next = this.waiting.shift();
           if (next) {
-            this.frame = next;
+            this.show(next);
             this.tell();
           }
           this.run();

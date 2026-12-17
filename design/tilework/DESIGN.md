@@ -68,7 +68,7 @@ These rules were decided after the pictures were drawn. The site follows the rul
 | "You were away too long", at a table with no bots | The old cloth under the layer. | The table before a game under the layer, because that is what the table is then. |
 | Watching a Poker table | "Sit here" on the free seats at the sides. | The free seat at the bottom says "Sit here" too. |
 | My hand on a phone | One row for every hand. The cards I may play are lifted. | A person chooses one of three layouts in the settings: big cards, a fan, or two rows. See "The three layouts of my hand". No card is lifted before I touch it. |
-| Sound and motion in Hokm, Shelem, Spades and Charbarg | No sound. A played card slides in from 34 px, and cards appear when they are dealt. | Cards are dealt in packets, a played card travels from its player, a won trick slides to the winner, and each has a sound. See "Sounds and motion". |
+| Sound and motion in Hokm, Shelem, Spades and Charbarg | No sound. A played card slides in from 34 px, and cards appear when they are dealt. | Cards are dealt in packets, a played card travels from its player, a won trick slides to the winner, a capture in Charbarg slides to its player, and each of these moves has one sound. See "Sounds and motion". |
 | Greeting, "See all games" | A fixed "Good evening". The link only shows a message. | The greeting follows the clock. "See all games" shows the rest in place, and "Older games" loads more. |
 
 Small shifts of a few pixels between the mockup and the site are not listed here. They are not rules.
@@ -985,32 +985,47 @@ The site owner asked for it (16 December 2026): a swish when a card is dealt or 
 | Cards are dealt | Packets of card backs fly from the dealer to the seats, round by round: in one round each seat gets one packet, the first seat first. My own cards come in when their packet lands. The packets are those of the game: 5 (Hokm, the first cards), 4 and 4 (Hokm, after the trump), 4, 4, 4 and 4 to the middle (Shelem), 5, 4, 4 (Spades), 4 and at the start of a hand 4 to the table (Charbarg). The dealer is the seat before the one that gets cards first. | 0.6 s for one round, 0.9 s for two, 1.2 s for three (`DEAL` in `packages/protocol`). Never one move for each card. |
 | A card is played | It travels from its player to its place in the middle: a card of mine from my hand, the others from their seats. It lies at its own level from the start (the fixed order of the trick), so it never lies over a card first and then under it. | 0.3 s. It was 0.28 s before, so the game is not slower. |
 | A trick is won | After a look of 1.1 s the cards slide to the player who won it and fade. | 0.42 s, inside the 1.6 s the trick was held before. No time is added. |
-| Charbarg | A card that stays slides in from its player, and a capture is held for a look, as before. Only the deal is new. | |
+| Charbarg: a card is put down | It slides in from its player, a short way, as before. A card that takes cards does the same. | 0.28 s |
+| Charbarg: a capture | After a look of 0.68 s the card and the cards it takes slide to the player who took them and fade. They pass over the cards that stay. | 0.4 s, inside the 1.1 s the capture was held before. No time is added. |
 
 - **The page and the server keep the same time.** A won trick stays 1.6 s, the result of a hand 4 s after it, a deal 0.6 to 1.2 s: the server holds the next turn, its timer and the bots for the sum (`TRICK_GAME`, `CHARBARG_HAND_END` and `DEAL` in `packages/protocol`). A picture that is held keeps its end time when a new message comes in. Measured at a local table with bots (16 December 2026): from the last card of a hand to the first picture I can play, 6.23 s on the page, and 6.20 s is the wait of the server; after a trick 1.63 s and 1.60 s.
 - **Nobody can play during a deal.** The picture of the deal is held, like the scene of the trump. The server holds the next turn, its timer and the bots for the same time, so no time of a turn is lost. The deal is the last thing its step shows: the search for the first Hakem, the end of a hand, the three passes of Shelem and the scene of the trump come first.
 - Before the deal of a step the cards of that step are not there. During the scene of the trump in Hokm I hold my first five cards, and the other eight come after it. When all three passed in Shelem, the cards are gathered while the words show, and then the new ones are dealt.
-- **Reduced motion**: nothing travels. The cards are there, a played card lies in its place, a won trick stays until its time is over. The sounds stay.
+- **Reduced motion**: nothing travels. The cards are there, a played card lies in its place, a won trick or a capture stays until its time is over. A sound stays where something is still seen at that moment (a card shows, cards are dealt, the trump shows). The sound of the slide of a trick or a capture is not played, because nothing slides.
 - **A person who opens the table in the middle** sees the game as it is: no deal, no card on its way.
 
 **What sounds**
 
-| Sound | When |
-|---|---|
-| A short swish | For each packet of a deal, when it leaves the dealer. Also for each card that is turned to find the first Hakem. |
-| A swish and a soft landing | A card is played: the swish when it leaves the hand, the landing when it lies. |
-| A longer slide | The cards of a won trick go to the winner. In Charbarg: the cards a card takes go away. |
-| A slap | The trump is named: when the suit shows in the middle. |
-| Two soft notes | My turn starts: a card, a bid, the trump. Useful when the page is in the back. Not for a turn that is on when the page opens. |
+The site owner listened to the first version and said what was wrong (16 December 2026): too many sounds, sounds with nothing to see, and "your turn" at the same moment as the card before. So two rules stand:
 
+- **No sound without a move that the person sees at that moment.**
+- **One move makes one sound.**
+
+Every sound of the site is in this table. There is no other.
+
+| Sound | What the person sees at that moment | When exactly |
+|---|---|---|
+| A soft tick (`flip`) | One card is turned face up in front of a seat, to find the first Hakem. | When the card shows. One for each card, also for the ace that ends the search. A card every 0.62 s. |
+| One calm rustle (`deal`), 0.5 to 0.7 s | Packets of cards fly from the dealer to the seats, and my cards come in. | Once, when the deal starts. Not one for each packet: 12 swishes in a second were only noise. |
+| A short swish (`card`), 0.3 s | A card travels from its player to the middle. In Charbarg: a card slides onto the table. | When the card leaves. It lasts as long as the travel. There is no second sound for the landing. |
+| A longer slide (`take`), 0.5 s | The cards of a won trick slide to the player who won it. In Charbarg: a card and the cards it takes slide to their player. | When they start to slide: 1.1 s after the last card of the trick, 0.68 s after a capture. |
+| A slap (`slap`) | The scene of the trump: the suit shows large in the middle. | When the suit shows. In Shelem the first card of the declarer names the trump: first that card travels with its swish, then the scene shows with the slap, 0.5 s later. |
+| Two soft notes (`turn`) | The line beside my name says it is my turn, and my seat has its ring. | When I can act, **after the other sounds of that moment are over and 0.25 s more**. With the card of the player before me, that is about 0.55 s after that card left, so after it landed. Never together with another sound. When I play before the notes start, they do not play. |
+
+What has no sound, because the others see no move: the calls of Shelem and Spades, the 4 cards the declarer of Shelem takes up and the 4 they put down, a card I lift in my hand, the result of a hand, the count of Charbarg, "per shodam", chat and reactions.
+
+- **A picture sounds once.** The frame player gives each picture that comes on show a number (`news`), and the sounds play once for that number. A screen may copy a picture on every render (Charbarg does, and every game does while the connection is lost): the copy has the same number and is silent. A picture that only takes the place of the picture of the same step (a seat was taken back, a player left) has no number and no sound. A fixed picture of a sample page has none either.
+- **A sound that waits for its move is stopped when the move does not come**: the table goes away, or another picture comes first.
+- **A page in the back plays no card sound**: nobody sees its cards. "Your turn" plays there, on a desktop browser. That is what it is for. A phone stops the sound of a page in the back.
+- "Your turn" is not for a turn that is on when the page opens.
 - **No sound before the first tap.** A browser allows none before a person tapped or pressed a key. A sound that is asked for before that is dropped. It is not kept for later, so nobody hears an old sound.
 - **"Game sounds" in the settings turns every sound off**, and stops what plays. It is on at the start.
 - **The level is low** (0.4 of full, and each sound lower than that): people talk by voice at the same table.
-- Each card sound plays a little higher or lower each time, and the deal and the play have two or three recordings each, so no two cards sound the same.
-- The card sounds are recorded: parts of "Casino Audio" by Kenney, licence CC0 (`apps/web/src/sound/files/README.md` names every file). They are 9 small MP3 files, 36 KB together, served by the site itself, and loaded after the first tap. "Your turn" has no file: the browser makes the two notes.
+- Each card sound plays a little higher or lower each time, and most have two or three recordings, so no two cards sound the same.
+- The card sounds are recorded: parts of "Casino Audio" by Kenney, licence CC0 (`apps/web/src/sound/files/README.md` names every file). They are 9 small MP3 files, 43 KB together, served by the site itself, and loaded after the first tap. "Your turn" has no file: the browser makes the two notes.
 - On an iPhone the switch at the side of the phone (silent mode) also silences these sounds. That is the phone, not the site.
 
-In the app: `src/sound/sounds.ts` (the sounds and their rules), `src/screens/table/deal.ts` and `moments/DealScene.tsx` (the deal), `src/screens/table/motion.ts` (a played card, a won trick, and when a picture sounds), `.trick` in `Table.css` (the travel and the slide).
+In the app: `src/sound/sounds.ts` (the sounds and their rules), `src/screens/table/deal.ts` and `moments/DealScene.tsx` (the deal), `src/screens/table/motion.ts` (a played card, a won trick, a capture, and when a picture sounds), `news` in `FramePlayer.ts` (a picture sounds once), `.trick` in `Table.css` and `.cb-table` in `Charbarg.css` (the travel and the slides).
 
 ## The cards in the middle
 

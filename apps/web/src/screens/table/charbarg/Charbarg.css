@@ -47,6 +47,59 @@
   }
 }
 
+/* A capture: after a look, the card and the cards it takes slide to the
+   player who took them. --take-at is when they leave, inside the time
+   the capture is held. With reduced motion they stay until that time is
+   over. */
+.cb-table {
+  --to-n: calc(var(--vh) * -17);
+  --to-s: calc(var(--vh) * 24);
+  --to-side: calc(var(--vw) * 30);
+}
+:where(.is-desktop) .cb-table {
+  --to-n: calc(var(--vh) * -19);
+  --to-s: calc(var(--vh) * 30);
+  --to-side: min(calc(var(--vw) * 22), 300px);
+}
+.cb-table--to-n {
+  --wx: 0px;
+  --wy: var(--to-n);
+}
+.cb-table--to-s {
+  --wx: 0px;
+  --wy: var(--to-s);
+}
+.cb-table--to-w {
+  --wx: calc(var(--to-side) * -1);
+  --wy: 0px;
+}
+.cb-table--to-e {
+  --wx: var(--to-side);
+  --wy: 0px;
+}
+:is(.cb-table--to-n, .cb-table--to-s, .cb-table--to-w, .cb-table--to-e)
+  .playing-card.is-take {
+  /* They pass over the cards that stay. */
+  position: relative;
+  z-index: 1;
+  animation: cb-take var(--take-ms) cubic-bezier(0.5, 0, 0.85, 0.5)
+    var(--take-at) forwards;
+}
+:is(.cb-table--to-n, .cb-table--to-s, .cb-table--to-w, .cb-table--to-e)
+  .playing-card.is-take.is-new {
+  animation:
+    cb-lay 0.28s ease-out,
+    cb-take var(--take-ms) cubic-bezier(0.5, 0, 0.85, 0.5) var(--take-at)
+      forwards;
+}
+@keyframes cb-take {
+  to {
+    translate: var(--wx) var(--wy);
+    scale: 0.55;
+    opacity: 0;
+  }
+}
+
 /* The deck in the corner, with the number of cards left. */
 .cb-deck .playing-card {
   --w: 30px;

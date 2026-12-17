@@ -29,7 +29,7 @@ import { FirstHakemBrief, FirstHakemCards } from "./moments/FirstHakem.tsx";
 import { HandEnd } from "./moments/HandEnd.tsx";
 import { TrumpPicker, TrumpWait } from "./moments/TrumpChoice.tsx";
 import {
-  playCardSound,
+  playTake,
   trickTake,
   TRICK_TAKE,
   useFrameSounds,
@@ -114,15 +114,11 @@ export function HokmCloth(props: {
   const we = teamOf(me);
   // The sounds of this picture: a card that is turned or played, a
   // trick that is taken, the trump that is named.
-  useFrameSounds(frame, () => {
-    if (frame.deal) {
-      if (frame.fresh) sounds.play("deal");
-    } else if (frame.fresh) {
-      playCardSound();
-    }
-    if (frame.wonBy !== null) sounds.play("take", TRICK_TAKE.atMs);
-    if (frame.trumpScene?.stage === "shown") sounds.play("slap");
-  });
+  useFrameSounds(frame.news, () => [
+    frame.fresh && sounds.play(frame.deal ? "flip" : "card"),
+    frame.wonBy !== null && playTake(TRICK_TAKE),
+    frame.trumpScene?.stage === "shown" && sounds.play("slap"),
+  ]);
   useTurnSound(myTurn);
   const take = trickTake(
     frame.wonBy === null ? null : hokmSide(frame.wonBy, me),

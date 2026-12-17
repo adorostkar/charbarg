@@ -923,9 +923,17 @@ them after the first tap of a person and plays them with Web Audio. The
 page policy `default-src 'self'` allows that as it is.
 
 "Sounds and motion" in `design/tilework/DESIGN.md` says when a sound
-plays and what moves. `src/screens/table/deal.ts` has the deal, and
-`src/screens/table/motion.ts` the played card, the won trick and the
-hook that plays the sounds of a picture.
+plays and what moves. Two rules stand: no sound without a move that the
+person sees at that moment, and one move makes one sound. That section
+has a table of every sound. `src/screens/table/deal.ts` has the deal,
+and `src/screens/table/motion.ts` the played card, the won trick, the
+capture of Charbarg and the hook that plays the sounds of a picture.
+
+A picture sounds once. The frame player numbers each picture it puts
+on show (`news` of `HeldFrame` in `FramePlayer.ts`), and
+`useFrameSounds` plays for a number once. Do not key a sound on the
+picture object itself: a screen may copy the picture on every render,
+and then the sound of the last card plays again and again.
 
 ## Fonts and table art
 

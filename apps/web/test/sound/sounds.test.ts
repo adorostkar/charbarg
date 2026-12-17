@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { SOUND_LEVEL, Sounds } from "../../src/sound/sounds.ts";
+import { SOUND_LEVEL, Sounds, TURN_GAP } from "../../src/sound/sounds.ts";
 
 /*
  * The rules of the game sounds, with a stand-in for the sound output of
@@ -39,8 +39,9 @@ class FakeNode {
     this.record = { kind: this.kind, at, stopped: false };
     started.push(this.record);
   }
-  stop() {
-    if (this.record) this.record.stopped = true;
+  /** With a time: the planned end of a note. With none: stop it now. */
+  stop(at?: number) {
+    if (at === undefined && this.record) this.record.stopped = true;
   }
 }
 
@@ -65,9 +66,11 @@ class FakeContext {
     return new FakeNode("tone");
   }
   decodeAudioData() {
+    // A sound of 0.3 seconds.
     return Promise.resolve({
       sampleRate: 44100,
-      getChannelData: () => new Float32Array([0, 0, 0.5]),
+      duration: 0.3,
+      getChannelData: () => new Float32Array([0.5]),
     });
   }
 }
@@ -81,6 +84,8 @@ const tap = () => window.dispatchEvent(new Event("pointerdown"));
 beforeEach(() => {
   started = [];
   contexts = [];
+  // Every sound at its own speed: not higher, not lower.
+  vi.spyOn(Math, "random").mockReturnValue(0.5);
   vi.stubGlobal("AudioContext", FakeContext);
   vi.stubGlobal(
     "fetch",
@@ -92,13 +97,25 @@ beforeEach(() => {
     ),
   );
 });
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
 
 describe("the game sounds", () => {
+  /** The sounds after the first tap of a person, with the files loaded. */
+  const awake = async () => {
+    const sounds = new Sounds();
+    sounds.watchForTap();
+    tap();
+    await settle();
+    return sounds;
+  };
+
   test("no sound before the person tapped, and none is kept for later", async () => {
     const sounds = new Sounds();
     sounds.watchForTap();
-    sounds.play("swish");
+    sounds.play("card");
     sounds.play("turn");
     // Nothing was made, and nothing was fetched.
     expect(contexts).toHaveLength(0);
@@ -108,43 +125,85 @@ describe("the game sounds", () => {
     await settle();
     // The old sounds do not play now.
     expect(started).toEqual([]);
-    sounds.play("swish");
+    sounds.play("card");
     expect(started).toHaveLength(1);
   });
 
   test("after a tap a sound plays, now or a little later, at a low level", async () => {
-    const sounds = new Sounds();
-    sounds.watchForTap();
-    tap();
-    await settle();
+    const sounds = await awake();
     // One output for all sounds, and the files come from the site.
     expect(contexts).toHaveLength(1);
     expect(fetch).toHaveBeenCalledTimes(9);
     expect(SOUND_LEVEL).toBeLessThanOrEqual(0.5);
 
-    sounds.play("land");
-    sounds.play("deal", 300);
+    sounds.play("card");
+    sounds.play("take", 300);
     expect(started.map((one) => one.at)).toEqual([10, 10.3]);
-    // "Your turn" is two notes the browser makes itself.
+  });
+
+  test('"your turn" is two notes, and it never plays together with another sound', async () => {
+    const sounds = await awake();
+    // Nothing else sounds: the notes start at once.
     sounds.play("turn");
-    expect(started.slice(2).map((one) => one.kind)).toEqual(["tone", "tone"]);
+    expect(started).toEqual([
+      { kind: "tone", at: 10, stopped: false },
+      { kind: "tone", at: 10.11, stopped: false },
+    ]);
+
+    // The card of the player before me sounds for 0.3 seconds. The
+    // notes come when it is over, and a little later.
+    started.length = 0;
+    sounds.play("card");
+    sounds.play("turn");
+    expect(started[1]!.at).toBeCloseTo(10 + 0.3 + TURN_GAP);
+    expect(TURN_GAP).toBeGreaterThanOrEqual(0.2);
+
+    // A sound that still waits for its move counts too.
+    started.length = 0;
+    sounds.play("take", 1100);
+    sounds.play("turn");
+    expect(started[1]!.at).toBeCloseTo(10 + 1.1 + 0.3 + TURN_GAP);
+  });
+
+  test("a sound that waits for its move can be stopped, and one that plays goes on", async () => {
+    const sounds = await awake();
+    const now = sounds.play("card");
+    const later = sounds.play("take", 1100);
+    now();
+    later();
+    expect(started.map((one) => one.stopped)).toEqual([false, true]);
+
+    // I played before my notes started: they do not play.
+    started.length = 0;
+    sounds.play("card");
+    const notes = sounds.play("turn");
+    notes();
+    expect(started.map((one) => one.stopped)).toEqual([false, true, true]);
+  });
+
+  test('a page in the back plays no card sound, but "your turn" plays', async () => {
+    const sounds = await awake();
+    vi.spyOn(document, "hidden", "get").mockReturnValue(true);
+    sounds.play("card");
+    sounds.play("deal");
+    sounds.play("take", 500);
+    expect(started).toEqual([]);
+    sounds.play("turn");
+    expect(started.map((one) => one.kind)).toEqual(["tone", "tone"]);
   });
 
   test("with the sounds turned off nothing plays, and what plays stops", async () => {
-    const sounds = new Sounds();
-    sounds.watchForTap();
-    tap();
-    await settle();
+    const sounds = await awake();
     sounds.play("take");
     sounds.play("deal", 900);
     sounds.setOn(false);
     expect(started.map((one) => one.stopped)).toEqual([true, true]);
-    sounds.play("swish");
+    sounds.play("card");
     sounds.play("turn");
     expect(started).toHaveLength(2);
     // On again: the next sound plays.
     sounds.setOn(true);
-    sounds.play("swish");
+    sounds.play("card");
     expect(started).toHaveLength(3);
   });
 
@@ -175,7 +234,7 @@ describe("the game sounds", () => {
     const sounds = new Sounds();
     sounds.watchForTap();
     tap();
-    sounds.play("swish");
+    sounds.play("card");
     expect(started).toEqual([]);
   });
 });

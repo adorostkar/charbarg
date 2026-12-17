@@ -205,6 +205,11 @@ export interface ShelemFrame {
   holdMs: number;
   /** The person may act on this picture. A held picture is not live. */
   live: boolean;
+  /**
+   * Set by the frame player when this picture comes on show as news.
+   * The sounds of the picture play once for it: see `HeldFrame`.
+   */
+  news?: number;
 }
 
 /**

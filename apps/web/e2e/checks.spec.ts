@@ -607,7 +607,7 @@ test.describe("the built page under a page policy with no eval", () => {
     await expect.poll(() => fetched).toHaveLength(9);
     expect(new Set(fetched)).toEqual(new Set(["200"]));
     // The bots play on and I get the turn again: I lead a card, and it
-    // sounds: it leaves my hand and lands.
+    // has one sound, not two.
     await expect(turnLine(page)).toContainText("Your turn", {
       timeout: 15_000,
     });
@@ -615,6 +615,75 @@ test.describe("the built page under a page policy with no eval", () => {
     const next = page.locator('.hand button[aria-disabled="false"]').first();
     await next.locator(".playing-card__index").first().click();
     await next.locator(".playing-card__index").first().click();
-    await expect.poll(started).toBeGreaterThanOrEqual(before + 2);
+    await expect.poll(started).toBe(before + 1);
+    // The next player takes a moment: until then nothing more sounds.
+    await page.waitForTimeout(400);
+    expect(await started()).toBe(before + 1);
+  });
+
+  // A sound goes with a move that is seen, and one move makes one
+  // sound. The Charbarg table draws its picture again on every render:
+  // that must not play the sound of the last card again.
+  test("in Charbarg each card that is put down, each capture and each deal has one sound, and nothing else sounds", async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      const scope = window as unknown as { sounds: number; moves: number };
+      scope.sounds = 0;
+      scope.moves = 0;
+      const start = AudioBufferSourceNode.prototype.start;
+      AudioBufferSourceNode.prototype.start = function (...args) {
+        scope.sounds += 1;
+        return start.apply(this, args);
+      };
+      // The moves: a card that slides in, cards that slide to the
+      // player who took them, and a deal.
+      const seen = new WeakSet<Element>();
+      let taking = "";
+      const look = () => {
+        for (const move of document.querySelectorAll(
+          ".cb-table .is-new, .cloth .deal",
+        )) {
+          if (seen.has(move)) continue;
+          seen.add(move);
+          scope.moves += 1;
+        }
+        const table = document.querySelector(".cb-table");
+        const now = table?.className.match(/cb-table--to-\w/)?.[0] ?? "";
+        if (now !== "" && taking === "") scope.moves += 1;
+        taking = now;
+      };
+      new MutationObserver(look).observe(document, {
+        subtree: true,
+        childList: true,
+        attributes: true,
+        attributeFilter: ["class"],
+      });
+    });
+    const counts = () =>
+      page.evaluate(() => {
+        const { sounds, moves } = window as unknown as {
+          sounds: number;
+          moves: number;
+        };
+        return { sounds, moves };
+      });
+    await page.setViewportSize(PHONE);
+    await page.goto(`${site.url}/sample/charbarg/new?seed=quiet&lang=en`);
+    // My first tap wakes the sounds. Then the game starts.
+    await page
+      .getByRole("button", { name: "Fill the seats with bots" })
+      .click();
+    await page.waitForTimeout(700);
+    await page.getByRole("button", { name: "Start the game" }).click();
+    // The bots play until it is my turn, and I wait there: the page
+    // draws again and again, and nothing moves.
+    await expect(turnLine(page)).toContainText("Your turn", {
+      timeout: 15_000,
+    });
+    await page.waitForTimeout(1500);
+    const { sounds, moves } = await counts();
+    expect(moves).toBeGreaterThanOrEqual(4);
+    expect(sounds).toBe(moves);
   });
 });

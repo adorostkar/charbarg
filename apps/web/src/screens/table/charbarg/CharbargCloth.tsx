@@ -7,7 +7,12 @@ import { useAutoPlay, useAutoPlayNote } from "../../../ui/autoPlay.ts";
 import { sounds } from "../../../sound/sounds.ts";
 import { CardName, Hand } from "../../../ui/PlayingCard.tsx";
 import { seatAt, sideOf } from "../common.ts";
-import { playCardSound, useFrameSounds, useTurnSound } from "../motion.ts";
+import {
+  CAPTURE_TAKE,
+  playTake,
+  useFrameSounds,
+  useTurnSound,
+} from "../motion.ts";
 import { MySeat, Seat } from "../Seat.tsx";
 import type { SeatFace } from "../seats.ts";
 import { TableCloth } from "../TableCloth.tsx";
@@ -23,7 +28,6 @@ import {
 import { useSideWords } from "./CharbargScore.tsx";
 import {
   bySide,
-  CAPTURE_HOLD_MS,
   capturesOf,
   hasSide,
   mayStop,
@@ -81,11 +85,11 @@ export function CharbargCloth(props: {
   const standIn = watching && hasSide(view);
   const myTurn = frame.live && !watching && view.turn === me;
   // The sounds of this picture: a card that is put on the table, and
-  // the cards it takes when its look is over.
-  useFrameSounds(frame, () => {
-    if (frame.fresh) playCardSound();
-    if (frame.taking) sounds.play("take", CAPTURE_HOLD_MS - 250);
-  });
+  // the cards it takes when they slide to their player.
+  useFrameSounds(frame.news, () => [
+    frame.fresh && sounds.play("card"),
+    frame.taking && playTake(CAPTURE_TAKE),
+  ]);
   useTurnSound(myTurn);
   const nameOf = (seat: GameSeat) => faceOf(seat).name;
   const words = useSideWords(view, nameOf);
@@ -310,6 +314,7 @@ export function CharbargCloth(props: {
                   : []
             }
             played={frame.fresh && from ? { card: frame.fresh, from } : null}
+            takeTo={taking ? sideOf(taking.seat, me, seats) : null}
             wide={seats === 2}
           />
         )

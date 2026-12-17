@@ -163,6 +163,11 @@ export interface SpadesFrame {
    * any other time.
    */
   dealing?: Dealing;
+  /**
+   * Set by the frame player when this picture comes on show as news.
+   * The sounds of the picture play once for it: see `HeldFrame`.
+   */
+  news?: number;
 }
 
 /** A view that nobody can act on. */

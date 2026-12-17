@@ -10,6 +10,7 @@ import {
   suitOf,
 } from "../../../ui/PlayingCard.tsx";
 import type { Side } from "../common.ts";
+import { CAPTURE_TAKE, takeStyle } from "../motion.ts";
 import type { Play } from "./charbargTable.ts";
 
 /** What a screen reader says for a card: "K Clubs". */
@@ -55,14 +56,24 @@ export function TableCards(props: {
   cards: readonly Card[];
   take: readonly Card[];
   played: { card: Card; from: Side } | null;
+  /**
+   * A capture: after a look, the marked cards slide to the player on
+   * this side, who took them.
+   */
+  takeTo?: Side | null;
   /** A table with no side seats has room for five cards in a row. */
   wide: boolean;
 }) {
   const { t } = useI18n();
-  const { played } = props;
+  const { played, takeTo } = props;
   return (
     <div
-      className={cx("cb-table", props.wide && "cb-table--wide")}
+      className={cx(
+        "cb-table",
+        props.wide && "cb-table--wide",
+        takeTo && `cb-table--to-${takeTo}`,
+      )}
+      style={takeTo ? takeStyle(CAPTURE_TAKE) : undefined}
       role="group"
       aria-label={t("cb_tableA")}
     >

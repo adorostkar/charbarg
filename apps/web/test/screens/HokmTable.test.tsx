@@ -40,7 +40,7 @@ import {
 import { TIMEOUT_SLIP_MS } from "../../src/screens/table/moments/Timeout.tsx";
 import { AUTO_PLAY_NOTE_MS, AUTO_PLAY_WAIT_MS } from "../../src/ui/autoPlay.ts";
 import { ToastProvider } from "../../src/ui/Toast.tsx";
-import { CARD_FLY_MS, TRICK_TAKE } from "../../src/screens/table/motion.ts";
+import { TRICK_TAKE } from "../../src/screens/table/motion.ts";
 import { sounds } from "../../src/sound/sounds.ts";
 
 type Props = Parameters<typeof HokmTableScreen>[0];
@@ -876,11 +876,19 @@ describe("the sounds of the table", () => {
   const at = (state: HokmState, seq: number, events: HokmEvent[] = []) =>
     sampleMessage({ id: "g", state, seq, events, now: 0 }, null);
   /** What the table asked the sounds to play: the name, and the wait. */
+  /** Each sound that was asked for and then stopped before it started. */
+  let stopped: string[] = [];
   const cues = () => {
-    const play = vi.spyOn(sounds, "play").mockImplementation(() => {});
+    stopped = [];
+    const play = vi
+      .spyOn(sounds, "play")
+      .mockImplementation((name) => () => void stopped.push(name));
     return () => play.mock.calls.map(([name, wait]) => [name, wait ?? 0]);
   };
-  afterEach(() => vi.restoreAllMocks());
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
 
   test("a person who opens the table in the middle of a hand hears nothing, also when it is their turn", () => {
     const asked = cues();
@@ -889,7 +897,7 @@ describe("the sounds of the table", () => {
     expect(asked()).toEqual([]);
   });
 
-  test("a card that is played leaves a hand and lands, and a trick that is won slides away inside its time", () => {
+  test("one move makes one sound: a card that is played, and a trick that slides away inside its time", () => {
     vi.useFakeTimers();
     const asked = cues();
     const start = sampleHokmState();
@@ -898,8 +906,7 @@ describe("the sounds of the table", () => {
     const won = hokm.apply(start, 0, { type: "playCard", card: "AC" });
     page.rerender(table({ game: at(won.state, 1, won.events) }));
     expect(asked()).toEqual([
-      ["swish", 0],
-      ["land", CARD_FLY_MS - 50],
+      ["card", 0],
       ["take", TRICK_TAKE.atMs],
     ]);
     expect(TRICK_TAKE.atMs + TRICK_TAKE.slideMs).toBeLessThanOrEqual(
@@ -909,21 +916,109 @@ describe("the sounds of the table", () => {
     expect(document.querySelector(".trick")!.className).toBe(
       "trick trick--to-s",
     );
-    // After the trick it is my turn again: two soft notes.
+    // After the trick it is my turn again: two soft notes. The sounds
+    // themselves make them wait until the other sounds are over.
     act(() => vi.advanceTimersByTime(TRICK_HOLD_MS));
     expect(document.querySelector(".trick")!.className).toBe("trick");
-    expect(asked().slice(3)).toEqual([["turn", 0]]);
+    expect(asked().slice(2)).toEqual([["turn", 0]]);
+    expect(stopped).not.toContain("turn");
 
-    // I lead a card: it travels and lands, and no trick is taken.
+    // I lead a card: it travels, and no trick is taken. My turn is
+    // over, so notes that still waited do not play.
     const led = hokm.apply(won.state, 0, { type: "playCard", card: "KS" });
     page.rerender(table({ game: at(led.state, 2, led.events) }));
-    expect(asked().slice(4)).toEqual([
-      ["swish", 0],
-      ["land", CARD_FLY_MS - 50],
-    ]);
+    expect(asked().slice(3)).toEqual([["card", 0]]);
+    expect(stopped).toContain("turn");
   });
 
-  test("the trump that is named has its slap, and then every packet of the deal its swish", () => {
+  test("a picture that the page draws again does not sound again", () => {
+    const asked = cues();
+    const start = sampleHokmState();
+    const page = render(table({ game: at(start, 0) }));
+    // Babak, after me, plays a card. It is not the last of the trick.
+    const mine = hokm.apply(start, 0, { type: "playCard", card: "AC" });
+    const led = hokm.apply(mine.state, 0, { type: "playCard", card: "KS" });
+    const step = at(led.state, 2, led.events);
+    page.rerender(table({ game: at(mine.state, 1, mine.events) }));
+    page.rerender(table({ game: step }));
+    const before = asked().length;
+    // The connection is lost: the screen copies the picture on every
+    // render, and the page renders again and again.
+    page.rerender(table({ game: step, connected: false }));
+    page.rerender(
+      table({ game: step, connected: false, seatGraceSeconds: 45 }),
+    );
+    page.rerender(table({ game: step, connected: true }));
+    // The same step comes again as a new object, with a player who left.
+    page.rerender(
+      table({
+        game: {
+          ...step,
+          players: [0, 1, 2, 3].map((seat) => ({
+            user: { id: `u${seat}`, name: `P${seat}` },
+            left: seat === 3,
+          })),
+        },
+      }),
+    );
+    expect(asked()).toHaveLength(before);
+  });
+
+  test("a trick whose table goes away before the cards slide has no sound of the slide", () => {
+    const asked = cues();
+    const start = sampleHokmState();
+    const page = render(table({ game: at(start, 0) }));
+    const won = hokm.apply(start, 0, { type: "playCard", card: "AC" });
+    page.rerender(table({ game: at(won.state, 1, won.events) }));
+    expect(asked().at(-1)).toEqual(["take", TRICK_TAKE.atMs]);
+    page.unmount();
+    expect(stopped).toContain("take");
+  });
+
+  test("with reduced motion the trick does not slide, so it has no sound of a slide", () => {
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: query.includes("prefers-reduced-motion"),
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
+    const asked = cues();
+    const start = sampleHokmState();
+    const page = render(table({ game: at(start, 0) }));
+    const won = hokm.apply(start, 0, { type: "playCard", card: "AC" });
+    page.rerender(table({ game: at(won.state, 1, won.events) }));
+    // The card shows in its place: that is seen, so it sounds.
+    expect(asked()).toEqual([["card", 0]]);
+  });
+
+  test("each card that is turned to find the first Hakem has one sound, also the ace", () => {
+    vi.useFakeTimers();
+    const asked = cues();
+    const start = hokm.create({ seatCount: 4, options: {}, seed: "first" });
+    const chosen = start.events.find((event) => event.type === "hakemChosen")!;
+    const page = render(table({ game: null }));
+    page.rerender(
+      table({
+        game: sampleMessage(
+          { id: "g", state: start.state, seq: 0, events: start.events, now: 0 },
+          null,
+        ),
+      }),
+    );
+    expect(asked()).toEqual([]);
+    const cards = () => document.querySelectorAll(".trick .playing-card");
+    act(() => vi.advanceTimersByTime(HAKEM_SEARCH.startMs));
+    expect(cards()).toHaveLength(1);
+    expect(asked()).toEqual([["flip", 0]]);
+    const count = chosen.draws.length;
+    for (let card = 2; card <= count; card += 1) {
+      act(() => vi.advanceTimersByTime(HAKEM_SEARCH.cardMs));
+      expect(asked()).toHaveLength(card);
+    }
+    expect(document.querySelector(".trick .is-first-ace")).not.toBeNull();
+    expect(asked()).toEqual(Array.from({ length: count }, () => ["flip", 0]));
+  });
+
+  test("the trump that is named has its slap, and then the whole deal has one sound", () => {
     vi.useFakeTimers();
     const asked = cues();
     const before = sampleFirstHand(1, ["AS", "KS", "9S", "QH", "7D"]);
@@ -932,10 +1027,10 @@ describe("the sounds of the table", () => {
     page.rerender(table({ game: at(step.state, 1, step.events) }));
     expect(asked()).toEqual([["slap", 0]]);
     act(() => vi.advanceTimersByTime(trumpSceneMs()));
-    // Two rounds to four seats: eight packets, one after another.
-    expect(asked().slice(1)).toEqual(
-      [0, 75, 150, 225, 300, 375, 450, 525].map((wait) => ["deal", wait]),
-    );
+    // Two rounds to four seats: eight packets fly, with one calm sound
+    // for all of them. A sound for each packet was only noise.
+    expect(document.querySelectorAll(".deal__packet")).toHaveLength(8);
+    expect(asked().slice(1)).toEqual([["deal", 0]]);
   });
 
   test("the setting of the person turns the sounds off and on", () => {

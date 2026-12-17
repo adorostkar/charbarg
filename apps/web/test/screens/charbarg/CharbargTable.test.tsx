@@ -46,6 +46,7 @@ import {
   STOP_MS,
   type CharbargGameMessage,
 } from "../../../src/screens/table/charbarg/charbargTable.ts";
+import { CAPTURE_TAKE } from "../../../src/screens/table/motion.ts";
 import { sounds } from "../../../src/sound/sounds.ts";
 import { ToastProvider } from "../../../src/ui/Toast.tsx";
 
@@ -679,8 +680,8 @@ describe("what happens on the table", () => {
     ).toBeTruthy();
   });
 
-  test("a card that takes cards sounds like a play, and the cards it takes slide away when their look is over", () => {
-    const asked = vi.spyOn(sounds, "play").mockImplementation(() => {});
+  test("a card that takes cards sounds like a play, and the cards it takes slide to their player after a look, with one sound", () => {
+    const asked = vi.spyOn(sounds, "play").mockImplementation(() => () => {});
     const { before, after } = stepOf(
       sampleGame(sampleFourState()),
       0,
@@ -689,11 +690,20 @@ describe("what happens on the table", () => {
     const { rerender } = render(table({ game: before }));
     expect(asked).not.toHaveBeenCalled();
     rerender(table({ game: after }));
-    expect(asked.mock.calls).toEqual([
-      ["swish"],
-      ["land", 250],
-      ["take", CAPTURE_HOLD_MS - 250],
-    ]);
+    expect(asked.mock.calls).toEqual([["card"], ["take", CAPTURE_TAKE.atMs]]);
+    // The sound of the slide comes when the cards slide: to me, inside
+    // the time the capture is held.
+    expect(document.querySelector(".cb-table")!.className).toBe(
+      "cb-table cb-table--to-s",
+    );
+    expect(CAPTURE_TAKE.atMs + CAPTURE_TAKE.slideMs).toBeLessThanOrEqual(
+      CAPTURE_HOLD_MS,
+    );
+    // The page draws the same picture again: nothing sounds again.
+    rerender(table({ game: after }));
+    rerender(table({ game: after, connected: false }));
+    rerender(table({ game: after }));
+    expect(asked).toHaveBeenCalledTimes(2);
     asked.mockRestore();
   });
 

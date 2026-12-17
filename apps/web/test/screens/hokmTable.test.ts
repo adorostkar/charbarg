@@ -451,6 +451,23 @@ describe("the player of pictures", () => {
     vi.advanceTimersByTime(TRICK_HOLD_MS);
     expect(player.current()!.wonBy).toBeNull();
   });
+
+  test("each picture that comes on show gets a number of its own: its sounds play once for it", () => {
+    const [start, won, led] = messagesAfter([0, "AC"], [0, "KS"]);
+    const player = new FramePlayer(hokmFrames, start!);
+    const numbers = [player.current()!.news];
+    player.push(won!);
+    numbers.push(player.current()!.news);
+    player.push(led!);
+    vi.advanceTimersByTime(TRICK_HOLD_MS);
+    numbers.push(player.current()!.news);
+    // Each number is higher than the one before.
+    expect(numbers[0]).toBe(1);
+    expect(numbers[1]).toBeGreaterThan(numbers[0]!);
+    expect(numbers[2]).toBeGreaterThan(numbers[1]!);
+    // A copy of a picture keeps the number, so it does not sound again.
+    expect({ ...player.current()!, live: false }.news).toBe(numbers[2]);
+  });
 });
 
 describe("the same step of a game, sent again with another picture", () => {
@@ -497,6 +514,8 @@ describe("the same step of a game, sent again with another picture", () => {
     };
     player.push(left);
     expect(seen).toHaveBeenCalledTimes(1);
+    // Nothing was played: the new picture is no news, so it has no sound.
+    expect(player.current()!.news).toBeUndefined();
     // The same content as a new object changes nothing.
     player.push({ ...left });
     expect(seen).toHaveBeenCalledTimes(1);
